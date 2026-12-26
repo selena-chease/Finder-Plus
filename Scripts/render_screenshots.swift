@@ -16,11 +16,12 @@ struct ScreenshotRenderer {
             render(WindowFrame(active: "Downloads", appIcon: appIcon, folderSearch: "Downloads") { BrowserMock() }, to: outDir.appendingPathComponent("browser.png"))
             render(WindowFrame(active: "Downloads", appIcon: appIcon, folderSearch: "Downloads") { DualPaneMock() }, to: outDir.appendingPathComponent("dual-pane.png"))
             render(WindowFrame(active: "Free Up Space", appIcon: appIcon) { SmartCleanMock() }, to: outDir.appendingPathComponent("smart-clean.png"))
+            render(WindowFrame(active: "Space Lens", appIcon: appIcon) { SpaceLensMock() }, to: outDir.appendingPathComponent("space-lens.png"))
             render(WindowFrame(active: "Installed", appIcon: appIcon) { PackagesMock() }, to: outDir.appendingPathComponent("packages.png"))
             render(WindowFrame(active: "AI Agents", appIcon: appIcon) { AIAgentsMock() }, to: outDir.appendingPathComponent("ai-agents.png"))
             render(SettingsMock(appIcon: appIcon), to: outDir.appendingPathComponent("settings.png"), size: CGSize(width: 900, height: 620))
 
-            print("Rendered 7 screenshots to \(outDir.path)")
+            print("Rendered 8 screenshots to \(outDir.path)")
         }
     }
 
@@ -201,6 +202,7 @@ struct WindowFrame<Content: View>: View {
 
                 section("TOOLS")
                 row("Free Up Space", symbol: "sparkles", color: nil, badge: "24.6 GB", badgeColor: Theme.green)
+                row("Space Lens", symbol: "circle.hexagongrid", color: nil)
                 row("Installed", symbol: "shippingbox", color: nil, badge: "48")
                 row("AI Agents", symbol: "cpu", color: nil)
                 row("About This Mac", symbol: "desktopcomputer", color: nil)
@@ -1243,5 +1245,229 @@ struct SettingsMock: View {
         .padding(.vertical, 10)
         .background(RoundedRectangle(cornerRadius: 10).fill(selected ? Theme.accentSoft : Color.white.opacity(0.03)))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(selected ? Theme.accent : Color.clear, lineWidth: 1.2))
+    }
+}
+
+// MARK: - 8. Space Lens
+
+struct SpaceLensMock: View {
+    private let rows: [(name: String, size: String, isDir: Bool, selected: Bool, symbol: String, color: Color)] = [
+        ("Final_Cut_Pro_Assets.zip", "14.6 GB", false, true, "doc.zipper", Theme.accent),
+        ("Travel_Video_2024.mov", "12.0 GB", false, false, "film.fill", Theme.teal),
+        ("Photography Portfolio", "11.3 GB", true, false, "folder.fill", Color(hex: 0x5CC4FF)),
+        ("Xcode_16.3.xip", "9.8 GB", false, false, "shippingbox.fill", Theme.orange),
+        ("ProTools_SoundLibrary.pkg", "4.5 GB", false, false, "shippingbox.fill", Theme.yellow),
+        ("LumaFusion_Project.mov", "4.3 GB", false, false, "film.fill", Theme.pink),
+        ("Textures_4K_Set", "4.0 GB", true, false, "folder.fill", Color(hex: 0x5CC4FF)),
+        ("Podcast_Episode_01.wav", "3.8 GB", false, false, "waveform", Theme.red),
+        ("Lightroom_Collection.zip", "3.2 GB", false, false, "doc.zipper", Theme.accent),
+        ("Logic_Sample_Pack.zip", "2.7 GB", false, false, "doc.zipper", Theme.accent),
+    ]
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: 0x2B0F72), Color(hex: 0x1A0A48), Color(hex: 0x120733)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            RadialGradient(colors: [Color(hex: 0x8A4DFF).opacity(0.32), .clear],
+                           center: .topTrailing, startRadius: 20, endRadius: 560)
+
+            HStack(spacing: 0) {
+                // Left panel
+                VStack(spacing: 12) {
+                    // Volume card
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("Macintosh HD").font(.system(size: 13, weight: .semibold))
+                            Spacer()
+                            Text("695.9 GB of 1 TB used").font(.system(size: 11)).foregroundStyle(.white.opacity(0.7))
+                        }
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.white.opacity(0.14)).frame(height: 6)
+                            Capsule().fill(Color.white.opacity(0.9)).frame(width: 196, height: 6)
+                        }
+                    }
+                    .foregroundStyle(.white)
+                    .padding(14)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.09)))
+                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.white.opacity(0.1)))
+
+                    // Folder entries list
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "folder.fill")
+                                .font(.system(size: 28))
+                                .foregroundStyle(LinearGradient(colors: [Color(hex: 0x7FD6FF), Color(hex: 0x3AA3F2)], startPoint: .top, endPoint: .bottom))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Downloads").font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
+                                Text("74.6 GB | 46 items").font(.system(size: 11)).foregroundStyle(.white.opacity(0.7))
+                            }
+                            Spacer()
+                        }
+                        HStack(spacing: 6) {
+                            Text("Select").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
+                            Text("1 selected").font(.system(size: 11.5)).foregroundStyle(Theme.accent)
+                            Spacer()
+                        }
+                        Divider().overlay(Color.white.opacity(0.1))
+
+                        VStack(spacing: 3) {
+                            ForEach(rows, id: \.name) { row in
+                                HStack(spacing: 9) {
+                                    Image(systemName: row.selected ? "checkmark.square.fill" : "square")
+                                        .font(.system(size: 13.5))
+                                        .foregroundStyle(row.selected ? Color(hex: 0xFF4FB8) : Color.white.opacity(0.5))
+                                    Image(systemName: row.symbol)
+                                        .font(.system(size: 14))
+                                        .foregroundStyle(row.color)
+                                        .frame(width: 20)
+                                    Text(row.name)
+                                        .font(.system(size: 11.5))
+                                        .foregroundStyle(.white.opacity(0.95))
+                                        .lineLimit(1)
+                                    Spacer(minLength: 4)
+                                    Text(row.size)
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(.white.opacity(0.65))
+                                }
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 5)
+                                .background(RoundedRectangle(cornerRadius: 7).fill(Color.white.opacity(row.selected ? 0.08 : 0)))
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(14)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.09)))
+                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.white.opacity(0.1)))
+                }
+                .padding(14)
+                .frame(width: 318)
+
+                // Right panel: breadcrumbs + bubble map + bottom bar
+                VStack(spacing: 0) {
+                    HStack(spacing: 8) {
+                        navBtn("chevron.left", enabled: true)
+                        navBtn("chevron.right", enabled: false)
+                        navBtn("chevron.up", enabled: true)
+                        HStack(spacing: 4) {
+                            crumb("Macintosh HD", bold: false)
+                            Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold)).foregroundStyle(.white.opacity(0.45))
+                            crumb("Users", bold: false)
+                            Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold)).foregroundStyle(.white.opacity(0.45))
+                            crumb("kristof", bold: false)
+                            Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold)).foregroundStyle(.white.opacity(0.45))
+                            crumb("Downloads", bold: true)
+                        }
+                        Spacer()
+                        Label("Scan", systemImage: "scope")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.9))
+                        navBtn("arrow.clockwise", enabled: true)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+
+                    ZStack {
+                        bubble("Final_Cut_Pro_Assets.zip", "14.6 GB", "doc.zipper", Theme.accent, diameter: 204, selected: true)
+                            .position(x: 385, y: 185)
+                        bubble("Travel_Video_2024.mov", "12.0 GB", "film.fill", Theme.teal, diameter: 184, selected: false)
+                            .position(x: 205, y: 310)
+                        bubble("Photography Portfolio", "11.3 GB", "folder.fill", Color(hex: 0x5CC4FF), diameter: 178, selected: false)
+                            .position(x: 385, y: 385)
+                        bubble("Xcode_16.3.xip", "9.8 GB", "shippingbox.fill", Theme.orange, diameter: 164, selected: false)
+                            .position(x: 205, y: 130)
+                        bubble("ProTools_SoundLibrary.pkg", "4.5 GB", "shippingbox.fill", Theme.yellow, diameter: 112, selected: false)
+                            .position(x: 545, y: 290)
+                        bubble("LumaFusion_Project.mov", "4.3 GB", "film.fill", Theme.pink, diameter: 108, selected: false)
+                            .position(x: 540, y: 172)
+                        bubble("Textures_4K_Set", "4.0 GB", "folder.fill", Color(hex: 0x5CC4FF), diameter: 104, selected: false)
+                            .position(x: 280, y: 485)
+                        bubble("Other items", "2.4 GB", nil, .white, diameter: 86, selected: false)
+                            .position(x: 515, y: 78)
+                        bubble("Podcast.wav", "3.8 GB", "waveform", Theme.red, diameter: 74, selected: false)
+                            .position(x: 92, y: 235)
+                        bubble("Lightroom.zip", "3.2 GB", "doc.zipper", Theme.accent, diameter: 66, selected: false)
+                            .position(x: 92, y: 320)
+                        bubble("Logic.zip", "2.7 GB", "doc.zipper", Theme.accent, diameter: 60, selected: false)
+                            .position(x: 118, y: 392)
+                        bubble("Notes", "1.9 GB", "folder.fill", Color(hex: 0x5CC4FF), diameter: 54, selected: false)
+                            .position(x: 172, y: 446)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                    HStack(spacing: 12) {
+                        Spacer()
+                        Text("1 Item Selected").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.9))
+                        Text("|").foregroundStyle(.white.opacity(0.35))
+                        Text("14.6 GB").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.9))
+                        Text("Review and Remove")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 9)
+                            .background(Capsule().fill(LinearGradient(colors: [Color(hex: 0xFF4FB8), Color(hex: 0xD6288F)], startPoint: .top, endPoint: .bottom)))
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 14)
+                }
+            }
+        }
+    }
+
+    private func navBtn(_ symbol: String, enabled: Bool) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(.white.opacity(enabled ? 0.95 : 0.35))
+            .frame(width: 28, height: 26)
+            .background(RoundedRectangle(cornerRadius: 7).fill(Color.white.opacity(enabled ? 0.14 : 0.06)))
+    }
+
+    private func crumb(_ title: String, bold: Bool) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: "folder.fill").font(.system(size: 10)).foregroundStyle(Color(hex: 0x5CC4FF))
+            Text(title).font(.system(size: 11.5, weight: bold ? .semibold : .regular)).foregroundStyle(.white.opacity(bold ? 1 : 0.8))
+        }
+    }
+
+    private func bubble(_ title: String, _ size: String, _ symbol: String?, _ color: Color, diameter: CGFloat, selected: Bool) -> some View {
+        ZStack {
+            Circle().fill(
+                RadialGradient(
+                    colors: [Color.white.opacity(0.28), Color(hex: 0x9366FF).opacity(0.30), Color(hex: 0x4A2AB8).opacity(0.42)],
+                    center: .topLeading, startRadius: 2, endRadius: diameter
+                )
+            )
+            Circle().strokeBorder(
+                LinearGradient(colors: [Color.white.opacity(0.6), Color.white.opacity(0.08)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing),
+                lineWidth: 1.2
+            )
+            if selected {
+                Circle().strokeBorder(Color(hex: 0xFF4FB8), lineWidth: 3.5)
+                Circle().fill(Color(hex: 0xFF4FB8).opacity(0.12))
+            }
+            VStack(spacing: 4) {
+                if let symbol {
+                    Image(systemName: symbol)
+                        .font(.system(size: min(diameter * 0.28, 44)))
+                        .foregroundStyle(color)
+                }
+                if diameter > 95 {
+                    Text(title)
+                        .font(.system(size: min(12.5, max(9.5, diameter * 0.07)), weight: .semibold))
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                }
+                if diameter > 65 || symbol == nil {
+                    Text(size)
+                        .font(.system(size: min(12, max(9, diameter * 0.075)), weight: .medium))
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+            }
+            .foregroundStyle(.white)
+            .padding(diameter * 0.12)
+        }
+        .frame(width: diameter, height: diameter)
     }
 }

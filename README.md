@@ -34,6 +34,11 @@ Visualize startup disk usage and reclaim gigabytes across 9 categorized suggesti
 
 ![Finder Plus Smart Clean](Screenshots/smart-clean.png)
 
+### Space Lens
+Explore disk usage with a glass-bubble map where bubble size reflects folder and file size. Drill into folders, inspect the size-sorted list, and remove selected items to Trash with Undo.
+
+![Finder Plus Space Lens](Screenshots/space-lens.png)
+
 ### Installed Packages
 Inspect Homebrew (formulae & casks with reverse-dependency badges), npm, pip, Cargo, and Go in one unified list with cache tidy-up chips and copyable cleanup commands (never run automatically).
 
