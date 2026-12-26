@@ -80,6 +80,6 @@ The app is signed locally (ad-hoc) and is not sandboxed so it can browse folders
 - **Network (SMB/NAS, Beta)** — Bonjour `_smb._tcp.` discovery in the sidebar and `Connect to Server…` (`⇧⌘K`), NetFS mount, Keychain passwords, and `⏏` disconnect
 - **Markdown Viewer & Editor** — Opens `.md` files as a full in-window page with `<` Back navigation, `Edited` badge, `Revert` / `Save`, `Preview / Edit / Split` modes, interactive `- [ ]` checkboxes, and clickable `On This Page` heading outline
 - **Peek (`Space`) & Quick Look (`⌘Y`)** — Inline modal preview for PDFs, videos, images, Markdown, and code with metadata info panel, `ShareLink`, `Open With`, `Add to Workspace`, and arrow navigation
-- **Settings (`⌘,`)** — `General`, `Window & Tabs`, and `Shortcuts` reference
+- **Settings (`⌘,`)** — `General` (10-language switcher + System Default, Appearance, Icon density, Terminal/Editor, Downloads folder, Full Disk Access), `App Icon` (5 live selectable variants: Finder Plus, Glass Folder, Midnight, Sunset, Emerald), `Window & Tabs`, and `Shortcuts` reference
 
 State persists to `~/Library/Application Support/Finder Plus/store.json` (automatically migrated from `Files/store.json` if present).

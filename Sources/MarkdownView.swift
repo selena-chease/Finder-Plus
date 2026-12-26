@@ -10,6 +10,7 @@ struct MDBlock: Identifiable {
         case numbered(Int, String)
         case code(String)
         case quote(String)
+        case image(src: String, alt: String, maxWidth: CGFloat?)
         case divider
     }
     let id = UUID()
@@ -37,6 +38,15 @@ enum MarkdownParser {
             }
             let trimmed = rawLine.trimmingCharacters(in: .whitespaces)
             if trimmed.isEmpty { continue }
+            if trimmed == "<p align=\"center\">" || trimmed == "<p>" || trimmed == "</p>" { continue }
+            if let img = parseImage(trimmed) {
+                blocks.append(MDBlock(kind: .image(src: img.src, alt: img.alt, maxWidth: img.maxWidth)))
+                continue
+            }
+            if let htmlHeading = parseHTMLHeading(trimmed) {
+                blocks.append(MDBlock(kind: .heading(htmlHeading.level, htmlHeading.title)))
+                continue
+            }
             if trimmed == "---" || trimmed == "***" {
                 blocks.append(MDBlock(kind: .divider))
                 continue
@@ -85,10 +95,64 @@ enum MarkdownParser {
             options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
         )) ?? AttributedString(text)
     }
+
+    private static func parseImage(_ line: String) -> (src: String, alt: String, maxWidth: CGFloat?)? {
+        // Markdown syntax: ![alt](path "optional title")
+        if line.hasPrefix("!["),
+           let closeBracket = line.firstIndex(of: "]"),
+           line.index(after: closeBracket) < line.endIndex,
+           line[line.index(after: closeBracket)] == "(",
+           let closeParen = line.lastIndex(of: ")"),
+           closeParen > line.index(after: closeBracket) {
+            let alt = String(line[line.index(line.startIndex, offsetBy: 2)..<closeBracket])
+            let inner = String(line[line.index(closeBracket, offsetBy: 2)..<closeParen])
+                .trimmingCharacters(in: .whitespaces)
+            let src = inner.split(separator: " ", maxSplits: 1).first.map(String.init) ?? inner
+            let cleaned = src.trimmingCharacters(in: CharacterSet(charactersIn: "<>"))
+            if !cleaned.isEmpty {
+                return (cleaned, alt, nil)
+            }
+        }
+        // HTML syntax: <img src="..." width="128" alt="...">
+        if line.lowercased().contains("<img"),
+           let src = htmlAttr("src", in: line), !src.isEmpty {
+            let alt = htmlAttr("alt", in: line) ?? ""
+            let width = htmlAttr("width", in: line).flatMap { Double($0) }.map { CGFloat($0) }
+            return (src, alt, width)
+        }
+        return nil
+    }
+
+    private static func parseHTMLHeading(_ line: String) -> (level: Int, title: String)? {
+        let lower = line.lowercased()
+        for level in 1...6 {
+            let open = "<h\(level)"
+            let close = "</h\(level)>"
+            if lower.hasPrefix(open), lower.hasSuffix(close),
+               let gt = line.firstIndex(of: ">") {
+                let start = line.index(after: gt)
+                let end = line.index(line.endIndex, offsetBy: -close.count)
+                if start <= end {
+                    let title = String(line[start..<end]).trimmingCharacters(in: .whitespaces)
+                    return (level, title)
+                }
+            }
+        }
+        return nil
+    }
+
+    private static func htmlAttr(_ name: String, in tag: String) -> String? {
+        let pattern = #"\#(name)\s*=\s*["']([^"']+)["']"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
+              let match = regex.firstMatch(in: tag, range: NSRange(tag.startIndex..., in: tag)),
+              let range = Range(match.range(at: 1), in: tag) else { return nil }
+        return String(tag[range])
+    }
 }
 
 struct MarkdownRenderedView: View {
     let text: String
+    var baseURL: URL? = nil
     var scrollToHeadingID: UUID?
     var onToggleCheckbox: ((Int) -> Void)?
 
@@ -179,6 +243,8 @@ struct MarkdownRenderedView: View {
                     .foregroundStyle(Theme.secondary)
             }
             .padding(.vertical, 2)
+        case .image(let src, let alt, let maxWidth):
+            MarkdownImageView(src: src, alt: alt, maxWidth: maxWidth, baseURL: baseURL)
         case .divider:
             Divider().overlay(Theme.stroke)
         }
@@ -310,7 +376,7 @@ struct MarkdownPageView: View {
                     Divider().overlay(Theme.stroke)
                 }
                 if mode == 0 || mode == 2 {
-                    MarkdownRenderedView(text: text, scrollToHeadingID: jumpID) { lineIdx in
+                    MarkdownRenderedView(text: text, baseURL: url.deletingLastPathComponent(), scrollToHeadingID: jumpID) { lineIdx in
                         toggleCheckbox(atLine: lineIdx)
                     }
                     .background(Theme.card.opacity(0.4))
@@ -388,5 +454,67 @@ struct MarkdownEditorSheet: View {
     var body: some View {
         MarkdownPageView(url: url, onBack: { dismiss() })
             .frame(width: 900, height: 620)
+    }
+}
+
+private struct MarkdownImageView: View {
+    let src: String
+    let alt: String
+    let maxWidth: CGFloat?
+    let baseURL: URL?
+
+    private var resolvedLocalURL: URL? {
+        if src.hasPrefix("http://") || src.hasPrefix("https://") { return nil }
+        let decoded = src.removingPercentEncoding ?? src
+        if decoded.hasPrefix("/") {
+            return URL(fileURLWithPath: decoded)
+        }
+        if let baseURL {
+            return baseURL.appendingPathComponent(decoded).standardizedFileURL
+        }
+        return URL(fileURLWithPath: decoded)
+    }
+
+    var body: some View {
+        Group {
+            if let local = resolvedLocalURL, let img = NSImage(contentsOf: local) {
+                Image(nsImage: img)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(maxWidth: maxWidth ?? .infinity, alignment: .leading)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.stroke))
+            } else if let remote = URL(string: src), src.hasPrefix("http://") || src.hasPrefix("https://") {
+                AsyncImage(url: remote) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                            .frame(maxWidth: maxWidth ?? .infinity, alignment: .leading)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                    default:
+                        placeholder
+                    }
+                }
+            } else {
+                placeholder
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var placeholder: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "photo")
+                .foregroundStyle(Theme.tertiary)
+            Text(alt.isEmpty ? src : alt)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.secondary)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.stroke))
     }
 }

@@ -163,7 +163,7 @@ struct PeekView: View {
                     .padding(16)
             }
         } else if ["md", "markdown"].contains(ext), let text {
-            MarkdownRenderedView(text: text)
+            MarkdownRenderedView(text: text, baseURL: url.deletingLastPathComponent())
         } else if let text {
             ScrollView {
                 Text(text)

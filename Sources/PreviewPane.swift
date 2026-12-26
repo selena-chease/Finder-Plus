@@ -147,7 +147,7 @@ struct PreviewContent: View {
                 .clipShape(RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.stroke))
         } else if ["md", "markdown"].contains(item.ext), let text {
-            MarkdownRenderedView(text: text)
+            MarkdownRenderedView(text: text, baseURL: item.url.deletingLastPathComponent())
                 .frame(maxWidth: .infinity, maxHeight: 260, alignment: .topLeading)
                 .background(RoundedRectangle(cornerRadius: 10).fill(Theme.card))
                 .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.stroke))
