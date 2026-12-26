@@ -119,72 +119,114 @@ struct AppHeaderBar: View {
         window.isBrowsingFolder && !browser.selection.isEmpty ? Array(browser.selection) : [browser.directory]
     }
 
-    var body: some View {
-        HStack(spacing: 10) {
-            HeaderButton(symbol: "sidebar.left",
-                         title: window.showSidebar ? "Hide Sidebar" : "Show Sidebar",
-                         active: window.showSidebar) {
-                window.showSidebar.toggle()
-            }
-            HStack(spacing: 1) {
-                HeaderButton(symbol: "house", title: "Home", active: window.selection == .home && !window.showSearch) {
-                    window.closeSearch()
-                    window.selection = .home
-                }
-                HeaderButton(symbol: "chevron.left", title: "Back") { navigate(closeSearchOnly: true) { browser.goBack() } }
-                    .disabled(!window.showSearch && !browser.canGoBack && window.isBrowsingFolder)
-                HeaderButton(symbol: "chevron.right", title: "Forward") { navigate { browser.goForward() } }
-                    .disabled(!browser.canGoForward)
-                HeaderButton(symbol: "chevron.up", title: "Enclosing Folder") { navigate { browser.goUp() } }
-                    .disabled(!browser.canGoUp)
-            }
-            .padding(2)
-            .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
+    private var currentLocationTitle: String {
+        if window.showSearch { return store.t("sidebar.search") }
+        switch window.selection {
+        case .home: return store.t("sidebar.home")
+        case .bookmarks: return store.t("sidebar.bookmarks")
+        case .webBookmarks: return store.t("sidebar.allBookmarks")
+        case .webBookmarksFavourites: return store.t("sidebar.favourites")
+        case .smartDownloads: return "Smart Downloads"
+        case .smartClean: return store.t("sidebar.freeUpSpace")
+        case .packages: return store.t("sidebar.installed")
+        case .aiAgents: return store.t("sidebar.aiAgents")
+        case .aboutMac: return store.t("sidebar.aboutMac")
+        case .iphone: return store.t("sidebar.yourIPhone")
+        case .trash: return store.t("sidebar.trash")
+        case .workspace(let id):
+            return store.workspaces.first(where: { $0.id == id })?.name ?? store.t("sidebar.workspaces")
+        case .tag(let name):
+            return name
+        case .markdown(let url):
+            return url.displayName
+        case .folder, .location, .network:
+            return browser.title
+        }
+    }
 
-            HStack(spacing: 2) {
-                HeaderButton(symbol: "folder.badge.plus", title: "New Folder in \(browser.title)") {
-                    window.sheet = .newFolder(browser.directory)
+    private var currentLocationHelp: String {
+        window.isBrowsingFolder ? browser.directory.path : currentLocationTitle
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // Window titlebar row aligned with the macOS traffic-light buttons.
+            ZStack {
+                Text(currentLocationTitle)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .padding(.horizontal, 90)
+                    .help(currentLocationHelp)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 28)
+
+            // Main toolbar row: sidebar toggle & navigation on the left, actions + search on the right.
+            HStack(spacing: 10) {
+                HeaderButton(symbol: "sidebar.left",
+                             title: window.showSidebar ? "Hide Sidebar" : "Show Sidebar",
+                             active: window.showSidebar) {
+                    window.showSidebar.toggle()
                 }
-                HeaderButton(symbol: "plus.square", title: "New Tab") { window.newTab(directory: browser.directory) }
-                HeaderButton(symbol: "wand.and.stars", title: "Tidy \(browser.title)") { window.tidyFolder(browser.directory) }
-                HeaderButton(symbol: "terminal", title: "Open \(browser.title) in Terminal") {
-                    window.openInTerminal(directory: browser.directory)
+                HStack(spacing: 1) {
+                    HeaderButton(symbol: "house", title: "Home", active: window.selection == .home && !window.showSearch) {
+                        window.closeSearch()
+                        window.selection = .home
+                    }
+                    HeaderButton(symbol: "chevron.left", title: "Back") { navigate(closeSearchOnly: true) { browser.goBack() } }
+                        .disabled(!window.showSearch && !browser.canGoBack && window.isBrowsingFolder)
+                    HeaderButton(symbol: "chevron.right", title: "Forward") { navigate { browser.goForward() } }
+                        .disabled(!browser.canGoForward)
+                    HeaderButton(symbol: "chevron.up", title: "Enclosing Folder") { navigate { browser.goUp() } }
+                        .disabled(!browser.canGoUp)
                 }
-                HeaderButton(symbol: "chevron.left.forwardslash.chevron.right", title: "Open \(browser.title) in Editor") {
-                    window.openInEditor(directory: browser.directory)
-                }
-                HeaderButton(symbol: "bookmark.fill", title: "Toggle Bookmark",
-                             active: bookmarkTargets.allSatisfy { store.isBookmarked($0) }) {
-                    let targets = bookmarkTargets
-                    if targets.allSatisfy({ store.isBookmarked($0) }) {
-                        for url in targets { store.toggleBookmark(url) }
-                        window.statusMessage = "Removed bookmark"
-                    } else {
-                        for url in targets { store.bookmarkFolder(url) }
-                        window.statusMessage = "Added to Bookmarks"
+                .padding(2)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
+
+                Spacer(minLength: 8)
+
+                HStack(spacing: 2) {
+                    HeaderButton(symbol: "folder.badge.plus", title: "New Folder in \(browser.title)") {
+                        window.sheet = .newFolder(browser.directory)
+                    }
+                    HeaderButton(symbol: "plus.square", title: "New Tab") { window.newTab(directory: browser.directory) }
+                    HeaderButton(symbol: "wand.and.stars", title: "Tidy \(browser.title)") { window.tidyFolder(browser.directory) }
+                    HeaderButton(symbol: "terminal", title: "Open \(browser.title) in Terminal") {
+                        window.openInTerminal(directory: browser.directory)
+                    }
+                    HeaderButton(symbol: "chevron.left.forwardslash.chevron.right", title: "Open \(browser.title) in Editor") {
+                        window.openInEditor(directory: browser.directory)
+                    }
+                    HeaderButton(symbol: "bookmark.fill", title: "Toggle Bookmark",
+                                 active: bookmarkTargets.allSatisfy { store.isBookmarked($0) }) {
+                        let targets = bookmarkTargets
+                        if targets.allSatisfy({ store.isBookmarked($0) }) {
+                            for url in targets { store.toggleBookmark(url) }
+                            window.statusMessage = "Removed bookmark"
+                        } else {
+                            for url in targets { store.bookmarkFolder(url) }
+                            window.statusMessage = "Added to Bookmarks"
+                        }
+                    }
+                    HeaderButton(symbol: browser.showHidden ? "eye.fill" : "eye.slash",
+                                 title: browser.showHidden ? "Hide Hidden Files" : "Show Hidden Files",
+                                 active: browser.showHidden) { browser.showHidden.toggle() }
+                    HeaderButton(symbol: "arrow.clockwise", title: "Refresh \(browser.title)") {
+                        Task { await browser.reload() }
                     }
                 }
-                HeaderButton(symbol: browser.showHidden ? "eye.fill" : "eye.slash",
-                             title: browser.showHidden ? "Hide Hidden Files" : "Show Hidden Files",
-                             active: browser.showHidden) { browser.showHidden.toggle() }
-                HeaderButton(symbol: "arrow.clockwise", title: "Refresh \(browser.title)") {
-                    Task { await browser.reload() }
-                }
+                .padding(2)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
+
+                UniversalSearchField(compact: true, receivesShortcut: true)
             }
-            .padding(2)
-            .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
-            Text(browser.title)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Theme.secondary)
-                .lineLimit(1)
-                .frame(maxWidth: 105, alignment: .leading)
-                .help("Folder action target: \(browser.directory.path)")
-            Spacer(minLength: 4)
-            UniversalSearchField(compact: true, receivesShortcut: true)
+            .padding(.leading, 10)
+            .padding(.trailing, 14)
+            .padding(.top, 2)
+            .padding(.bottom, 7)
         }
-        .padding(.leading, 78) // traffic-light buttons in the hidden title bar
-        .padding(.trailing, 14)
-        .padding(.vertical, 7)
         .background(Theme.sidebarBG)
         .overlay(alignment: .bottom) {
             Rectangle().fill(Theme.stroke).frame(height: 1)

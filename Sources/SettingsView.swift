@@ -1,8 +1,50 @@
 import SwiftUI
 import AppKit
 
+enum SettingsSection: String, CaseIterable, Identifiable {
+    case general
+    case appearance
+    case windowTabs
+    case protection
+    case shortcuts
+
+    var id: String { rawValue }
+
+    var symbol: String {
+        switch self {
+        case .general: return "gearshape.fill"
+        case .appearance: return "paintbrush.fill"
+        case .windowTabs: return "macwindow"
+        case .protection: return "lock.shield.fill"
+        case .shortcuts: return "keyboard.fill"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .general: return Theme.accent
+        case .appearance: return Theme.pink
+        case .windowTabs: return Theme.blue
+        case .protection: return Theme.green
+        case .shortcuts: return Theme.orange
+        }
+    }
+
+    @MainActor
+    func title(using store: AppStore) -> String {
+        switch self {
+        case .general: return store.t("settings.general")
+        case .appearance: return "\(store.t("settings.appearance")) & \(store.t("settings.appIcon"))"
+        case .windowTabs: return store.t("settings.windowTabs")
+        case .protection: return "Protection"
+        case .shortcuts: return store.t("settings.shortcuts")
+        }
+    }
+}
+
 struct SettingsView: View {
     @EnvironmentObject var store: AppStore
+    @State private var selectedSection: SettingsSection = .general
 
     private var installedTerminals: [String] {
         let found = store.installedApps(named: AppStore.terminalCandidates)
@@ -15,25 +57,203 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        TabView {
-            // General Tab
-            Form {
-                Picker(store.t("settings.language"), selection: $store.language) {
-                    Text(AppLanguage.system.displayLabel).tag(AppLanguage.system.rawValue)
-                    Divider()
-                    ForEach(AppLanguage.explicitLanguages) { lang in
-                        Text(lang.displayLabel).tag(lang.rawValue)
+        HStack(spacing: 0) {
+            settingsSidebar
+            Divider().overlay(Theme.stroke)
+            settingsContent
+        }
+        .frame(width: 740, height: 520)
+        .background(Theme.windowBG)
+        .tint(Theme.accent)
+        .preferredColorScheme(store.colorScheme)
+    }
+
+    private var settingsSidebar: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 9) {
+                Image(nsImage: store.appIconImage)
+                    .resizable()
+                    .frame(width: 26, height: 26)
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Finder Plus")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(Theme.text)
+                    Text("Settings")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(Theme.tertiary)
+                }
+                Spacer()
+            }
+            .padding(.horizontal, 10)
+            .padding(.top, 14)
+            .padding(.bottom, 10)
+
+            ForEach(SettingsSection.allCases) { section in
+                let active = selectedSection == section
+                Button {
+                    selectedSection = section
+                } label: {
+                    HStack(spacing: 9) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 6)
+                                .fill(active ? Color.white.opacity(0.22) : section.tint.opacity(0.18))
+                                .frame(width: 24, height: 24)
+                            Image(systemName: section.symbol)
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .foregroundStyle(active ? Color.white : section.tint)
+                        }
+                        Text(section.title(using: store))
+                            .font(.system(size: 12, weight: active ? .semibold : .medium))
+                            .foregroundStyle(active ? Color.white : Theme.text)
+                            .lineLimit(1)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(active ? Theme.accent : Color.clear)
+                    )
+                    .contentShape(RoundedRectangle(cornerRadius: 8))
+                }
+                .buttonStyle(.plain)
+            }
+
+            Spacer()
+
+            Text("v1.0 · macOS")
+                .font(.system(size: 10))
+                .foregroundStyle(Theme.tertiary)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 12)
+        }
+        .padding(.horizontal, 10)
+        .frame(width: 210)
+        .background(Theme.sidebarBG)
+    }
+
+    private var settingsContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text(selectedSection.title(using: store))
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(Theme.text)
+
+                switch selectedSection {
+                case .general:
+                    generalPane
+                case .appearance:
+                    appearancePane
+                case .windowTabs:
+                    windowTabsPane
+                case .protection:
+                    PanelCard(padding: 16) {
+                        ProtectionSettingsTab()
+                    }
+                case .shortcuts:
+                    shortcutsPane
+                }
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+        }
+        .background(Theme.windowBG)
+    }
+
+    private var generalPane: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            SettingsCard(title: "LANGUAGE & TOOLS") {
+                settingsRow(store.t("settings.language"), subtitle: "Updates interface text immediately") {
+                    Picker("", selection: $store.language) {
+                        Text(AppLanguage.system.displayLabel).tag(AppLanguage.system.rawValue)
+                        Divider()
+                        ForEach(AppLanguage.explicitLanguages) { lang in
+                            Text(lang.displayLabel).tag(lang.rawValue)
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(width: 190)
+                }
+
+                Divider().overlay(Theme.hairline)
+
+                settingsRow(store.t("settings.terminal"), subtitle: "Used by Open in Terminal (⌥⇧⌘T)") {
+                    Picker("", selection: Binding(
+                        get: { store.terminalApp ?? installedTerminals.first ?? "Terminal" },
+                        set: { store.terminalApp = $0 }
+                    )) {
+                        ForEach(installedTerminals, id: \.self) { Text($0).tag($0) }
+                    }
+                    .labelsHidden()
+                    .frame(width: 190)
+                }
+
+                Divider().overlay(Theme.hairline)
+
+                settingsRow(store.t("settings.editor"), subtitle: "Used by Open in Editor (⌥⇧⌘E)") {
+                    Picker("", selection: Binding(
+                        get: { store.editorApp ?? installedEditors.first ?? "Xcode" },
+                        set: { store.editorApp = $0 }
+                    )) {
+                        ForEach(installedEditors, id: \.self) { Text($0).tag($0) }
+                    }
+                    .labelsHidden()
+                    .frame(width: 190)
+                }
+            }
+
+            SettingsCard(title: "FOLDERS & PERMISSIONS") {
+                settingsRow(store.t("settings.downloadsFolder"), subtitle: store.downloadsURL.shortPath) {
+                    FileOSPillButton(title: store.t("settings.choose"), symbol: "folder") {
+                        let panel = NSOpenPanel()
+                        panel.canChooseDirectories = true
+                        panel.canChooseFiles = false
+                        if panel.runModal() == .OK, let url = panel.url {
+                            store.downloadsFolder = url.path
+                        }
                     }
                 }
 
-                Picker(store.t("settings.appearance"), selection: $store.appearance) {
-                    Text(store.t("settings.dark")).tag("dark")
-                    Text(store.t("settings.light")).tag("light")
-                    Text(store.t("settings.system")).tag("system")
-                }
-                .pickerStyle(.segmented)
+                Divider().overlay(Theme.hairline)
 
-                LabeledContent("Theme color") {
+                settingsRow(store.t("settings.fullDiskAccess"), subtitle: "Optional — removes per-folder permission prompts") {
+                    FileOSPillButton(title: store.t("settings.openSystemSettings"), symbol: "lock.open") {
+                        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
+                }
+
+                Divider().overlay(Theme.hairline)
+
+                settingsRow(store.t("settings.stateFile"), subtitle: "~/Library/Application Support/Finder Plus/store.json") {
+                    FileOSPillButton(title: "Reveal", symbol: "arrow.up.right.square") {
+                        let url = store.supportDir.appendingPathComponent("store.json")
+                        NSWorkspace.shared.activateFileViewerSelecting([url])
+                    }
+                }
+            }
+        }
+    }
+
+    private var appearancePane: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            SettingsCard(title: "THEME") {
+                settingsRow(store.t("settings.appearance"), subtitle: "Choose dark, light, or follow macOS") {
+                    Picker("", selection: $store.appearance) {
+                        Text(store.t("settings.dark")).tag("dark")
+                        Text(store.t("settings.light")).tag("light")
+                        Text(store.t("settings.system")).tag("system")
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .frame(width: 210)
+                }
+
+                Divider().overlay(Theme.hairline)
+
+                settingsRow("Accent color", subtitle: "Highlights active tabs, folders, and buttons") {
                     HStack(spacing: 8) {
                         ForEach([Theme.defaultAccent, 0x0A84FF, 0x30A46C, 0xE5484D, 0xF5A524, 0xD946A8] as [UInt32], id: \.self) { hex in
                             Button { store.themeAccent = hex } label: {
@@ -41,10 +261,8 @@ struct SettingsView: View {
                                     .overlay(Circle().strokeBorder(store.themeAccent == hex ? Theme.text : .clear, lineWidth: 2))
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel(String(format: "Color #%06X", hex))
-                            .accessibilityAddTraits(store.themeAccent == hex ? .isSelected : [])
                         }
-                        ColorPicker("Custom theme color", selection: Binding(
+                        ColorPicker("", selection: Binding(
                             get: { Color(hex: store.themeAccent) },
                             set: { color in
                                 guard let rgb = NSColor(color).usingColorSpace(.sRGB) else { return }
@@ -57,133 +275,149 @@ struct SettingsView: View {
                     }
                 }
 
-                Picker(store.t("settings.iconDensity"), selection: $store.iconDensity) {
-                    Text(store.t("settings.small")).tag("small")
-                    Text(store.t("settings.medium")).tag("medium")
-                    Text(store.t("settings.large")).tag("large")
-                }
-                .pickerStyle(.segmented)
+                Divider().overlay(Theme.hairline)
 
-                Picker(store.t("settings.terminal"), selection: Binding(
-                    get: { store.terminalApp ?? installedTerminals.first ?? "Terminal" },
-                    set: { store.terminalApp = $0 }
-                )) {
-                    ForEach(installedTerminals, id: \.self) { Text($0).tag($0) }
-                }
-
-                Picker(store.t("settings.editor"), selection: Binding(
-                    get: { store.editorApp ?? installedEditors.first ?? "Xcode" },
-                    set: { store.editorApp = $0 }
-                )) {
-                    ForEach(installedEditors, id: \.self) { Text($0).tag($0) }
-                }
-
-                LabeledContent(store.t("settings.downloadsFolder")) {
-                    HStack(spacing: 8) {
-                        Text(store.downloadsURL.shortPath)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                        Button(store.t("settings.choose")) {
-                            let panel = NSOpenPanel()
-                            panel.canChooseDirectories = true
-                            panel.canChooseFiles = false
-                            if panel.runModal() == .OK, let url = panel.url {
-                                store.downloadsFolder = url.path
-                            }
-                        }
-                        .controlSize(.small)
+                settingsRow(store.t("settings.iconDensity"), subtitle: "Card and thumbnail size in icon grid (⌘+ / ⌘−)") {
+                    Picker("", selection: $store.iconDensity) {
+                        Text(store.t("settings.small")).tag("small")
+                        Text(store.t("settings.medium")).tag("medium")
+                        Text(store.t("settings.large")).tag("large")
                     }
-                }
-
-                LabeledContent(store.t("settings.fullDiskAccess")) {
-                    Button(store.t("settings.openSystemSettings")) {
-                        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
-                            NSWorkspace.shared.open(url)
-                        }
-                    }
-                    .controlSize(.small)
-                }
-
-                LabeledContent(store.t("settings.stateFile")) {
-                    Text("~/Library/Application Support/Finder Plus/store.json")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .frame(width: 210)
                 }
             }
-            .padding(20)
-            .tabItem { Label(store.t("settings.general"), systemImage: "gearshape") }
 
-            // App Icon Tab
-            AppIconSettingsTab()
-                .environmentObject(store)
-                .tabItem { Label(store.t("settings.appIcon"), systemImage: "app.badge") }
-
-            ProtectionSettingsTab()
-                .tabItem { Label("Protection", systemImage: "lock.shield") }
-
-            // Window & Tabs Tab
-            Form {
-                Toggle(store.t("settings.openLastFolder"), isOn: $store.openLastFolderOnLaunch)
-                Toggle(store.t("settings.restoreTabs"), isOn: $store.restoreTabs)
-                Toggle(store.t("settings.showInspectorDefault"), isOn: $store.showPreviewByDefault)
-                Picker(store.t("settings.tabBarPosition"), selection: $store.tabBarPosition) {
-                    Text("Top tab bar").tag("top")
-                    Text(store.t("settings.inSidebar")).tag("side")
-                }
-                .pickerStyle(.segmented)
+            SettingsCard(title: store.t("settings.appIcon").uppercased()) {
+                AppIconSettingsTab()
+                    .environmentObject(store)
             }
-            .padding(20)
-            .tabItem { Label(store.t("settings.windowTabs"), systemImage: "macwindow") }
-
-            // Shortcuts Tab
-            ScrollView {
-                VStack(alignment: .leading, spacing: 6) {
-                    shortcutRow("⌘K", "Find anything: folders, files & words inside")
-                    shortcutRow("⌘L", "Go to folder, search by name, or run command")
-                    shortcutRow("Space", "Peek at a file")
-                    shortcutRow("⌘Y", "System Quick Look")
-                    shortcutRow("⌘D", "Toggle dual pane")
-                    shortcutRow("⌘U", "Swap panes")
-                    shortcutRow("F5 / F6", "Copy / Move selection to other pane")
-                    shortcutRow("⌥⌘T", "Tidy current folder")
-                    shortcutRow("⌥⌘K", "Open Smart Clean")
-                    shortcutRow("⇧⌘H", "Go Home")
-                    shortcutRow("⇧⌘K", "Connect to Server (SMB/NAS)")
-                    shortcutRow("⇧⌘L", "Bookmark selection")
-                    shortcutRow("⌥⌘S", "Toggle sidebar")
-                    shortcutRow("⇧⌘P", "Toggle inspector pane")
-                    shortcutRow("⇧⌘.", "Toggle hidden files")
-                    shortcutRow("⌘1 / ⌘2 / ⌘4 / ⌘3", "Icons / List / Columns / Gallery view")
-                    shortcutRow("⌘T / ⌘W", "New tab / Close tab")
-                    shortcutRow("⌃Tab / ⌃⇧Tab", "Next / Previous tab")
-                    shortcutRow("⇧⌘W", "Close window")
-                    shortcutRow("⌃1–⌃9", "Switch workspace")
-                    shortcutRow("⌥⇧⌘T", "Open folder in Terminal")
-                    shortcutRow("⌥⇧⌘E", "Open folder in Editor")
-                    shortcutRow("⌥Space", "Drop Shelf (from any app)")
-                }
-                .padding(18)
-            }
-            .tabItem { Label(store.t("settings.shortcuts"), systemImage: "keyboard") }
         }
-        .frame(width: 590, height: 430)
-        .tint(Theme.accent)
+    }
+
+    private var windowTabsPane: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            SettingsCard(title: "STARTUP & BEHAVIOR") {
+                settingsToggle(store.t("settings.openLastFolder"), subtitle: "Skip the Home dashboard when launching Finder Plus", isOn: $store.openLastFolderOnLaunch)
+                Divider().overlay(Theme.hairline)
+                settingsToggle(store.t("settings.restoreTabs"), subtitle: "Reopen your pinned and recent tabs after quitting", isOn: $store.restoreTabs)
+                Divider().overlay(Theme.hairline)
+                settingsToggle(store.t("settings.showInspectorDefault"), subtitle: "Open the right-hand preview and space inspector automatically", isOn: $store.showPreviewByDefault)
+            }
+
+            SettingsCard(title: "TABS") {
+                settingsRow(store.t("settings.tabBarPosition"), subtitle: "Show open tabs in the top bar or inside the sidebar") {
+                    Picker("", selection: $store.tabBarPosition) {
+                        Text("Top tab bar").tag("top")
+                        Text(store.t("settings.inSidebar")).tag("side")
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .frame(width: 210)
+                }
+            }
+        }
+    }
+
+    private var shortcutsPane: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            SettingsCard(title: "NAVIGATION & SEARCH") {
+                shortcutRow("⌘K", "Find anything: folders, files & words inside")
+                shortcutRow("⌘L", "Go to folder, search by name, or run command")
+                shortcutRow("Space / ⌘Y", "Peek at a file / System Quick Look")
+                shortcutRow("⇧⌘H", "Go Home")
+                shortcutRow("⌃1–⌃9", "Switch workspace")
+                shortcutRow("⌘T / ⌘W", "New tab / Close tab")
+                shortcutRow("⌃Tab / ⌃⇧Tab", "Next / Previous tab")
+            }
+
+            SettingsCard(title: "PANES & VIEWS") {
+                shortcutRow("⌘D / ⌘U", "Toggle dual pane / Swap panes")
+                shortcutRow("F5 / F6", "Copy / Move selection to other pane")
+                shortcutRow("⌘1 / ⌘2 / ⌘4 / ⌘3", "Icons / List / Columns / Gallery view")
+                shortcutRow("⌥⌘S / ⇧⌘P", "Toggle sidebar / Toggle inspector")
+                shortcutRow("⇧⌘.", "Toggle hidden files")
+            }
+
+            SettingsCard(title: "TOOLS & DEVELOPERS") {
+                shortcutRow("⌥⌘T / ⌥⌘K", "Tidy current folder / Open Smart Clean")
+                shortcutRow("⌥Space", "Drop Shelf (from any app)")
+                shortcutRow("⇧⌘K", "Connect to Server (SMB/NAS)")
+                shortcutRow("⌥⇧⌘T / ⌥⇧⌘E", "Open folder in Terminal / Editor")
+            }
+        }
+    }
+
+    private func settingsRow<Control: View>(_ title: String, subtitle: String, @ViewBuilder control: () -> Control) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                Text(subtitle)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 12)
+            control()
+        }
+    }
+
+    private func settingsToggle(_ title: String, subtitle: String, isOn: Binding<Bool>) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                Text(subtitle)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.secondary)
+            }
+            Spacer(minLength: 12)
+            Toggle("", isOn: isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+        }
     }
 
     private func shortcutRow(_ keys: String, _ desc: String) -> some View {
         HStack {
             Text(keys)
                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                .padding(.horizontal, 7)
-                .padding(.vertical, 2.5)
-                .background(RoundedRectangle(cornerRadius: 5).fill(Color.secondary.opacity(0.16)))
-                .frame(width: 145, alignment: .leading)
+                .foregroundStyle(Theme.text)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(RoundedRectangle(cornerRadius: 6).fill(Theme.subtleFill))
+                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.stroke))
+                .frame(width: 150, alignment: .leading)
             Text(desc)
                 .font(.system(size: 12))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.secondary)
             Spacer()
+        }
+    }
+}
+
+private struct SettingsCard<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(Theme.tertiary)
+                .padding(.leading, 4)
+            VStack(alignment: .leading, spacing: 11) {
+                content
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.stroke))
         }
     }
 }
@@ -193,16 +427,12 @@ private struct AppIconSettingsTab: View {
     @State private var previews: [AppIconVariant: NSImage] = [:]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(store.t("settings.chooseAppIcon"))
-                    .font(.system(size: 14, weight: .semibold))
-                Text(store.t("settings.appIconHint"))
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
-            }
+        VStack(alignment: .leading, spacing: 12) {
+            Text(store.t("settings.appIconHint"))
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.secondary)
 
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 5), spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 5), spacing: 10) {
                 ForEach(AppIconVariant.allCases) { variant in
                     let selected = store.appIcon == variant.rawValue
                     Button {
@@ -213,39 +443,37 @@ private struct AppIconSettingsTab: View {
                                 Image(nsImage: img)
                                     .resizable()
                                     .aspectRatio(contentMode: .fit)
-                                    .frame(width: 68, height: 68)
+                                    .frame(width: 58, height: 58)
                             } else {
-                                RoundedRectangle(cornerRadius: 14)
-                                    .fill(Color.secondary.opacity(0.15))
-                                    .frame(width: 68, height: 68)
+                                RoundedRectangle(cornerRadius: 12)
+                                    .fill(Theme.subtleFill)
+                                    .frame(width: 58, height: 58)
                             }
                             Text(variant.title)
-                                .font(.system(size: 11, weight: selected ? .bold : .medium))
+                                .font(.system(size: 10.5, weight: selected ? .bold : .medium))
+                                .foregroundStyle(Theme.text)
                                 .lineLimit(1)
                             Text(variant.subtitle)
-                                .font(.system(size: 9.5))
-                                .foregroundStyle(.secondary)
+                                .font(.system(size: 9))
+                                .foregroundStyle(Theme.tertiary)
                                 .lineLimit(1)
                         }
-                        .padding(.vertical, 10)
-                        .padding(.horizontal, 6)
+                        .padding(.vertical, 8)
+                        .padding(.horizontal, 4)
                         .frame(maxWidth: .infinity)
                         .background(
-                            RoundedRectangle(cornerRadius: 12)
-                                .fill(selected ? Theme.accent.opacity(0.18) : Color.secondary.opacity(0.06))
+                            RoundedRectangle(cornerRadius: 10)
+                                .fill(selected ? Theme.accentSoft : Theme.subtleFill.opacity(0.6))
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 12)
-                                .strokeBorder(selected ? Theme.accent : Color.secondary.opacity(0.18), lineWidth: selected ? 2 : 1)
+                            RoundedRectangle(cornerRadius: 10)
+                                .strokeBorder(selected ? Theme.accent : Theme.stroke, lineWidth: selected ? 2 : 1)
                         )
                     }
                     .buttonStyle(.plain)
                 }
             }
-
-            Spacer()
         }
-        .padding(20)
         .onAppear {
             if previews.isEmpty {
                 var map: [AppIconVariant: NSImage] = [:]

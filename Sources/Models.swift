@@ -155,7 +155,20 @@ private extension Int64 {
 }
 
 extension URL {
-    var displayName: String { FileManager.default.displayName(atPath: path) }
+    static let startupDiskName: String = {
+        let root = URL(fileURLWithPath: "/")
+        if let name = (try? root.resourceValues(forKeys: [.volumeNameKey]))?.volumeName,
+           !name.isEmpty, name != "/" {
+            return name
+        }
+        let fmName = FileManager.default.displayName(atPath: "/")
+        return (fmName.isEmpty || fmName == "/") ? "Macintosh HD" : fmName
+    }()
+
+    var displayName: String {
+        if path == "/" { return URL.startupDiskName }
+        return FileManager.default.displayName(atPath: path)
+    }
 
     var isBrowsableDirectory: Bool {
         let rv = try? resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])

@@ -118,6 +118,7 @@ struct PersistedState: Codable {
     var sidebarFavoriteOrder: [String]?
     var language: String?
     var appIcon: String?
+    var weatherCity: WeatherCity?
 }
 
 @MainActor
@@ -144,13 +145,14 @@ final class AppStore: ObservableObject {
     @Published var showPreviewByDefault = false { didSet { save() } }
     @Published var persistedTabs: [PersistedTab] = [] { didSet { save() } }
     @Published var activeTabIndex: Int? { didSet { save() } }
-    @Published var enabledWidgets = ["today", "downloads", "disk", "clock", "photo", "pinned"] { didSet { save() } }
+    @Published var enabledWidgets = ["today", "weather", "downloads", "disk", "clock", "photo", "pinned"] { didSet { save() } }
     @Published var stickers: [Sticker] = [] { didSet { save() } }
     @Published var editorApp: String? { didSet { save() } }
     @Published var terminalApp: String? { didSet { save() } }
     @Published var downloadsFolder: String? { didSet { save() } }
     @Published var phoneCopies: [String: String] = [:] { didSet { save() } }
     @Published var clockCities = ["Asia/Tokyo", "Europe/London", "Europe/Paris"] { didSet { save() } }
+    @Published var weatherCity: WeatherCity = WeatherCity.presets[0] { didSet { save() } }
     @Published var savedLayouts: [SavedLayout] = [] { didSet { save() } }
     @Published var paneLayout = "single" { didSet { save() } }
     @Published var persistedPanePaths: [String] = [] { didSet { save() } }
@@ -230,7 +232,7 @@ final class AppStore: ObservableObject {
             showPreviewByDefault = state.showPreviewByDefault ?? false
             persistedTabs = state.persistedTabs ?? []
             activeTabIndex = state.activeTabIndex
-            enabledWidgets = state.enabledWidgets ?? ["today", "downloads", "disk", "clock", "photo", "pinned"]
+            enabledWidgets = state.enabledWidgets ?? ["today", "weather", "downloads", "disk", "clock", "photo", "pinned"]
             stickers = state.stickers ?? []
             editorApp = state.editorApp
             terminalApp = state.terminalApp
@@ -246,6 +248,7 @@ final class AppStore: ObservableObject {
             sidebarFavoriteOrder = state.sidebarFavoriteOrder ?? []
             language = state.language ?? "system"
             appIcon = state.appIcon ?? AppIconVariant.finderPlus.rawValue
+            weatherCity = state.weatherCity ?? WeatherCity.presets[0]
         }
         let shouldMigrate = !legacyWebBookmarksMigrated && !webBookmarks.isEmpty
         if shouldMigrate {
@@ -331,6 +334,7 @@ final class AppStore: ObservableObject {
         state.sidebarFavoriteOrder = sidebarFavoriteOrder
         state.language = language
         state.appIcon = appIcon
+        state.weatherCity = weatherCity
         let url = saveURL
         saveWorkItem?.cancel()
         let work = DispatchWorkItem {

@@ -14,6 +14,12 @@ struct HomeView: View {
     @State private var showStickerPicker = false
     @State private var showBackdropPicker = false
     @State private var showClockEditor = false
+    @State private var showWeatherEditor = false
+    @State private var weather: WeatherSnapshot?
+    @State private var weatherQuery = ""
+    @State private var weatherResults: [WeatherCity] = []
+    @State private var draggedWidgetID: String?
+    @State private var draggedClockID: String?
     @State private var photoURL: URL?
     @State private var pinnedChildren: [FileItem] = []
 
@@ -125,6 +131,16 @@ struct HomeView: View {
                                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 12)], spacing: 12) {
                                     ForEach(store.enabledWidgets, id: \.self) { id in
                                         widget(id)
+                                            .opacity(draggedWidgetID == id ? 0.45 : 1)
+                                            .onDrag {
+                                                draggedWidgetID = id
+                                                return NSItemProvider(object: id as NSString)
+                                            }
+                                            .onDrop(of: [.plainText], delegate: WidgetReorderDropDelegate(
+                                                targetID: id,
+                                                items: $store.enabledWidgets,
+                                                draggedID: $draggedWidgetID
+                                            ))
                                     }
                                 }
                                 if editingWidgets {
@@ -441,8 +457,9 @@ struct HomeView: View {
 
     private var allWidgets: [(id: String, title: String)] {
         [
-            ("today", "Today"), ("downloads", "Downloads Inbox"), ("disk", "Disk Space"),
-            ("clock", "World Clock"), ("photo", "Photo Frame"), ("pinned", "Pinned Folder"),
+            ("today", "Today"), ("weather", "Weather"), ("downloads", "Downloads Inbox"),
+            ("disk", "Disk Space"), ("clock", "World Clock"), ("photo", "Photo Frame"),
+            ("pinned", "Pinned Folder"),
         ]
     }
 
@@ -451,6 +468,7 @@ struct HomeView: View {
         ZStack(alignment: .topTrailing) {
             switch id {
             case "today": todayWidget
+            case "weather": weatherWidget
             case "downloads": downloadsWidget
             case "disk": diskWidget
             case "clock": clockWidget
@@ -459,17 +477,30 @@ struct HomeView: View {
             default: EmptyView()
             }
             if editingWidgets {
-                Button {
-                    store.enabledWidgets.removeAll { $0 == id }
-                } label: {
-                    Image(systemName: "minus.circle.fill")
-                        .font(.system(size: 15))
-                        .foregroundStyle(Theme.red)
-                        .background(Circle().fill(Theme.card))
+                HStack(spacing: 4) {
+                    Image(systemName: "line.3.horizontal")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Theme.tertiary)
+                        .padding(4)
+                    Button {
+                        store.enabledWidgets.removeAll { $0 == id }
+                    } label: {
+                        Image(systemName: "minus.circle.fill")
+                            .font(.system(size: 15))
+                            .foregroundStyle(Theme.red)
+                            .background(Circle().fill(Theme.card))
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
                 .padding(6)
             }
+        }
+    }
+
+    private func openSystemApp(_ paths: [String]) {
+        for path in paths where FileManager.default.fileExists(atPath: path) {
+            NSWorkspace.shared.open(URL(fileURLWithPath: path))
+            return
         }
     }
 
@@ -484,7 +515,9 @@ struct HomeView: View {
                 return f.string(from: .now)
             } ?? ""
         let week = cal.component(.weekOfYear, from: .now)
-        return WidgetCard("TODAY", symbol: "calendar", translucent: hasWallpaper) {
+        return WidgetCard("TODAY", symbol: "calendar", translucent: hasWallpaper, onTap: editingWidgets ? nil : {
+            openSystemApp(["/System/Applications/Calendar.app", "/Applications/Calendar.app"])
+        }) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(day)")
                     .font(.system(size: 40, weight: .bold, design: .rounded))
@@ -499,8 +532,134 @@ struct HomeView: View {
         }
     }
 
+    private var weatherWidget: some View {
+        WidgetCard("WEATHER", symbol: weather?.symbol ?? "cloud.sun.fill", translucent: hasWallpaper, onTap: editingWidgets ? {
+            showWeatherEditor = true
+        } : {
+            openSystemApp(["/System/Applications/Weather.app", "/Applications/Weather.app"])
+        }) {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(alignment: .center, spacing: 10) {
+                    if let w = weather {
+                        Text("\(Int(w.temperature.rounded()))°")
+                            .font(.system(size: 36, weight: .bold, design: .rounded))
+                            .foregroundStyle(Theme.text)
+                        Image(systemName: w.symbol)
+                            .font(.system(size: 24))
+                            .foregroundStyle(w.tint)
+                    } else {
+                        Text("—°")
+                            .font(.system(size: 34, weight: .bold, design: .rounded))
+                            .foregroundStyle(Theme.secondary)
+                        ProgressView().controlSize(.small)
+                    }
+                    Spacer()
+                }
+                Text(store.weatherCity.name)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1)
+                if let w = weather {
+                    let hiLo = (w.high != nil && w.low != nil)
+                        ? " · H:\(Int(w.high!.rounded()))° L:\(Int(w.low!.rounded()))°"
+                        : ""
+                    Text("\(w.condition)\(hiLo)")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(Theme.secondary)
+                        .lineLimit(1)
+                } else {
+                    Text("Loading forecast…")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(Theme.tertiary)
+                }
+                if editingWidgets {
+                    Button("Change city…") { showWeatherEditor = true }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(Theme.accent)
+                }
+            }
+        }
+        .popover(isPresented: $showWeatherEditor) {
+            weatherCityPopover
+        }
+        .contextMenu {
+            Button("Change City…") { showWeatherEditor = true }
+            Button("Refresh Weather") {
+                Task { weather = await WeatherService.fetch(for: store.weatherCity) }
+            }
+            Button("Open Weather App") {
+                openSystemApp(["/System/Applications/Weather.app", "/Applications/Weather.app"])
+            }
+        }
+        .task(id: store.weatherCity) {
+            weather = await WeatherService.fetch(for: store.weatherCity)
+        }
+    }
+
+    private var weatherCityPopover: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Weather Location")
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(Theme.text)
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.tertiary)
+                TextField("Search any city…", text: $weatherQuery)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12))
+                    .onChange(of: weatherQuery) { _, new in
+                        Task {
+                            weatherResults = await WeatherService.searchCities(new)
+                        }
+                    }
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 7).fill(Theme.subtleFill))
+
+            let list = weatherQuery.trimmingCharacters(in: .whitespaces).count >= 2 ? weatherResults : WeatherCity.presets
+            ScrollView {
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(list) { city in
+                        let isCurrent = city.name == store.weatherCity.name && city.country == store.weatherCity.country
+                        Button {
+                            store.weatherCity = city
+                            showWeatherEditor = false
+                            weatherQuery = ""
+                        } label: {
+                            HStack {
+                                Text(city.displayName)
+                                    .font(.system(size: 11.5, weight: isCurrent ? .semibold : .regular))
+                                    .foregroundStyle(Theme.text)
+                                    .lineLimit(1)
+                                Spacer()
+                                if isCurrent {
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundStyle(Theme.accent)
+                                }
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .background(RoundedRectangle(cornerRadius: 6).fill(isCurrent ? Theme.accentSoft : Color.clear))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .frame(maxHeight: 200)
+        }
+        .padding(14)
+        .frame(width: 260)
+    }
+
     private var downloadsWidget: some View {
-        WidgetCard("DOWNLOADS INBOX", symbol: "arrow.down.circle", translucent: hasWallpaper) {
+        WidgetCard("DOWNLOADS INBOX", symbol: "arrow.down.circle", translucent: hasWallpaper, onTap: editingWidgets ? nil : {
+            window.tidyFolder(store.downloadsURL)
+        }) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(newThisWeek)")
                     .font(.system(size: 34, weight: .bold, design: .rounded))
@@ -508,19 +667,18 @@ struct HomeView: View {
                 Text("new this week")
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.secondary)
-                Button("Tidy Downloads ›") {
-                    window.tidyFolder(store.downloadsURL)
-                }
-                .buttonStyle(.plain)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Theme.accent)
-                .padding(.top, 4)
+                Text(store.t("home.tidyDownloads"))
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Theme.accent)
+                    .padding(.top, 4)
             }
         }
     }
 
     private var diskWidget: some View {
-        WidgetCard("DISK SPACE", symbol: "internaldrive", translucent: hasWallpaper) {
+        WidgetCard("DISK SPACE", symbol: "internaldrive", translucent: hasWallpaper, onTap: editingWidgets ? nil : {
+            window.selection = .smartClean
+        }) {
             if diskTotal > 0 {
                 let usedFraction = 1 - Double(diskFree) / Double(diskTotal)
                 HStack(spacing: 12) {
@@ -539,12 +697,9 @@ struct HomeView: View {
                                 .font(.system(size: 10))
                                 .foregroundStyle(Theme.green)
                         }
-                        Button("Free Up Space ›") {
-                            window.selection = .smartClean
-                        }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundStyle(Theme.accent)
+                        Text(store.t("home.freeUpSpace"))
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(Theme.accent)
                     }
                 }
             } else {
@@ -554,13 +709,17 @@ struct HomeView: View {
     }
 
     private var clockWidget: some View {
-        WidgetCard("WORLD CLOCK", symbol: "clock", translucent: hasWallpaper) {
+        WidgetCard("WORLD CLOCK", symbol: "clock", translucent: hasWallpaper, onTap: editingWidgets ? {
+            showClockEditor = true
+        } : {
+            openSystemApp(["/System/Applications/Clock.app", "/Applications/Clock.app"])
+        }) {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 VStack(alignment: .leading, spacing: 5) {
                     ForEach(store.clockCities, id: \.self) { zoneID in
                         if let zone = TimeZone(identifier: zoneID) {
                             HStack {
-                                Text(zoneID.split(separator: "/").last.map { $0.replacingOccurrences(of: "_", with: " ") } ?? zoneID)
+                                Text(cityDisplayName(zoneID))
                                     .font(.system(size: 11))
                                     .foregroundStyle(Theme.secondary)
                                 Spacer()
@@ -571,41 +730,132 @@ struct HomeView: View {
                         }
                     }
                     if editingWidgets {
-                        Button("Edit cities…") { showClockEditor = true }
+                        Button("Edit & reorder cities…") { showClockEditor = true }
                             .buttonStyle(.plain)
                             .font(.system(size: 10.5, weight: .medium))
                             .foregroundStyle(Theme.accent)
-                            .popover(isPresented: $showClockEditor) {
-                                clockEditorPopover
-                            }
                     }
                 }
             }
         }
+        .popover(isPresented: $showClockEditor) {
+            clockEditorPopover
+        }
+        .contextMenu {
+            Button("Edit & Reorder Cities…") { showClockEditor = true }
+            Button("Open Clock App") {
+                openSystemApp(["/System/Applications/Clock.app", "/Applications/Clock.app"])
+            }
+        }
+    }
+
+    private func cityDisplayName(_ zoneID: String) -> String {
+        zoneID.split(separator: "/").last.map { $0.replacingOccurrences(of: "_", with: " ") } ?? zoneID
     }
 
     private var clockEditorPopover: some View {
-        let presets = ["America/New_York", "America/Los_Angeles", "Europe/London", "Europe/Paris", "Europe/Budapest", "Asia/Tokyo", "Asia/Singapore", "Australia/Sydney"]
-        return VStack(alignment: .leading, spacing: 6) {
-            Text("World Clock Cities").font(.system(size: 12, weight: .semibold))
-            ForEach(presets, id: \.self) { id in
-                Toggle(id.split(separator: "/").last.map { $0.replacingOccurrences(of: "_", with: " ") } ?? id,
-                       isOn: Binding(
-                        get: { store.clockCities.contains(id) },
-                        set: { on in
-                            if on {
-                                if !store.clockCities.contains(id) { store.clockCities.append(id) }
-                            } else {
-                                store.clockCities.removeAll { $0 == id }
+        let presets = [
+            "America/New_York", "America/Los_Angeles", "America/Sao_Paulo",
+            "Europe/London", "Europe/Paris", "Europe/Berlin", "Europe/Budapest",
+            "Asia/Dubai", "Asia/Singapore", "Asia/Seoul", "Asia/Tokyo", "Australia/Sydney",
+        ]
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("World Clock Cities")
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(Theme.text)
+            Text("Drag or use arrows to reorder.")
+                .font(.system(size: 10.5))
+                .foregroundStyle(Theme.tertiary)
+
+            if !store.clockCities.isEmpty {
+                VStack(spacing: 4) {
+                    ForEach(Array(store.clockCities.enumerated()), id: \.element) { idx, zoneID in
+                        HStack(spacing: 6) {
+                            Image(systemName: "line.3.horizontal")
+                                .font(.system(size: 9.5))
+                                .foregroundStyle(Theme.tertiary)
+                            Text(cityDisplayName(zoneID))
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(Theme.text)
+                            Spacer()
+                            Button {
+                                guard idx > 0 else { return }
+                                store.clockCities.swapAt(idx, idx - 1)
+                            } label: {
+                                Image(systemName: "chevron.up")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(idx > 0 ? Theme.secondary : Theme.tertiary.opacity(0.35))
                             }
+                            .buttonStyle(.plain)
+                            .disabled(idx == 0)
+
+                            Button {
+                                guard idx + 1 < store.clockCities.count else { return }
+                                store.clockCities.swapAt(idx, idx + 1)
+                            } label: {
+                                Image(systemName: "chevron.down")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(idx + 1 < store.clockCities.count ? Theme.secondary : Theme.tertiary.opacity(0.35))
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(idx + 1 >= store.clockCities.count)
+
+                            Button {
+                                store.clockCities.removeAll { $0 == zoneID }
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(Theme.tertiary)
+                            }
+                            .buttonStyle(.plain)
                         }
-                       ))
-                .toggleStyle(.checkbox)
-                .font(.system(size: 11.5))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(RoundedRectangle(cornerRadius: 6).fill(Theme.subtleFill))
+                        .onDrag {
+                            draggedClockID = zoneID
+                            return NSItemProvider(object: zoneID as NSString)
+                        }
+                        .onDrop(of: [.plainText], delegate: WidgetReorderDropDelegate(
+                            targetID: zoneID,
+                            items: $store.clockCities,
+                            draggedID: $draggedClockID
+                        ))
+                    }
+                }
             }
+
+            Divider().overlay(Theme.stroke)
+
+            Text("ADD CITY")
+                .font(.system(size: 9.5, weight: .bold))
+                .foregroundStyle(Theme.tertiary)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(presets.filter { !store.clockCities.contains($0) }, id: \.self) { id in
+                        Button {
+                            store.clockCities.append(id)
+                        } label: {
+                            HStack {
+                                Image(systemName: "plus.circle.fill")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(Theme.accent)
+                                Text(cityDisplayName(id))
+                                    .font(.system(size: 11.5))
+                                    .foregroundStyle(Theme.text)
+                                Spacer()
+                            }
+                            .padding(.vertical, 3)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .frame(maxHeight: 140)
         }
-        .padding(12)
-        .frame(width: 210)
+        .padding(14)
+        .frame(width: 248)
     }
 
     private func clockText(_ date: Date, zone: TimeZone) -> String {
@@ -616,14 +866,16 @@ struct HomeView: View {
     }
 
     private var photoWidget: some View {
-        WidgetCard("PHOTO FRAME", symbol: "photo", translucent: hasWallpaper) {
+        let targetFolder = photoURL?.deletingLastPathComponent()
+            ?? store.photoFrameFolder.map { URL(fileURLWithPath: $0) }
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Pictures")
+        return WidgetCard("PHOTO FRAME", symbol: "photo", translucent: hasWallpaper, onTap: editingWidgets ? nil : {
+            window.openFolder(targetFolder)
+        }) {
             VStack(alignment: .leading, spacing: 6) {
                 if let photoURL {
                     FileThumbnail(url: photoURL, size: 170, corner: 8)
                         .frame(maxWidth: .infinity)
-                        .onTapGesture {
-                            window.openFolder(photoURL.deletingLastPathComponent())
-                        }
                 } else {
                     RoundedRectangle(cornerRadius: 8)
                         .fill(LinearGradient(colors: [Theme.accent.opacity(0.4), Theme.pink.opacity(0.3)], startPoint: .topLeading, endPoint: .bottomTrailing))
@@ -653,25 +905,22 @@ struct HomeView: View {
     }
 
     private var pinnedWidget: some View {
-        WidgetCard("PINNED FOLDER", symbol: "pin", translucent: hasWallpaper) {
-            if let first = store.pinnedFolders.first {
-                let url = URL(fileURLWithPath: first)
+        let firstURL = store.pinnedFolders.first.map { URL(fileURLWithPath: $0) }
+        return WidgetCard("PINNED FOLDER", symbol: "pin", translucent: hasWallpaper, onTap: editingWidgets ? nil : {
+            if let firstURL { window.openFolder(firstURL) }
+        }) {
+            if let url = firstURL {
                 VStack(alignment: .leading, spacing: 4) {
-                    Button {
-                        window.openFolder(url)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "folder.fill")
-                                .foregroundStyle(Theme.accent)
-                                .font(.system(size: 12))
-                            Text(url.displayName)
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(Theme.text)
-                                .lineLimit(1)
-                            Spacer()
-                        }
+                    HStack(spacing: 6) {
+                        Image(systemName: "folder.fill")
+                            .foregroundStyle(Theme.accent)
+                            .font(.system(size: 12))
+                        Text(url.displayName)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Theme.text)
+                            .lineLimit(1)
+                        Spacer()
                     }
-                    .buttonStyle(.plain)
                     ForEach(pinnedChildren) { item in
                         HStack(spacing: 6) {
                             Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
@@ -794,37 +1043,83 @@ struct StickerView: View {
     }
 }
 
+struct WidgetReorderDropDelegate: DropDelegate {
+    let targetID: String
+    @Binding var items: [String]
+    @Binding var draggedID: String?
+
+    func dropEntered(info: DropInfo) {
+        guard let dragged = draggedID,
+              dragged != targetID,
+              let from = items.firstIndex(of: dragged),
+              let to = items.firstIndex(of: targetID) else { return }
+        withAnimation(.easeInOut(duration: 0.18)) {
+            items.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
+        }
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: .move)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        draggedID = nil
+        return true
+    }
+}
+
 struct WidgetCard<Content: View>: View {
     let title: String
     let symbol: String
     var translucent = false
+    var onTap: (() -> Void)? = nil
     @ViewBuilder let content: Content
+    @State private var hovered = false
 
-    init(_ title: String, symbol: String, translucent: Bool = false, @ViewBuilder content: () -> Content) {
+    init(_ title: String, symbol: String, translucent: Bool = false, onTap: (() -> Void)? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
         self.symbol = symbol
         self.translucent = translucent
+        self.onTap = onTap
         self.content = content()
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(title, systemImage: symbol)
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(Theme.tertiary)
+            HStack(spacing: 5) {
+                Label(title, systemImage: symbol)
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(Theme.tertiary)
+                Spacer()
+                if onTap != nil && hovered {
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
+                }
+            }
             content
             Spacer(minLength: 0)
         }
         .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 130, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 136, alignment: .topLeading)
         .background {
             if translucent {
-                RoundedRectangle(cornerRadius: Theme.cardRadius).fill(Theme.card.opacity(0.82))
+                RoundedRectangle(cornerRadius: Theme.cardRadius).fill(hovered && onTap != nil ? Theme.cardHover.opacity(0.9) : Theme.card.opacity(0.82))
             } else {
-                RoundedRectangle(cornerRadius: Theme.cardRadius).fill(Theme.card)
+                RoundedRectangle(cornerRadius: Theme.cardRadius).fill(hovered && onTap != nil ? Theme.cardHover : Theme.card)
             }
         }
-        .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Theme.stroke))
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.cardRadius)
+                .strokeBorder(hovered && onTap != nil ? Theme.accent.opacity(0.55) : Theme.stroke, lineWidth: 1)
+        )
+        .contentShape(RoundedRectangle(cornerRadius: Theme.cardRadius))
+        .onHover { isOver in
+            hovered = isOver
+        }
+        .onTapGesture {
+            onTap?()
+        }
     }
 }
 
