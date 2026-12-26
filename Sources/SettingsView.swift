@@ -79,7 +79,7 @@ struct SettingsView: View {
                     Text("Finder Plus")
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(Theme.text)
-                    Text("Settings")
+                    Text(store.t("settings.title"))
                         .font(.system(size: 10.5))
                         .foregroundStyle(Theme.tertiary)
                 }
@@ -225,7 +225,7 @@ struct SettingsView: View {
                     }
                 }
 
-                Text("For continuous access across protected locations, add Finder Plus in Privacy & Security → Full Disk Access, then quit and reopen the app. Otherwise, grant only the folders you use. Network discovery and connected devices may still require their own permissions.")
+                Text(store.t("settings.fullDiskAccessHint"))
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -233,7 +233,7 @@ struct SettingsView: View {
                 Divider().overlay(Theme.hairline)
 
                 settingsRow(store.t("settings.stateFile"), subtitle: "~/Library/Application Support/Finder Plus/store.json") {
-                    FileOSPillButton(title: "Reveal", symbol: "arrow.up.right.square") {
+                    FileOSPillButton(title: store.t("settings.reveal"), symbol: "arrow.up.right.square") {
                         let url = store.supportDir.appendingPathComponent("store.json")
                         NSWorkspace.shared.activateFileViewerSelecting([url])
                     }
@@ -304,17 +304,17 @@ struct SettingsView: View {
     private var windowTabsPane: some View {
         VStack(alignment: .leading, spacing: 16) {
             SettingsCard(title: "STARTUP & BEHAVIOR") {
-                settingsToggle(store.t("settings.openLastFolder"), subtitle: "Skip the Home dashboard when launching Finder Plus", isOn: $store.openLastFolderOnLaunch)
+                settingsToggle(store.t("settings.openLastFolder"), subtitle: store.t("settings.openLastFolderSub"), isOn: $store.openLastFolderOnLaunch)
                 Divider().overlay(Theme.hairline)
-                settingsToggle(store.t("settings.restoreTabs"), subtitle: "Restore tabs, their pane arrangements and folders", isOn: $store.restoreTabs)
+                settingsToggle(store.t("settings.restoreTabs"), subtitle: store.t("settings.restoreTabsSub"), isOn: $store.restoreTabs)
                 Divider().overlay(Theme.hairline)
-                settingsToggle(store.t("settings.showInspectorDefault"), subtitle: "Open the right-hand preview and space inspector automatically", isOn: $store.showPreviewByDefault)
+                settingsToggle(store.t("settings.showInspectorDefault"), subtitle: store.t("settings.showInspectorDefaultSub"), isOn: $store.showPreviewByDefault)
             }
 
             SettingsCard(title: "TABS") {
                 settingsRow(store.t("settings.tabBarPosition"), subtitle: "Show open tabs in the top bar or inside the sidebar") {
                     Picker("", selection: $store.tabBarPosition) {
-                        Text("Top tab bar").tag("top")
+                        Text(store.t("settings.topTabBar")).tag("top")
                         Text(store.t("settings.inSidebar")).tag("side")
                     }
                     .labelsHidden()
@@ -328,28 +328,28 @@ struct SettingsView: View {
     private var shortcutsPane: some View {
         VStack(alignment: .leading, spacing: 16) {
             SettingsCard(title: "NAVIGATION & SEARCH") {
-                shortcutRow("⌘K", "Find anything: folders, files & words inside")
-                shortcutRow("⌘L", "Go to folder, search by name, or run command")
-                shortcutRow("Space / ⌘Y", "Peek at a file / System Quick Look")
-                shortcutRow("⇧⌘H", "Go Home")
-                shortcutRow("⌃1–⌃9", "Switch workspace")
-                shortcutRow("⌘T / ⌘W", "New tab / Close tab")
-                shortcutRow("⌃Tab / ⌃⇧Tab", "Next / Previous tab")
+                shortcutRow("⌘K", store.t("settings.sc.findAnything"))
+                shortcutRow("⌘L", store.t("settings.sc.goToFolder"))
+                shortcutRow("Space / ⌘Y", store.t("settings.sc.peek"))
+                shortcutRow("⇧⌘H", store.t("settings.sc.goHome"))
+                shortcutRow("⌃1–⌃9", store.t("settings.sc.switchWorkspace"))
+                shortcutRow("⌘T / ⌘W", store.t("settings.sc.newCloseTab"))
+                shortcutRow("⌃Tab / ⌃⇧Tab", store.t("settings.sc.nextPrevTab"))
             }
 
             SettingsCard(title: "PANES & VIEWS") {
-                shortcutRow("⌘D / ⌘U", "Toggle dual pane / Swap panes")
-                shortcutRow("F5 / F6", "Copy / Move selection to other pane")
-                shortcutRow("⌘1 / ⌘2 / ⌘4 / ⌘3", "Icons / List / Columns / Gallery view")
-                shortcutRow("⌥⌘S / ⇧⌘P", "Toggle sidebar / Toggle inspector")
-                shortcutRow("⇧⌘.", "Toggle hidden files")
+                shortcutRow("⌘D / ⌘U", store.t("settings.sc.dualPane"))
+                shortcutRow("F5 / F6", store.t("settings.sc.copyMove"))
+                shortcutRow("⌘1 / ⌘2 / ⌘4 / ⌘3", store.t("settings.sc.viewModes"))
+                shortcutRow("⌥⌘S / ⇧⌘P", store.t("settings.sc.sidebarInspector"))
+                shortcutRow("⇧⌘.", store.t("settings.sc.hiddenFiles"))
             }
 
             SettingsCard(title: "TOOLS & DEVELOPERS") {
-                shortcutRow("⌥⌘T / ⌥⌘K", "Tidy current folder / Open Smart Clean")
-                shortcutRow("⌥Space", "Drop Shelf (from any app)")
-                shortcutRow("⇧⌘K", "Connect to Server (SMB/NAS)")
-                shortcutRow("⌥⇧⌘T / ⌥⇧⌘E", "Open folder in Terminal / Editor")
+                shortcutRow("⌥⌘T / ⌥⌘K", store.t("settings.sc.tidyClean"))
+                shortcutRow("⌥Space", store.t("settings.sc.dropShelf"))
+                shortcutRow("⇧⌘K", store.t("settings.sc.connectServer"))
+                shortcutRow("⌥⇧⌘T / ⌥⇧⌘E", store.t("settings.sc.openInTerminalEditor"))
             }
         }
     }

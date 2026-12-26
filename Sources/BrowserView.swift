@@ -1585,10 +1585,11 @@ struct FileListView: View {
     @ObservedObject var browser: BrowserModel
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var folderStats: FolderStats
+    @EnvironmentObject var store: AppStore
 
     var body: some View {
         Table(browser.items, selection: $browser.selection) {
-            TableColumn("Name") { item in
+            TableColumn(store.t("browser.name")) { item in
                 NameCell(item: item)
                     .onDrag { NSItemProvider(object: item.url as NSURL) }
                     .dropDestination(for: URL.self) { urls, _ in
@@ -1599,15 +1600,15 @@ struct FileListView: View {
                     }
             }
             .width(min: 220, ideal: 320)
-            TableColumn("Date Modified") { item in
+            TableColumn(store.t("browser.dateModified")) { item in
                 Text(item.modified.map(RelativeDate.string) ?? "—")
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.secondary)
             }
             .width(min: 120, ideal: 150)
-            TableColumn("Size") { item in
+            TableColumn(store.t("browser.size")) { item in
                 if item.isBrowsable {
-                    Text(folderStats.stats[item.url].map { "\($0.count) items" } ?? "—")
+                    Text(folderStats.stats[item.url].map { "\($0.count) \(store.t("browser.items"))" } ?? "—")
                         .font(.system(size: 11.5))
                         .foregroundStyle(Theme.secondary)
                         .task(id: item.url) { folderStats.request(item.url, automatic: true) }
@@ -1618,7 +1619,7 @@ struct FileListView: View {
                 }
             }
             .width(min: 70, ideal: 90)
-            TableColumn("Kind") { item in
+            TableColumn(store.t("browser.kind")) { item in
                 Text(item.kind)
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.secondary)

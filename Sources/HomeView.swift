@@ -84,7 +84,7 @@ struct HomeView: View {
                                         quickChip(store.t("home.screenshots"), color: Theme.blue, symbol: "camera.viewfinder") { openSearch(term: "", scope: .screenshots) }
                                         quickChip(store.t("home.largeFiles"), color: Theme.orange, symbol: "externaldrive.fill") { openSearch(term: "", scope: .largeFiles) }
                                         quickChip(store.t("home.pdfs"), color: Theme.red, symbol: "doc.richtext.fill") { openSearch(term: "", scope: .pdfs) }
-                                        quickChip("Try “invoice”", color: Theme.accent, symbol: "sparkles") { openSearch(term: "invoice", scope: .all) }
+                                        quickChip(store.t("home.tryInvoice"), color: Theme.accent, symbol: "sparkles") { openSearch(term: "invoice", scope: .all) }
                                     }
                                     .padding(.horizontal, 12)
                                     .padding(.bottom, 10)
@@ -145,7 +145,7 @@ struct HomeView: View {
                                 }
                                 if editingWidgets {
                                     HStack(spacing: 6) {
-                                        Text("Add:")
+                                        Text(store.t("home.add"))
                                             .font(.system(size: 11))
                                             .foregroundStyle(Theme.secondary)
                                         ForEach(allWidgets.filter { !store.enabledWidgets.contains($0.id) }, id: \.id) { w in
@@ -154,7 +154,7 @@ struct HomeView: View {
                                             }
                                         }
                                         Spacer()
-                                        Button("Reset") {
+                                        Button(store.t("home.reset")) {
                                             store.enabledWidgets = allWidgets.map(\.id)
                                         }
                                         .buttonStyle(.plain)
@@ -355,7 +355,7 @@ struct HomeView: View {
             .help(store.recentsCollapsed ? "Expand recent items" : "Collapse recent items")
             if !store.recentsCollapsed {
                 if store.recentPaths.isEmpty {
-                    Text("Files and folders you open appear here.")
+                    Text(store.t("home.recentEmpty"))
                         .font(.system(size: 11))
                         .foregroundStyle(hasWallpaper ? Color.white.opacity(0.7) : Theme.tertiary)
                 } else {
@@ -388,10 +388,10 @@ struct HomeView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .contextMenu {
-                                    Button(store.isBookmarked(url) ? "Remove from Bookmarks" : "Add to Bookmarks") {
+                                    Button(store.isBookmarked(url) ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) {
                                         store.toggleBookmark(url)
                                     }
-                                    Button("Remove from Recents") { store.recentPaths.removeAll { $0 == path } }
+                                    Button(store.t("home.removeFromRecents")) { store.recentPaths.removeAll { $0 == path } }
                                 }
                             }
                         }
@@ -428,7 +428,7 @@ struct HomeView: View {
 
     private var backdropPicker: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Home Backdrop")
+            Text(store.t("home.homeBackdrop"))
                 .font(.system(size: 12.5, weight: .semibold))
                 .foregroundStyle(Theme.text)
             HStack(spacing: 8) {
@@ -450,7 +450,7 @@ struct HomeView: View {
                 }
             }
             Divider().overlay(Theme.stroke)
-            Button("Choose Custom Image…") {
+            Button(store.t("home.chooseCustomImage")) {
                 let panel = NSOpenPanel()
                 panel.allowedContentTypes = [.image]
                 panel.canChooseFiles = true
@@ -535,7 +535,7 @@ struct HomeView: View {
                 Text(weekday)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.text)
-                Text("\(monthYear) · Week \(week)")
+                Text("\(monthYear) · \(store.t("home.week")) \(week)")
                     .font(.system(size: 10.5))
                     .foregroundStyle(Theme.secondary)
             }
@@ -578,12 +578,12 @@ struct HomeView: View {
                         .foregroundStyle(Theme.secondary)
                         .lineLimit(1)
                 } else {
-                    Text("Loading forecast…")
+                    Text(store.t("home.loadingForecast"))
                         .font(.system(size: 10.5))
                         .foregroundStyle(Theme.tertiary)
                 }
                 if editingWidgets {
-                    Button("Change city…") { showWeatherEditor = true }
+                    Button(store.t("home.changeCity")) { showWeatherEditor = true }
                         .buttonStyle(.plain)
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(Theme.accent)
@@ -594,11 +594,11 @@ struct HomeView: View {
             weatherCityPopover
         }
         .contextMenu {
-            Button("Change City…") { showWeatherEditor = true }
-            Button("Refresh Weather") {
+            Button(store.t("home.changeCity")) { showWeatherEditor = true }
+            Button(store.t("home.refreshWeather")) {
                 Task { weather = await WeatherService.fetch(for: store.weatherCity) }
             }
-            Button("Open Weather App") {
+            Button(store.t("home.openWeatherApp")) {
                 openSystemApp(["/System/Applications/Weather.app", "/Applications/Weather.app"])
             }
         }
@@ -609,7 +609,7 @@ struct HomeView: View {
 
     private var weatherCityPopover: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Weather Location")
+            Text(store.t("home.weatherLocation"))
                 .font(.system(size: 12.5, weight: .semibold))
                 .foregroundStyle(Theme.text)
             HStack(spacing: 6) {
@@ -674,7 +674,7 @@ struct HomeView: View {
                 Text("\(newThisWeek)")
                     .font(.system(size: 34, weight: .bold, design: .rounded))
                     .foregroundStyle(Theme.text)
-                Text("new this week")
+                Text(store.t("home.newThisWeek"))
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.secondary)
                 Text(store.t("home.tidyDownloads"))
@@ -699,11 +699,11 @@ struct HomeView: View {
                     }
                     .frame(width: 52, height: 52)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("\(ByteCountFormatter.string(fromByteCount: diskFree, countStyle: .file)) free")
+                        Text("\(ByteCountFormatter.string(fromByteCount: diskFree, countStyle: .file)) \(store.t("sidebar.free"))")
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(Theme.text)
                         if let hint = store.freeableHint, hint > 0 {
-                            Text("\(ByteCountFormatter.string(fromByteCount: hint, countStyle: .file)) could be freed")
+                            Text("\(ByteCountFormatter.string(fromByteCount: hint, countStyle: .file)) \(store.t("home.couldBeFreed"))")
                                 .font(.system(size: 10))
                                 .foregroundStyle(Theme.green)
                         }
@@ -713,7 +713,7 @@ struct HomeView: View {
                     }
                 }
             } else {
-                Text("Reading disk…").font(.caption).foregroundStyle(Theme.secondary)
+                Text(store.t("home.readingDisk")).font(.caption).foregroundStyle(Theme.secondary)
             }
         }
     }
@@ -740,7 +740,7 @@ struct HomeView: View {
                         }
                     }
                     if editingWidgets {
-                        Button("Edit & reorder cities…") { showClockEditor = true }
+                        Button(store.t("home.editReorderCities")) { showClockEditor = true }
                             .buttonStyle(.plain)
                             .font(.system(size: 10.5, weight: .medium))
                             .foregroundStyle(Theme.accent)
@@ -752,8 +752,8 @@ struct HomeView: View {
             clockEditorPopover
         }
         .contextMenu {
-            Button("Edit & Reorder Cities…") { showClockEditor = true }
-            Button("Open Clock App") {
+            Button(store.t("home.editReorderCities")) { showClockEditor = true }
+            Button(store.t("home.openClockApp")) {
                 openSystemApp(["/System/Applications/Clock.app", "/Applications/Clock.app"])
             }
         }

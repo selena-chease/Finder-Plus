@@ -29,12 +29,12 @@ struct SidebarView: View {
                         locationRow(id).modifier(SidebarReorderRow(group: "locations", id: id, order: locationIDs))
                     }
                 } header: {
-                    sectionHeader(store.t("sidebar.locations"), help: "Add Location", action: chooseLocations)
+                    sectionHeader(store.t("sidebar.locations"), help: store.t("sidebar.addLocation"), action: chooseLocations)
                 }
 
                 Section {
                     if store.workspaces.isEmpty {
-                        Text("No workspaces").font(.system(size: 11)).foregroundStyle(Theme.tertiary)
+                        Text(store.t("sidebar.noWorkspaces")).font(.system(size: 11)).foregroundStyle(Theme.tertiary)
                     }
                     ForEach(workspaceIDs, id: \.self) { id in
                         if let ws = store.workspaces.first(where: { $0.id.uuidString == id }) {
@@ -43,8 +43,8 @@ struct SidebarView: View {
                                     urls.map { store.addWorkspaceURL($0, to: ws.id) }.contains(true)
                                 }
                                 .contextMenu {
-                                    Button("Open") { window.selection = .workspace(ws.id) }
-                                    Button("Delete Workspace", role: .destructive) {
+                                    Button(store.t("sidebar.open")) { window.selection = .workspace(ws.id) }
+                                    Button(store.t("sidebar.deleteWorkspace"), role: .destructive) {
                                         store.workspaces.removeAll { $0.id == ws.id }
                                         if window.selection == .workspace(ws.id) { window.selection = .home }
                                     }
@@ -53,7 +53,7 @@ struct SidebarView: View {
                         }
                     }
                 } header: {
-                    sectionHeader(store.t("sidebar.workspaces"), help: "New Workspace") { window.showNewWorkspace = true }
+                    sectionHeader(store.t("sidebar.workspaces"), help: store.t("sidebar.newWorkspace")) { window.showNewWorkspace = true }
                 }
 
                 Section {
@@ -61,7 +61,7 @@ struct SidebarView: View {
                         favoriteRow(id).modifier(SidebarReorderRow(group: "favorites", id: id, order: favoriteIDs))
                     }
                 } header: {
-                    sectionHeader(store.t("sidebar.favorites"), help: "Add Bookmark", action: chooseBookmarks)
+                    sectionHeader(store.t("sidebar.favorites"), help: store.t("sidebar.addBookmark"), action: chooseBookmarks)
                 }
 
                 Section {
@@ -80,7 +80,7 @@ struct SidebarView: View {
                         }
                     }
                 } header: {
-                    sectionHeader(store.t("sidebar.tags"), help: "Add Finder Tag") { showAddTag = true }
+                    sectionHeader(store.t("sidebar.tags"), help: store.t("sidebar.addTag")) { showAddTag = true }
                 }
 
                 Section {
@@ -88,7 +88,7 @@ struct SidebarView: View {
                         networkRow(id).modifier(SidebarReorderRow(group: "network", id: id, order: networkIDs))
                     }
                 } header: {
-                    sectionHeader(store.t("sidebar.network"), help: "Add Network Server") {
+                    sectionHeader(store.t("sidebar.network"), help: store.t("sidebar.addNetworkServer")) {
                         connectTarget = NetworkServer(name: "", address: "smb://")
                     }
                 }
@@ -232,7 +232,7 @@ struct SidebarView: View {
                 let url = URL(fileURLWithPath: path)
                 nav(.location(path)) { SidebarLabel(url.displayName, symbol: "folder") }
                     .contextMenu {
-                        Button("Remove Location") {
+                        Button(store.t("sidebar.removeLocation")) {
                             store.customLocationPaths.removeAll { $0 == path }
                             if window.selection == .location(path) { window.selection = .folder(path) }
                         }
@@ -251,7 +251,7 @@ struct SidebarView: View {
                         Text("\(store.folderBookmarks.count)").font(.system(size: 10.5)).foregroundStyle(Theme.tertiary)
                     }
                 }
-                addButton(help: "Add Bookmark", action: chooseBookmarks)
+                addButton(help: store.t("sidebar.addBookmark"), action: chooseBookmarks)
             }
             .dropDestination(for: URL.self) { urls, _ in
                 let files = urls.filter(\.isFileURL)
@@ -266,8 +266,8 @@ struct SidebarView: View {
                     window.drop(urls, onto: url, copy: NSEvent.modifierFlags.contains(.option)); return true
                 }
                 .contextMenu {
-                    Button(store.isBookmarked(url) ? "Remove from Bookmarks" : "Add to Bookmarks") { store.toggleBookmark(url) }
-                    Button(store.isPinned(url) ? "Unpin from Home" : "Pin to Home") { store.togglePin(url) }
+                    Button(store.isBookmarked(url) ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) { store.toggleBookmark(url) }
+                    Button(store.isPinned(url) ? store.t("sidebar.unpinFromHome") : store.t("sidebar.pinToHome")) { store.togglePin(url) }
                 }
         }
     }
@@ -539,8 +539,8 @@ struct NetworkServerRow: View {
         } else {
             SidebarNavigationButton(item: .network(server.id), action: onConnect, label: SidebarLabel(server.name, symbol: "network"))
             .contextMenu {
-                Button("Connect") { onConnect() }
-                Button("Remove", role: .destructive) {
+                Button(store.t("sidebar.connect")) { onConnect() }
+                Button(store.t("sidebar.remove"), role: .destructive) {
                     store.networkServers.removeAll { $0.id == server.id }
                 }
             }
