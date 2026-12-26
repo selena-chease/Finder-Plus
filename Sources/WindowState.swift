@@ -11,6 +11,7 @@ enum SidebarItem: Hashable {
     case smartClean
     case packages
     case aiAgents
+    case spaceLens
     case aboutMac
     case workspace(UUID)
     case folder(String)

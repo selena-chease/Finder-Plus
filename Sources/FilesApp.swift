@@ -201,6 +201,8 @@ struct DetailView: View {
                     PackagesView()
                 case .aiAgents:
                     AIAgentsView()
+                case .spaceLens:
+                    SpaceLensView()
                 case .aboutMac:
                     AboutMacView()
                 case .tag(let name):
