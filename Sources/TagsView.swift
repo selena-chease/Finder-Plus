@@ -366,99 +366,435 @@ final class TagQueryModel: NSObject, ObservableObject {
     }
 }
 
+enum TagViewMode: String, CaseIterable, Identifiable {
+    case icons
+    case list
+    case gallery
+
+    var id: String { rawValue }
+
+    var symbol: String {
+        switch self {
+        case .icons: return "square.grid.2x2"
+        case .list: return "list.bullet"
+        case .gallery: return "rectangle.split.1x2"
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .icons: return "Icons"
+        case .list: return "List"
+        case .gallery: return "Gallery"
+        }
+    }
+}
+
+struct TagResultItem: Identifiable, Hashable {
+    let url: URL
+    let name: String
+    let isDirectory: Bool
+    let isPackage: Bool
+    let size: Int64
+    let modified: Date?
+    let kind: String
+
+    var id: String { url.path }
+    var isBrowsable: Bool { isDirectory && !isPackage }
+
+    static func build(from url: URL) -> TagResultItem {
+        let rv = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .fileSizeKey, .totalFileAllocatedSizeKey, .contentModificationDateKey, .localizedTypeDescriptionKey])
+        let isDir = rv?.isDirectory ?? false
+        let isPkg = rv?.isPackage ?? false
+        let kind: String
+        if isDir && !isPkg { kind = "Folder" }
+        else if let desc = rv?.localizedTypeDescription, !desc.isEmpty { kind = desc }
+        else { kind = url.pathExtension.isEmpty ? "Document" : url.pathExtension.uppercased() }
+        return TagResultItem(
+            url: url,
+            name: url.displayName,
+            isDirectory: isDir,
+            isPackage: isPkg,
+            size: Int64(rv?.totalFileAllocatedSize ?? rv?.fileSize ?? 0),
+            modified: rv?.contentModificationDate,
+            kind: kind
+        )
+    }
+
+    var fileItem: FileItem {
+        FileItem(
+            url: url,
+            name: name,
+            isDirectory: isDirectory,
+            isPackage: isPackage,
+            isHidden: false,
+            size: size,
+            modified: modified,
+            created: nil,
+            kind: kind,
+            tags: []
+        )
+    }
+}
+
 struct TagResultsView: View {
     let tagName: String
     @EnvironmentObject var window: WindowState
     @StateObject private var model = TagQueryModel()
     @ObservedObject private var tagCatalog = FinderTagCatalog.shared
+    @AppStorage("tagResultsViewMode") private var viewModeRaw = TagViewMode.list.rawValue
+    @State private var sortKey: SortKey = .name
+    @State private var sortAscending = true
+    @State private var selectedURL: URL?
+
+    private var viewMode: TagViewMode {
+        TagViewMode(rawValue: viewModeRaw) ?? .list
+    }
+
+    private var tagColor: Color {
+        tagCatalog.tags.first { $0.name == tagName }?.color ?? Theme.accent
+    }
+
+    private var sortedItems: [TagResultItem] {
+        let items = model.results.map(TagResultItem.build(from:))
+        let sorted = items.sorted { a, b in
+            if a.isBrowsable != b.isBrowsable { return a.isBrowsable }
+            let result: ComparisonResult
+            switch sortKey {
+            case .name:
+                result = a.name.localizedStandardCompare(b.name)
+            case .kind:
+                result = a.kind.localizedStandardCompare(b.kind)
+                if result == .orderedSame { return a.name.localizedStandardCompare(b.name) == .orderedAscending }
+            case .date:
+                let da = a.modified ?? .distantPast
+                let db = b.modified ?? .distantPast
+                result = da.compare(db)
+                if result == .orderedSame { return a.name.localizedStandardCompare(b.name) == .orderedAscending }
+            case .size:
+                if a.size == b.size { return a.name.localizedStandardCompare(b.name) == .orderedAscending }
+                result = a.size < b.size ? .orderedAscending : .orderedDescending
+            }
+            return result == .orderedAscending
+        }
+        return sortAscending ? sorted : sorted.reversed()
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                Circle()
-                    .fill(tagCatalog.tags.first { $0.name == tagName }?.color ?? Theme.tertiary)
-                    .frame(width: 14, height: 14)
-                Text(tagName)
-                    .font(.system(size: 22, weight: .bold))
-                    .foregroundStyle(Theme.text)
-                Spacer()
-                if model.isSearching { ProgressView().controlSize(.small) }
-                Text("\(model.results.count) items")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.secondary)
-            }
-            .padding(20)
+            headerBar
             Divider().overlay(Theme.stroke)
             if model.results.isEmpty && !model.isSearching {
-                VStack(spacing: 10) {
-                    Image(systemName: "tag")
-                        .font(.system(size: 36))
-                        .foregroundStyle(Theme.tertiary)
-                    Text("No tagged items")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Theme.text)
-                    Text("Tag files from the context menu in any folder.")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.secondary)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                emptyState
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 5) {
-                        ForEach(model.results, id: \.path) { url in
-                            HStack(spacing: 10) {
-                                if url.isBrowsableDirectory {
-                                    GlassFolderIcon(color: FinderTag.color(for: tagName, on: url) ?? Theme.tertiary, width: 28)
-                                } else {
-                                    FileThumbnail(url: url, size: 28, corner: 5)
-                                }
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(url.displayName)
-                                        .font(.system(size: 12.5, weight: .medium))
-                                        .foregroundStyle(Theme.text)
-                                        .lineLimit(1)
-                                    Text(url.deletingLastPathComponent().shortPath)
-                                        .font(.system(size: 10.5))
-                                        .foregroundStyle(Theme.secondary)
-                                        .lineLimit(1)
-                                }
-                                Spacer()
-                                Button("Show") {
-                                    if url.isBrowsableDirectory {
-                                        window.openFolder(url)
-                                    } else {
-                                        window.openFolder(url.deletingLastPathComponent())
-                                        window.activeBrowser?.selection = [url]
-                                    }
-                                }
-                                .buttonStyle(.plain)
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(Theme.accent)
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .fileOSCard()
-                            .contentShape(Rectangle())
-                            .onTapGesture(count: 2) {
-                                if url.isBrowsableDirectory {
-                                    window.openFolder(url)
-                                } else {
-                                    window.open([url])
-                                }
-                            }
-                            .contextMenu {
-                                Button("Open") { window.open([url]) }
-                                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
-                            }
-                        }
-                    }
-                    .padding(18)
-                }
+                contentBody
             }
         }
         .background(Theme.windowBG)
-        .task(id: tagName) { model.start(tag: tagName) }
+        .task(id: tagName) {
+            selectedURL = nil
+            model.start(tag: tagName)
+        }
         .onDisappear { model.stop() }
+    }
+
+    private var headerBar: some View {
+        HStack(spacing: 10) {
+            Circle()
+                .fill(tagColor)
+                .frame(width: 14, height: 14)
+            Text(tagName)
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(Theme.text)
+            if model.isSearching { ProgressView().controlSize(.small) }
+            Text("\(model.results.count) items")
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.secondary)
+            Spacer()
+
+            // View mode switcher: Icons, List, Gallery
+            HStack(spacing: 2) {
+                ForEach(TagViewMode.allCases) { mode in
+                    HeaderButton(symbol: mode.symbol, title: mode.label, active: viewMode == mode) {
+                        viewModeRaw = mode.rawValue
+                    }
+                }
+            }
+            .padding(2)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
+
+            // Sort menu + direction
+            Menu {
+                ForEach(SortKey.allCases) { key in
+                    Button {
+                        sortKey = key
+                    } label: {
+                        if sortKey == key { Label(key.label, systemImage: "checkmark") }
+                        else { Text(key.label) }
+                    }
+                }
+            } label: {
+                Label(sortKey.label, systemImage: "arrow.up.arrow.down")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Theme.secondary)
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help("Sort by")
+
+            HeaderButton(symbol: sortAscending ? "arrow.up" : "arrow.down",
+                         title: sortAscending ? "Sort Descending" : "Sort Ascending") {
+                sortAscending.toggle()
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "tag")
+                .font(.system(size: 36))
+                .foregroundStyle(Theme.tertiary)
+            Text("No tagged items")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Theme.text)
+            Text("Tag files from the context menu in any folder.")
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder
+    private var contentBody: some View {
+        let items = sortedItems
+        switch viewMode {
+        case .icons:
+            iconsView(items)
+        case .list:
+            listView(items)
+        case .gallery:
+            galleryView(items)
+        }
+    }
+
+    private func iconsView(_ items: [TagResultItem]) -> some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 146), spacing: 14)], spacing: 14) {
+                ForEach(items) { item in
+                    let isSelected = selectedURL == item.url
+                    VStack(spacing: 8) {
+                        if item.isBrowsable {
+                            GlassFolderIcon(color: FinderTag.color(for: tagName, on: item.url) ?? tagColor, width: 76)
+                                .frame(height: 68)
+                        } else {
+                            FileThumbnail(url: item.url, size: 68, corner: 9)
+                        }
+                        VStack(spacing: 2) {
+                            Text(item.name)
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(Theme.text)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.center)
+                            Text(item.url.deletingLastPathComponent().displayName)
+                                .font(.system(size: 10))
+                                .foregroundStyle(Theme.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 132)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 10)
+                    .background(
+                        RoundedRectangle(cornerRadius: 11)
+                            .fill(isSelected ? Theme.accentSoft : Theme.card)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 11)
+                            .strokeBorder(isSelected ? Theme.accent : Theme.stroke, lineWidth: isSelected ? 1.5 : 1)
+                    )
+                    .contentShape(Rectangle())
+                    .onTapGesture(count: 2) { openItem(item) }
+                    .onTapGesture { selectedURL = item.url }
+                    .contextMenu { itemContextMenu(item) }
+                }
+            }
+            .padding(18)
+        }
+    }
+
+    private func listView(_ items: [TagResultItem]) -> some View {
+        ScrollView {
+            LazyVStack(spacing: 5) {
+                ForEach(items) { item in
+                    let isSelected = selectedURL == item.url
+                    HStack(spacing: 10) {
+                        if item.isBrowsable {
+                            GlassFolderIcon(color: FinderTag.color(for: tagName, on: item.url) ?? tagColor, width: 28)
+                        } else {
+                            FileThumbnail(url: item.url, size: 28, corner: 5)
+                        }
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(item.name)
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundStyle(Theme.text)
+                                .lineLimit(1)
+                            Text(item.url.deletingLastPathComponent().shortPath)
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(Theme.secondary)
+                                .lineLimit(1)
+                        }
+                        Spacer()
+                        if !item.isBrowsable {
+                            Text(Formatters.size(item.size))
+                                .font(.system(size: 11))
+                                .foregroundStyle(Theme.tertiary)
+                                .frame(width: 64, alignment: .trailing)
+                        }
+                        if let mod = item.modified {
+                            Text(RelativeDate.string(mod))
+                                .font(.system(size: 11))
+                                .foregroundStyle(Theme.tertiary)
+                                .frame(width: 96, alignment: .trailing)
+                        }
+                        Button("Show") { showInFolder(item) }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(Theme.accent)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10)
+                            .fill(isSelected ? Theme.accentSoft : Theme.card)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10)
+                            .strokeBorder(isSelected ? Theme.accent : Theme.stroke, lineWidth: isSelected ? 1.5 : 1)
+                    )
+                    .contentShape(Rectangle())
+                    .onTapGesture(count: 2) { openItem(item) }
+                    .onTapGesture { selectedURL = item.url }
+                    .contextMenu { itemContextMenu(item) }
+                }
+            }
+            .padding(18)
+        }
+    }
+
+    private func galleryView(_ items: [TagResultItem]) -> some View {
+        let current = items.first { $0.url == selectedURL } ?? items.first
+        return VStack(spacing: 0) {
+            if let current {
+                VStack(spacing: 0) {
+                    PreviewContent(item: current.fileItem)
+                        .id(current.url)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Theme.windowBG)
+                    Divider().overlay(Theme.hairline)
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(current.name)
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(Theme.text)
+                                .lineLimit(1)
+                            Text("\(current.kind) · \(current.isBrowsable ? current.url.deletingLastPathComponent().shortPath : "\(Formatters.size(current.size)) · \(current.url.deletingLastPathComponent().shortPath)")")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Theme.secondary)
+                                .lineLimit(1)
+                        }
+                        Spacer()
+                        Button("Quick Look") { window.quickLook(current.url) }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        Button("Show in Folder") { showInFolder(current) }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        Button("Open") { openItem(current) }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Theme.sidebarBG.opacity(0.45))
+                }
+            } else {
+                Spacer()
+            }
+            Divider().overlay(Theme.stroke)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 10) {
+                    ForEach(items) { item in
+                        let isSelected = current?.url == item.url
+                        VStack(spacing: 5) {
+                            if item.isBrowsable {
+                                GlassFolderIcon(color: FinderTag.color(for: tagName, on: item.url) ?? tagColor, width: 58)
+                                    .frame(width: 64, height: 50)
+                            } else {
+                                FileThumbnail(url: item.url, size: 54, corner: 7)
+                            }
+                            Text(item.name)
+                                .font(.system(size: 10.5, weight: isSelected ? .semibold : .regular))
+                                .foregroundStyle(isSelected ? Theme.text : Theme.secondary)
+                                .lineLimit(1)
+                                .frame(width: 78)
+                        }
+                        .padding(6)
+                        .background(
+                            RoundedRectangle(cornerRadius: 9)
+                                .fill(isSelected ? Theme.accentSoft : Color.clear)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 9)
+                                .strokeBorder(isSelected ? Theme.accent.opacity(0.8) : Color.clear, lineWidth: 1.5)
+                        )
+                        .contentShape(Rectangle())
+                        .onTapGesture(count: 2) { openItem(item) }
+                        .onTapGesture { selectedURL = item.url }
+                        .contextMenu { itemContextMenu(item) }
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+            }
+            .frame(height: 106)
+            .background(Theme.sidebarBG.opacity(0.75))
+        }
+    }
+
+    private func openItem(_ item: TagResultItem) {
+        if item.isBrowsable {
+            window.openFolder(item.url)
+        } else {
+            window.open([item.url])
+        }
+    }
+
+    private func showInFolder(_ item: TagResultItem) {
+        if item.isBrowsable {
+            window.openFolder(item.url)
+        } else {
+            window.openFolder(item.url.deletingLastPathComponent())
+            window.activeBrowser?.selection = [item.url]
+        }
+    }
+
+    @ViewBuilder
+    private func itemContextMenu(_ item: TagResultItem) -> some View {
+        Button("Open") { openItem(item) }
+        Button("Quick Look") { window.quickLook(item.url) }
+        Button("Show in Folder") { showInFolder(item) }
+        Divider()
+        Button("Remove “\(tagName)” Tag") {
+            let def = tagCatalog.tags.first { $0.name == tagName } ?? FinderTagDefinition(name: tagName, colorIndex: nil)
+            window.perform {
+                try FinderTag.set(def, enabled: false, on: item.url)
+                return "Removed “\(tagName)” from \(item.name)"
+            }
+            model.start(tag: tagName)
+        }
+        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
     }
 }
 
