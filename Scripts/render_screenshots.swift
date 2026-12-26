@@ -8,24 +8,26 @@ struct ScreenshotRenderer {
             let outDir = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "Screenshots", isDirectory: true)
             try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
 
-            let iconURL = URL(fileURLWithPath: "/Volumes/Samsung X5 SSD/Projektek/Apps/Files/Finder Plus.app/Contents/Resources/AppIcon.icns")
+            let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            let iconURL = cwd.appendingPathComponent("Finder Plus.app/Contents/Resources/AppIcon.icns")
             let appIcon = NSImage(contentsOf: iconURL) ?? NSImage()
 
             render(WindowFrame(active: "Home", appIcon: appIcon) { HomeMock() }, to: outDir.appendingPathComponent("home.png"))
-            render(WindowFrame(active: "Downloads", appIcon: appIcon) { BrowserMock() }, to: outDir.appendingPathComponent("browser.png"))
-            render(WindowFrame(active: "Downloads", appIcon: appIcon) { DualPaneMock() }, to: outDir.appendingPathComponent("dual-pane.png"))
+            render(WindowFrame(active: "Downloads", appIcon: appIcon, folderSearch: "Downloads") { BrowserMock() }, to: outDir.appendingPathComponent("browser.png"))
+            render(WindowFrame(active: "Downloads", appIcon: appIcon, folderSearch: "Downloads") { DualPaneMock() }, to: outDir.appendingPathComponent("dual-pane.png"))
             render(WindowFrame(active: "Free Up Space", appIcon: appIcon) { SmartCleanMock() }, to: outDir.appendingPathComponent("smart-clean.png"))
             render(WindowFrame(active: "Installed", appIcon: appIcon) { PackagesMock() }, to: outDir.appendingPathComponent("packages.png"))
             render(WindowFrame(active: "AI Agents", appIcon: appIcon) { AIAgentsMock() }, to: outDir.appendingPathComponent("ai-agents.png"))
+            render(SettingsMock(appIcon: appIcon), to: outDir.appendingPathComponent("settings.png"), size: CGSize(width: 900, height: 620))
 
-            print("Rendered 6 screenshots to \(outDir.path)")
+            print("Rendered 7 screenshots to \(outDir.path)")
         }
     }
 
     @MainActor
-    static func render<V: View>(_ view: V, to url: URL) {
+    static func render<V: View>(_ view: V, to url: URL, size: CGSize = CGSize(width: 1200, height: 760)) {
         let wrapped = view
-            .frame(width: 1200, height: 760)
+            .frame(width: size.width, height: size.height)
             .preferredColorScheme(.dark)
             .environment(\.colorScheme, .dark)
         let renderer = ImageRenderer(content: wrapped)
@@ -46,34 +48,106 @@ struct ScreenshotRenderer {
 struct WindowFrame<Content: View>: View {
     let active: String
     let appIcon: NSImage
+    var folderSearch: String? = nil
     @ViewBuilder let content: Content
 
     var body: some View {
-        HStack(spacing: 0) {
-            sidebar
-            Rectangle().fill(Color.white.opacity(0.08)).frame(width: 1)
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(hex: 0x141417))
+        VStack(spacing: 0) {
+            appHeaderBar
+            HStack(spacing: 0) {
+                sidebar
+                Rectangle().fill(Color.white.opacity(0.08)).frame(width: 1)
+                content
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color(hex: 0x141417))
+            }
         }
         .background(Color(hex: 0x141417))
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
     }
 
+    private var appHeaderBar: some View {
+        VStack(spacing: 0) {
+            // Row 1: Traffic lights + centered current location title
+            ZStack {
+                HStack(spacing: 7) {
+                    Circle().fill(Color(hex: 0xFF5F57)).frame(width: 11, height: 11)
+                    Circle().fill(Color(hex: 0xFEBC2E)).frame(width: 11, height: 11)
+                    Circle().fill(Color(hex: 0x28C840)).frame(width: 11, height: 11)
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+
+                Text(active)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color(hex: 0xF2F2F5))
+                    .lineLimit(1)
+            }
+            .frame(height: 28)
+
+            // Row 2: Flush-left sidebar toggle + nav, actions right next to search field
+            HStack(spacing: 10) {
+                headerBtn("sidebar.left", active: true)
+                HStack(spacing: 1) {
+                    headerBtn("house", active: active == "Home")
+                    headerBtn("chevron.left", active: false)
+                    headerBtn("chevron.right", active: false, dimmed: true)
+                    headerBtn("chevron.up", active: false)
+                }
+                .padding(2)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.05)))
+
+                Spacer(minLength: 8)
+
+                HStack(spacing: 2) {
+                    headerBtn("folder.badge.plus", active: false)
+                    headerBtn("plus.square", active: false)
+                    headerBtn("wand.and.stars", active: false)
+                    headerBtn("terminal", active: false)
+                    headerBtn("chevron.left.forwardslash.chevron.right", active: false)
+                    headerBtn("bookmark.fill", active: false)
+                    headerBtn("eye.slash", active: false)
+                    headerBtn("arrow.clockwise", active: false)
+                }
+                .padding(2)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.05)))
+
+                HStack(spacing: 7) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Color(hex: 0x6E6E7A))
+                    Text(folderSearch.map { "Search \($0)" } ?? "Search this Mac")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Color(hex: 0x8E8E99))
+                    Spacer()
+                }
+                .padding(.horizontal, 10)
+                .frame(width: 240, height: 30)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color(hex: 0x202026)))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.white.opacity(0.09), lineWidth: 1))
+            }
+            .padding(.leading, 10)
+            .padding(.trailing, 14)
+            .padding(.top, 2)
+            .padding(.bottom, 7)
+        }
+        .background(Color(hex: 0x1C1C21))
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1)
+        }
+    }
+
+    private func headerBtn(_ symbol: String, active: Bool, dimmed: Bool = false) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 11.5, weight: .medium))
+            .foregroundStyle(active ? Theme.accent : (dimmed ? Color(hex: 0x4A4A54) : Color(hex: 0xA8A8B4)))
+            .frame(width: 26, height: 24)
+            .background(RoundedRectangle(cornerRadius: 6).fill(active ? Theme.accentSoft : Color.clear))
+    }
+
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // macOS traffic lights
-            HStack(spacing: 7) {
-                Circle().fill(Color(hex: 0xFF5F57)).frame(width: 11, height: 11)
-                Circle().fill(Color(hex: 0xFEBC2E)).frame(width: 11, height: 11)
-                Circle().fill(Color(hex: 0x28C840)).frame(width: 11, height: 11)
-                Spacer()
-            }
-            .padding(.horizontal, 14)
-            .padding(.top, 12)
-            .padding(.bottom, 10)
-
             HStack(spacing: 8) {
                 Image(nsImage: appIcon)
                     .resizable()
@@ -90,6 +164,7 @@ struct WindowFrame<Content: View>: View {
                     .background(Circle().fill(Color.white.opacity(0.06)))
             }
             .padding(.horizontal, 14)
+            .padding(.top, 12)
             .padding(.bottom, 10)
 
             HStack(spacing: 6) {
@@ -216,17 +291,17 @@ struct HomeMock: View {
                     Text("Good evening")
                         .font(.system(size: 32, weight: .bold))
                         .foregroundStyle(.white)
-                    Text("Friday 25 December · 14 new in Downloads")
+                    Text("Saturday 26 December · 14 new in Downloads")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.white.opacity(0.82))
                 }
-                .padding(.top, 26)
+                .padding(.top, 18)
 
-                // Search bar + chips
+                // Large search bar (focused by default on launch) + chips
                 VStack(spacing: 10) {
                     HStack(spacing: 10) {
-                        Image(systemName: "magnifyingglass").foregroundStyle(.white.opacity(0.65))
-                        Text("Search files and folders").font(.system(size: 14.5)).foregroundStyle(.white.opacity(0.85))
+                        Image(systemName: "magnifyingglass").foregroundStyle(Theme.accent)
+                        Text("Search files, folders, workspaces…").font(.system(size: 14.5)).foregroundStyle(.white.opacity(0.85))
                         Spacer()
                         Label("On this Mac", systemImage: "laptopcomputer").font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.65))
                         Text("⌘K")
@@ -235,7 +310,10 @@ struct HomeMock: View {
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .background(RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.14)))
                     }
-                    .padding(.horizontal, 16).padding(.top, 13)
+                    .padding(.horizontal, 16).padding(.vertical, 11)
+                    .background(RoundedRectangle(cornerRadius: 11).fill(Color(hex: 0x202026).opacity(0.9)))
+                    .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(Theme.accent.opacity(0.8), lineWidth: 1.5))
+                    .padding(.horizontal, 12).padding(.top, 12)
 
                     HStack(spacing: 7) {
                         pill("Added this week", Theme.green, "clock.fill")
@@ -247,8 +325,8 @@ struct HomeMock: View {
                     .padding(.horizontal, 12).padding(.bottom, 12)
                 }
                 .frame(width: 600)
-                .background(RoundedRectangle(cornerRadius: 16).fill(Color.black.opacity(0.45)))
-                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.white.opacity(0.18)))
+                .background(RoundedRectangle(cornerRadius: 16).fill(Color.black.opacity(0.42)))
+                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.white.opacity(0.16)))
 
                 // Widgets + Recent
                 HStack(alignment: .top, spacing: 18) {
@@ -260,14 +338,17 @@ struct HomeMock: View {
                         }
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                             widget("TODAY", "calendar") {
-                                Text("25").font(.system(size: 36, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                                Text("Friday").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.white)
+                                Text("26").font(.system(size: 36, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                                Text("Saturday").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.white)
                                 Text("December 2026 · Week 52").font(.system(size: 10)).foregroundStyle(.white.opacity(0.65))
                             }
-                            widget("DOWNLOADS INBOX", "arrow.down.circle") {
-                                Text("14").font(.system(size: 34, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                                Text("new this week").font(.system(size: 11)).foregroundStyle(.white.opacity(0.7))
-                                Text("Tidy Downloads ›").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.accent).padding(.top, 4)
+                            widget("WEATHER", "cloud.sun.fill") {
+                                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                    Text("12°").font(.system(size: 32, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                                    Image(systemName: "cloud.sun.fill").font(.system(size: 18)).foregroundStyle(Theme.yellow)
+                                }
+                                Text("Budapest").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
+                                Text("Partly Cloudy · H:14° L:6°").font(.system(size: 10)).foregroundStyle(.white.opacity(0.65))
                             }
                             widget("DISK SPACE", "internaldrive") {
                                 HStack(spacing: 10) {
@@ -283,9 +364,14 @@ struct HomeMock: View {
                                 }
                             }
                             widget("WORLD CLOCK", "clock") {
-                                clockRow("Tokyo", "6:20 AM")
-                                clockRow("London", "9:20 PM")
-                                clockRow("Paris", "10:20 PM")
+                                clockRow("Budapest", "5:54 PM")
+                                clockRow("London", "4:54 PM")
+                                clockRow("Tokyo", "1:54 AM")
+                            }
+                            widget("DOWNLOADS INBOX", "arrow.down.circle") {
+                                Text("14").font(.system(size: 32, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                                Text("new this week").font(.system(size: 11)).foregroundStyle(.white.opacity(0.7))
+                                Text("Tidy Downloads ›").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Theme.accent).padding(.top, 2)
                             }
                             widget("PINNED FOLDER", "pin") {
                                 HStack(spacing: 6) {
@@ -295,12 +381,6 @@ struct HomeMock: View {
                                 Text("Launch plan.md").font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.7))
                                 Text("Brand Assets").font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.7))
                                 Text("Pricing.xlsx").font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.7))
-                            }
-                            widget("PHOTO FRAME", "photo") {
-                                RoundedRectangle(cornerRadius: 8)
-                                    .fill(LinearGradient(colors: [Color(hex: 0xFF7E5F), Color(hex: 0x6C5CE7)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                    .frame(height: 82)
-                                    .overlay(Image(systemName: "mountain.2.fill").font(.system(size: 26)).foregroundStyle(.white.opacity(0.5)))
                             }
                         }
                     }
@@ -371,53 +451,11 @@ struct HomeMock: View {
 struct BrowserMock: View {
     var body: some View {
         VStack(spacing: 0) {
-            // Top toolbar
-            HStack(spacing: 10) {
-                HStack(spacing: 6) {
-                    Image(systemName: "chevron.left")
-                    Image(systemName: "chevron.right").opacity(0.4)
-                }
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Color(hex: 0x9A9AA5))
-                .padding(.horizontal, 10).padding(.vertical, 5)
-                .background(Capsule().fill(Color.white.opacity(0.06)))
-
-                Text("Downloads").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(.white)
-                Spacer()
-
-                HStack(spacing: 2) {
-                    Text("None").padding(.horizontal, 8).padding(.vertical, 3.5).foregroundStyle(Color(hex: 0x9A9AA5))
-                    Text("Kind").padding(.horizontal, 8).padding(.vertical, 3.5).foregroundStyle(.white).background(Capsule().fill(Color.white.opacity(0.12)))
-                    Text("Date").padding(.horizontal, 8).padding(.vertical, 3.5).foregroundStyle(Color(hex: 0x9A9AA5))
-                }
-                .font(.system(size: 11, weight: .medium))
-                .padding(2)
-                .background(Capsule().fill(Color.white.opacity(0.06)))
-
-                HStack(spacing: 6) {
-                    Image(systemName: "square.grid.2x2").foregroundStyle(.white).padding(4).background(RoundedRectangle(cornerRadius: 5).fill(Color.white.opacity(0.12)))
-                    Image(systemName: "list.bullet").foregroundStyle(Color(hex: 0x9A9AA5))
-                    Image(systemName: "rectangle.split.3x1").foregroundStyle(Color(hex: 0x9A9AA5))
-                    Image(systemName: "rectangle.split.1x2").foregroundStyle(Color(hex: 0x9A9AA5))
-                }
-                .font(.system(size: 11))
-                .padding(.horizontal, 6).padding(.vertical, 3)
-                .background(RoundedRectangle(cornerRadius: 7).fill(Color.white.opacity(0.06)))
-
-                Image(systemName: "sidebar.right")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.accent)
-                    .padding(6)
-                    .background(RoundedRectangle(cornerRadius: 7).fill(Theme.accentSoft))
-            }
-            .padding(.horizontal, 14).padding(.vertical, 9)
-            .background(Color(hex: 0x1C1C21).opacity(0.75))
-
-            // Under-toolbar tab bar
+            // Tab bar
             HStack(spacing: 6) {
                 tabChip("Downloads", Theme.accent, active: true, pinned: false)
-                tabChip("Product Launch", Theme.blue, active: false, pinned: true)
-                tabChip("Taxes 2026", Theme.green, active: false, pinned: false)
+                tabChip("iCloud Drive", Theme.blue, active: false, pinned: true)
+                tabChip("Product Launch", Theme.green, active: false, pinned: false)
                 Spacer()
                 Image(systemName: "plus").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Color(hex: 0x9A9AA5))
                     .frame(width: 22, height: 22).background(RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(0.06)))
@@ -425,29 +463,54 @@ struct BrowserMock: View {
             .padding(.horizontal, 14).padding(.vertical, 5)
             .background(Color(hex: 0x1C1C21).opacity(0.45))
 
-            // Path bar
-            HStack(spacing: 6) {
-                Text("Macintosh HD  ›  Users  ›  kristof  ›  ").font(.system(size: 11)).foregroundStyle(Color(hex: 0x9A9AA5))
-                + Text("Downloads").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
-                Spacer()
-                HStack(spacing: 4) {
-                    Image(systemName: "note.text").font(.system(size: 9))
-                    Text("Sort the invoices · 1 of 3").font(.system(size: 10.5, weight: .medium))
+            // Browser view/grouping bar (filter integrated into Search)
+            HStack(spacing: 10) {
+                HStack(spacing: 2) {
+                    Text("None").padding(.horizontal, 8).padding(.vertical, 3.5).foregroundStyle(Color(hex: 0x9A9AA5))
+                    Text("Kind").padding(.horizontal, 8).padding(.vertical, 3.5).foregroundStyle(Theme.accent).background(RoundedRectangle(cornerRadius: 6).fill(Theme.accentSoft))
+                    Text("Date").padding(.horizontal, 8).padding(.vertical, 3.5).foregroundStyle(Color(hex: 0x9A9AA5))
+                    Text("Tags").padding(.horizontal, 8).padding(.vertical, 3.5).foregroundStyle(Color(hex: 0x9A9AA5))
                 }
-                .foregroundStyle(Color(hex: 0x4A3B00))
-                .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(Capsule().fill(Theme.yellow.opacity(0.92)))
-                Text("⌘L to type a path").font(.system(size: 10.5)).foregroundStyle(Color(hex: 0x6E6E7A))
+                .font(.system(size: 11, weight: .medium))
+                .padding(2)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.05)))
+
+                HStack(spacing: 6) {
+                    Image(systemName: "square.grid.2x2").foregroundStyle(Theme.accent).padding(4).background(RoundedRectangle(cornerRadius: 5).fill(Theme.accentSoft))
+                    Image(systemName: "list.bullet").foregroundStyle(Color(hex: 0x9A9AA5))
+                    Image(systemName: "rectangle.split.3x1").foregroundStyle(Color(hex: 0x9A9AA5))
+                    Image(systemName: "rectangle.split.1x2").foregroundStyle(Color(hex: 0x9A9AA5))
+                }
+                .font(.system(size: 11))
+                .padding(.horizontal, 6).padding(.vertical, 3)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.05)))
+
+                Label("Name", systemImage: "arrow.up.arrow.down")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Color(hex: 0x9A9AA5))
+
+                Spacer()
+
+                Image(systemName: "rectangle")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Color(hex: 0x9A9AA5))
+                    .padding(6)
+                Image(systemName: "sidebar.right")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.accent)
+                    .padding(6)
+                    .background(RoundedRectangle(cornerRadius: 7).fill(Theme.accentSoft))
             }
             .padding(.horizontal, 14).padding(.vertical, 6)
+            .background(Color(hex: 0x1C1C21).opacity(0.65))
 
             Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1)
 
             HStack(spacing: 0) {
                 // Main grid
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 12) {
                     SectionHeader(title: "Folders", count: 3)
-                    HStack(spacing: 14) {
+                    HStack(spacing: 12) {
                         folderTile("Archive", "5 items", "745 KB", Theme.accent, "archivebox")
                         folderTile("Receipts", "12 items", "14.2 MB", Theme.accent, "doc.text")
                         folderTile("Wallpapers", "24 items", "88 MB", Theme.accent, "photo")
@@ -455,7 +518,7 @@ struct BrowserMock: View {
                     }
 
                     SectionHeader(title: "By kind", count: 6)
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                         folderTile("Videos", "3 files", "1.6 GB", Theme.teal, "film")
                         folderTile("Images", "8 files", "18.4 MB", Theme.orange, "photo")
                         folderTile("PDFs", "6 files", "4.7 MB", Color(hex: 0xE5484D), "doc.richtext")
@@ -463,10 +526,10 @@ struct BrowserMock: View {
                         folderTile("Installers", "2 files", "188 MB", Color(hex: 0x8E8E99), "shippingbox")
                         folderTile("Archives", "4 files", "52 MB", Color(hex: 0xA78BFA), "archivebox")
                     }
-                    Spacer()
+                    Spacer(minLength: 0)
                 }
-                .padding(18)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .padding(14)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
                 Rectangle().fill(Color.white.opacity(0.07)).frame(width: 1)
 
@@ -517,6 +580,39 @@ struct BrowserMock: View {
                 .frame(width: 248)
                 .background(Color(hex: 0x1C1C21).opacity(0.45))
             }
+
+            Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1)
+
+            // Bottom status bar: path breadcrumbs + badges on left, item count + free space on right
+            HStack(spacing: 8) {
+                HStack(spacing: 4) {
+                    Text("Macintosh HD").foregroundStyle(Color(hex: 0x9A9AA5))
+                    Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold)).foregroundStyle(Color(hex: 0x6E6E7A))
+                    Text("Users").foregroundStyle(Color(hex: 0x9A9AA5))
+                    Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold)).foregroundStyle(Color(hex: 0x6E6E7A))
+                    Text("kristof").foregroundStyle(Color(hex: 0x9A9AA5))
+                    Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold)).foregroundStyle(Color(hex: 0x6E6E7A))
+                    Text("Downloads").fontWeight(.semibold).foregroundStyle(.white)
+                }
+                .font(.system(size: 11))
+
+                HStack(spacing: 4) {
+                    Image(systemName: "note.text").font(.system(size: 9))
+                    Text("Sort the invoices · 1 of 3").font(.system(size: 10, weight: .medium))
+                }
+                .foregroundStyle(Color(hex: 0x4A3B00))
+                .padding(.horizontal, 7).padding(.vertical, 2)
+                .background(Capsule().fill(Theme.yellow.opacity(0.92)))
+
+                Spacer()
+
+                Text("31 items  ·  172.9 GB available")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color(hex: 0x9A9AA5))
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(Color(hex: 0x1C1C21).opacity(0.55))
         }
     }
 
@@ -532,15 +628,15 @@ struct BrowserMock: View {
     }
 
     private func folderTile(_ name: String, _ count: String, _ size: String, _ color: Color, _ symbol: String) -> some View {
-        VStack(spacing: 7) {
-            GlassFolderIcon(color: color, symbol: symbol, countText: count, sizeText: size, showInfo: true, width: 132)
-            Text(name).font(.system(size: 12, weight: .medium)).foregroundStyle(.white)
-            Text("\(count) · \(size)").font(.system(size: 10)).foregroundStyle(Color(hex: 0x9A9AA5))
+        VStack(spacing: 5) {
+            GlassFolderIcon(color: color, symbol: symbol, countText: count, sizeText: size, width: 112)
+            Text(name).font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white)
+            Text("\(count) · \(size)").font(.system(size: 9.5)).foregroundStyle(Color(hex: 0x9A9AA5))
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 10).padding(.horizontal, 8)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0x202026)))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.white.opacity(0.07)))
+        .padding(.vertical, 8).padding(.horizontal, 8)
+        .background(RoundedRectangle(cornerRadius: 11).fill(Color(hex: 0x202026)))
+        .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(Color.white.opacity(0.07)))
     }
 
     private func spaceBar(_ label: String, _ size: String, _ frac: CGFloat, _ color: Color) -> some View {
@@ -993,5 +1089,159 @@ struct AIAgentsMock: View {
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0x202026)))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.white.opacity(0.08)))
+    }
+}
+
+// MARK: - 7. Settings & Customization (v1.1)
+
+struct SettingsMock: View {
+    let appIcon: NSImage
+
+    var body: some View {
+        HStack(spacing: 0) {
+            // Left sidebar
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 7) {
+                    Circle().fill(Color(hex: 0xFF5F57)).frame(width: 11, height: 11)
+                    Circle().fill(Color(hex: 0xFEBC2E)).frame(width: 11, height: 11)
+                    Circle().fill(Color(hex: 0x28C840)).frame(width: 11, height: 11)
+                    Spacer()
+                }
+                .padding(.bottom, 10)
+
+                HStack(spacing: 9) {
+                    Image(nsImage: appIcon)
+                        .resizable()
+                        .frame(width: 30, height: 30)
+                        .clipShape(RoundedRectangle(cornerRadius: 7))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Finder Plus").font(.system(size: 13.5, weight: .bold)).foregroundStyle(.white)
+                        Text("Settings").font(.system(size: 10.5)).foregroundStyle(Color(hex: 0x9A9AA5))
+                    }
+                }
+                .padding(.bottom, 12)
+
+                navRow("General", symbol: "gearshape.fill", active: true)
+                navRow("Window & Tabs", symbol: "macwindow", active: false)
+                navRow("App Icon", symbol: "app.badge.fill", active: false)
+                navRow("Protection", symbol: "lock.shield.fill", active: false)
+                navRow("Shortcuts", symbol: "keyboard", active: false)
+
+                Spacer()
+                Text("v1.1 · macOS")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Color(hex: 0x6E6E7A))
+            }
+            .padding(16)
+            .frame(width: 205)
+            .background(Color(hex: 0x1C1C21))
+
+            Rectangle().fill(Color.white.opacity(0.08)).frame(width: 1)
+
+            // Right detail pane
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("General").font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
+                    Text("Language, appearance, accent color, and live app icon variants.").font(.system(size: 12)).foregroundStyle(Color(hex: 0x9A9AA5))
+                }
+
+                // Language & Appearance card
+                VStack(spacing: 0) {
+                    settingRow("Language", detail: "10 languages + System Default") {
+                        HStack(spacing: 6) {
+                            Text("🇺🇸 English").font(.system(size: 12, weight: .medium)).foregroundStyle(.white)
+                            Image(systemName: "chevron.up.chevron.down").font(.system(size: 9)).foregroundStyle(Color(hex: 0x9A9AA5))
+                        }
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(RoundedRectangle(cornerRadius: 7).fill(Color.white.opacity(0.08)))
+                    }
+                    Divider().overlay(Color.white.opacity(0.07))
+                    settingRow("Appearance", detail: "Follow macOS or pin Dark / Light") {
+                        HStack(spacing: 2) {
+                            Text("System").padding(.horizontal, 9).padding(.vertical, 4).foregroundStyle(Color(hex: 0x9A9AA5))
+                            Text("Dark").padding(.horizontal, 9).padding(.vertical, 4).foregroundStyle(.white).background(RoundedRectangle(cornerRadius: 6).fill(Theme.accent))
+                            Text("Light").padding(.horizontal, 9).padding(.vertical, 4).foregroundStyle(Color(hex: 0x9A9AA5))
+                        }
+                        .font(.system(size: 11, weight: .medium))
+                        .padding(2)
+                        .background(RoundedRectangle(cornerRadius: 7).fill(Color.white.opacity(0.06)))
+                    }
+                    Divider().overlay(Color.white.opacity(0.07))
+                    settingRow("Accent Color", detail: "Applied to selection, folders, and active controls") {
+                        HStack(spacing: 7) {
+                            ForEach([Theme.accent, Theme.blue, Theme.green, Theme.orange, Theme.pink, Theme.teal], id: \.self) { c in
+                                Circle().fill(c).frame(width: 16, height: 16)
+                                    .overlay(Circle().strokeBorder(.white, lineWidth: c == Theme.accent ? 2 : 0))
+                            }
+                        }
+                    }
+                }
+                .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0x202026)))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.white.opacity(0.08)))
+
+                // App Icon gallery card
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text("APP ICON").font(.system(size: 10.5, weight: .bold)).foregroundStyle(Color(hex: 0x9A9AA5))
+                        Spacer()
+                        Text("5 live variants").font(.system(size: 11)).foregroundStyle(Color(hex: 0x6E6E7A))
+                    }
+                    HStack(spacing: 12) {
+                        iconCard("Finder Plus", [Color(hex: 0x2D8CFF), Color(hex: 0x1A56DB)], symbol: "plus", selected: true)
+                        iconCard("Glass Folder", [Color(hex: 0x7C5CFF), Color(hex: 0x4F3CC9)], symbol: "folder.fill", selected: false)
+                        iconCard("Midnight", [Color(hex: 0x1E2235), Color(hex: 0x0F111A)], symbol: "moon.stars.fill", selected: false)
+                        iconCard("Sunset", [Color(hex: 0xFF7A59), Color(hex: 0xD6336C)], symbol: "sun.horizon.fill", selected: false)
+                        iconCard("Emerald", [Color(hex: 0x10B981), Color(hex: 0x047857)], symbol: "leaf.fill", selected: false)
+                    }
+                }
+                .padding(14)
+                .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0x202026)))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.white.opacity(0.08)))
+
+                Spacer()
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Color(hex: 0x141417))
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+    }
+
+    private func navRow(_ title: String, symbol: String, active: Bool) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol).font(.system(size: 12)).foregroundStyle(active ? .white : Theme.accent).frame(width: 18)
+            Text(title).font(.system(size: 12.5, weight: active ? .semibold : .regular)).foregroundStyle(active ? .white : Color(hex: 0xD8D8E0))
+            Spacer()
+        }
+        .padding(.horizontal, 10).padding(.vertical, 7)
+        .background(RoundedRectangle(cornerRadius: 8).fill(active ? Theme.accent : Color.clear))
+    }
+
+    private func settingRow<C: View>(_ title: String, detail: String, @ViewBuilder control: () -> C) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                Text(detail).font(.system(size: 11)).foregroundStyle(Color(hex: 0x9A9AA5))
+            }
+            Spacer()
+            control()
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+    }
+
+    private func iconCard(_ title: String, _ colors: [Color], symbol: String, selected: Bool) -> some View {
+        VStack(spacing: 8) {
+            RoundedRectangle(cornerRadius: 14)
+                .fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: 60, height: 60)
+                .overlay(Image(systemName: symbol).font(.system(size: 24, weight: .semibold)).foregroundStyle(.white.opacity(0.92)))
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(selected ? .white : Color.white.opacity(0.15), lineWidth: selected ? 2 : 1))
+            Text(title).font(.system(size: 11, weight: selected ? .semibold : .regular)).foregroundStyle(selected ? .white : Color(hex: 0x9A9AA5))
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+        .background(RoundedRectangle(cornerRadius: 10).fill(selected ? Theme.accentSoft : Color.white.opacity(0.03)))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(selected ? Theme.accent : Color.clear, lineWidth: 1.2))
     }
 }
