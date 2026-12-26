@@ -40,6 +40,10 @@
 	<string>Finder Plus browses connected drives.</string>
 	<key>NSNetworkVolumesUsageDescription</key>
 	<string>Finder Plus connects to network shares you choose.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Finder Plus discovers nearby file servers when you choose Discover Nearby Servers or connect to a server.</string>
+	<key>NSBonjourServices</key>
+	<array><string>_smb._tcp</string></array>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

@@ -47,10 +47,10 @@ struct GalleryView: View {
                                 .strokeBorder(isSelected ? Theme.accent.opacity(0.8) : Color.clear, lineWidth: 1.5)
                         )
                         .contentShape(Rectangle())
-                        .onTapGesture(count: 2) { window.open([item.url]) }
+                        .onTapGesture(count: 2) { window.open([item.url], in: browser) }
                         .onTapGesture { browser.selection = [item.url] }
                         .draggable(item.url)
-                        .contextMenu { ItemContextMenu(urls: [item.url]) }
+                        .contextMenu { ItemContextMenu(urls: [item.url], browser: browser) }
                     }
                 }
                 .padding(.horizontal, 14)

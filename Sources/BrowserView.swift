@@ -19,6 +19,7 @@ struct BrowserContainerView: View {
             }
             HStack(spacing: 0) {
                 paneGrid
+                    .id(window.activeTabID)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 if window.showPreview {
                     Divider().overlay(Theme.stroke)
@@ -30,6 +31,7 @@ struct BrowserContainerView: View {
             StatusBar(browser: window.focusedBrowser)
         }
         .background(Theme.windowBG)
+        .task(id: window.activeTabID) { window.ensureActivePanesLoaded() }
         .sheet(item: $window.pendingConflict) { prompt in
             FileConflictSheet(prompt: prompt)
                 .environmentObject(window)
@@ -1087,15 +1089,8 @@ struct BrowserPane: View {
             return .ignored
         }
         .onChange(of: browser.selection) { _, _ in
-            if window.focusedPaneIndex != paneIndex {
-                window.focusedPaneIndex = paneIndex
-            }
-        }
-        .onChange(of: browser.directory) { _, new in
-            window.persistLayout()
-            guard paneIndex == 0, browser === window.activeBrowser else { return }
-            window.updateSidebarSelection(for: new)
-            window.persistTabs()
+            guard window.browser(at: paneIndex) === browser, paneIndex < window.paneLayout.paneCount else { return }
+            if window.focusedPaneIndex != paneIndex { window.focusedPaneIndex = paneIndex }
         }
         .dropDestination(for: URL.self) { urls, _ in
             let copy = NSEvent.modifierFlags.contains(.option)
@@ -1188,7 +1183,7 @@ struct ColumnBrowserView: View {
                                         .background(RoundedRectangle(cornerRadius: 6).fill(isSelected ? Theme.accent : Color.clear))
                                         .padding(.horizontal, 5)
                                         .contentShape(Rectangle())
-                                        .onTapGesture(count: 2) { window.open([item.url]) }
+                                        .onTapGesture(count: 2) { window.open([item.url], in: browser) }
                                         .onTapGesture {
                                             select(item, atColumn: idx)
                                             if item.isBrowsable {
@@ -1197,7 +1192,7 @@ struct ColumnBrowserView: View {
                                                 }
                                             }
                                         }
-                                        .contextMenu { ItemContextMenu(urls: [item.url]) }
+                                        .contextMenu { ItemContextMenu(urls: [item.url], browser: browser) }
                                     }
                                 }
                                 .padding(.vertical, 6)
@@ -1328,7 +1323,7 @@ struct CardGridView: View {
                         ForEach(browser.tagGroups) { group in
                             HStack(spacing: 7) {
                                 if let name = group.tag {
-                                    if let color = FinderTag.color(for: name, indices: group.items.first?.tagColorIndices ?? [:]) {
+                                    if let color = FinderTag.color(for: name, indices: group.items.first(where: { $0.tagColorIndices[name] != nil })?.tagColorIndices ?? [:]) {
                                         Circle().fill(color).frame(width: 9, height: 9)
                                     } else {
                                         Circle().strokeBorder(Theme.tertiary, lineWidth: 1).frame(width: 9, height: 9)
@@ -1368,8 +1363,8 @@ struct CardGridView: View {
                 window.showPreview = true
             }
         )
-        .task(id: item.url) { folderStats.request(item.url) }
-        .onTapGesture(count: 2) { window.open([item.url]) }
+        .task(id: item.url) { folderStats.request(item.url, automatic: true) }
+        .onTapGesture(count: 2) { window.open([item.url], in: browser) }
         .onTapGesture { select(item) }
         .draggable(item.url)
         .dropDestination(for: URL.self) { urls, _ in
@@ -1378,7 +1373,7 @@ struct CardGridView: View {
             folderStats.invalidate(item.url)
             return true
         }
-        .contextMenu { ItemContextMenu(urls: [item.url]) }
+        .contextMenu { ItemContextMenu(urls: [item.url], browser: browser) }
     }
 
     @ViewBuilder
@@ -1391,10 +1386,10 @@ struct CardGridView: View {
             renameText: $renameText,
             commitRename: commitRename
         )
-        .onTapGesture(count: 2) { window.open([item.url]) }
+        .onTapGesture(count: 2) { window.open([item.url], in: browser) }
         .onTapGesture { select(item) }
         .draggable(item.url)
-        .contextMenu { ItemContextMenu(urls: [item.url]) }
+        .contextMenu { ItemContextMenu(urls: [item.url], browser: browser) }
     }
 }
 
@@ -1451,7 +1446,7 @@ struct FolderCard: View {
                         .foregroundStyle(Theme.secondary)
                         .lineLimit(1)
                 } else {
-                    Text(stat.map { "\($0.count) items · \(ByteCountFormatter.string(fromByteCount: $0.size, countStyle: .file))" } ?? "Loading…")
+                    Text(stat.map { "\($0.count) items · \(ByteCountFormatter.string(fromByteCount: $0.size, countStyle: .file))" } ?? (FolderStats.allowsAutomaticPreview(item.url) ? "Loading…" : "Details on demand"))
                         .font(.system(size: 10.5))
                         .foregroundStyle(Theme.secondary)
                         .lineLimit(1)
@@ -1615,7 +1610,7 @@ struct FileListView: View {
                     Text(folderStats.stats[item.url].map { "\($0.count) items" } ?? "—")
                         .font(.system(size: 11.5))
                         .foregroundStyle(Theme.secondary)
-                        .task(id: item.url) { folderStats.request(item.url) }
+                        .task(id: item.url) { folderStats.request(item.url, automatic: true) }
                 } else {
                     Text(Formatters.size(item.size))
                         .font(.system(size: 11.5))
@@ -1633,9 +1628,9 @@ struct FileListView: View {
         .scrollContentBackground(.hidden)
         .background(Theme.windowBG)
         .contextMenu(forSelectionType: URL.self) { urls in
-            ItemContextMenu(urls: Array(urls))
+            ItemContextMenu(urls: Array(urls), browser: browser)
         } primaryAction: { urls in
-            window.open(Array(urls))
+            window.open(Array(urls), in: browser)
         }
     }
 }
@@ -1670,14 +1665,15 @@ struct NameCell: View {
 
 struct ItemContextMenu: View {
     let urls: [URL]
+    var browser: BrowserModel? = nil
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
     @ObservedObject private var tagCatalog = FinderTagCatalog.shared
 
     var body: some View {
-        Button("Open") { window.open(urls) }
+        Button("Open") { window.open(urls, in: browser) }
         Button("Peek") {
-            if let url = urls.first { window.peek(url: url, in: window.focusedBrowser) }
+            if let url = urls.first { window.peek(url: url, in: browser ?? window.focusedBrowser) }
         }
         Button("Quick Look") { if let url = urls.first { window.quickLook(url) } }
         if urls.contains(where: ProtectedArchive.isProtected) {

@@ -15,7 +15,23 @@ final class FolderStats: ObservableObject {
     private var activeCount = 0
     private let maxConcurrent = 2
 
-    func request(_ url: URL) {
+    // A folder card may be visible before the user has granted access to
+    // its contents. Do not inspect sensitive roots or recursively traverse
+    // their ancestors just to render a card.
+    nonisolated static func allowsAutomaticPreview(_ url: URL, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Bool {
+        let path = url.standardizedFileURL.path
+        let homePath = home.standardizedFileURL.path
+        let privateRoots = ["Desktop", "Documents", "Downloads", "Library"].map { home.appendingPathComponent($0).path }
+        if privateRoots.contains(path) { return false }
+        if path == "/" || path == homePath || homePath.hasPrefix(path + "/") { return false }
+        if path == "/Volumes" || (path.hasPrefix("/Volumes/") && path.split(separator: "/").count == 2) { return false }
+        // Recursing in Library can trigger per-app data requests.
+        if path.hasPrefix(homePath + "/Library/") { return false }
+        return true
+    }
+
+    func request(_ url: URL, automatic: Bool = false) {
+        guard !automatic || Self.allowsAutomaticPreview(url) else { return }
         guard stats[url] == nil, !queuedSet.contains(url) else { return }
         queuedSet.insert(url)
         queued.append(url)

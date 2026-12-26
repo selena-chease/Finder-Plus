@@ -60,6 +60,17 @@ struct FinderPlusRegressions {
         await FinderTagCatalog.shared.registerURLs([tagged])
         precondition(FinderTagCatalog.shared.tags.first(where: { $0.name == "Project A" })?.colorIndex == 6)
         precondition(FinderTagCatalog.shared.registeredURLs(for: "Project B").contains(tagged.standardizedFileURL))
+        // Verify the visible color mapping, not just the stored metadata indices.
+        let expectedColors: [NSColor] = [.systemGray, .systemGreen, .systemPurple, .systemBlue,
+                                         .systemYellow, .systemRed, .systemOrange]
+        for (offset, expected) in expectedColors.enumerated() {
+            precondition(FinderTag.nativeColor(index: offset + 1) == expected)
+        }
+        precondition(FinderTag.nativeColor(index: 0) == nil)
+        precondition(FinderTag.decode("Unknown color").colorIndex == nil)
+        precondition(FinderTag.decode("No Color\n0").colorIndex == 0)
+        precondition(FinderTag.pickerIndices == [0, 6, 7, 5, 2, 4, 3, 1])
+        precondition(FinderTag.colorIndices(on: tagged)["Project A"] == 6)
         print("PASS: grouping by actual Finder tags, multiple tags, native colors and untagged group")
 
         let secondFolder = dir.appendingPathComponent("second", isDirectory: true)
@@ -89,6 +100,65 @@ struct FinderPlusRegressions {
         window.closeActiveTab()
         precondition(window.tabs.isEmpty && window.activeTabID == nil && window.selection == .home)
         window.newTab(directory: dir)
+
+        // Every tab owns its own layout, secondary browser models, focus and paths.
+        let layoutTab = window.activeTabID!
+        window.setPaneLayout(.four)
+        let secondaryPane = window.browser(at: 1)
+        window.open([secondFolder], in: secondaryPane)
+        precondition(secondaryPane.directory.standardizedFileURL == secondFolder.standardizedFileURL)
+        precondition(window.activeBrowser?.directory == dir && window.focusedPaneIndex == 1)
+        window.browser(at: 3).navigate(to: thirdFolder)
+        window.focusedPaneIndex = 3
+        window.newTab(directory: thirdFolder)
+        let independentTab = window.activeTabID!
+        precondition(window.paneLayout == .single && window.focusedPaneIndex == 0)
+        window.setPaneLayout(.dualVertical)
+        precondition(window.browser(at: 1) !== secondaryPane)
+        window.browser(at: 1).navigate(to: dir)
+        window.focusedPaneIndex = 1
+
+        window.activateTab(layoutTab)
+        precondition(window.paneLayout == .four && window.focusedPaneIndex == 3)
+        precondition(window.browser(at: 1) === secondaryPane)
+        precondition(window.browser(at: 3).directory.standardizedFileURL == thirdFolder.standardizedFileURL)
+        window.moveTab(dragged: independentTab, before: layoutTab)
+        precondition(window.activeTabID == layoutTab && window.paneLayout == .four)
+        let encodedTab = try JSONEncoder().encode(window.activeTab!.persisted)
+        let restoredLayoutTab = TabModel(persisted: try JSONDecoder().decode(PersistedTab.self, from: encodedTab))
+        precondition(restoredLayoutTab.paneLayout == .four && restoredLayoutTab.focusedPaneIndex == 3)
+        precondition(restoredLayoutTab.extraPanes[0].directory.path == secondFolder.path)
+        precondition(restoredLayoutTab.extraPanes[2].directory.path == thirdFolder.path)
+
+        window.activateTab(independentTab)
+        precondition(window.paneLayout == .dualVertical && window.focusedPaneIndex == 1)
+        precondition(window.browser(at: 1).directory.standardizedFileURL == dir.standardizedFileURL)
+        window.setPaneLayout(.single)
+        precondition(window.focusedPaneIndex == 0)
+        window.setPaneLayout(.dualHorizontal)
+        precondition(window.browser(at: 1).directory.standardizedFileURL == dir.standardizedFileURL)
+        window.closeTab(independentTab)
+        precondition(window.activeTabID == layoutTab && window.paneLayout == .four && window.focusedPaneIndex == 3)
+
+        var legacy = PersistedState()
+        legacy.persistedTabs = [PersistedTab(path: dir.path), PersistedTab(path: thirdFolder.path)]
+        legacy.activeTabIndex = 1
+        legacy.paneLayout = "three"
+        legacy.persistedPanePaths = [secondFolder.path, dir.path]
+        legacy.migrateLegacyPaneLayout()
+        precondition(legacy.persistedTabs?[0].paneLayout == nil)
+        precondition(legacy.persistedTabs?[1].paneLayout == "three")
+        precondition(legacy.persistedTabs?[1].panePaths == [secondFolder.path, dir.path])
+        precondition(legacy.paneLayout == nil && legacy.persistedPanePaths == nil)
+        print("PASS: independent pane layouts, folder navigation, focus, tab reorder/close, persisted sessions and legacy migration")
+        let exampleHome = URL(fileURLWithPath: "/Users/example", isDirectory: true)
+        precondition(!FolderStats.allowsAutomaticPreview(exampleHome, home: exampleHome))
+        precondition(!FolderStats.allowsAutomaticPreview(exampleHome.appendingPathComponent("Documents"), home: exampleHome))
+        precondition(!FolderStats.allowsAutomaticPreview(exampleHome.appendingPathComponent("Library/Containers"), home: exampleHome))
+        precondition(!FolderStats.allowsAutomaticPreview(URL(fileURLWithPath: "/Volumes/Backup"), home: exampleHome))
+        precondition(FolderStats.allowsAutomaticPreview(exampleHome.appendingPathComponent("Documents/Projects"), home: exampleHome))
+        print("PASS: deferred protected-root folder previews")
+
         window.peek(url: tagged, in: browser)
         precondition(window.peekState?.url?.resolvingSymlinksInPath().path == tagged.resolvingSymlinksInPath().path)
         window.peek(url: secondFolder, in: browser)

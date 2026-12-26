@@ -3,7 +3,10 @@ import AppKit
 
 @MainActor
 final class BrowserModel: ObservableObject {
-    @Published var directory: URL
+    @Published var directory: URL {
+        didSet { if directory != oldValue { onDirectoryChanged?(self) } }
+    }
+    var onDirectoryChanged: ((BrowserModel) -> Void)?
     @Published private(set) var items: [FileItem] = []
     @Published var selection: Set<URL> = []
     @Published var viewMode: ViewMode = .icons {
@@ -128,7 +131,6 @@ final class BrowserModel: ObservableObject {
         filter = ""
         kindFilter = nil
         store?.addRecent(target)
-        store?.lastFolder = target.path
         startWatching()
         Task { await reload() }
     }

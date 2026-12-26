@@ -26,7 +26,7 @@ struct FilesApp: App {
 
 struct RootView: View {
     @EnvironmentObject var store: AppStore
-    @StateObject private var window = WindowState()
+    @StateObject private var window = WindowState(autoLoad: false)
     @State private var newWorkspaceName = ""
     @State private var newWorkspaceCover = "Purple"
     @State private var sidebarWidth: CGFloat = 230
@@ -83,7 +83,6 @@ struct RootView: View {
             if store.openLastFolderOnLaunch, !window.isBrowsingFolder, let last = store.lastFolder, FileManager.default.fileExists(atPath: last) {
                 window.openFolder(URL(fileURLWithPath: last))
             }
-            refreshSidebarHints()
         }
         .onOpenURL { url in if ProtectedArchive.isProtected(url) { window.unlock([url]) } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in store.flushState() }
@@ -163,32 +162,6 @@ struct RootView: View {
             Text(window.errorMessage ?? "")
         }
         .quickLookPreview($window.quickLookURL)
-    }
-
-    private func refreshSidebarHints() {
-        Task.detached(priority: .background) {
-            let fm = FileManager.default
-            let home = fm.homeDirectoryForCurrentUser
-            let derived = home.appendingPathComponent("Library/Developer/Xcode/DerivedData")
-            let caches = home.appendingPathComponent("Library/Caches")
-            var quickFreeable: Int64 = 0
-            for dir in [derived, caches] {
-                if let items = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) {
-                    quickFreeable += items.prefix(40).reduce(Int64(0)) { $0 + FileOps.directorySize($1, maxFiles: 2_000) }
-                }
-            }
-            var pkgCount = 0
-            if let brew = ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"].first(where: { fm.isExecutableFile(atPath: $0) }),
-               let list = Shell.run(brew, ["list", "--formula", "-1"]) {
-                pkgCount += list.split(separator: "\n").count
-            }
-            let finalFreeable = quickFreeable
-            let finalPkg = pkgCount > 0 ? pkgCount : nil
-            await MainActor.run {
-                if store.freeableHint == nil && finalFreeable > 0 { store.freeableHint = finalFreeable }
-                if store.packageCountHint == nil { store.packageCountHint = finalPkg }
-            }
-        }
     }
 
     private var errorPresented: Binding<Bool> {
@@ -611,7 +584,7 @@ struct FilesCommands: Commands {
         }
         CommandMenu("File") {
             Button("Open") {
-                if let window { window.open(Array(window.focusedBrowser.selection)) }
+                if let window { window.open(Array(window.focusedBrowser.selection), in: window.focusedBrowser) }
             }
             .keyboardShortcut("o")
             Button("Quick Look") { window?.quickLookSelection() }

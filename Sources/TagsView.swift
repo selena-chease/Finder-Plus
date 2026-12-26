@@ -14,13 +14,31 @@ struct FinderTagDefinition: Identifiable, Hashable, Codable {
 enum FinderTag {
     static let attribute = "com.apple.metadata:_kMDItemUserTags"
 
+    // Finder tag metadata uses these indices, NOT rainbow ordering.
+    // Use modern macOS semantic colors instead of NSWorkspace's legacy
+    // file-label swatches (notably its yellow-green and pastel red).
+    @MainActor
+    static func nativeColor(index: Int?) -> NSColor? {
+        switch index {
+        case 1: return .systemGray
+        case 2: return .systemGreen
+        case 3: return .systemPurple
+        case 4: return .systemBlue
+        case 5: return .systemYellow
+        case 6: return .systemRed
+        case 7: return .systemOrange
+        default: return nil
+        }
+    }
+
     @MainActor
     static func color(index: Int?) -> Color? {
-        guard let index, (1...7).contains(index) else { return nil }
-        let colors = NSWorkspace.shared.fileLabelColors
-        guard colors.indices.contains(index) else { return nil }
-        return Color(nsColor: colors[index])
+        nativeColor(index: index).map { Color(nsColor: $0) }
     }
+
+    // Display in Finder's familiar red-to-gray order, while preserving the
+    // actual indices when reading and writing the filesystem metadata.
+    static let pickerIndices = [0, 6, 7, 5, 2, 4, 3, 1]
 
     // Only strip a final newline followed by a valid Finder color index.
     static func decode(_ value: String) -> FinderTagDefinition {
@@ -28,7 +46,7 @@ enum FinderTag {
            let index = Int(value[value.index(after: newline)...]), (0...7).contains(index) {
             return FinderTagDefinition(name: String(value[..<newline]), colorIndex: index)
         }
-        return FinderTagDefinition(name: value, colorIndex: 0)
+        return FinderTagDefinition(name: value, colorIndex: nil)
     }
 
     static func rawTags(on url: URL) throws -> [String] {
@@ -62,8 +80,9 @@ enum FinderTag {
     }
 
     static func colorIndices(on url: URL) -> [String: Int] {
-        Dictionary(definitions(on: url).map { ($0.name, $0.colorIndex ?? 0) },
-                   uniquingKeysWith: { first, _ in first })
+        Dictionary(definitions(on: url).compactMap { tag in
+            tag.colorIndex.map { (tag.name, $0) }
+        }, uniquingKeysWith: { first, _ in first })
     }
 
     @MainActor
@@ -130,10 +149,12 @@ final class FinderTagCatalog: NSObject, ObservableObject {
         var config: [String: Int] = [:]
         let favorites = (prefs["FavoriteTagNames"] as? [String] ?? []).map(FinderTag.decode)
         var ordered = favorites.map(\.name).filter { !$0.isEmpty }
-        for favorite in favorites where (favorite.colorIndex ?? 0) > 0 { config[favorite.name] = favorite.colorIndex }
+        for favorite in favorites {
+            if let index = favorite.colorIndex { config[favorite.name] = index }
+        }
         let syncedValues = synced["values"] as? [String: Any]
         let syncedTagValue = (syncedValues?["FinderTagDict"] as? [String: Any])?["value"]
-        for dictionary in [prefs["FinderTagDict"], synced["FinderTagDict"], syncedTagValue] {
+        for dictionary in [synced["FinderTagDict"], syncedTagValue, prefs["FinderTagDict"]] {
             guard let records = (dictionary as? [String: Any])?["FinderTags"] as? [[String: Any]] else { continue }
             for record in records {
                 guard let name = record["n"] as? String, !name.isEmpty else { continue }
@@ -208,7 +229,7 @@ final class FinderTagCatalog: NSObject, ObservableObject {
             for name in item.tags {
                 knownSources[name, default: []].insert(url)
                 let index = item.tagColorIndices[name]
-                if let index, observedColors[name] != index, index != 0 || observedColors[name] == nil {
+                if let index, observedColors[name] != index {
                     observedColors[name] = index
                     changed = true
                 }
@@ -239,7 +260,7 @@ final class FinderTagCatalog: NSObject, ObservableObject {
             for value in values {
                 let decoded = FinderTag.decode(value)
                 let name = decoded.name
-                if value.contains("\n"), let color = decoded.colorIndex { observedColors[name] = color }
+                if let color = decoded.colorIndex { observedColors[name] = color }
                 names.insert(name)
                 if configuredColors[name] == nil, (samples[name]?.count ?? 0) < 3 {
                     samples[name, default: []].append(URL(fileURLWithPath: path))
@@ -264,7 +285,7 @@ final class FinderTagCatalog: NSObject, ObservableObject {
                 return colors
             }.value
             guard !Task.isCancelled else { return }
-            observedColors.merge(colors) { old, new in new == 0 && old != 0 ? old : new }
+            observedColors.merge(colors) { _, new in new }
             publish()
         }
     }
@@ -387,7 +408,7 @@ struct TagResultsView: View {
                         ForEach(model.results, id: \.path) { url in
                             HStack(spacing: 10) {
                                 if url.isBrowsableDirectory {
-                                    GlassFolderIcon(color: FinderTag.color(for: tagName) ?? Theme.accent, width: 28)
+                                    GlassFolderIcon(color: FinderTag.color(for: tagName, on: url) ?? Theme.tertiary, width: 28)
                                 } else {
                                     FileThumbnail(url: url, size: 28, corner: 5)
                                 }
@@ -461,9 +482,12 @@ struct AddFinderTagSheet: View {
             TextField("Tag name", text: $name).textFieldStyle(.roundedBorder)
             HStack(spacing: 10) {
                 Text("Color")
-                ForEach(0...7, id: \.self) { index in
+                ForEach(FinderTag.pickerIndices, id: \.self) { index in
                     Button { colorIndex = index } label: {
-                        Circle().fill(FinderTag.color(index: index) ?? Theme.tertiary.opacity(0.35))
+                        Group {
+                            if let color = FinderTag.color(index: index) { Circle().fill(color) }
+                            else { Circle().strokeBorder(Theme.tertiary, lineWidth: 1.5) }
+                        }
                             .frame(width: 24, height: 24)
                             .overlay(Circle().strokeBorder(colorIndex == index ? Theme.text : .clear, lineWidth: 2))
                     }.buttonStyle(.plain)
@@ -529,6 +553,7 @@ struct AddFinderTagSheet: View {
 // Match the native per-file color indices; uncolored tags show an outline so
 // they are not confused with Finder's actual gray tag.
 struct NativeTagDots: View {
+    @ObservedObject private var catalog = FinderTagCatalog.shared
     let item: FileItem
     var size: CGFloat = 7
     var body: some View {

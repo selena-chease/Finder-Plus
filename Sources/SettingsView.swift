@@ -217,13 +217,18 @@ struct SettingsView: View {
 
                 Divider().overlay(Theme.hairline)
 
-                settingsRow(store.t("settings.fullDiskAccess"), subtitle: "Optional — removes per-folder permission prompts") {
+                settingsRow(store.t("settings.fullDiskAccess"), subtitle: "Optional — one grant for protected files and folders") {
                     FileOSPillButton(title: store.t("settings.openSystemSettings"), symbol: "lock.open") {
                         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
                             NSWorkspace.shared.open(url)
                         }
                     }
                 }
+
+                Text("For continuous access across protected locations, add Finder Plus in Privacy & Security → Full Disk Access, then quit and reopen the app. Otherwise, grant only the folders you use. Network discovery and connected devices may still require their own permissions.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 Divider().overlay(Theme.hairline)
 
@@ -301,7 +306,7 @@ struct SettingsView: View {
             SettingsCard(title: "STARTUP & BEHAVIOR") {
                 settingsToggle(store.t("settings.openLastFolder"), subtitle: "Skip the Home dashboard when launching Finder Plus", isOn: $store.openLastFolderOnLaunch)
                 Divider().overlay(Theme.hairline)
-                settingsToggle(store.t("settings.restoreTabs"), subtitle: "Reopen your pinned and recent tabs after quitting", isOn: $store.restoreTabs)
+                settingsToggle(store.t("settings.restoreTabs"), subtitle: "Restore tabs, their pane arrangements and folders", isOn: $store.restoreTabs)
                 Divider().overlay(Theme.hairline)
                 settingsToggle(store.t("settings.showInspectorDefault"), subtitle: "Open the right-hand preview and space inspector automatically", isOn: $store.showPreviewByDefault)
             }

@@ -14,16 +14,20 @@ struct DiscoveredServer: Identifiable, Hashable {
 final class BonjourBrowser: NSObject, ObservableObject, NetServiceBrowserDelegate, NetServiceDelegate {
     static let shared = BonjourBrowser()
     @Published var servers: [DiscoveredServer] = []
+    @Published private(set) var isDiscovering = false
 
     private let browser = NetServiceBrowser()
     private var services: [NetService] = []
-    private var started = false
 
     func start() {
-        guard !started else { return }
-        started = true
+        guard !isDiscovering else { return }
+        isDiscovering = true
         browser.delegate = self
         browser.searchForServices(ofType: "_smb._tcp.", inDomain: "local.")
+    }
+
+    nonisolated func netServiceBrowser(_ browser: NetServiceBrowser, didNotSearch errorDict: [String: NSNumber]) {
+        Task { @MainActor in self.isDiscovering = false }
     }
 
     nonisolated func netServiceBrowser(_ browser: NetServiceBrowser, didFind service: NetService, moreComing: Bool) {
@@ -146,6 +150,16 @@ struct ConnectServerSheet: View {
                 StatusPill(text: "BETA", color: Theme.accent)
             }
 
+            HStack {
+                Button {
+                    bonjour.start()
+                } label: {
+                    Label(bonjour.isDiscovering ? "Discovering nearby servers…" : "Discover Nearby Servers", systemImage: "network")
+                }
+                .disabled(bonjour.isDiscovering)
+                Spacer()
+            }
+
             if !bonjour.servers.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("ON YOUR NETWORK")
@@ -212,7 +226,6 @@ struct ConnectServerSheet: View {
         .padding(20)
         .background(Theme.card)
         .onAppear {
-            BonjourBrowser.shared.start()
             name = server.name
             address = server.address == "smb://" ? "" : server.address
             username = server.username

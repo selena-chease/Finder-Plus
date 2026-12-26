@@ -177,7 +177,6 @@ struct SidebarView: View {
         .task {
             tagCatalog.start()
             await tagCatalog.registerURLs(store.tagSeedPaths.map { URL(fileURLWithPath: $0) })
-            BonjourBrowser.shared.start()
             let root = URL(fileURLWithPath: "/")
             if let rv = try? root.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]) {
                 diskTotal = Int64(rv.volumeTotalCapacity ?? 0)

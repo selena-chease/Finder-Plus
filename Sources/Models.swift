@@ -102,8 +102,9 @@ enum DirectoryLoader {
                 created: rv.creationDate,
                 kind: kind,
                 tags: tagNames,
-                tagColorIndices: Dictionary(nativeTags.map { ($0.name, $0.colorIndex ?? 0) },
-                                            uniquingKeysWith: { first, _ in first })
+                tagColorIndices: Dictionary(nativeTags.compactMap { tag in
+                    tag.colorIndex.map { (tag.name, $0) }
+                }, uniquingKeysWith: { first, _ in first })
             )
         }
     }

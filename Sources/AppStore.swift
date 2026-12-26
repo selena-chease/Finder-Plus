@@ -60,6 +60,10 @@ struct PersistedTab: Codable, Hashable {
     var pinned: Bool = false
     var title: String?
     var color: String?
+    // Optional so sessions saved by older builds still decode.
+    var paneLayout: String?
+    var panePaths: [String]?
+    var focusedPaneIndex: Int?
 }
 
 struct SavedLayout: Identifiable, Codable, Hashable {
@@ -119,6 +123,20 @@ struct PersistedState: Codable {
     var language: String?
     var appIcon: String?
     var weatherCity: WeatherCity?
+
+    // The old layout was shared by all tabs. Assign it only to the previously
+    // active tab (the one it was last displayed in), not to every restored tab.
+    mutating func migrateLegacyPaneLayout() {
+        guard var tabs = persistedTabs, !tabs.isEmpty else { return }
+        let index = min(max(activeTabIndex ?? 0, 0), tabs.count - 1)
+        if tabs[index].paneLayout == nil {
+            tabs[index].paneLayout = paneLayout ?? "single"
+            tabs[index].panePaths = persistedPanePaths
+        }
+        persistedTabs = tabs
+        paneLayout = nil
+        persistedPanePaths = nil
+    }
 }
 
 @MainActor
@@ -154,8 +172,6 @@ final class AppStore: ObservableObject {
     @Published var clockCities = ["Asia/Tokyo", "Europe/London", "Europe/Paris"] { didSet { save() } }
     @Published var weatherCity: WeatherCity = WeatherCity.presets[0] { didSet { save() } }
     @Published var savedLayouts: [SavedLayout] = [] { didSet { save() } }
-    @Published var paneLayout = "single" { didSet { save() } }
-    @Published var persistedPanePaths: [String] = [] { didSet { save() } }
     @Published var homeWallpaperPath: String? = "aurora" { didSet { save() } }
     @Published var photoFrameFolder: String? { didSet { save() } }
     @Published var customAgentProjects: [String] = [] { didSet { save() } }
@@ -209,7 +225,8 @@ final class AppStore: ObservableObject {
     init() {
         isLoading = true
         if let data = try? Data(contentsOf: saveURL),
-           let state = try? JSONDecoder().decode(PersistedState.self, from: data) {
+           var state = try? JSONDecoder().decode(PersistedState.self, from: data) {
+            state.migrateLegacyPaneLayout()
             folderBookmarks = state.folderBookmarks
             workspaces = state.workspaces
             webBookmarks = state.webBookmarks
@@ -240,8 +257,6 @@ final class AppStore: ObservableObject {
             phoneCopies = state.phoneCopies ?? [:]
             clockCities = state.clockCities ?? ["Asia/Tokyo", "Europe/London", "Europe/Paris"]
             savedLayouts = state.savedLayouts ?? []
-            paneLayout = state.paneLayout ?? "single"
-            persistedPanePaths = state.persistedPanePaths ?? []
             homeWallpaperPath = state.homeWallpaperPath ?? "aurora"
             photoFrameFolder = state.photoFrameFolder
             customAgentProjects = state.customAgentProjects ?? []
@@ -326,8 +341,6 @@ final class AppStore: ObservableObject {
         state.phoneCopies = phoneCopies
         state.clockCities = clockCities
         state.savedLayouts = savedLayouts
-        state.paneLayout = paneLayout
-        state.persistedPanePaths = persistedPanePaths
         state.homeWallpaperPath = homeWallpaperPath
         state.photoFrameFolder = photoFrameFolder
         state.customAgentProjects = customAgentProjects

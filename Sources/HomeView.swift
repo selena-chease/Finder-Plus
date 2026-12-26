@@ -241,12 +241,19 @@ struct HomeView: View {
                 diskTotal = Int64(rv.volumeTotalCapacity ?? 0)
                 diskFree = rv.volumeAvailableCapacityForImportantUsage ?? 0
             }
-            let url = store.downloadsURL
-            downloads = await Task.detached(priority: .userInitiated) {
-                DirectoryLoader.load(url, showHidden: false)
-            }.value
-            await loadPhotoFrame()
-            if let first = store.pinnedFolders.first {
+        }
+        // Disabled widgets must not access their folders or trigger privacy prompts.
+        .task(id: store.enabledWidgets) {
+            if store.enabledWidgets.contains("downloads") {
+                let url = store.downloadsURL
+                let loaded = await Task.detached(priority: .userInitiated) {
+                    DirectoryLoader.load(url, showHidden: false)
+                }.value
+                guard !Task.isCancelled else { return }
+                downloads = loaded
+            } else { downloads = [] }
+            if store.enabledWidgets.contains("photo") { await loadPhotoFrame() }
+            if store.enabledWidgets.contains("pinned"), let first = store.pinnedFolders.first {
                 let folder = URL(fileURLWithPath: first)
                 pinnedChildren = await Task.detached(priority: .utility) {
                     Array(DirectoryLoader.load(folder, showHidden: false).prefix(4))

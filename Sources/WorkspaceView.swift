@@ -428,7 +428,7 @@ struct WorkspaceView: View {
         .padding(12)
         .fileOSCard()
         .contentShape(RoundedRectangle(cornerRadius: Theme.cardRadius))
-        .task(id: item.url) { folderStats.request(item.url) }
+        .task(id: item.url) { folderStats.request(item.url, automatic: true) }
         .onTapGesture(count: 2) { window.openFolder(item.url) }
         .contextMenu {
             Button("Open Folder") { window.openFolder(item.url) }
