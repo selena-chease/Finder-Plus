@@ -1,0 +1,457 @@
+import Foundation
+import Combine
+import AppKit
+import SwiftUI
+
+struct FolderBookmark: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var name: String
+    var path: String
+}
+
+struct Workspace: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var name: String
+    var paths: [String] = []
+    var note: String = ""
+    var cover: String = "Purple"
+}
+
+struct WebBookmark: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var title: String
+    var urlString: String
+    var collection: String = "General"
+    var tags: [String] = []
+    var favourite: Bool = false
+    var added: Date = Date()
+    var coverPath: String?
+}
+
+struct NetworkServer: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var name: String
+    var address: String
+    var username: String = ""
+    var mountPath: String?
+}
+
+struct PersistedTab: Codable, Hashable {
+    var path: String
+    var pinned: Bool = false
+    var title: String?
+    var color: String?
+}
+
+struct SavedLayout: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var name: String
+    var layoutMode: String
+    var paths: [String]
+}
+
+struct Sticker: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var emoji: String
+    var imagePath: String?
+    var x: Double
+    var y: Double
+    var size: Double = 44
+    var rotation: Double = 0
+}
+
+struct PersistedState: Codable {
+    var folderBookmarks: [FolderBookmark] = []
+    var workspaces: [Workspace] = []
+    var webBookmarks: [WebBookmark] = []
+    var networkServers: [NetworkServer] = []
+    var pinnedFolders: [String] = []
+    var recentPaths: [String] = []
+    var folderNotes: [String: String] = [:]
+    var lastFolder: String?
+    var openLastFolderOnLaunch: Bool?
+    var iconDensity: String?
+    var appearance: String?
+    var tabBarPosition: String?
+    var restoreTabs: Bool?
+    var showPreviewByDefault: Bool?
+    var persistedTabs: [PersistedTab]?
+    var activeTabIndex: Int?
+    var enabledWidgets: [String]?
+    var stickers: [Sticker]?
+    var editorApp: String?
+    var terminalApp: String?
+    var downloadsFolder: String?
+    var phoneCopies: [String: String]?
+    var clockCities: [String]?
+    var savedLayouts: [SavedLayout]?
+    var paneLayout: String?
+    var persistedPanePaths: [String]?
+    var homeWallpaperPath: String?
+    var photoFrameFolder: String?
+    var customAgentProjects: [String]?
+    var sidebarFavoriteOrder: [String]?
+}
+
+@MainActor
+final class AppStore: ObservableObject {
+    @Published var folderBookmarks: [FolderBookmark] = [] { didSet { save() } }
+    @Published var workspaces: [Workspace] = [] { didSet { save() } }
+    @Published var webBookmarks: [WebBookmark] = [] { didSet { save() } }
+    @Published var networkServers: [NetworkServer] = [] { didSet { save() } }
+    @Published var pinnedFolders: [String] = [] { didSet { save() } }
+    @Published var recentPaths: [String] = [] { didSet { save() } }
+    @Published var folderNotes: [String: String] = [:] { didSet { save() } }
+    @Published var lastFolder: String? { didSet { save() } }
+    @Published var openLastFolderOnLaunch = false { didSet { save() } }
+    @Published var iconDensity = "medium" { didSet { save() } }
+    @Published var appearance = "dark" { didSet { save() } }
+    @Published var tabBarPosition = "under" { didSet { save() } }
+    @Published var restoreTabs = true { didSet { save() } }
+    @Published var showPreviewByDefault = false { didSet { save() } }
+    @Published var persistedTabs: [PersistedTab] = [] { didSet { save() } }
+    @Published var activeTabIndex: Int? { didSet { save() } }
+    @Published var enabledWidgets = ["today", "downloads", "disk", "clock", "photo", "pinned"] { didSet { save() } }
+    @Published var stickers: [Sticker] = [] { didSet { save() } }
+    @Published var editorApp: String? { didSet { save() } }
+    @Published var terminalApp: String? { didSet { save() } }
+    @Published var downloadsFolder: String? { didSet { save() } }
+    @Published var phoneCopies: [String: String] = [:] { didSet { save() } }
+    @Published var clockCities = ["Asia/Tokyo", "Europe/London", "Europe/Paris"] { didSet { save() } }
+    @Published var savedLayouts: [SavedLayout] = [] { didSet { save() } }
+    @Published var paneLayout = "single" { didSet { save() } }
+    @Published var persistedPanePaths: [String] = [] { didSet { save() } }
+    @Published var homeWallpaperPath: String? = "aurora" { didSet { save() } }
+    @Published var photoFrameFolder: String? { didSet { save() } }
+    @Published var customAgentProjects: [String] = [] { didSet { save() } }
+    @Published var sidebarFavoriteOrder: [String] = [] { didSet { save() } }
+
+    // Transient hints shown in the sidebar (not persisted)
+    @Published var freeableHint: Int64?
+    @Published var packageCountHint: Int?
+    @Published private(set) var cachedVolumes: [URL] = []
+    @Published private(set) var cachedICloudDrive: URL?
+
+    private var saveWorkItem: DispatchWorkItem?
+    private let saveQueue = DispatchQueue(label: "com.kristof.finderplus.store.save", qos: .utility)
+
+    let supportDir: URL = {
+        let fm = FileManager.default
+        let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let base = appSupport.appendingPathComponent("Finder Plus", isDirectory: true)
+        try? fm.createDirectory(at: base, withIntermediateDirectories: true)
+        let legacyStore = appSupport.appendingPathComponent("Files/store.json")
+        let newStore = base.appendingPathComponent("store.json")
+        if !fm.fileExists(atPath: newStore.path), fm.fileExists(atPath: legacyStore.path) {
+            try? fm.copyItem(at: legacyStore, to: newStore)
+        }
+        return base
+    }()
+
+    var bookmarkCoversDir: URL {
+        let dir = supportDir.appendingPathComponent("bookmark-covers", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    var stickersDir: URL {
+        let dir = supportDir.appendingPathComponent("stickers", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    private var saveURL: URL { supportDir.appendingPathComponent("store.json") }
+    private var isLoading = false
+
+    init() {
+        isLoading = true
+        if let data = try? Data(contentsOf: saveURL),
+           let state = try? JSONDecoder().decode(PersistedState.self, from: data) {
+            folderBookmarks = state.folderBookmarks
+            workspaces = state.workspaces
+            webBookmarks = state.webBookmarks
+            networkServers = state.networkServers
+            pinnedFolders = state.pinnedFolders
+            recentPaths = state.recentPaths
+            folderNotes = state.folderNotes
+            lastFolder = state.lastFolder
+            openLastFolderOnLaunch = state.openLastFolderOnLaunch ?? false
+            iconDensity = state.iconDensity ?? "medium"
+            appearance = state.appearance ?? "dark"
+            tabBarPosition = state.tabBarPosition ?? "under"
+            restoreTabs = state.restoreTabs ?? true
+            showPreviewByDefault = state.showPreviewByDefault ?? false
+            persistedTabs = state.persistedTabs ?? []
+            activeTabIndex = state.activeTabIndex
+            enabledWidgets = state.enabledWidgets ?? ["today", "downloads", "disk", "clock", "photo", "pinned"]
+            stickers = state.stickers ?? []
+            editorApp = state.editorApp
+            terminalApp = state.terminalApp
+            downloadsFolder = state.downloadsFolder
+            phoneCopies = state.phoneCopies ?? [:]
+            clockCities = state.clockCities ?? ["Asia/Tokyo", "Europe/London", "Europe/Paris"]
+            savedLayouts = state.savedLayouts ?? []
+            paneLayout = state.paneLayout ?? "single"
+            persistedPanePaths = state.persistedPanePaths ?? []
+            homeWallpaperPath = state.homeWallpaperPath ?? "aurora"
+            photoFrameFolder = state.photoFrameFolder
+            customAgentProjects = state.customAgentProjects ?? []
+            sidebarFavoriteOrder = state.sidebarFavoriteOrder ?? []
+        }
+        isLoading = false
+        refreshSystemLocations()
+        let nc = NSWorkspace.shared.notificationCenter
+        nc.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.refreshSystemLocations() }
+        }
+        nc.addObserver(forName: NSWorkspace.didUnmountNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.refreshSystemLocations() }
+        }
+    }
+
+    func refreshSystemLocations() {
+        Task.detached(priority: .utility) {
+            let vols = FileManager.default.mountedVolumeURLs(
+                includingResourceValuesForKeys: [.volumeNameKey],
+                options: [.skipHiddenVolumes]
+            ) ?? []
+            let cloudURL = FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs")
+            let cloud = FileManager.default.fileExists(atPath: cloudURL.path) ? cloudURL : nil
+            await MainActor.run {
+                self.cachedVolumes = vols
+                self.cachedICloudDrive = cloud
+            }
+        }
+    }
+
+    private func save() {
+        guard !isLoading else { return }
+        var state = PersistedState()
+        state.folderBookmarks = folderBookmarks
+        state.workspaces = workspaces
+        state.webBookmarks = webBookmarks
+        state.networkServers = networkServers
+        state.pinnedFolders = pinnedFolders
+        state.recentPaths = recentPaths
+        state.folderNotes = folderNotes
+        state.lastFolder = lastFolder
+        state.openLastFolderOnLaunch = openLastFolderOnLaunch
+        state.iconDensity = iconDensity
+        state.appearance = appearance
+        state.tabBarPosition = tabBarPosition
+        state.restoreTabs = restoreTabs
+        state.showPreviewByDefault = showPreviewByDefault
+        state.persistedTabs = persistedTabs
+        state.activeTabIndex = activeTabIndex
+        state.enabledWidgets = enabledWidgets
+        state.stickers = stickers
+        state.editorApp = editorApp
+        state.terminalApp = terminalApp
+        state.downloadsFolder = downloadsFolder
+        state.phoneCopies = phoneCopies
+        state.clockCities = clockCities
+        state.savedLayouts = savedLayouts
+        state.paneLayout = paneLayout
+        state.persistedPanePaths = persistedPanePaths
+        state.homeWallpaperPath = homeWallpaperPath
+        state.photoFrameFolder = photoFrameFolder
+        state.customAgentProjects = customAgentProjects
+        state.sidebarFavoriteOrder = sidebarFavoriteOrder
+        let url = saveURL
+        saveWorkItem?.cancel()
+        let work = DispatchWorkItem {
+            if let data = try? JSONEncoder().encode(state) {
+                try? data.write(to: url, options: .atomic)
+            }
+        }
+        saveWorkItem = work
+        saveQueue.asyncAfter(deadline: .now() + 0.2, execute: work)
+    }
+
+    func addRecent(_ url: URL) {
+        let path = url.path
+        recentPaths.removeAll { $0 == path }
+        recentPaths.insert(path, at: 0)
+        if recentPaths.count > 40 { recentPaths.removeLast(recentPaths.count - 40) }
+    }
+
+    func isPinned(_ url: URL) -> Bool { pinnedFolders.contains(url.path) }
+
+    func togglePin(_ url: URL) {
+        if let idx = pinnedFolders.firstIndex(of: url.path) {
+            pinnedFolders.remove(at: idx)
+        } else {
+            pinnedFolders.append(url.path)
+        }
+    }
+
+    func bookmarkFolder(_ url: URL) {
+        guard !folderBookmarks.contains(where: { $0.path == url.path }) else { return }
+        folderBookmarks.append(FolderBookmark(name: url.displayName, path: url.path))
+    }
+
+    func note(for url: URL) -> String? { folderNotes[url.path] }
+
+    func setNote(_ text: String, for url: URL) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            folderNotes.removeValue(forKey: url.path)
+        } else {
+            folderNotes[url.path] = trimmed
+        }
+    }
+
+    func moveNote(from oldPath: String, to newPath: String) {
+        if let note = folderNotes.removeValue(forKey: oldPath) {
+            folderNotes[newPath] = note
+        }
+    }
+
+    var favoriteFolders: [URL] {
+        let fm = FileManager.default
+        let home = fm.homeDirectoryForCurrentUser
+        let defaults = [
+            home.appendingPathComponent("Desktop"),
+            home.appendingPathComponent("Documents"),
+            home.appendingPathComponent("Downloads"),
+            home.appendingPathComponent("Pictures"),
+        ].filter { fm.fileExists(atPath: $0.path) }
+        guard !sidebarFavoriteOrder.isEmpty else { return defaults }
+        var ordered: [URL] = []
+        for path in sidebarFavoriteOrder {
+            if let match = defaults.first(where: { $0.path == path }) {
+                ordered.append(match)
+            }
+        }
+        for url in defaults where !ordered.contains(url) {
+            ordered.append(url)
+        }
+        return ordered
+    }
+
+    func moveFavorite(_ path: String, by offset: Int) {
+        var order = favoriteFolders.map(\.path)
+        guard let idx = order.firstIndex(of: path) else { return }
+        let dest = max(0, min(order.count - 1, idx + offset))
+        guard dest != idx else { return }
+        let item = order.remove(at: idx)
+        order.insert(item, at: dest)
+        sidebarFavoriteOrder = order
+    }
+
+    var iCloudDrive: URL? { cachedICloudDrive }
+
+    var volumes: [URL] { cachedVolumes }
+
+    var trashURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash")
+    }
+
+    var downloadsURL: URL {
+        if let custom = downloadsFolder {
+            return URL(fileURLWithPath: custom)
+        }
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")
+    }
+
+    var iconGridMin: CGFloat {
+        switch iconDensity {
+        case "small": return 145
+        case "large": return 225
+        default: return 178
+        }
+    }
+
+    var iconPx: CGFloat {
+        switch iconDensity {
+        case "small": return 108
+        case "large": return 172
+        default: return 138
+        }
+    }
+
+    var colorScheme: ColorScheme? {
+        switch appearance {
+        case "light": return .light
+        case "system": return nil
+        default: return .dark
+        }
+    }
+
+    // MARK: - Installed tools detection
+
+    static let terminalCandidates = ["Terminal", "iTerm", "Warp", "Ghostty"]
+    static let editorCandidates = ["Visual Studio Code", "Cursor", "Zed", "Xcode", "Sublime Text", "Nova", "BBEdit"]
+
+    func installedApps(named names: [String]) -> [String] {
+        names.filter { name in
+            NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID(for: name)) != nil
+                || FileManager.default.fileExists(atPath: "/Applications/\(name).app")
+                || FileManager.default.fileExists(atPath: "/System/Applications/Utilities/\(name).app")
+        }
+    }
+
+    func bundleID(for name: String) -> String {
+        switch name {
+        case "Terminal": return "com.apple.Terminal"
+        case "iTerm": return "com.googlecode.iterm2"
+        case "Warp": return "dev.warp.Warp-Stable"
+        case "Ghostty": return "com.mitchellh.ghostty"
+        case "Visual Studio Code": return "com.microsoft.VSCode"
+        case "Cursor": return "com.todesktop.230313mzl4w4u92"
+        case "Zed": return "dev.zed.Zed"
+        case "Xcode": return "com.apple.dt.Xcode"
+        case "Sublime Text": return "com.sublimetext.4"
+        case "Nova": return "com.panic.Nova"
+        case "BBEdit": return "com.barebones.bbedit"
+        default: return ""
+        }
+    }
+
+    func appURL(named name: String) -> URL? {
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID(for: name)) {
+            return url
+        }
+        for base in ["/Applications", "/System/Applications/Utilities", "/System/Applications"] {
+            let url = URL(fileURLWithPath: "\(base)/\(name).app")
+            if FileManager.default.fileExists(atPath: url.path) { return url }
+        }
+        return nil
+    }
+}
+
+// MARK: - Folder notes with to-dos
+
+struct FolderNote {
+    let text: String
+
+    var todos: [(done: Bool, title: String)] {
+        text.components(separatedBy: "\n").compactMap { line in
+            let t = line.trimmingCharacters(in: .whitespaces)
+            if t.hasPrefix("- [x]") || t.hasPrefix("- [X]") {
+                return (true, String(t.dropFirst(5)).trimmingCharacters(in: .whitespaces))
+            }
+            if t.hasPrefix("- [ ]") {
+                return (false, String(t.dropFirst(5)).trimmingCharacters(in: .whitespaces))
+            }
+            return nil
+        }
+    }
+
+    var doneCount: Int { todos.filter(\.done).count }
+
+    var chipText: String {
+        let firstLine = text.components(separatedBy: "\n")
+            .first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? text
+        let title = firstLine
+            .replacingOccurrences(of: "- [ ]", with: "")
+            .replacingOccurrences(of: "- [x]", with: "")
+            .replacingOccurrences(of: "- [X]", with: "")
+            .trimmingCharacters(in: .whitespaces)
+        if !todos.isEmpty {
+            return "\(title.prefix(24)) · \(doneCount) of \(todos.count)"
+        }
+        return String(title.prefix(28))
+    }
+}

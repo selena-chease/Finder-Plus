@@ -1,0 +1,658 @@
+import SwiftUI
+import AppKit
+import QuickLookThumbnailing
+import AVFoundation
+
+enum Theme {
+    private static func dynamic(light: UInt32, dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            let hex = isDark ? dark : light
+            let alpha = isDark ? darkAlpha : lightAlpha
+            return NSColor(
+                srgbRed: CGFloat((hex >> 16) & 0xFF) / 255.0,
+                green: CGFloat((hex >> 8) & 0xFF) / 255.0,
+                blue: CGFloat(hex & 0xFF) / 255.0,
+                alpha: alpha
+            )
+        })
+    }
+
+    static let windowBG = dynamic(light: 0xF6F6F9, dark: 0x141417)
+    static let sidebarBG = dynamic(light: 0xECECF2, dark: 0x1C1C21)
+    static let card = dynamic(light: 0xFFFFFF, dark: 0x202026)
+    static let cardHover = dynamic(light: 0xF0F0F5, dark: 0x26262E)
+    static let elevated = dynamic(light: 0xFFFFFF, dark: 0x2A2A32)
+    static let stroke = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.09, darkAlpha: 0.08)
+    static let hairline = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.06, darkAlpha: 0.05)
+    static let text = dynamic(light: 0x18181D, dark: 0xF2F2F5)
+    static let secondary = dynamic(light: 0x5B5B66, dark: 0x9A9AA5)
+    static let tertiary = dynamic(light: 0x8A8A96, dark: 0x6E6E7A)
+    static let subtleFill = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.06)
+    static let strongFill = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.09, darkAlpha: 0.10)
+
+    static let accent = Color(hex: 0x7C6AF2)
+    static let accentDeep = Color(hex: 0x5B4FD0)
+    static let accentSoft = Color(hex: 0x7C6AF2).opacity(0.20)
+    static let selection = Color(hex: 0x5B4FD0)
+    static let green = Color(hex: 0x30D158)
+    static let yellow = Color(hex: 0xFFD60A)
+    static let orange = Color(hex: 0xFF9F0A)
+    static let red = Color(hex: 0xFF453A)
+    static let blue = Color(hex: 0x0A84FF)
+    static let pink = Color(hex: 0xFF375F)
+    static let teal = Color(hex: 0x64D2FF)
+
+    static let cardRadius: CGFloat = 12
+}
+
+extension Color {
+    init(hex: UInt32) {
+        self.init(
+            red: Double((hex >> 16) & 0xFF) / 255,
+            green: Double((hex >> 8) & 0xFF) / 255,
+            blue: Double(hex & 0xFF) / 255
+        )
+    }
+}
+
+// MARK: - Kind classification
+
+enum FileKindGroup: String, CaseIterable, Identifiable {
+    case folders = "Folders"
+    case images = "Images"
+    case videos = "Videos"
+    case music = "Music"
+    case documents = "Documents"
+    case pdfs = "PDFs"
+    case archives = "Archives"
+    case installers = "Installers"
+    case code = "Code"
+    case other = "Other"
+
+    var id: String { rawValue }
+
+    static func of(_ item: FileItem) -> FileKindGroup {
+        if item.isBrowsable { return .folders }
+        switch item.ext {
+        case "png", "jpg", "jpeg", "heic", "gif", "webp", "tiff", "bmp", "svg", "ico": return .images
+        case "mp4", "mov", "mkv", "avi", "webm", "m4v", "mpg", "mpeg": return .videos
+        case "mp3", "m4a", "flac", "wav", "aac", "ogg", "aiff": return .music
+        case "pdf": return .pdfs
+        case "zip", "tar", "gz", "tgz", "7z", "rar", "bz2", "xz": return .archives
+        case "dmg", "pkg", "mpkg", "iso": return .installers
+        case "swift", "py", "js", "ts", "tsx", "jsx", "json", "html", "css", "sh", "c", "h", "m", "rs", "go", "rb", "toml", "yml", "yaml": return .code
+        case "doc", "docx", "xls", "xlsx", "ppt", "pptx", "pages", "numbers", "key", "csv", "txt", "md", "markdown", "rtf", "text", "log": return .documents
+        default: return .other
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .folders: return Theme.accent
+        case .images: return Theme.orange
+        case .videos: return Theme.teal
+        case .music: return Theme.pink
+        case .documents: return Theme.blue
+        case .pdfs: return Color(hex: 0xE5484D)
+        case .archives: return Color(hex: 0xA78BFA)
+        case .installers: return Color(hex: 0x8E8E99)
+        case .code: return Color(hex: 0x5E5CE6)
+        case .other: return Color(hex: 0x7A7A88)
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .folders: return "folder.fill"
+        case .images: return "photo"
+        case .videos: return "film"
+        case .music: return "music.note"
+        case .documents: return "doc.text"
+        case .pdfs: return "doc.richtext"
+        case .archives: return "archivebox"
+        case .installers: return "shippingbox"
+        case .code: return "chevron.left.forwardslash.chevron.right"
+        case .other: return "doc"
+        }
+    }
+
+    var badge: String {
+        switch self {
+        case .folders: return ""
+        case .images: return "IMG"
+        case .videos: return "VID"
+        case .music: return "AUD"
+        case .documents: return "DOC"
+        case .pdfs: return "PDF"
+        case .archives: return "ZIP"
+        case .installers: return "DMG"
+        case .code: return "</>"
+        case .other: return "FILE"
+        }
+    }
+}
+
+// MARK: - Glass folder icon
+
+struct GlassFolderIcon: View {
+    var color: Color = Theme.accent
+    var symbol: String = "folder.fill"
+    var countText: String?
+    var sizeText: String?
+    var showInfo = false
+    var width: CGFloat = 150
+
+    private var height: CGFloat { width * 0.72 }
+    private var isMini: Bool { width < 56 }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            // Back tab
+            RoundedRectangle(cornerRadius: max(2, width * 0.05))
+                .fill(color.opacity(0.88))
+                .frame(width: width * 0.39, height: height * 0.24)
+                .offset(x: width * 0.015, y: 0)
+            // Back wall
+            RoundedRectangle(cornerRadius: max(2.5, width * 0.06))
+                .fill(color.opacity(0.76))
+                .frame(width: width, height: height * 0.72)
+                .offset(y: height * 0.12)
+            // Paper sheets peeking out
+            RoundedRectangle(cornerRadius: max(1.5, width * 0.03))
+                .fill(Color.white.opacity(0.95))
+                .frame(width: width * 0.84, height: height * 0.48)
+                .offset(x: width * 0.08, y: height * 0.09)
+            RoundedRectangle(cornerRadius: max(1.5, width * 0.03))
+                .fill(Color.white.opacity(0.68))
+                .frame(width: width * 0.78, height: height * 0.45)
+                .offset(x: width * 0.11, y: height * 0.15)
+            // Front translucent glass panel
+            RoundedRectangle(cornerRadius: max(3, width * 0.068))
+                .fill(
+                    LinearGradient(
+                        colors: [color.opacity(0.96), color.opacity(0.74)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
+                    )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: max(3, width * 0.068))
+                        .fill(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.28), Color.white.opacity(0.0)],
+                                startPoint: .top, endPoint: .center
+                            )
+                        )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: max(3, width * 0.068))
+                        .strokeBorder(Color.white.opacity(0.30), lineWidth: isMini ? 0.5 : 0.9)
+                )
+                .frame(width: width, height: height * 0.76)
+                .overlay(alignment: .center) {
+                    if symbol != "folder.fill" || !isMini {
+                        Image(systemName: symbol)
+                            .font(.system(size: max(8, width * (isMini ? 0.28 : 0.16)), weight: .medium))
+                            .foregroundStyle(.white.opacity(0.92))
+                    }
+                }
+                .overlay(alignment: .topLeading) {
+                    if !isMini, let countText {
+                        Text(countText)
+                            .font(.system(size: max(8, width * 0.064), weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.95))
+                            .padding(.horizontal, width * 0.048)
+                            .padding(.vertical, width * 0.022)
+                            .background(Capsule().fill(Color.black.opacity(0.22)))
+                            .padding(width * 0.05)
+                    }
+                }
+                .overlay(alignment: .bottomLeading) {
+                    if !isMini, let sizeText {
+                        Text(sizeText)
+                            .font(.system(size: max(8, width * 0.062), weight: .medium))
+                            .foregroundStyle(.white.opacity(0.85))
+                            .padding(width * 0.055)
+                    }
+                }
+                .overlay(alignment: .topTrailing) {
+                    if !isMini && showInfo {
+                        Image(systemName: "info.circle")
+                            .font(.system(size: max(9, width * 0.082)))
+                            .foregroundStyle(.white.opacity(0.78))
+                            .padding(width * 0.05)
+                    }
+                }
+                .offset(y: height * 0.24)
+        }
+        .frame(width: width, height: height)
+        .shadow(color: color.opacity(isMini ? 0.18 : 0.28), radius: max(2, width * 0.055), y: max(1, width * 0.025))
+    }
+}
+
+// MARK: - Thumbnail loading
+
+@MainActor
+final class ThumbnailCache {
+    static let shared = ThumbnailCache()
+    private let cache = NSCache<NSString, NSImage>()
+    private var pending: Set<NSString> = []
+    private var durations: [String: String] = [:]
+
+    func image(for url: URL, size: CGFloat) -> NSImage? {
+        cache.object(forKey: key(url, size))
+    }
+
+    func load(_ url: URL, size: CGFloat) async -> NSImage? {
+        let k = key(url, size)
+        if let hit = cache.object(forKey: k) { return hit }
+        if pending.contains(k) { return nil }
+        pending.insert(k)
+        defer { pending.remove(k) }
+        let scale = NSScreen.main?.backingScaleFactor ?? 2
+        let request = QLThumbnailGenerator.Request(
+            fileAt: url,
+            size: CGSize(width: size, height: size),
+            scale: scale,
+            representationTypes: .thumbnail
+        )
+        let image = await withCheckedContinuation { (cont: CheckedContinuation<NSImage?, Never>) in
+            QLThumbnailGenerator.shared.generateBestRepresentation(for: request) { rep, _ in
+                cont.resume(returning: rep?.nsImage)
+            }
+        }
+        if let image { cache.setObject(image, forKey: k) }
+        return image
+    }
+
+    func duration(for url: URL) async -> String? {
+        let k = url.path
+        if let hit = durations[k] { return hit }
+        let asset = AVURLAsset(url: url)
+        guard let seconds = try? await asset.load(.duration).seconds, seconds.isFinite, seconds > 0 else { return nil }
+        let total = Int(seconds.rounded())
+        let text = total >= 3600
+            ? String(format: "%d:%02d:%02d", total / 3600, (total % 3600) / 60, total % 60)
+            : String(format: "%d:%02d", total / 60, total % 60)
+        durations[k] = text
+        return text
+    }
+
+    private func key(_ url: URL, _ size: CGFloat) -> NSString {
+        "\(url.path)|\(Int(size))" as NSString
+    }
+}
+
+struct FileThumbnail: View {
+    let url: URL
+    var size: CGFloat = 120
+    var corner: CGFloat = 8
+    @State private var image: NSImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(nsImage: image)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+            } else {
+                ZStack {
+                    Theme.elevated
+                    Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                        .resizable()
+                        .frame(width: size * 0.48, height: size * 0.48)
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: corner))
+        .task(id: url) {
+            image = await ThumbnailCache.shared.load(url, size: size)
+        }
+    }
+}
+
+// MARK: - Segmented Storage Bar
+
+struct StorageSegment: Identifiable {
+    let id = UUID()
+    let label: String
+    let value: Double
+    let color: Color
+    var detail: String?
+    var striped: Bool = false
+}
+
+struct SegmentedStorageBar: View {
+    let segments: [StorageSegment]
+    let total: Double
+    var height: CGFloat = 14
+    var showLegend = true
+
+    private var safeTotal: Double {
+        max(total, segments.reduce(0) { $0 + max(0, $1.value) }, 1)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            GeometryReader { geo in
+                HStack(spacing: 1.5) {
+                    ForEach(segments.filter { $0.value > 0 }) { seg in
+                        let w = max(4, (seg.value / safeTotal) * geo.size.width)
+                        ZStack {
+                            seg.color
+                            if seg.striped {
+                                StripedOverlay()
+                            }
+                        }
+                        .frame(width: w, height: height)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.subtleFill)
+                .clipShape(RoundedRectangle(cornerRadius: height / 3))
+            }
+            .frame(height: height)
+
+            if showLegend {
+                FlowLegend(segments: segments)
+            }
+        }
+    }
+}
+
+struct StripedOverlay: View {
+    var body: some View {
+        Canvas { ctx, size in
+            let stripeWidth: CGFloat = 5
+            var x: CGFloat = -size.height
+            while x < size.width + size.height {
+                var path = Path()
+                path.move(to: CGPoint(x: x, y: size.height))
+                path.addLine(to: CGPoint(x: x + size.height, y: 0))
+                path.addLine(to: CGPoint(x: x + size.height + stripeWidth, y: 0))
+                path.addLine(to: CGPoint(x: x + stripeWidth, y: size.height))
+                path.closeSubpath()
+                ctx.fill(path, with: .color(.white.opacity(0.28)))
+                x += stripeWidth * 2
+            }
+        }
+    }
+}
+
+struct FlowLegend: View {
+    let segments: [StorageSegment]
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 8)], alignment: .leading, spacing: 6) {
+            ForEach(segments) { seg in
+                HStack(spacing: 6) {
+                    RoundedRectangle(cornerRadius: 2.5)
+                        .fill(seg.color)
+                        .frame(width: 9, height: 9)
+                    Text(seg.label)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(1)
+                    if let detail = seg.detail {
+                        Text(detail)
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(Theme.tertiary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Shared components
+
+struct SectionHeader: View {
+    let title: String
+    var count: Int?
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Theme.text)
+            if let count {
+                Text("\(count)")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Theme.tertiary)
+            }
+            Spacer()
+        }
+    }
+}
+
+struct Chip: View {
+    let label: String
+    var count: Int?
+    var active = false
+    var color: Color = Theme.accent
+    var symbol: String?
+    var action: () -> Void = {}
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                if let symbol {
+                    Image(systemName: symbol)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(active ? color : color.opacity(0.9))
+                }
+                Text(label)
+                    .font(.system(size: 11.5, weight: .medium))
+                if let count {
+                    Text("\(count)")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(active ? color : Theme.tertiary)
+                }
+            }
+            .foregroundStyle(active ? Theme.text : Theme.secondary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4.5)
+            .background(
+                Capsule().fill(active ? color.opacity(0.22) : Theme.subtleFill)
+            )
+            .overlay(
+                Capsule().strokeBorder(active ? color.opacity(0.6) : Theme.stroke, lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct FileOSPillButton: View {
+    let title: String
+    var symbol: String?
+    var prominent = false
+    var color: Color = Theme.accent
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                if let symbol {
+                    Image(systemName: symbol)
+                        .font(.system(size: 11, weight: .semibold))
+                }
+                Text(title)
+                    .font(.system(size: 11.5, weight: .semibold))
+            }
+            .foregroundStyle(prominent ? Color.white : Theme.text)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(
+                Capsule().fill(prominent ? color : Theme.subtleFill)
+            )
+            .overlay(
+                Capsule().strokeBorder(prominent ? color.opacity(0.4) : Theme.stroke, lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct SectionPillTab: View {
+    let title: String
+    var count: Int?
+    let active: Bool
+    var color: Color = Theme.accent
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                HStack(spacing: 5) {
+                    Text(title)
+                        .font(.system(size: 12.5, weight: active ? .semibold : .medium))
+                        .foregroundStyle(active ? Theme.text : Theme.secondary)
+                    if let count {
+                        Text("\(count)")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(active ? Theme.text : Theme.tertiary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(Capsule().fill(Theme.subtleFill))
+                    }
+                }
+                Rectangle()
+                    .fill(active ? color : Color.clear)
+                    .frame(height: 2)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct StatusPill: View {
+    let text: String
+    var color: Color = Theme.green
+    var symbol: String?
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let symbol {
+                Image(systemName: symbol).font(.system(size: 9, weight: .semibold))
+            }
+            Text(text).font(.system(size: 10.5, weight: .semibold))
+        }
+        .foregroundStyle(color)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(Capsule().fill(color.opacity(0.14)))
+        .overlay(Capsule().strokeBorder(color.opacity(0.35), lineWidth: 0.8))
+    }
+}
+
+struct PanelCard<Content: View>: View {
+    var padding: CGFloat = 16
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            content
+        }
+        .padding(padding)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: Theme.cardRadius).fill(Theme.card))
+        .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Theme.stroke))
+    }
+}
+
+struct ToolPageHeader: View {
+    let title: String
+    let subtitle: String
+    var trailing: AnyView?
+
+    var body: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(Theme.text)
+                Text(subtitle)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 12)
+            if let trailing { trailing }
+        }
+    }
+}
+
+struct DonutChart: View {
+    let fraction: Double
+    var color: Color = Theme.orange
+    var lineWidth: CGFloat = 10
+    var center: AnyView?
+
+    init(fraction: Double, color: Color = Theme.orange, lineWidth: CGFloat = 10) {
+        self.fraction = fraction
+        self.color = color
+        self.lineWidth = lineWidth
+        self.center = nil
+    }
+
+    init(fraction: Double, color: Color = Theme.orange, lineWidth: CGFloat = 10, @ViewBuilder center: () -> some View) {
+        self.fraction = fraction
+        self.color = color
+        self.lineWidth = lineWidth
+        self.center = AnyView(center())
+    }
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(Theme.strongFill, lineWidth: lineWidth)
+            Circle()
+                .trim(from: 0, to: max(0.001, min(1, fraction)))
+                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            if let center { center }
+        }
+    }
+}
+
+struct RelativeDate {
+    static func string(_ date: Date?) -> String {
+        guard let date else { return "—" }
+        let cal = Calendar.current
+        if cal.isDateInToday(date) {
+            let f = DateFormatter()
+            f.dateFormat = "HH:mm"
+            return "Today, \(f.string(from: date))"
+        }
+        if cal.isDateInYesterday(date) { return "Yesterday" }
+        let days = cal.dateComponents([.day], from: date, to: .now).day ?? 0
+        if days < 7 {
+            let f = DateFormatter()
+            f.dateFormat = "EEEE"
+            return f.string(from: date)
+        }
+        let f = DateFormatter()
+        f.dateStyle = .medium
+        f.timeStyle = .none
+        return f.string(from: date)
+    }
+}
+
+extension View {
+    func fileOSCard(selected: Bool = false) -> some View {
+        self
+            .background(
+                RoundedRectangle(cornerRadius: Theme.cardRadius)
+                    .fill(selected ? Theme.accentSoft : Theme.card)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: Theme.cardRadius)
+                    .strokeBorder(selected ? Theme.accent.opacity(0.75) : Theme.stroke, lineWidth: selected ? 1.5 : 1)
+            )
+    }
+}

@@ -1,0 +1,392 @@
+import SwiftUI
+import AppKit
+
+struct MDBlock: Identifiable {
+    enum Kind {
+        case heading(Int, String)
+        case paragraph(String)
+        case bullet(String)
+        case checkbox(Int, Bool, String)
+        case numbered(Int, String)
+        case code(String)
+        case quote(String)
+        case divider
+    }
+    let id = UUID()
+    let kind: Kind
+}
+
+enum MarkdownParser {
+    static func parse(_ text: String) -> [MDBlock] {
+        var blocks: [MDBlock] = []
+        var inCode = false
+        var codeLines: [String] = []
+        let lines = text.components(separatedBy: "\n")
+        for (lineIdx, rawLine) in lines.enumerated() {
+            if rawLine.trimmingCharacters(in: .whitespaces).hasPrefix("```") {
+                if inCode {
+                    blocks.append(MDBlock(kind: .code(codeLines.joined(separator: "\n"))))
+                    codeLines = []
+                }
+                inCode.toggle()
+                continue
+            }
+            if inCode {
+                codeLines.append(rawLine)
+                continue
+            }
+            let trimmed = rawLine.trimmingCharacters(in: .whitespaces)
+            if trimmed.isEmpty { continue }
+            if trimmed == "---" || trimmed == "***" {
+                blocks.append(MDBlock(kind: .divider))
+                continue
+            }
+            if trimmed.hasPrefix("#") {
+                let level = trimmed.prefix { $0 == "#" }.count
+                let title = trimmed.drop { $0 == "#" }.trimmingCharacters(in: .whitespaces)
+                blocks.append(MDBlock(kind: .heading(min(level, 6), title)))
+                continue
+            }
+            if trimmed.hasPrefix("- [x] ") || trimmed.hasPrefix("- [X] ") {
+                blocks.append(MDBlock(kind: .checkbox(lineIdx, true, String(trimmed.dropFirst(6)))))
+                continue
+            }
+            if trimmed.hasPrefix("- [ ] ") {
+                blocks.append(MDBlock(kind: .checkbox(lineIdx, false, String(trimmed.dropFirst(6)))))
+                continue
+            }
+            if trimmed.hasPrefix("- ") || trimmed.hasPrefix("* ") {
+                blocks.append(MDBlock(kind: .bullet(String(trimmed.dropFirst(2)))))
+                continue
+            }
+            if trimmed.hasPrefix("> ") {
+                blocks.append(MDBlock(kind: .quote(String(trimmed.dropFirst(2)))))
+                continue
+            }
+            if let dot = trimmed.firstIndex(of: "."),
+               let num = Int(trimmed[trimmed.startIndex..<dot]),
+               trimmed.index(after: dot) < trimmed.endIndex,
+               trimmed[trimmed.index(after: dot)] == " " {
+                let rest = String(trimmed[trimmed.index(dot, offsetBy: 2)...])
+                blocks.append(MDBlock(kind: .numbered(num, rest)))
+                continue
+            }
+            blocks.append(MDBlock(kind: .paragraph(trimmed)))
+        }
+        if inCode && !codeLines.isEmpty {
+            blocks.append(MDBlock(kind: .code(codeLines.joined(separator: "\n"))))
+        }
+        return blocks
+    }
+
+    static func inline(_ text: String) -> AttributedString {
+        (try? AttributedString(
+            markdown: text,
+            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        )) ?? AttributedString(text)
+    }
+}
+
+struct MarkdownRenderedView: View {
+    let text: String
+    var scrollToHeadingID: UUID?
+    var onToggleCheckbox: ((Int) -> Void)?
+
+    private var blocks: [MDBlock] { MarkdownParser.parse(text) }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 9) {
+                    ForEach(blocks) { block in
+                        view(for: block)
+                            .id(block.id)
+                    }
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .onChange(of: scrollToHeadingID) { _, id in
+                if let id {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        proxy.scrollTo(id, anchor: .top)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func view(for block: MDBlock) -> some View {
+        switch block.kind {
+        case .heading(let level, let title):
+            Text(MarkdownParser.inline(title))
+                .font(font(for: level))
+                .foregroundStyle(Theme.text)
+                .padding(.top, level <= 2 ? 10 : 4)
+        case .paragraph(let text):
+            Text(MarkdownParser.inline(text))
+                .font(.system(size: 13.5))
+                .foregroundStyle(Theme.text.opacity(0.92))
+                .textSelection(.enabled)
+        case .bullet(let text):
+            HStack(alignment: .top, spacing: 8) {
+                Text("•").foregroundStyle(Theme.accent)
+                Text(MarkdownParser.inline(text))
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(Theme.text.opacity(0.92))
+                    .textSelection(.enabled)
+            }
+        case .checkbox(let lineIdx, let done, let title):
+            Button {
+                onToggleCheckbox?(lineIdx)
+            } label: {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: done ? "checkmark.square.fill" : "square")
+                        .foregroundStyle(done ? Theme.accent : Theme.tertiary)
+                        .font(.system(size: 14))
+                    Text(MarkdownParser.inline(title))
+                        .font(.system(size: 13.5))
+                        .strikethrough(done)
+                        .foregroundStyle(done ? Theme.secondary : Theme.text)
+                }
+            }
+            .buttonStyle(.plain)
+        case .numbered(let num, let text):
+            HStack(alignment: .top, spacing: 8) {
+                Text("\(num).").foregroundStyle(Theme.tertiary).font(.system(size: 13.5, weight: .medium))
+                Text(MarkdownParser.inline(text))
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(Theme.text.opacity(0.92))
+                    .textSelection(.enabled)
+            }
+        case .code(let code):
+            ScrollView(.horizontal, showsIndicators: false) {
+                Text(code)
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundStyle(Theme.text)
+                    .textSelection(.enabled)
+                    .padding(12)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.stroke))
+        case .quote(let text):
+            HStack(spacing: 10) {
+                RoundedRectangle(cornerRadius: 2).fill(Theme.accent).frame(width: 3)
+                Text(MarkdownParser.inline(text))
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(Theme.secondary)
+            }
+            .padding(.vertical, 2)
+        case .divider:
+            Divider().overlay(Theme.stroke)
+        }
+    }
+
+    private func font(for level: Int) -> Font {
+        switch level {
+        case 1: return .system(size: 24, weight: .bold)
+        case 2: return .system(size: 18, weight: .bold)
+        case 3: return .system(size: 15, weight: .semibold)
+        default: return .system(size: 13.5, weight: .semibold)
+        }
+    }
+}
+
+struct MarkdownPageView: View {
+    let url: URL
+    let onBack: () -> Void
+    @State private var originalText = ""
+    @State private var text = ""
+    @State private var mode = 2 // 0 Preview, 1 Edit, 2 Split
+    @State private var dirty = false
+    @State private var showTOC = false
+    @State private var jumpID: UUID?
+
+    private var headings: [(id: UUID, level: Int, title: String)] {
+        MarkdownParser.parse(text).compactMap { block in
+            if case .heading(let level, let title) = block.kind {
+                return (block.id, level, title)
+            }
+            return nil
+        }
+    }
+
+    private var modifiedText: String {
+        RelativeDate.string((try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Button(action: onBack) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.secondary)
+                        .frame(width: 26, height: 24)
+                        .background(Circle().fill(Theme.subtleFill))
+                }
+                .buttonStyle(.plain)
+                .help("Back")
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(url.displayName)
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(Theme.text)
+                    Text("\(url.deletingLastPathComponent().displayName) · changed \(modifiedText)")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(Theme.tertiary)
+                }
+
+                Spacer()
+
+                if dirty {
+                    StatusPill(text: "Edited", color: Theme.orange)
+                    Button("Revert") {
+                        text = originalText
+                        dirty = false
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(Theme.secondary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(Theme.subtleFill))
+                }
+
+                Button("Save") { save() }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(dirty ? Color.white : Theme.tertiary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(dirty ? Theme.accent : Theme.subtleFill))
+                    .disabled(!dirty)
+                    .keyboardShortcut("s")
+
+                HStack(spacing: 1) {
+                    ForEach([(0, "Preview"), (1, "Edit"), (2, "Split")], id: \.0) { idx, label in
+                        Button(label) { mode = idx }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 11, weight: mode == idx ? .semibold : .medium))
+                            .foregroundStyle(mode == idx ? Theme.text : Theme.secondary)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(mode == idx ? Theme.strongFill : Color.clear))
+                    }
+                }
+                .padding(2)
+                .background(Capsule().fill(Theme.subtleFill))
+
+                Button {
+                    showTOC.toggle()
+                } label: {
+                    Image(systemName: "list.bullet.indent")
+                        .font(.system(size: 12))
+                        .foregroundStyle(showTOC ? Theme.accent : Theme.secondary)
+                        .frame(width: 26, height: 24)
+                        .background(RoundedRectangle(cornerRadius: 6).fill(showTOC ? Theme.accentSoft : Theme.subtleFill))
+                }
+                .buttonStyle(.plain)
+                .help("On This Page")
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .background(Theme.sidebarBG.opacity(0.6))
+
+            Divider().overlay(Theme.stroke)
+
+            HStack(spacing: 0) {
+                if mode == 1 || mode == 2 {
+                    TextEditor(text: $text)
+                        .font(.system(size: 13, design: .monospaced))
+                        .scrollContentBackground(.hidden)
+                        .padding(12)
+                        .background(Theme.windowBG)
+                        .onChange(of: text) { _, new in dirty = (new != originalText) }
+                }
+                if mode == 2 {
+                    Divider().overlay(Theme.stroke)
+                }
+                if mode == 0 || mode == 2 {
+                    MarkdownRenderedView(text: text, scrollToHeadingID: jumpID) { lineIdx in
+                        toggleCheckbox(atLine: lineIdx)
+                    }
+                    .background(Theme.card.opacity(0.4))
+                }
+                if showTOC {
+                    Divider().overlay(Theme.stroke)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("ON THIS PAGE")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundStyle(Theme.tertiary)
+                            .padding(.horizontal, 12)
+                            .padding(.top, 12)
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 3) {
+                                ForEach(headings, id: \.id) { heading in
+                                    Button {
+                                        jumpID = heading.id
+                                    } label: {
+                                        Text(heading.title)
+                                            .font(.system(size: heading.level <= 2 ? 12 : 11, weight: heading.level <= 2 ? .semibold : .regular))
+                                            .foregroundStyle(Theme.secondary)
+                                            .padding(.leading, CGFloat(max(0, heading.level - 1)) * 10 + 12)
+                                            .padding(.trailing, 10)
+                                            .padding(.vertical, 3)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+                    .frame(width: 190)
+                    .background(Theme.sidebarBG.opacity(0.5))
+                }
+            }
+        }
+        .background(Theme.windowBG)
+        .onAppear {
+            let loaded = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+            originalText = loaded
+            text = loaded
+            dirty = false
+        }
+    }
+
+    private func toggleCheckbox(atLine idx: Int) {
+        var lines = text.components(separatedBy: "\n")
+        guard lines.indices.contains(idx) else { return }
+        if lines[idx].contains("- [ ] ") {
+            lines[idx] = lines[idx].replacingOccurrences(of: "- [ ] ", with: "- [x] ")
+        } else if lines[idx].contains("- [x] ") {
+            lines[idx] = lines[idx].replacingOccurrences(of: "- [x] ", with: "- [ ] ")
+        } else if lines[idx].contains("- [X] ") {
+            lines[idx] = lines[idx].replacingOccurrences(of: "- [X] ", with: "- [ ] ")
+        }
+        text = lines.joined(separator: "\n")
+        save()
+    }
+
+    private func save() {
+        do {
+            try text.write(to: url, atomically: true, encoding: .utf8)
+            originalText = text
+            dirty = false
+        } catch {
+            NSSound.beep()
+        }
+    }
+}
+
+struct MarkdownEditorSheet: View {
+    let url: URL
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        MarkdownPageView(url: url, onBack: { dismiss() })
+            .frame(width: 900, height: 620)
+    }
+}

@@ -1,0 +1,272 @@
+import SwiftUI
+import AppKit
+import Carbon.HIToolbox
+
+@MainActor
+final class ShelfController: NSObject, ObservableObject {
+    static let shared = ShelfController()
+
+    @Published var holding: [URL] = []
+    @Published var status: String?
+    @Published var lastJournal: [(from: URL, to: URL)] = []
+
+    private var panel: NSPanel?
+    private var hotKeyRef: EventHotKeyRef?
+    private var store: AppStore?
+    private var registered = false
+
+    func attach(store: AppStore) {
+        self.store = store
+        guard !registered else { return }
+        registered = true
+        var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        InstallEventHandler(GetApplicationEventTarget(), { _, _, _ -> OSStatus in
+            DispatchQueue.main.async { ShelfController.shared.toggle() }
+            return noErr
+        }, 1, &eventType, nil, nil)
+        let hotKeyID = EventHotKeyID(signature: OSType(0x464C5348), id: 1)
+        RegisterEventHotKey(UInt32(kVK_Space), UInt32(optionKey), hotKeyID, GetApplicationEventTarget(), 0, &hotKeyRef)
+    }
+
+    func toggle() {
+        if let panel, panel.isVisible {
+            panel.orderOut(nil)
+        } else {
+            show()
+        }
+    }
+
+    private func show() {
+        guard let store else { return }
+        let width: CGFloat = 540
+        let height: CGFloat = 290
+        if panel == nil {
+            let p = NSPanel(
+                contentRect: NSRect(x: 0, y: 0, width: width, height: height),
+                styleMask: [.borderless, .nonactivatingPanel],
+                backing: .buffered,
+                defer: false
+            )
+            p.isOpaque = false
+            p.backgroundColor = .clear
+            p.hasShadow = true
+            p.level = .statusBar
+            p.isFloatingPanel = true
+            p.hidesOnDeactivate = false
+            p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            p.isReleasedWhenClosed = false
+            let view = ShelfView()
+                .environmentObject(self)
+                .environmentObject(store)
+            p.contentView = NSHostingView(rootView: view)
+            panel = p
+        }
+        // Position anchored centered at top edge of the active screen (notch drawer style)
+        if let screen = NSScreen.main ?? NSScreen.screens.first {
+            let frame = screen.frame
+            let x = frame.midX - width / 2
+            let y = frame.maxY - height
+            panel?.setFrame(NSRect(x: x, y: y, width: width, height: height), display: true)
+        }
+        panel?.makeKeyAndOrderFront(nil)
+    }
+
+    func dropOnPinned(_ urls: [URL], folder: URL, copy: Bool) {
+        Task {
+            do {
+                if copy {
+                    let copied = try await Task.detached(priority: .userInitiated) {
+                        try FileOps.copy(urls, to: folder)
+                    }.value
+                    lastJournal = []
+                    status = "Copied \(copied.count) item\(copied.count == 1 ? "" : "s") to \(folder.displayName)"
+                } else {
+                    let journal = try await Task.detached(priority: .userInitiated) {
+                        try FileOps.move(urls, to: folder)
+                    }.value
+                    lastJournal = journal
+                    status = "Moved \(journal.count) item\(journal.count == 1 ? "" : "s") to \(folder.displayName)"
+                }
+            } catch {
+                status = error.localizedDescription
+            }
+        }
+    }
+
+    func undoLast() {
+        let journal = lastJournal
+        guard !journal.isEmpty else { return }
+        Task {
+            do {
+                try await Task.detached(priority: .userInitiated) {
+                    try FileOps.undo(journal)
+                }.value
+                lastJournal = []
+                status = "Undid last move"
+            } catch {
+                status = error.localizedDescription
+            }
+        }
+    }
+}
+
+struct ShelfView: View {
+    @EnvironmentObject var shelf: ShelfController
+    @EnvironmentObject var store: AppStore
+
+    private let drawerShape = UnevenRoundedRectangle(
+        topLeadingRadius: 0,
+        bottomLeadingRadius: 24,
+        bottomTrailingRadius: 24,
+        topTrailingRadius: 0
+    )
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            headerRow
+            pinnedSection
+            holdingSection
+            statusRow
+        }
+        .padding(.horizontal, 18)
+        .padding(.bottom, 16)
+        .frame(width: 540, height: 290, alignment: .top)
+        .background(drawerShape.fill(Color(hex: 0x0E0E12).opacity(0.96)))
+        .overlay(drawerShape.strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+        .onKeyPress(.escape) {
+            shelf.toggle()
+            return .handled
+        }
+    }
+
+    private var headerRow: some View {
+        HStack {
+            Text("Drop Shelf")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(.white)
+            Spacer()
+            Text("Drop to move · ⌥ to copy · ⌥Space")
+                .font(.system(size: 10))
+                .foregroundStyle(.white.opacity(0.55))
+            Button { shelf.toggle() } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: 14))
+                    .foregroundStyle(.white.opacity(0.55))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.top, 22)
+    }
+
+    @ViewBuilder
+    private var pinnedSection: some View {
+        if store.pinnedFolders.isEmpty {
+            Text("Pin folders from any folder’s context menu to see them in the notch.")
+                .font(.system(size: 11))
+                .foregroundStyle(.white.opacity(0.6))
+                .frame(maxWidth: .infinity, minHeight: 54)
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(store.pinnedFolders, id: \.self) { path in
+                        pinnedTarget(URL(fileURLWithPath: path))
+                    }
+                }
+            }
+        }
+    }
+
+    private func pinnedTarget(_ url: URL) -> some View {
+        VStack(spacing: 5) {
+            GlassFolderIcon(color: Theme.accent, width: 48)
+            Text(url.displayName)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .frame(width: 78)
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 6)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.08)))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.white.opacity(0.12)))
+        .dropDestination(for: URL.self) { urls, _ in
+            let isCopy = NSEvent.modifierFlags.contains(.option)
+            shelf.dropOnPinned(urls, folder: url, copy: isCopy)
+            return true
+        }
+    }
+
+    private var holdingSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("HOLDING")
+                    .font(.system(size: 9.5, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.5))
+                Spacer()
+                if !shelf.holding.isEmpty {
+                    Button("Clear") { shelf.holding = [] }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.white.opacity(0.65))
+                }
+            }
+            if shelf.holding.isEmpty {
+                Text("Drop files here to hold them for later")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.45))
+                    .frame(maxWidth: .infinity, minHeight: 54)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(shelf.holding, id: \.self) { url in
+                            holdingTile(url)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.06)))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.white.opacity(0.1), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+        .dropDestination(for: URL.self) { urls, _ in
+            shelf.holding.append(contentsOf: urls.filter { !shelf.holding.contains($0) })
+            return true
+        }
+    }
+
+    private func holdingTile(_ url: URL) -> some View {
+        VStack(spacing: 4) {
+            FileThumbnail(url: url, size: 42, corner: 6)
+            Text(url.displayName)
+                .font(.system(size: 9.5))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .frame(width: 58)
+        }
+        .draggable(url)
+        .contextMenu {
+            Button("Open") { NSWorkspace.shared.open(url) }
+            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+            Button("Remove") { shelf.holding.removeAll { $0 == url } }
+        }
+    }
+
+    @ViewBuilder
+    private var statusRow: some View {
+        if let status = shelf.status {
+            HStack {
+                Text(status)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .lineLimit(1)
+                if !shelf.lastJournal.isEmpty {
+                    Button("Undo") { shelf.undoLast() }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
+                }
+                Spacer()
+            }
+        }
+    }
+}

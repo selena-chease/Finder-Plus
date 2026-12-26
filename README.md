@@ -1,0 +1,84 @@
+<p align="center">
+  <img src="Screenshots/app-icon.png" width="128" height="128" alt="Finder Plus Icon">
+</p>
+
+<h1 align="center">Finder Plus</h1>
+
+<p align="center">
+  A native macOS file manager built with SwiftUI — combining the familiarity of macOS Finder with tabs, multi-pane layouts, workspaces, smart cleanup, package inventory, AI agent tracking, iPhone photo import, and a notch Drop Shelf.
+</p>
+
+## Screenshots
+
+### Home Dashboard
+Launch into a calm dashboard with an optional backdrop, universal search (`⌘K`), quick-filter chips, customizable widgets, recent items, and draggable stickers.
+
+![Finder Plus Home Dashboard](Screenshots/home.png)
+
+### Glass Folders, Tabs & Folder Inspector
+Browse folders with item counts and background-computed sizes, group by kind without moving files on disk, pin colored tabs, attach folder to-do notes, and inspect what takes the space in the right-hand inspector.
+
+![Finder Plus Folder Browser and Inspector](Screenshots/browser.png)
+
+### Dual Pane & Multi-Pane Layouts
+Split any window into 2, 3, or 4 panes (`⌘D`), copy with `F5` or move with `F6`, swap panes (`⌘U`), save reusable folder layouts, and resolve name conflicts cleanly.
+
+![Finder Plus Dual Pane](Screenshots/dual-pane.png)
+
+### Smart Clean
+Visualize startup disk usage and reclaim gigabytes across 9 categorized suggestions — developer caches, SHA-256 duplicates, redundant installers, Mail attachments, big files, unused apps, and old downloads — all Trash-first with Undo.
+
+![Finder Plus Smart Clean](Screenshots/smart-clean.png)
+
+### Installed Packages
+Inspect Homebrew (formulae & casks with reverse-dependency badges), npm, pip, Cargo, and Go in one unified list with cache tidy-up chips and copyable cleanup commands (never run automatically).
+
+![Finder Plus Installed Packages](Screenshots/packages.png)
+
+### AI Agents
+Track local token usage across Claude Code and Codex, monitor and stop listening localhost dev servers, and inspect agent-configured projects (`CLAUDE.md`, `AGENTS.md`, MCP configs).
+
+![Finder Plus AI Agents](Screenshots/ai-agents.png)
+
+## Requirements
+
+- macOS 14+
+- Xcode Command Line Tools (`swiftc`, `iconutil`, `codesign`) — no Xcode project needed
+
+## Build & Run
+
+```sh
+./build.sh
+open "Finder Plus.app"
+```
+
+`build.sh` compiles all Swift sources in `Sources/` with `swiftc -O` (Swift 5 language mode), generates `AppIcon.icns` from `Scripts/make_icon.swift`, bundles `Resources/Info.plist`, strips extended attributes and ad-hoc signs the app in a clean staging directory, then copies `Finder Plus.app` into the project root.
+
+The app is signed locally (ad-hoc) and is not sandboxed so it can browse folders, mount network shares, inspect local dev tools/logs, and open Terminal/editors. macOS will ask for permission the first time you open Desktop, Documents, or Downloads.
+
+## Features
+
+- **Adaptive Light & Dark Theme** — Dark, Light, or System appearance (`Settings › General`), macOS Finder-inspired icon with a Plus badge, segmented storage bars, and glass folder cards
+- **Sidebar** — Home, sidebar tab mode, workspaces, All Bookmarks & Favourites, reorderable favorites + custom folder bookmarks, tools with live freeable-space and package-count hints, iCloud Drive / volumes / Your iPhone / Trash, Bonjour-discovered + saved SMB/NAS servers, Finder tags, and clickable Mac storage footer opening About This Mac
+- **Tabs & Persistence** — Browser-style folder tabs with pin, rename, color, close-others, drag reorder, persistence across launches, and 3 tab bar positions (`In toolbar`, `Under toolbar`, `In sidebar`)
+- **Multi-Pane Layouts** — Single, Side by Side (`⌘D`), Stacked, Three Panes, and Four Panes with saved layouts, `Tab` pane cycling, `⌘U` swap, `F5` copy / `F6` move, drag & drop between panes, conflict prompt (`Keep Both` / `Replace` / `Skip`), and cancellable transfer progress banner
+- **Views** — Icons grid (`⌘1`), List (`⌘2`), Gallery (`⌘3`), and Miller Columns (`⌘4`), grouping (`None` / `Kind` / `Date`), sorting, hidden files (`⇧⌘.`), and icon density S/M/L (`⌘+` / `⌘−`)
+- **Glass Folder Cards & Inspector** — Item counts and background-computed sizes, content-aware symbols, **Folder at a glance** 2-level expandable tree when selecting a folder, and **Current Folder Inspector** (`What takes the space`, suggestions, and `Tidy Downloads…` CTA)
+- **Path Bar & Quick Go** — Breadcrumbs, Git branch + change count chip, folder-note chips with to-dos, and `⌘L` with Tab path completion, Spotlight folder-name search, and developer commands (`code .`, `cursor .`, `xed .`, `zed`, `warp`, `terminal`, `open .`)
+- **Search (`⌘K`)** — Spotlight + local workspace/bookmark search with folders-first 2-column cards, 4-column image/video thumbnail grid with durations, full-text content search with bold match-highlighted snippets, Peek, and reveal
+- **Home Dashboard** — Optional atmospheric/custom backdrop wallpaper, time-aware greeting + Downloads count, centered search bar with quick-filter chips, editable widgets (Today, Downloads Inbox, Disk Space, World Clock with city picker, Photo Frame with folder picker, Pinned Folder), recent items, and emoji/custom-image stickers
+- **Workspaces** — Cover-banner project pages aggregating folders and files from anywhere without moving them, Overview/Folders/Images/Documents underlined tabs, drag-and-drop add, `⌃1–⌃9` to switch, `⌥⌘N` to create
+- **Web Bookmarks** — All Bookmarks & Favourites, collections, tags, **Grid / List / Masonry / Headlines** layouts, `⌘V` paste-link card with automatic `<title>` and `og:image` cover fetching, and star toggles
+- **Smart Downloads (`⌥⌘T`)** — Previews sorting loose files in Downloads (or any folder) into kind folders while skipping active downloads (`.download`, `.crdownload`, `.part`, `.tmp`) and name conflicts, with Undo
+- **Smart Clean (`⌥⌘K`)** — Segmented storage bar and 9 suggestion cards across `Safe to clear` and `Your call`, Trash-first with Undo and file inspection sheet
+- **Installed Packages** — Homebrew (formulae, casks, and reverse-dependency `Why it's here` pills), npm, pip, Cargo, and Go with segmented tool bar, cache tidy-up chips, duplicate flags, inline size bars, copyable cleanup commands, and Save List
+- **AI Agents** — `Today / Week / Month` stacked token usage chart (Claude Code & Codex logs), listening localhost servers with open/stop (SIGTERM with confirmation), and project cards with git branch, MCP/file counts, active port badges, and `+ Add a Project…`
+- **Your iPhone** — USB browsing via `ImageCaptureCore` with day-grouped photos, videos, and screenshots, `Not on Mac yet` / `Photos` / `Videos` / `Screenshots` / `All` filters, `On Mac` copy tracking, and multi-select copy with Undo
+- **Notch Drop Shelf (`⌥Space`)** — Borderless top-center floating drawer styled under the notch: drop onto pinned glass folders to move (hold `⌥` to copy) with Undo, or keep files in the thumbnail Holding tray
+- **About This Mac** — Model, chip, core count, memory, macOS, uptime, FileVault/SIP/Firewall, Battery Health, Startup Disk bar, and display resolutions/refresh rates
+- **Network (SMB/NAS, Beta)** — Bonjour `_smb._tcp.` discovery in the sidebar and `Connect to Server…` (`⇧⌘K`), NetFS mount, Keychain passwords, and `⏏` disconnect
+- **Markdown Viewer & Editor** — Opens `.md` files as a full in-window page with `<` Back navigation, `Edited` badge, `Revert` / `Save`, `Preview / Edit / Split` modes, interactive `- [ ]` checkboxes, and clickable `On This Page` heading outline
+- **Peek (`Space`) & Quick Look (`⌘Y`)** — Inline modal preview for PDFs, videos, images, Markdown, and code with metadata info panel, `ShareLink`, `Open With`, `Add to Workspace`, and arrow navigation
+- **Settings (`⌘,`)** — `General`, `Window & Tabs`, and `Shortcuts` reference
+
+State persists to `~/Library/Application Support/Finder Plus/store.json` (automatically migrated from `Files/store.json` if present).

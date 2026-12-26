@@ -1,0 +1,64 @@
+import SwiftUI
+import AppKit
+
+struct GalleryView: View {
+    @ObservedObject var browser: BrowserModel
+    @EnvironmentObject var window: WindowState
+
+    private var current: FileItem? {
+        browser.selectedItems.first ?? browser.items.first
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let current {
+                PreviewContent(item: current)
+                    .id(current.url)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Theme.windowBG)
+            } else {
+                Spacer()
+            }
+            Divider().overlay(Theme.stroke)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 10) {
+                    ForEach(browser.items) { item in
+                        let isSelected = browser.selection.contains(item.url)
+                        VStack(spacing: 5) {
+                            if item.isBrowsable {
+                                GlassFolderIcon(color: Theme.accent, symbol: "folder.fill", width: 58)
+                                    .frame(width: 64, height: 50)
+                            } else {
+                                FileThumbnail(url: item.url, size: 54, corner: 7)
+                            }
+                            Text(item.name)
+                                .font(.system(size: 10.5, weight: isSelected ? .semibold : .regular))
+                                .foregroundStyle(isSelected ? Theme.text : Theme.secondary)
+                                .lineLimit(1)
+                                .frame(width: 78)
+                        }
+                        .padding(6)
+                        .background(
+                            RoundedRectangle(cornerRadius: 9)
+                                .fill(isSelected ? Theme.accentSoft : Color.clear)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 9)
+                                .strokeBorder(isSelected ? Theme.accent.opacity(0.8) : Color.clear, lineWidth: 1.5)
+                        )
+                        .contentShape(Rectangle())
+                        .onTapGesture(count: 2) { window.open([item.url]) }
+                        .onTapGesture { browser.selection = [item.url] }
+                        .draggable(item.url)
+                        .contextMenu { ItemContextMenu(urls: [item.url]) }
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+            }
+            .frame(height: 106)
+            .background(Theme.sidebarBG.opacity(0.75))
+        }
+        .background(Theme.windowBG)
+    }
+}
