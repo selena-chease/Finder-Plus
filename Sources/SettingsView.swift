@@ -122,7 +122,7 @@ struct SettingsView: View {
 
             Spacer()
 
-            Text("v1.0 · macOS")
+            Text("v1.1 · macOS")
                 .font(.system(size: 10))
                 .foregroundStyle(Theme.tertiary)
                 .padding(.horizontal, 12)

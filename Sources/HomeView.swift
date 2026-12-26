@@ -74,7 +74,7 @@ struct HomeView: View {
                             .padding(.top, hasWallpaper ? 28 : 10)
 
                             VStack(spacing: 10) {
-                                UniversalSearchField()
+                                UniversalSearchField(prefersInitialFocus: true)
                                     .padding(.horizontal, 12)
                                     .padding(.top, 12)
 

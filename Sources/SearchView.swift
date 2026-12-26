@@ -363,6 +363,7 @@ final class SearchModel: NSObject, ObservableObject {
 struct UniversalSearchField: View {
     var compact = false
     var receivesShortcut = false
+    var prefersInitialFocus = false
     @EnvironmentObject var window: WindowState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Bool
@@ -437,11 +438,22 @@ struct UniversalSearchField: View {
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: expanded)
         }
         .background(SearchOutsideClickMonitor(active: focused) { focused = false })
+        .onAppear {
+            if prefersInitialFocus {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                    focused = true
+                }
+            }
+        }
         .onChange(of: window.searchTerm) { _, value in
             if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { window.showSearch = true }
         }
         .onChange(of: window.searchFocusRequest) { _, _ in
-            if receivesShortcut { focused = true }
+            if !compact && window.selection == .home {
+                focused = true
+            } else if compact && receivesShortcut && window.selection != .home {
+                focused = true
+            }
         }
         .onChange(of: window.showSearch) { _, active in
             if !active { focused = false }
