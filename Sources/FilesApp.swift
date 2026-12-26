@@ -85,6 +85,7 @@ struct RootView: View {
             }
             refreshSidebarHints()
         }
+        .onOpenURL { url in if ProtectedArchive.isProtected(url) { window.unlock([url]) } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in store.flushState() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             // Finder may have changed a file's tags while this app was inactive.
@@ -100,6 +101,8 @@ struct RootView: View {
             case .newFolder(let parent): NewFolderSheet(parent: parent)
             case .rename(let item): RenameSheet(item: item)
             case .markdown(let url): MarkdownEditorSheet(url: url)
+            case .protect(let urls): ProtectionActionSheet(urls: urls, action: .protect)
+            case .unlock(let urls): ProtectionActionSheet(urls: urls, action: .unlock)
             }
         }
         .overlay(alignment: .bottom) {
@@ -613,6 +616,20 @@ struct FilesCommands: Commands {
             .keyboardShortcut("o")
             Button("Quick Look") { window?.quickLookSelection() }
                 .keyboardShortcut("y")
+            Button("Protect Selection…") {
+                if let window { window.protect(Array(window.focusedBrowser.selection)) }
+            }
+            .disabled(window?.focusedBrowser.selection.isEmpty != false)
+            Button("Unlock Protected Item…") {
+                guard let window else { return }
+                let selected = window.focusedBrowser.selection.filter(ProtectedArchive.isProtected)
+                if !selected.isEmpty { window.unlock(Array(selected)) }
+                else {
+                    let panel = NSOpenPanel(); panel.canChooseFiles = true; panel.canChooseDirectories = false
+                    panel.allowsMultipleSelection = true; panel.prompt = "Unlock"
+                    if panel.runModal() == .OK { window.unlock(panel.urls) }
+                }
+            }
             Button("Tidy This Folder…") {
                 if let window { window.tidyFolder(window.focusedBrowser.directory) }
             }

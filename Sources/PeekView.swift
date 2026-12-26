@@ -77,9 +77,9 @@ struct PeekView: View {
                     .foregroundStyle(Theme.secondary)
             }
             Spacer()
-            Button("Open") {
-                NSWorkspace.shared.open(url)
-                store.addRecent(url)
+            Button(ProtectedArchive.isProtected(url) ? "Unlock" : "Open") {
+                if ProtectedArchive.isProtected(url) { window.peekState = nil; window.unlock([url]) }
+                else { NSWorkspace.shared.open(url); store.addRecent(url) }
             }
             .buttonStyle(.plain)
             .font(.system(size: 11.5, weight: .semibold))

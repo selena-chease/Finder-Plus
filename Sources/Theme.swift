@@ -92,7 +92,7 @@ enum FileKindGroup: String, CaseIterable, Identifiable {
         case "mp4", "mov", "mkv", "avi", "webm", "m4v", "mpg", "mpeg": return .videos
         case "mp3", "m4a", "flac", "wav", "aac", "ogg", "aiff": return .music
         case "pdf": return .pdfs
-        case "zip", "tar", "gz", "tgz", "7z", "rar", "bz2", "xz": return .archives
+        case "zip", "tar", "gz", "tgz", "7z", "rar", "bz2", "xz", "finderlock": return .archives
         case "dmg", "pkg", "mpkg", "iso": return .installers
         case "swift", "py", "js", "ts", "tsx", "jsx", "json", "html", "css", "sh", "c", "h", "m", "rs", "go", "rb", "toml", "yml", "yaml": return .code
         case "doc", "docx", "xls", "xlsx", "ppt", "pptx", "pages", "numbers", "key", "csv", "txt", "md", "markdown", "rtf", "text", "log": return .documents
@@ -319,7 +319,14 @@ struct FileThumbnail: View {
 
     var body: some View {
         Group {
-            if let image {
+            if ProtectedArchive.isProtected(url) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: corner).fill(Theme.accentSoft)
+                    Image(systemName: "lock.shield.fill")
+                        .font(.system(size: size * 0.46, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
+                }
+            } else if let image {
                 Image(nsImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
@@ -336,6 +343,7 @@ struct FileThumbnail: View {
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: corner))
         .task(id: Request(url: url, size: size)) {
+            guard !ProtectedArchive.isProtected(url) else { image = nil; return }
             image = ThumbnailCache.shared.image(for: url, size: size)
             let loaded = await ThumbnailCache.shared.load(url, size: size)
             guard !Task.isCancelled else { return }

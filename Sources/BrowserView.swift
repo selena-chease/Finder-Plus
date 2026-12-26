@@ -1506,7 +1506,9 @@ struct NameCell: View {
 
     var body: some View {
         HStack(spacing: 7) {
-            if item.isBrowsable {
+            if ProtectedArchive.isProtected(item.url) {
+                Image(systemName: "lock.shield.fill").font(.system(size: 13)).foregroundStyle(Theme.accent)
+            } else if item.isBrowsable {
                 Image(systemName: "folder.fill")
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.accent)
@@ -1538,7 +1540,13 @@ struct ItemContextMenu: View {
         Button("Peek") {
             if let url = urls.first { window.peek(url: url, in: window.focusedBrowser) }
         }
-        Button("Quick Look") { window.quickLookURL = urls.first }
+        Button("Quick Look") { if let url = urls.first { window.quickLook(url) } }
+        if urls.contains(where: ProtectedArchive.isProtected) {
+            Button("Unlock Protected Items…") { window.unlock(urls.filter(ProtectedArchive.isProtected)) }
+        }
+        if urls.contains(where: { !ProtectedArchive.isProtected($0) }) {
+            Button("Password Protect…") { window.protect(urls) }
+        }
         Divider()
         Button("Copy") { window.copyToClipboard(urls: urls, cut: false) }
         Button("Cut") { window.copyToClipboard(urls: urls, cut: true) }

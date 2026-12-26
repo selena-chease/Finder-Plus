@@ -10,7 +10,7 @@ import CoreServices
 // One bounded, cancellable preview loader shared by the inspector and Peek.
 struct FilePreviewPayload {
     enum Content {
-        case image(NSImage), pdf(PDFDocument), text(String), media, folder([URL], Int), quickLook, unavailable
+        case image(NSImage), pdf(PDFDocument), text(String), media, folder([URL], Int), protectedItem, quickLook, unavailable
     }
     let content: Content
     var dimensions: String?
@@ -28,6 +28,7 @@ struct FilePreviewPayload {
     static func read(_ url: URL) -> FilePreviewPayload {
         var payload = FilePreviewPayload(content: .unavailable)
         guard FileManager.default.fileExists(atPath: url.path) else { return payload }
+        if ProtectedArchive.isProtected(url) { return FilePreviewPayload(content: .protectedItem) }
         let ext = url.pathExtension.lowercased()
         let type = UTType(filenameExtension: ext)
         let rv = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .creationDateKey])
@@ -128,6 +129,8 @@ struct CommonFilePreview: View {
                             if count > children.count { Text("And \(count - children.count) more…").foregroundStyle(Theme.secondary) }
                         }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
                     }
+                case .protectedItem:
+                    ContentUnavailableView("Password Protected", systemImage: "lock.shield.fill", description: Text("Unlock with the master password to access its contents."))
                 case .quickLook:
                     NativeQuickLookPreview(url: url, compact: compact).id(url)
                 case .unavailable:

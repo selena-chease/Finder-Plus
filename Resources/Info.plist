@@ -40,8 +40,23 @@
 	<string>Finder Plus browses connected drives.</string>
 	<key>NSNetworkVolumesUsageDescription</key>
 	<string>Finder Plus connects to network shares you choose.</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key><string>Finder Plus Protected Item</string>
+			<key>CFBundleTypeRole</key><string>Viewer</string>
+			<key>LSHandlerRank</key><string>Owner</string>
+			<key>LSItemContentTypes</key><array><string>com.kristof.finderplus.protected-item</string></array>
+		</dict>
+	</array>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
+		<dict>
+			<key>UTTypeIdentifier</key><string>com.kristof.finderplus.protected-item</string>
+			<key>UTTypeDescription</key><string>Finder Plus Protected Item</string>
+			<key>UTTypeConformsTo</key><array><string>public.data</string></array>
+			<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>finderlock</string></array></dict>
+		</dict>
 		<dict>
 			<key>UTTypeIdentifier</key>
 			<string>com.finderplus.sidebar-row</string>

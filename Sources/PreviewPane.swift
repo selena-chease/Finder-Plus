@@ -56,14 +56,12 @@ struct PreviewContent: View {
                 }
 
                 HStack(spacing: 6) {
-                    FileOSPillButton(title: "Open", prominent: true) {
-                        window.open([item.url])
-                    }
-                    FileOSPillButton(title: "Peek", symbol: "eye") {
-                        window.peek(url: item.url, in: window.focusedBrowser)
-                    }
-                    FileOSPillButton(title: "QL") {
-                        window.quickLookURL = item.url
+                    if ProtectedArchive.isProtected(item.url) {
+                        FileOSPillButton(title: "Unlock", symbol: "lock.open", prominent: true) { window.unlock([item.url]) }
+                    } else {
+                        FileOSPillButton(title: "Open", prominent: true) { window.open([item.url]) }
+                        FileOSPillButton(title: "Peek", symbol: "eye") { window.peek(url: item.url, in: window.focusedBrowser) }
+                        FileOSPillButton(title: "QL") { window.quickLook(item.url) }
                     }
                 }
 

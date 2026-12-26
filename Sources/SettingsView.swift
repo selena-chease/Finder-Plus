@@ -120,6 +120,9 @@ struct SettingsView: View {
                 .environmentObject(store)
                 .tabItem { Label(store.t("settings.appIcon"), systemImage: "app.badge") }
 
+            ProtectionSettingsTab()
+                .tabItem { Label("Protection", systemImage: "lock.shield") }
+
             // Window & Tabs Tab
             Form {
                 Toggle(store.t("settings.openLastFolder"), isOn: $store.openLastFolderOnLaunch)

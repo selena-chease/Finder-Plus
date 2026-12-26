@@ -100,12 +100,16 @@ enum BrowserSheet: Identifiable {
     case newFolder(URL)
     case rename(FileItem)
     case markdown(URL)
+    case protect([URL])
+    case unlock([URL])
 
     var id: String {
         switch self {
         case .newFolder(let url): return "newFolder-\(url.path)"
         case .rename(let item): return "rename-\(item.url.path)"
         case .markdown(let url): return "markdown-\(url.path)"
+        case .protect(let urls): return "protect-" + urls.map(\.path).joined(separator: "|")
+        case .unlock(let urls): return "unlock-" + urls.map(\.path).joined(separator: "|")
         }
     }
 }
@@ -477,7 +481,24 @@ final class WindowState: ObservableObject {
         selection = .smartDownloads
     }
 
+    func protect(_ urls: [URL]) {
+        let eligible = urls.filter { $0.isFileURL && !ProtectedArchive.isProtected($0) }
+        guard !eligible.isEmpty else { return }
+        peekState = nil
+        quickLookURL = nil
+        sheet = .protect(eligible)
+    }
+
+    func unlock(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        peekState = nil
+        quickLookURL = nil
+        sheet = .unlock(urls)
+    }
+
     func open(_ urls: [URL]) {
+        let locked = urls.filter(ProtectedArchive.isProtected)
+        if !locked.isEmpty { unlock(locked); return }
         for url in urls {
             if url.isBrowsableDirectory {
                 openFolder(url)
@@ -491,12 +512,16 @@ final class WindowState: ObservableObject {
     }
 
     func quickLookSelection() {
-        if let url = focusedBrowser.selection.first {
-            quickLookURL = url
-        }
+        if let url = focusedBrowser.selection.first { quickLook(url) }
+    }
+
+    func quickLook(_ url: URL) {
+        if ProtectedArchive.isProtected(url) { unlock([url]) }
+        else { quickLookURL = url }
     }
 
     func peek(url: URL, in browser: BrowserModel) {
+        if ProtectedArchive.isProtected(url) { unlock([url]); return }
         let urls = browser.items.map(\.url)
         let normalized = url.standardizedFileURL
         if let index = urls.firstIndex(where: { $0.standardizedFileURL == normalized }) {

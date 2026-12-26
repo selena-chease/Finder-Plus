@@ -73,7 +73,9 @@ enum DirectoryLoader {
             let isDir = rv.isDirectory ?? false
             let isPkg = rv.isPackage ?? false
             let kind: String
-            if isDir && !isPkg {
+            if ProtectedArchive.isProtected(u) {
+                kind = "Password Protected Item"
+            } else if isDir && !isPkg {
                 kind = "Folder"
             } else if let tid = (try? u.resourceValues(forKeys: [.typeIdentifierKey]))?.typeIdentifier,
                       let t = UTType(tid), let desc = t.localizedDescription {

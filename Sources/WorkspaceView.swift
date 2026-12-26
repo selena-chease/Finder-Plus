@@ -462,7 +462,7 @@ struct WorkspaceView: View {
         .onTapGesture(count: 2) { window.open([item.url]) }
         .contextMenu {
             Button("Open") { window.open([item.url]) }
-            Button("Peek") { window.peekState = PeekState(urls: [item.url], index: 0) }
+            Button("Peek") { window.peek(url: item.url, in: window.focusedBrowser) }
             Button("Show in Folder") {
                 window.openFolder(item.url.deletingLastPathComponent())
                 window.activeBrowser?.selection = [item.url]
@@ -505,7 +505,7 @@ struct WorkspaceView: View {
         .onTapGesture(count: 2) { window.open([item.url]) }
         .contextMenu {
             Button("Open") { window.open([item.url]) }
-            Button("Peek") { window.peekState = PeekState(urls: [item.url], index: 0) }
+            Button("Peek") { window.peek(url: item.url, in: window.focusedBrowser) }
             Button("Remove from Workspace") { removePath(item.url.path, from: wsID) }
         }
     }
