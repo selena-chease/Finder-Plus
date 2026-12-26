@@ -42,7 +42,8 @@ struct WorkspaceView: View {
                 isHidden: rv?.isHidden ?? false,
                 size: Int64(rv?.totalFileAllocatedSize ?? rv?.fileSize ?? 0),
                 modified: rv?.contentModificationDate, created: rv?.creationDate,
-                kind: kind, tags: rv?.tagNames ?? []
+                kind: kind, tags: rv?.tagNames ?? [],
+                tagColorIndices: (rv?.tagNames ?? []).isEmpty ? [:] : FinderTag.colorIndices(on: url)
             )
         }
         .filter { filter.isEmpty || $0.name.localizedCaseInsensitiveContains(filter) }
@@ -296,11 +297,10 @@ struct WorkspaceView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
-                if let stat {
-                    Text("\(stat.count) items · \(ByteCountFormatter.string(fromByteCount: stat.size, countStyle: .file))")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.secondary)
-                }
+                Text(stat.map { "\($0.count) items · \(ByteCountFormatter.string(fromByteCount: $0.size, countStyle: .file))" } ?? "Loading…")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.secondary)
+                    .lineLimit(1)
                 HStack(spacing: 4) {
                     Text(item.url.deletingLastPathComponent().shortPath)
                         .lineLimit(1)

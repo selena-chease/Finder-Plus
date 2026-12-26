@@ -4,8 +4,12 @@ import PDFKit
 import CoreServices
 
 struct PreviewPane: View {
-    let item: FileItem?
     @ObservedObject var browser: BrowserModel
+
+    private var item: FileItem? {
+        // Selection changes belong to BrowserModel, not WindowState.
+        browser.selectedItems.first
+    }
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
 
@@ -99,7 +103,7 @@ struct PreviewContent: View {
                 if !item.tags.isEmpty {
                     HStack(spacing: 4) {
                         ForEach(item.tags, id: \.self) { tag in
-                            StatusPill(text: tag, color: FinderTag.color(for: tag) ?? Theme.accent)
+                            StatusPill(text: tag, color: FinderTag.color(for: tag, indices: item.tagColorIndices) ?? Theme.tertiary)
                         }
                     }
                 }
@@ -221,32 +225,42 @@ struct FolderGlanceView: View {
     @State private var nodes: [FolderTreeNode] = []
     @State private var looseFileCount = 0
     @State private var expanded: Set<String> = []
+    @State private var loaded = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Text(folder.url.breadcrumb)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(Theme.secondary)
-                    .lineLimit(2)
+        VStack(alignment: .leading, spacing: 14) {
+            Text(folder.url.breadcrumb)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Theme.secondary)
+                .lineLimit(2, reservesSpace: true)
 
-                HStack(spacing: 12) {
-                    GlassFolderIcon(color: folderStats.stats[folder.url]?.dominant.color ?? Theme.accent, width: 52)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(folder.name)
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(Theme.text)
-                            .lineLimit(1)
-                        if let stat = folderStats.stats[folder.url] {
-                            Text("\(stat.count) items · \(ByteCountFormatter.string(fromByteCount: stat.size, countStyle: .file))")
+            HStack(spacing: 12) {
+                GlassFolderIcon(color: folderStats.stats[folder.url]?.dominant.color ?? Theme.accent, width: 52)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(folder.name)
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(1)
+                    Text(folderStats.stats[folder.url].map {
+                        "\($0.count) items · \(ByteCountFormatter.string(fromByteCount: $0.size, countStyle: .file))"
+                    } ?? "Calculating…")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.secondary)
+                    .lineLimit(1)
+                }
+            }
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    if !loaded {
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.small)
+                            Text("Loading folder…")
                                 .font(.system(size: 11.5))
                                 .foregroundStyle(Theme.secondary)
                         }
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 4) {
-                    if nodes.isEmpty && looseFileCount == 0 {
+                        .padding(.vertical, 8)
+                    } else if nodes.isEmpty && looseFileCount == 0 {
                         Text("Empty folder")
                             .font(.system(size: 11.5))
                             .foregroundStyle(Theme.tertiary)
@@ -322,21 +336,26 @@ struct FolderGlanceView: View {
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.stroke))
+            }
+            // The tree occupies the same viewport while loading and after
+            // loading. Long folders scroll internally instead of growing.
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.stroke))
 
-                HStack(spacing: 6) {
-                    FileOSPillButton(title: "Open", prominent: true) {
-                        window.openFolder(folder.url)
-                    }
-                    FileOSPillButton(title: "Tidy", symbol: "wand.and.stars") {
-                        window.tidyFolder(folder.url)
-                    }
+            HStack(spacing: 6) {
+                FileOSPillButton(title: "Open", prominent: true) {
+                    window.openFolder(folder.url)
+                }
+                FileOSPillButton(title: "Tidy", symbol: "wand.and.stars") {
+                    window.tidyFolder(folder.url)
                 }
             }
-            .padding(14)
         }
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .task(id: folder.url) {
+            loaded = false
             folderStats.request(folder.url)
             let url = folder.url
             let result = await Task.detached(priority: .userInitiated) { () -> ([FolderTreeNode], Int) in
@@ -355,9 +374,11 @@ struct FolderGlanceView: View {
                 }
                 return (out, loose)
             }.value
+            guard !Task.isCancelled else { return }
             nodes = result.0
             looseFileCount = result.1
             expanded = Set(result.0.prefix(3).map(\.id))
+            loaded = true
         }
     }
 }

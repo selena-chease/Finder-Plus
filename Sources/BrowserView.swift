@@ -9,10 +9,12 @@ struct BrowserContainerView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            BrowserTopBar()
-            if store.tabBarPosition == "under" {
-                UnderToolbarTabBar()
-                Divider().overlay(Theme.hairline)
+            if store.tabBarPosition != "side" {
+                BrowserTabBar()
+            }
+            BrowserTopBar(browser: window.focusedBrowser)
+            if window.paneLayout != .single {
+                DualPaneActionBar(browser: window.focusedBrowser, otherBrowser: window.otherBrowser)
             }
             if window.paneLayout == .single, let tab = window.activeTab {
                 PathBarView(browser: tab.browser)
@@ -23,15 +25,12 @@ struct BrowserContainerView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 if window.showPreview {
                     Divider().overlay(Theme.stroke)
-                    PreviewPane(item: window.focusedBrowser.selectedItems.first, browser: window.focusedBrowser)
+                    PreviewPane(browser: window.focusedBrowser)
                         .frame(width: 268)
                 }
             }
             Divider().overlay(Theme.stroke)
             StatusBar(browser: window.focusedBrowser)
-            if window.paneLayout != .single {
-                DualPaneActionBar()
-            }
         }
         .background(Theme.windowBG)
         .sheet(item: $window.sheet) { sheet in
@@ -86,7 +85,7 @@ struct BrowserContainerView: View {
                     }
                 }
             }
-            .padding(.bottom, window.paneLayout != .single ? 56 : 34)
+            .padding(.bottom, 42)
         }
     }
 
@@ -150,266 +149,259 @@ struct BrowserContainerView: View {
 // MARK: - Top bar
 
 struct BrowserTopBar: View {
+    @ObservedObject var browser: BrowserModel
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
 
-    private var browser: BrowserModel { window.focusedBrowser }
-
     var body: some View {
-        HStack(spacing: 9) {
-            HStack(spacing: 2) {
-                Button { browser.goBack() } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .frame(width: 26, height: 24)
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                HStack(spacing: 1) {
+                    HeaderButton(symbol: "chevron.left", title: "Back") { browser.goBack() }
+                        .disabled(!browser.canGoBack)
+                    HeaderButton(symbol: "chevron.right", title: "Forward") { browser.goForward() }
+                        .disabled(!browser.canGoForward)
+                    HeaderButton(symbol: "chevron.up", title: "Enclosing Folder") { browser.goUp() }
+                        .disabled(!browser.canGoUp)
                 }
-                .disabled(!browser.canGoBack)
-                Button { browser.goForward() } label: {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .frame(width: 26, height: 24)
-                }
-                .disabled(!browser.canGoForward)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(Theme.secondary)
-            .background(Capsule().fill(Theme.subtleFill))
+                .background(RoundedRectangle(cornerRadius: 7).fill(Theme.subtleFill))
 
-            Text(window.focusedPaneIndex == 0 ? (window.activeTab?.title ?? browser.title) : browser.title)
-                .font(.system(size: 13.5, weight: .semibold))
-                .foregroundStyle(Theme.text)
-                .lineLimit(1)
+                Text(browser.title)
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1)
 
-            if store.tabBarPosition == "top" {
-                TabChipsStrip()
-            }
+                Spacer(minLength: 4)
 
-            Spacer(minLength: 6)
-
-            // Grouping pill (None / Kind / Date)
-            HStack(spacing: 1) {
-                ForEach(Grouping.allCases) { g in
-                    let active = browser.grouping == g
-                    Button(g.rawValue) {
-                        browser.grouping = g
+                HStack(spacing: 2) {
+                    HeaderButton(symbol: "folder.badge.plus", title: "New Folder") {
+                        window.sheet = .newFolder(browser.directory)
                     }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 11, weight: active ? .semibold : .medium))
-                    .foregroundStyle(active ? Theme.text : Theme.secondary)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(active ? Theme.strongFill : Color.clear))
-                }
-            }
-            .padding(2)
-            .background(Capsule().fill(Theme.subtleFill))
-
-            // View mode picker (List, Icons, Columns, Gallery)
-            HStack(spacing: 1) {
-                ForEach(ViewMode.allCases) { mode in
-                    let active = browser.viewMode == mode
-                    Button {
-                        browser.viewMode = mode
-                    } label: {
-                        Image(systemName: mode.symbol)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(active ? Theme.text : Theme.secondary)
-                            .frame(width: 26, height: 22)
-                            .background(RoundedRectangle(cornerRadius: 5).fill(active ? Theme.strongFill : Color.clear))
+                    if store.tabBarPosition == "side" {
+                        HeaderButton(symbol: "plus.square", title: "New Tab") { window.newTab(directory: browser.directory) }
                     }
-                    .buttonStyle(.plain)
-                    .help(mode.label)
+                    HeaderButton(symbol: "wand.and.stars", title: "Tidy This Folder") {
+                        window.tidyFolder(browser.directory)
+                    }
+                    HeaderButton(symbol: "terminal", title: "Open in Terminal") {
+                        window.openInTerminal(directory: browser.directory)
+                    }
+                    HeaderButton(symbol: "chevron.left.forwardslash.chevron.right", title: "Open in Editor") {
+                        window.openInEditor(directory: browser.directory)
+                    }
+                    HeaderButton(symbol: browser.showHidden ? "eye.fill" : "eye.slash",
+                                 title: browser.showHidden ? "Hide Hidden Files" : "Show Hidden Files",
+                                 active: browser.showHidden) {
+                        browser.showHidden.toggle()
+                    }
+                    HeaderButton(symbol: "arrow.clockwise", title: "Refresh") {
+                        Task { await browser.reload() }
+                    }
                 }
+                .padding(2)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
+                filterField
             }
-            .padding(2)
-            .background(RoundedRectangle(cornerRadius: 7).fill(Theme.subtleFill))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
 
-            // Layout menu (Single, Side by Side, Stacked, 3, 4 + Saved)
-            Menu {
-                ForEach(PaneLayout.allCases) { layout in
-                    Button {
-                        window.setPaneLayout(layout)
-                    } label: {
-                        if window.paneLayout == layout {
-                            Label(layout.label, systemImage: "checkmark")
-                        } else {
-                            Label(layout.label, systemImage: layout.symbol)
+            Divider().overlay(Theme.hairline)
+
+            HStack(spacing: 10) {
+                HStack(spacing: 2) {
+                    ForEach(Grouping.allCases) { grouping in
+                        let active = browser.grouping == grouping
+                        Button {
+                            browser.grouping = grouping
+                            browser.kindFilter = nil
+                        } label: {
+                            Text(grouping.rawValue)
+                                .font(.system(size: 11, weight: active ? .semibold : .medium))
+                                .foregroundStyle(active ? Theme.accent : Theme.secondary)
+                                .padding(.horizontal, 10)
+                                .frame(height: 28)
+                                .frame(minWidth: 42)
+                                .background(RoundedRectangle(cornerRadius: 6).fill(active ? Theme.accentSoft : Color.clear))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(active ? .isSelected : [])
+                    }
+                }
+                .padding(2)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
+                HStack(spacing: 2) {
+                    ForEach(ViewMode.allCases) { mode in
+                        HeaderButton(symbol: mode.symbol, title: mode.label, active: browser.viewMode == mode) {
+                            browser.viewMode = mode
                         }
                     }
                 }
-                if window.paneLayout != .single {
-                    Divider()
-                    Button("Swap Panes (⌘U)") { window.swapPanes() }
-                }
-                Divider()
-                Button("Save Current Layout…") { window.showSaveLayout = true }
-                if !store.savedLayouts.isEmpty {
-                    Menu("Saved Layouts") {
-                        ForEach(store.savedLayouts) { saved in
-                            Button(saved.name) { window.applySavedLayout(saved) }
-                        }
-                        Divider()
-                        Button("Clear Saved Layouts") { store.savedLayouts = [] }
-                    }
-                }
-            } label: {
-                Image(systemName: window.paneLayout.symbol)
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(window.paneLayout != .single ? Theme.accent : Theme.secondary)
-                    .frame(width: 28, height: 24)
-                    .background(RoundedRectangle(cornerRadius: 7).fill(window.paneLayout != .single ? Theme.accentSoft : Theme.subtleFill))
-            }
-            .menuStyle(.borderlessButton)
-            .frame(width: 30)
-            .help("Pane layout (⌘D)")
+                .padding(2)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
 
-            // Preview/Inspector toggle
-            Button {
-                window.showPreview.toggle()
-            } label: {
-                Image(systemName: "sidebar.right")
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(window.showPreview ? Theme.accent : Theme.secondary)
-                    .frame(width: 26, height: 24)
-                    .background(RoundedRectangle(cornerRadius: 7).fill(window.showPreview ? Theme.accentSoft : Theme.subtleFill))
-            }
-            .buttonStyle(.plain)
-            .help("Toggle inspector (⇧⌘P)")
+                sortMenu
+                HeaderButton(symbol: browser.sortAscending ? "arrow.up" : "arrow.down",
+                             title: browser.sortAscending ? "Sort Descending" : "Sort Ascending") {
+                    browser.sortAscending.toggle()
+                }
 
-            // Folder filter
-            HStack(spacing: 5) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(Theme.tertiary)
-                TextField(store.t("browser.filter"), text: Binding(
-                    get: { browser.filter },
-                    set: { browser.filter = $0 }
-                ))
+                Spacer(minLength: 4)
+                layoutMenu
+                HeaderButton(symbol: "sidebar.right", title: "Toggle Inspector (⇧⌘P)", active: window.showPreview) {
+                    window.showPreview.toggle()
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 5)
+        }
+        .background(Theme.sidebarBG.opacity(0.65))
+    }
+
+    private var filterField: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.tertiary)
+            TextField(store.t("browser.filter"), text: $browser.filter)
                 .textFieldStyle(.plain)
                 .font(.system(size: 11.5))
-                .frame(width: 90)
-                if !browser.filter.isEmpty {
-                    Button { browser.filter = "" } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 10))
-                            .foregroundStyle(Theme.tertiary)
-                    }
-                    .buttonStyle(.plain)
+            Button { browser.filter = "" } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.tertiary)
+            }
+            .buttonStyle(.plain)
+            .opacity(browser.filter.isEmpty ? 0 : 1)
+            .disabled(browser.filter.isEmpty)
+        }
+        .padding(.horizontal, 9)
+        .frame(width: 150, height: 30)
+        .background(RoundedRectangle(cornerRadius: 7).fill(Theme.subtleFill))
+    }
+
+    private var sortMenu: some View {
+        Menu {
+            ForEach(SortKey.allCases) { key in
+                Button {
+                    browser.sortKey = key
+                } label: {
+                    if browser.sortKey == key { Label(key.label, systemImage: "checkmark") }
+                    else { Text(key.label) }
                 }
             }
-            .padding(.horizontal, 9)
-            .padding(.vertical, 4.5)
-            .background(Capsule().fill(Theme.subtleFill))
+        } label: {
+            Label(browser.sortKey.label, systemImage: "arrow.up.arrow.down")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Theme.secondary)
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help("Sort by")
+    }
 
-            Menu {
-                Button("New Folder…") { window.sheet = .newFolder(browser.directory) }
-                Button("New Tab") { window.newTab() }
-                Button("Tidy This Folder…") { window.tidyFolder(browser.directory) }
+    private var layoutMenu: some View {
+        Menu {
+            ForEach(PaneLayout.allCases) { layout in
+                Button {
+                    window.setPaneLayout(layout)
+                } label: {
+                    if window.paneLayout == layout { Label(layout.label, systemImage: "checkmark") }
+                    else { Label(layout.label, systemImage: layout.symbol) }
+                }
+            }
+            if window.paneLayout != .single {
                 Divider()
-                Button("Open in Terminal") { window.openInTerminal() }
-                Button("Open in Editor") { window.openInEditor() }
-                Divider()
-                Menu("Sort by") {
-                    ForEach(SortKey.allCases) { key in
-                        Button {
-                            browser.sortKey = key
-                        } label: {
-                            if browser.sortKey == key {
-                                Label(key.label, systemImage: "checkmark")
-                            } else {
-                                Text(key.label)
-                            }
-                        }
+                Button("Swap Panes (⌘U)") { window.swapPanes() }
+            }
+            Divider()
+            Button("Save Current Layout…") { window.showSaveLayout = true }
+            if !store.savedLayouts.isEmpty {
+                Menu("Saved Layouts") {
+                    ForEach(store.savedLayouts) { saved in
+                        Button(saved.name) { window.applySavedLayout(saved) }
                     }
                     Divider()
-                    Button(browser.sortAscending ? "Descending" : "Ascending") {
-                        browser.sortAscending.toggle()
-                    }
+                    Button("Clear Saved Layouts") { store.savedLayouts = [] }
                 }
-                Button(browser.showHidden ? "Hide Hidden Files" : "Show Hidden Files") {
-                    browser.showHidden.toggle()
-                }
-                Button("Refresh") { Task { await browser.reload() } }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Theme.secondary)
-                    .frame(width: 26, height: 24)
-                    .background(Capsule().fill(Theme.subtleFill))
             }
-            .menuStyle(.borderlessButton)
-            .frame(width: 28)
+        } label: {
+            Image(systemName: window.paneLayout.symbol)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(window.paneLayout != .single ? Theme.accent : Theme.secondary)
+                .frame(width: 32, height: 28)
+                .background(RoundedRectangle(cornerRadius: 6).fill(window.paneLayout != .single ? Theme.accentSoft : Theme.subtleFill))
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(Theme.sidebarBG.opacity(0.65))
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help("Pane layout (⌘D)")
     }
 }
 
-struct UnderToolbarTabBar: View {
+// Full label-sized hit regions, rather than only the painted SF Symbol.
+struct HeaderButton: View {
+    let symbol: String
+    let title: String
+    var active = false
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(active ? Theme.accent : Theme.secondary)
+                .frame(width: 32, height: 30)
+                .background(RoundedRectangle(cornerRadius: 6).fill(active ? Theme.accentSoft : hovering ? Theme.strongFill : Color.clear))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(title)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+}
+
+struct BrowserTabBar: View {
     @EnvironmentObject var window: WindowState
 
     var body: some View {
         HStack(spacing: 6) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(window.orderedTabs) { tab in
-                        TabChip(tab: tab)
-                            .onDrag {
-                                window.draggedTabID = tab.id
-                                return NSItemProvider(object: tab.id.uuidString as NSString)
-                            }
-                            .dropDestination(for: String.self) { _, _ in
-                                window.moveTab(dragged: window.draggedTabID, before: tab.id)
-                                return true
-                            }
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 3) {
+                        ForEach(window.orderedTabs) { tab in
+                            TabChip(tab: tab)
+                                .id(tab.id)
+                                .onDrag {
+                                    window.draggedTabID = tab.id
+                                    return NSItemProvider(object: tab.id.uuidString as NSString)
+                                }
+                                .dropDestination(for: String.self) { _, _ in
+                                    window.moveTab(dragged: window.draggedTabID, before: tab.id)
+                                    return true
+                                }
+                        }
                     }
+                    .padding(.top, 5)
+                }
+                .onChange(of: window.activeTabID) { _, id in
+                    if let id { withAnimation(.easeInOut(duration: 0.18)) { proxy.scrollTo(id) } }
+                }
+                .onAppear {
+                    if let id = window.activeTabID { proxy.scrollTo(id) }
                 }
             }
-            Button { window.newTab() } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Theme.secondary)
-                    .frame(width: 24, height: 24)
-                    .background(RoundedRectangle(cornerRadius: 6).fill(Theme.subtleFill))
-            }
-            .buttonStyle(.plain)
-            .help("New Tab (⌘T)")
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 5)
-        .background(Theme.sidebarBG.opacity(0.45))
-    }
-}
-
-struct TabChipsStrip: View {
-    @EnvironmentObject var window: WindowState
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 5) {
-                ForEach(window.orderedTabs) { tab in
-                    TabChip(tab: tab)
-                        .onDrag {
-                            window.draggedTabID = tab.id
-                            return NSItemProvider(object: tab.id.uuidString as NSString)
-                        }
-                        .dropDestination(for: String.self) { _, _ in
-                            window.moveTab(dragged: window.draggedTabID, before: tab.id)
-                            return true
-                        }
-                }
-                Button { window.newTab() } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Theme.secondary)
-                        .frame(width: 22, height: 22)
-                }
-                .buttonStyle(.plain)
-                .help("New Tab (⌘T)")
+            HeaderButton(symbol: "plus", title: "New Tab (⌘T)") {
+                window.newTab(directory: window.focusedBrowser.directory)
             }
         }
-        .frame(maxWidth: 360)
+        .padding(.horizontal, 10)
+        .background(Theme.sidebarBG)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Theme.stroke).frame(height: 1).allowsHitTesting(false)
+        }
     }
 }
 
@@ -425,7 +417,7 @@ struct TabChip: View {
         self.browser = tab.browser
     }
 
-    private var isActive: Bool { window.activeTabID == tab.id && window.focusedPaneIndex == 0 }
+    private var isActive: Bool { window.activeTabID == tab.id }
     private var tint: Color { TabColor.color(tab.colorName) ?? Theme.accent }
 
     var body: some View {
@@ -445,28 +437,30 @@ struct TabChip: View {
                 Button { window.closeTab(tab.id) } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(Theme.tertiary)
+                        .foregroundStyle(Theme.secondary)
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .help("Close Tab")
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 4.5)
-        .frame(maxWidth: 185)
+        .padding(.leading, 12)
+        .padding(.trailing, 4)
+        .frame(minWidth: tab.pinned ? 86 : 122, maxWidth: 205)
+        .frame(height: 34)
         .background(
-            RoundedRectangle(cornerRadius: 7)
-                .fill(isActive ? tint.opacity(0.24) : Theme.subtleFill)
+            UnevenRoundedRectangle(topLeadingRadius: 8, topTrailingRadius: 8)
+                .fill(isActive ? Theme.windowBG : Theme.subtleFill)
         )
-        .overlay(
-            RoundedRectangle(cornerRadius: 7)
-                .strokeBorder(isActive ? tint.opacity(0.65) : Theme.hairline, lineWidth: 1)
-        )
-        .contentShape(RoundedRectangle(cornerRadius: 7))
-        .onTapGesture {
-            window.activeTabID = tab.id
-            window.focusedPaneIndex = 0
-            window.showBrowser()
+        .overlay(alignment: .top) {
+            if isActive {
+                Capsule().fill(tint).frame(height: 3).padding(.horizontal, 8)
+            }
         }
+        .contentShape(Rectangle())
+        .onTapGesture { window.activateTab(tab.id) }
+        .accessibilityAddTraits(isActive ? .isSelected : [])
         .contextMenu {
             Button(tab.pinned ? "Unpin Tab" : "Pin Tab") {
                 tab.pinned.toggle()
@@ -705,21 +699,28 @@ struct StatusBar: View {
                 Text("· \(free) \(store.t("browser.available"))")
             }
             Spacer()
-            HStack(spacing: 3) {
-                ForEach(["small", "medium", "large"], id: \.self) { size in
-                    Button {
-                        store.iconDensity = size
-                    } label: {
-                        Circle()
-                            .fill(store.iconDensity == size ? Theme.accent : Theme.tertiary.opacity(0.5))
-                            .frame(width: size == "small" ? 5 : size == "medium" ? 7 : 9,
-                                   height: size == "small" ? 5 : size == "medium" ? 7 : 9)
-                            .frame(width: 16, height: 16)
+            HStack(spacing: 2) {
+                Text("Icon size")
+                    .font(.system(size: 10.5))
+                    .padding(.trailing, 3)
+                ForEach([("small", "S"), ("medium", "M"), ("large", "L")], id: \.0) { size, label in
+                    let active = store.iconDensity == size
+                    Button { store.iconDensity = size } label: {
+                        Text(label)
+                            .font(.system(size: 12, weight: active ? .bold : .medium))
+                            .foregroundStyle(active ? Theme.accent : Theme.secondary)
+                            .frame(width: 36, height: 28)
+                            .background(RoundedRectangle(cornerRadius: 6).fill(active ? Theme.accentSoft : Color.clear))
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .help("\(size.capitalized) icons (⌘+ / ⌘−)")
+                    .accessibilityLabel("\(size.capitalized) icons")
+                    .accessibilityAddTraits(active ? .isSelected : [])
                 }
             }
+            .padding(2)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
         }
         .font(.system(size: 11))
         .foregroundStyle(Theme.secondary)
@@ -738,6 +739,8 @@ struct StatusBar: View {
 }
 
 struct DualPaneActionBar: View {
+    @ObservedObject var browser: BrowserModel
+    @ObservedObject var otherBrowser: BrowserModel
     @EnvironmentObject var window: WindowState
 
     var body: some View {
@@ -746,7 +749,7 @@ struct DualPaneActionBar: View {
                 window.copyToOtherPane(move: false)
             } label: {
                 HStack(spacing: 6) {
-                    Text("Copy to “\(window.otherBrowser.title)”")
+                    Text("Copy to “\(otherBrowser.title)”")
                         .font(.system(size: 11.5, weight: .semibold))
                     Text("F5")
                         .font(.system(size: 10, weight: .bold))
@@ -760,7 +763,7 @@ struct DualPaneActionBar: View {
                 .background(Capsule().fill(Theme.accent))
             }
             .buttonStyle(.plain)
-            .disabled(window.focusedBrowser.selection.isEmpty)
+            .disabled(browser.selection.isEmpty)
 
             Button {
                 window.copyToOtherPane(move: true)
@@ -782,7 +785,7 @@ struct DualPaneActionBar: View {
                 .background(Capsule().fill(Theme.subtleFill))
             }
             .buttonStyle(.plain)
-            .disabled(window.focusedBrowser.selection.isEmpty)
+            .disabled(browser.selection.isEmpty)
 
             Spacer()
             Text("Tab switches pane · drag to move, ⌥-drag to copy")
@@ -1219,7 +1222,14 @@ struct CardGridView: View {
             stat: folderStats.stats[item.url],
             renaming: renamingURL == item.url,
             renameText: $renameText,
-            commitRename: commitRename
+            commitRename: commitRename,
+            showInfo: {
+                if let index = (0..<window.paneLayout.paneCount).first(where: { window.browser(at: $0) === browser }) {
+                    window.focusedPaneIndex = index
+                }
+                browser.selection = [item.url]
+                window.showPreview = true
+            }
         )
         .task(id: item.url) { folderStats.request(item.url) }
         .onTapGesture(count: 2) { window.open([item.url]) }
@@ -1260,6 +1270,7 @@ struct FolderCard: View {
     var renaming: Bool = false
     @Binding var renameText: String
     var commitRename: () -> Void = {}
+    var showInfo: () -> Void = {}
     @FocusState private var renameFocused: Bool
 
     private var tint: Color { stat?.dominant.color ?? Theme.accent }
@@ -1272,7 +1283,7 @@ struct FolderCard: View {
                 symbol: symbol,
                 countText: stat.map { "\($0.count) items" },
                 sizeText: stat.map { ByteCountFormatter.string(fromByteCount: $0.size, countStyle: .file) },
-                showInfo: true,
+                infoAction: showInfo,
                 width: width
             )
             if renaming {
@@ -1290,17 +1301,25 @@ struct FolderCard: View {
                     .onAppear { renameFocused = true }
                     .frame(maxWidth: width + 20)
             } else {
-                Text(item.name)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(1)
+                HStack(spacing: 4) {
+                    Text(item.name)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(1)
+                    if let first = item.tags.first {
+                        Circle()
+                            .fill(FinderTag.color(for: first, indices: item.tagColorIndices) ?? Theme.tertiary.opacity(0.5))
+                            .frame(width: 8, height: 8)
+                            .help(first)
+                    }
+                }
                 if let subtitle {
                     Text(subtitle)
                         .font(.system(size: 10.5))
                         .foregroundStyle(Theme.secondary)
                         .lineLimit(1)
-                } else if let stat {
-                    Text("\(stat.count) items · \(ByteCountFormatter.string(fromByteCount: stat.size, countStyle: .file))")
+                } else {
+                    Text(stat.map { "\($0.count) items · \(ByteCountFormatter.string(fromByteCount: $0.size, countStyle: .file))" } ?? "Loading…")
                         .font(.system(size: 10.5))
                         .foregroundStyle(Theme.secondary)
                         .lineLimit(1)
@@ -1385,9 +1404,9 @@ struct FileCard: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .padding(6)
                 }
-                if let first = item.tags.first, let color = FinderTag.color(for: first) {
+                if let first = item.tags.first {
                     Circle()
-                        .fill(color)
+                        .fill(FinderTag.color(for: first, indices: item.tagColorIndices) ?? Theme.tertiary.opacity(0.5))
                         .frame(width: 9, height: 9)
                         .overlay(Circle().stroke(Color.white.opacity(0.85), lineWidth: 1))
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
@@ -1509,9 +1528,9 @@ struct NameCell: View {
                 .foregroundStyle(Theme.text)
                 .lineLimit(1)
                 .opacity(item.isHidden ? 0.55 : 1)
-            if let first = item.tags.first, let color = FinderTag.color(for: first) {
+            if let first = item.tags.first {
                 Circle()
-                    .fill(color)
+                    .fill(FinderTag.color(for: first, indices: item.tagColorIndices) ?? Theme.tertiary.opacity(0.5))
                     .frame(width: 7, height: 7)
             }
         }
@@ -1524,6 +1543,7 @@ struct ItemContextMenu: View {
     let urls: [URL]
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
+    @ObservedObject private var tagCatalog = FinderTagCatalog.shared
 
     var body: some View {
         Button("Open") { window.open(urls) }
@@ -1538,15 +1558,22 @@ struct ItemContextMenu: View {
             .disabled(urls.first?.isBrowsableDirectory != true)
         Button("Move to Trash") { window.trash(urls: urls) }
         Menu("Tags") {
-            ForEach(FinderTag.colors, id: \.name) { tag in
+            let tagSets = urls.map { Set(FinderTag.definitions(on: $0).map(\.name)) }
+            ForEach(tagCatalog.tags) { tag in
+                let assigned = tagSets.filter { $0.contains(tag.name) }.count
+                let allAssigned = !urls.isEmpty && assigned == urls.count
                 Button {
                     window.perform {
-                        for url in urls { try FinderTag.toggle(tag.name, on: url) }
+                        for url in urls { try FinderTag.set(tag, enabled: !allAssigned, on: url) }
                         return "Updated tags on \(urls.count) item\(urls.count == 1 ? "" : "s")"
                     }
                 } label: {
-                    Label(tag.name, systemImage: "circle.fill")
+                    Label(tag.name, systemImage: allAssigned ? "checkmark.circle.fill" : assigned > 0 ? "minus.circle.fill" : "circle.fill")
                 }
+                .disabled(urls.isEmpty)
+            }
+            if tagCatalog.tags.isEmpty {
+                Text("No Finder tags found")
             }
             Divider()
             Button("Remove All Tags") {
@@ -1555,6 +1582,7 @@ struct ItemContextMenu: View {
                     return "Removed tags"
                 }
             }
+            .disabled(urls.isEmpty)
         }
         Divider()
         if urls.count == 1, let url = urls.first {

@@ -139,6 +139,7 @@ final class BrowserModel: ObservableObject {
         }.value
         guard token == loadToken else { return }
         rawItems = loaded
+        FinderTagCatalog.shared.register(loaded)
         isLoading = false
         resort()
     }
@@ -179,7 +180,7 @@ final class BrowserModel: ObservableObject {
                 }
                 let source = DispatchSource.makeFileSystemObjectSource(
                     fileDescriptor: fd,
-                    eventMask: [.write, .delete, .rename, .revoke],
+                    eventMask: [.write, .attrib, .delete, .rename, .revoke],
                     queue: .main
                 )
                 source.setEventHandler { [weak self] in

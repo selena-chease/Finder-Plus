@@ -140,7 +140,7 @@ struct GlassFolderIcon: View {
     var symbol: String = "folder.fill"
     var countText: String?
     var sizeText: String?
-    var showInfo = false
+    var infoAction: (() -> Void)?
     var width: CGFloat = 150
 
     private var height: CGFloat { width * 0.72 }
@@ -216,16 +216,23 @@ struct GlassFolderIcon: View {
                     }
                 }
                 .overlay(alignment: .topTrailing) {
-                    if !isMini && showInfo {
-                        Image(systemName: "info.circle")
-                            .font(.system(size: max(9, width * 0.082)))
-                            .foregroundStyle(.white.opacity(0.78))
-                            .padding(width * 0.05)
+                    if !isMini, let infoAction {
+                        Button(action: infoAction) {
+                            Image(systemName: "info.circle.fill")
+                                .font(.system(size: max(14, width * 0.09)))
+                                .foregroundStyle(.white)
+                                .frame(width: 30, height: 30)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(3)
+                        .help("Show Folder Info")
+                        .accessibilityLabel("Show Folder Info")
                     }
                 }
                 .offset(y: height * 0.24)
         }
-        .frame(width: width, height: height)
+        .frame(width: width, height: height, alignment: .topLeading)
         .shadow(color: color.opacity(isMini ? 0.18 : 0.28), radius: max(2, width * 0.055), y: max(1, width * 0.025))
     }
 }
@@ -236,7 +243,7 @@ struct GlassFolderIcon: View {
 final class ThumbnailCache {
     static let shared = ThumbnailCache()
     private let cache = NSCache<NSString, NSImage>()
-    private var pending: Set<NSString> = []
+    private var pending: [NSString: Task<NSImage?, Never>] = [:]
     private var durations: [String: String] = [:]
 
     func image(for url: URL, size: CGFloat) -> NSImage? {
@@ -246,9 +253,7 @@ final class ThumbnailCache {
     func load(_ url: URL, size: CGFloat) async -> NSImage? {
         let k = key(url, size)
         if let hit = cache.object(forKey: k) { return hit }
-        if pending.contains(k) { return nil }
-        pending.insert(k)
-        defer { pending.remove(k) }
+        if let existing = pending[k] { return await existing.value }
         let scale = NSScreen.main?.backingScaleFactor ?? 2
         let request = QLThumbnailGenerator.Request(
             fileAt: url,
@@ -256,11 +261,16 @@ final class ThumbnailCache {
             scale: scale,
             representationTypes: .thumbnail
         )
-        let image = await withCheckedContinuation { (cont: CheckedContinuation<NSImage?, Never>) in
-            QLThumbnailGenerator.shared.generateBestRepresentation(for: request) { rep, _ in
-                cont.resume(returning: rep?.nsImage)
+        let task = Task {
+            await withCheckedContinuation { (cont: CheckedContinuation<NSImage?, Never>) in
+                QLThumbnailGenerator.shared.generateBestRepresentation(for: request) { rep, _ in
+                    cont.resume(returning: rep?.nsImage)
+                }
             }
         }
+        pending[k] = task
+        let image = await task.value
+        pending.removeValue(forKey: k)
         if let image { cache.setObject(image, forKey: k) }
         return image
     }
@@ -289,6 +299,11 @@ struct FileThumbnail: View {
     var corner: CGFloat = 8
     @State private var image: NSImage?
 
+    private struct Request: Hashable {
+        let url: URL
+        let size: CGFloat
+    }
+
     var body: some View {
         Group {
             if let image {
@@ -300,14 +315,18 @@ struct FileThumbnail: View {
                     Theme.elevated
                     Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
                         .resizable()
-                        .frame(width: size * 0.48, height: size * 0.48)
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: size * 0.86, height: size * 0.86)
                 }
             }
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: corner))
-        .task(id: url) {
-            image = await ThumbnailCache.shared.load(url, size: size)
+        .task(id: Request(url: url, size: size)) {
+            image = ThumbnailCache.shared.image(for: url, size: size)
+            let loaded = await ThumbnailCache.shared.load(url, size: size)
+            guard !Task.isCancelled else { return }
+            image = loaded
         }
     }
 }

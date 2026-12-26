@@ -102,8 +102,7 @@ struct SettingsView: View {
                 Toggle(store.t("settings.restoreTabs"), isOn: $store.restoreTabs)
                 Toggle(store.t("settings.showInspectorDefault"), isOn: $store.showPreviewByDefault)
                 Picker(store.t("settings.tabBarPosition"), selection: $store.tabBarPosition) {
-                    Text(store.t("settings.inToolbar")).tag("top")
-                    Text(store.t("settings.underToolbar")).tag("under")
+                    Text("Top tab bar").tag("top")
                     Text(store.t("settings.inSidebar")).tag("side")
                 }
                 .pickerStyle(.segmented)
@@ -126,6 +125,7 @@ struct SettingsView: View {
                     shortcutRow("⇧⌘H", "Go Home")
                     shortcutRow("⇧⌘K", "Connect to Server (SMB/NAS)")
                     shortcutRow("⇧⌘L", "Add link to Bookmarks")
+                    shortcutRow("⌥⌘S", "Toggle sidebar")
                     shortcutRow("⇧⌘P", "Toggle inspector pane")
                     shortcutRow("⇧⌘.", "Toggle hidden files")
                     shortcutRow("⌘1 / ⌘2 / ⌘4 / ⌘3", "Icons / List / Columns / Gallery view")

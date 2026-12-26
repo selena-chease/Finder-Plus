@@ -12,6 +12,7 @@ struct FileItem: Identifiable, Hashable {
     let created: Date?
     let kind: String
     let tags: [String]
+    var tagColorIndices: [String: Int] = [:]
 
     var id: URL { url }
     var isBrowsable: Bool { isDirectory && !isPackage }
@@ -88,7 +89,8 @@ enum DirectoryLoader {
                 modified: rv.contentModificationDate,
                 created: rv.creationDate,
                 kind: kind,
-                tags: rv.tagNames ?? []
+                tags: rv.tagNames ?? [],
+                tagColorIndices: (rv.tagNames ?? []).isEmpty ? [:] : FinderTag.colorIndices(on: u)
             )
         }
     }

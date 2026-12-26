@@ -28,13 +28,54 @@ struct RootView: View {
     @StateObject private var window = WindowState()
     @State private var newWorkspaceName = ""
     @State private var newWorkspaceCover = "Purple"
+    @State private var sidebarWidth: CGFloat = 230
+    @State private var sidebarDragStart: CGFloat?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        NavigationSplitView {
+        HStack(spacing: 0) {
+            // Keep the sidebar mounted at its normal width. Animate only the
+            // clipping viewport, so rows never reflow or flash during collapse.
             SidebarView()
-                .navigationSplitViewColumnWidth(min: 205, ideal: 230, max: 300)
-        } detail: {
+                .frame(width: sidebarWidth)
+                .frame(maxHeight: .infinity)
+                .frame(width: window.showSidebar ? sidebarWidth : 0, alignment: .trailing)
+                .clipped()
+                .allowsHitTesting(window.showSidebar)
+                .accessibilityHidden(!window.showSidebar)
+
+            Rectangle()
+                .fill(Theme.stroke)
+                .frame(width: window.showSidebar ? 1 : 0)
+                .overlay {
+                    Color.clear
+                        .frame(width: 8)
+                        .contentShape(Rectangle())
+                        .gesture(DragGesture(minimumDistance: 1)
+                            .onChanged { value in
+                                let start = sidebarDragStart ?? sidebarWidth
+                                sidebarDragStart = start
+                                sidebarWidth = min(300, max(205, start + value.translation.width))
+                            }
+                            .onEnded { _ in sidebarDragStart = nil })
+                }
+                .allowsHitTesting(window.showSidebar)
+
             DetailView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: window.showSidebar)
+        .toolbar {
+            ToolbarItem(placement: .navigation) {
+                Button {
+                    window.showSidebar.toggle()
+                } label: {
+                    Image(systemName: "sidebar.left")
+                        .foregroundStyle(window.showSidebar ? Theme.accent : Theme.secondary)
+                }
+                .help(window.showSidebar ? "Hide Sidebar" : "Show Sidebar")
+                .accessibilityLabel(window.showSidebar ? "Hide Sidebar" : "Show Sidebar")
+            }
         }
         .environmentObject(window)
         .focusedObject(window)
@@ -51,6 +92,15 @@ struct RootView: View {
                 window.openFolder(URL(fileURLWithPath: last))
             }
             refreshSidebarHints()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            // Finder may have changed a file's tags while this app was inactive.
+            switch window.selection {
+            case .folder, .trash, .network:
+                Task { await window.reloadAllPanes() }
+            default:
+                break
+            }
         }
         .overlay {
             if window.showSearch {
@@ -489,6 +539,9 @@ struct FilesCommands: Commands {
                 .keyboardShortcut("e", modifiers: [.command, .option, .shift])
         }
         CommandMenu("View") {
+            Button(window?.showSidebar == true ? "Hide Sidebar" : "Show Sidebar") { window?.showSidebar.toggle() }
+                .keyboardShortcut("s", modifiers: [.command, .option])
+            Divider()
             Button(window?.dualPane == true ? "Single Pane" : "Dual Pane") { window?.dualPane.toggle() }
                 .keyboardShortcut("d")
             Button("Swap Panes") { window?.swapPanes() }

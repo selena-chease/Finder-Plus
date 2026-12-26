@@ -6,6 +6,7 @@ struct SidebarView: View {
     @EnvironmentObject var window: WindowState
     @ObservedObject private var iphone = IPhoneManager.shared
     @ObservedObject private var bonjour = BonjourBrowser.shared
+    @ObservedObject private var tagCatalog = FinderTagCatalog.shared
     @State private var connectTarget: NetworkServer?
     @State private var diskTotal: Int64 = 0
     @State private var diskFree: Int64 = 0
@@ -269,7 +270,7 @@ struct SidebarView: View {
                 }
 
                 Section(store.t("sidebar.tags")) {
-                    ForEach(FinderTag.colors, id: \.name) { tag in
+                    ForEach(tagCatalog.tags) { tag in
                         HStack(spacing: 7) {
                             Circle()
                                 .fill(tag.color)
@@ -339,7 +340,11 @@ struct SidebarView: View {
                 .environmentObject(store)
                 .environmentObject(window)
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            tagCatalog.refreshPreferences()
+        }
         .task {
+            tagCatalog.start()
             BonjourBrowser.shared.start()
             let root = URL(fileURLWithPath: "/")
             if let rv = try? root.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]) {
@@ -430,9 +435,7 @@ struct SidebarTabRow: View {
         }
         .contentShape(Rectangle())
         .onTapGesture {
-            window.activeTabID = tab.id
-            window.focusedPaneIndex = 0
-            window.showBrowser()
+            window.activateTab(tab.id)
         }
     }
 }

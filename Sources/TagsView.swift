@@ -1,29 +1,242 @@
 import SwiftUI
 import AppKit
+import Darwin
+
+// Finder stores each tag as a name followed by a newline and color index in
+// the com.apple.metadata:_kMDItemUserTags binary property list.
+struct FinderTagDefinition: Identifiable, Hashable {
+    let name: String
+    let colorIndex: Int?
+    var id: String { name }
+    @MainActor var color: Color { FinderTag.color(index: colorIndex) ?? Theme.tertiary.opacity(0.55) }
+}
 
 enum FinderTag {
-    static let colors: [(name: String, color: Color)] = [
-        ("Red", Theme.red), ("Orange", Theme.orange), ("Yellow", Theme.yellow),
-        ("Green", Theme.green), ("Blue", Theme.blue), ("Purple", Theme.accent), ("Gray", Color.gray),
-    ]
+    static let attribute = "com.apple.metadata:_kMDItemUserTags"
 
-    static func color(for tagName: String) -> Color? {
-        colors.first { $0.name.caseInsensitiveCompare(tagName) == .orderedSame }?.color
-            ?? (tagName.isEmpty ? nil : .gray)
+    @MainActor
+    static func color(index: Int?) -> Color? {
+        guard let index, (1...7).contains(index) else { return nil }
+        let colors = NSWorkspace.shared.fileLabelColors
+        guard colors.indices.contains(index) else { return nil }
+        return Color(nsColor: colors[index])
     }
 
-    static func toggle(_ name: String, on url: URL) throws {
-        var tags = (try? url.resourceValues(forKeys: [.tagNamesKey]))?.tagNames ?? []
-        if let idx = tags.firstIndex(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) {
-            tags.remove(at: idx)
-        } else {
-            tags.append(name)
+    // Only strip a final newline followed by a valid Finder color index.
+    static func decode(_ value: String) -> FinderTagDefinition {
+        if let newline = value.lastIndex(of: "\n"),
+           let index = Int(value[value.index(after: newline)...]), (0...7).contains(index) {
+            return FinderTagDefinition(name: String(value[..<newline]), colorIndex: index)
         }
-        try (url as NSURL).setResourceValue(tags, forKey: .tagNamesKey)
+        return FinderTagDefinition(name: value, colorIndex: 0)
+    }
+
+    static func rawTags(on url: URL) throws -> [String] {
+        let path = url.path
+        let size = getxattr(path, attribute, nil, 0, 0, 0)
+        if size < 0 {
+            if errno == ENOATTR { return [] }
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        guard size > 0 else { return [] }
+        var data = Data(count: size)
+        let count = data.withUnsafeMutableBytes { bytes in
+            getxattr(path, attribute, bytes.baseAddress, bytes.count, 0, 0)
+        }
+        guard count >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        data.count = count
+        guard let tags = try PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String] else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return tags
+    }
+
+    static func definitions(on url: URL) -> [FinderTagDefinition] {
+        ((try? rawTags(on: url)) ?? []).map(decode)
+    }
+
+    static func colorIndices(on url: URL) -> [String: Int] {
+        Dictionary(definitions(on: url).map { ($0.name, $0.colorIndex ?? 0) },
+                   uniquingKeysWith: { first, _ in first })
+    }
+
+    @MainActor
+    static func color(for tagName: String, on url: URL? = nil, indices: [String: Int] = [:]) -> Color? {
+        let index = indices[tagName] ?? url.flatMap { colorIndices(on: $0)[tagName] }
+            ?? FinderTagCatalog.shared.tags.first { $0.name == tagName }?.colorIndex
+        return color(index: index)
+    }
+
+    // Preserve every unrelated tag's original encoded value (including its
+    // color). Write the native Finder xattr, not a separate app-local label.
+    static func set(_ tag: FinderTagDefinition, enabled: Bool, on url: URL) throws {
+        var values = try rawTags(on: url)
+        let existing = values.contains { decode($0).name == tag.name }
+        guard enabled != existing else { return }
+        if enabled {
+            values.append("\(tag.name)\n\(tag.colorIndex ?? 0)")
+        } else {
+            values.removeAll { decode($0).name == tag.name }
+        }
+        try write(values, to: url)
     }
 
     static func removeAll(on url: URL) throws {
-        try (url as NSURL).setResourceValue([String](), forKey: .tagNamesKey)
+        try write([], to: url)
+    }
+
+    private static func write(_ values: [String], to url: URL) throws {
+        let data = try PropertyListSerialization.data(fromPropertyList: values, format: .binary, options: 0)
+        let result = data.withUnsafeBytes { bytes in
+            setxattr(url.path, attribute, bytes.baseAddress, bytes.count, 0, 0)
+        }
+        guard result == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+    }
+}
+
+@MainActor
+final class FinderTagCatalog: NSObject, ObservableObject {
+    static let shared = FinderTagCatalog()
+    @Published private(set) var tags: [FinderTagDefinition] = []
+    private var preferredNames: [String] = []
+    private var configuredColors: [String: Int] = [:]
+    private var defaultColors: [String: Int] = [:]
+    private var observedColors: [String: Int] = [:]
+    private var indexedNames: Set<String> = []
+    private var query: NSMetadataQuery?
+    private var samplingTask: Task<Void, Never>?
+
+    override init() {
+        super.init()
+        refreshPreferences()
+    }
+
+    func refreshPreferences() {
+        let prefs = UserDefaults.standard.persistentDomain(forName: "com.apple.finder") ?? [:]
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let syncedURL = home.appendingPathComponent("Library/SyncedPreferences/com.apple.finder.plist")
+        let synced: [String: Any] = (try? Data(contentsOf: syncedURL))
+            .flatMap { try? PropertyListSerialization.propertyList(from: $0, options: [], format: nil) as? [String: Any] } ?? [:]
+
+        var config: [String: Int] = [:]
+        var ordered = (prefs["FavoriteTagNames"] as? [String] ?? []).filter { !$0.isEmpty }
+        let syncedValues = synced["values"] as? [String: Any]
+        let syncedTagValue = (syncedValues?["FinderTagDict"] as? [String: Any])?["value"]
+        for dictionary in [prefs["FinderTagDict"], synced["FinderTagDict"], syncedTagValue] {
+            guard let records = (dictionary as? [String: Any])?["FinderTags"] as? [[String: Any]] else { continue }
+            for record in records {
+                guard let name = record["n"] as? String, !name.isEmpty else { continue }
+                if !ordered.contains(name) { ordered.append(name) }
+                config[name] = record["l"] as? Int ?? 0
+            }
+        }
+
+        // Standard localized system labels are a fallback only when Finder
+        // has no saved tag list. Real custom names take precedence.
+        let labels = NSWorkspace.shared.fileLabels
+        if prefs["FavoriteTagNames"] == nil && ordered.isEmpty {
+            ordered = Array(labels.dropFirst()).filter { !$0.isEmpty }
+        }
+        defaultColors = Dictionary(labels.enumerated().filter { (1...7).contains($0.offset) }
+            .map { ($0.element, $0.offset) }, uniquingKeysWith: { first, _ in first })
+        preferredNames = ordered
+        configuredColors = config
+        publish()
+    }
+
+    func start() {
+        refreshPreferences()
+        guard query == nil else { return }
+        let q = NSMetadataQuery()
+        q.predicate = NSPredicate(format: "kMDItemUserTags LIKE %@", "*")
+        q.searchScopes = [NSMetadataQueryLocalComputerScope]
+        q.valueListAttributes = ["kMDItemUserTags"]
+        q.notificationBatchingInterval = 1
+        for name in [Notification.Name.NSMetadataQueryDidFinishGathering, .NSMetadataQueryDidUpdate] {
+            NotificationCenter.default.addObserver(self, selector: #selector(gather(_:)), name: name, object: q)
+        }
+        query = q
+        if !q.start() {
+            NotificationCenter.default.removeObserver(self, name: .NSMetadataQueryDidFinishGathering, object: q)
+            NotificationCenter.default.removeObserver(self, name: .NSMetadataQueryDidUpdate, object: q)
+            query = nil
+        }
+    }
+
+    // Also register real tags from opened folders, including those outside
+    // Spotlight's indexed locations.
+    func register(_ items: [FileItem]) {
+        var changed = false
+        for item in items {
+            for name in item.tags {
+                let index = item.tagColorIndices[name]
+                if let index, observedColors[name] != index {
+                    observedColors[name] = index
+                    changed = true
+                }
+                if !indexedNames.contains(name) {
+                    indexedNames.insert(name)
+                    changed = true
+                }
+            }
+        }
+        if changed { publish() }
+    }
+
+    @objc private func gather(_ notification: Notification) {
+        guard let q = notification.object as? NSMetadataQuery, q === query else { return }
+        q.disableUpdates()
+        var names: Set<String> = []
+        for tuple in q.valueLists["kMDItemUserTags"] ?? [] {
+            if let name = tuple.value as? String { names.insert(FinderTag.decode(name).name) }
+            else if let values = tuple.value as? [String] { names.formUnion(values.map { FinderTag.decode($0).name }) }
+        }
+        // Capture at most a few example paths per tag; xattr I/O runs off-main.
+        let hasValueList = !names.isEmpty
+        var samples: [String: [URL]] = [:]
+        for i in 0..<min(q.resultCount, 5000) {
+            guard let item = q.result(at: i) as? NSMetadataItem,
+                  let path = item.value(forAttribute: NSMetadataItemPathKey) as? String,
+                  let values = item.value(forAttribute: "kMDItemUserTags") as? [String] else { continue }
+            for value in values {
+                let name = FinderTag.decode(value).name
+                names.insert(name)
+                if configuredColors[name] == nil, (samples[name]?.count ?? 0) < 3 {
+                    samples[name, default: []].append(URL(fileURLWithPath: path))
+                }
+            }
+            if hasValueList && names.allSatisfy({ configuredColors[$0] != nil || (samples[$0]?.count ?? 0) >= 1 }) { break }
+        }
+        q.enableUpdates()
+        indexedNames.formUnion(names)
+        publish()
+
+        samplingTask?.cancel()
+        let paths = Set(samples.values.flatMap { $0 })
+        samplingTask = Task {
+            let colors = await Task.detached(priority: .utility) {
+                var colors: [String: Int] = [:]
+                for url in paths {
+                    for (name, index) in FinderTag.colorIndices(on: url) {
+                        if colors[name] == nil || colors[name] == 0 { colors[name] = index }
+                    }
+                }
+                return colors
+            }.value
+            guard !Task.isCancelled else { return }
+            observedColors.merge(colors) { _, new in new }
+            publish()
+        }
+    }
+
+    private func publish() {
+        let otherNames = indexedNames.union(observedColors.keys).subtracting(preferredNames)
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        var seen = Set<String>()
+        let next = (preferredNames + otherNames).filter { !$0.isEmpty && seen.insert($0).inserted }.map {
+            FinderTagDefinition(name: $0, colorIndex: configuredColors[$0] ?? observedColors[$0] ?? defaultColors[$0])
+        }
+        if next != tags { tags = next }
     }
 }
 
@@ -46,9 +259,13 @@ final class TagQueryModel: NSObject, ObservableObject {
             self, selector: #selector(gather(_:)),
             name: .NSMetadataQueryGatheringProgress, object: q
         )
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(gather(_:)),
+            name: .NSMetadataQueryDidUpdate, object: q
+        )
         isSearching = true
-        _ = q.start()
         query = q
+        if !q.start() { stop() }
     }
 
     func stop() {
@@ -56,6 +273,7 @@ final class TagQueryModel: NSObject, ObservableObject {
             q.stop()
             NotificationCenter.default.removeObserver(self, name: .NSMetadataQueryDidFinishGathering, object: q)
             NotificationCenter.default.removeObserver(self, name: .NSMetadataQueryGatheringProgress, object: q)
+            NotificationCenter.default.removeObserver(self, name: .NSMetadataQueryDidUpdate, object: q)
         }
         query = nil
         isSearching = false
@@ -63,7 +281,7 @@ final class TagQueryModel: NSObject, ObservableObject {
     }
 
     @objc private func gather(_ note: Notification) {
-        guard let q = note.object as? NSMetadataQuery else { return }
+        guard let q = note.object as? NSMetadataQuery, q === query else { return }
         q.disableUpdates()
         var urls: [URL] = []
         for i in 0..<min(q.resultCount, 500) {
@@ -82,12 +300,13 @@ struct TagResultsView: View {
     let tagName: String
     @EnvironmentObject var window: WindowState
     @StateObject private var model = TagQueryModel()
+    @ObservedObject private var tagCatalog = FinderTagCatalog.shared
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Circle()
-                    .fill(FinderTag.color(for: tagName) ?? .gray)
+                    .fill(tagCatalog.tags.first { $0.name == tagName }?.color ?? Theme.tertiary)
                     .frame(width: 14, height: 14)
                 Text(tagName)
                     .font(.system(size: 22, weight: .bold))

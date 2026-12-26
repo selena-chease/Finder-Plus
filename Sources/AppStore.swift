@@ -108,7 +108,7 @@ final class AppStore: ObservableObject {
     @Published var openLastFolderOnLaunch = false { didSet { save() } }
     @Published var iconDensity = "medium" { didSet { save() } }
     @Published var appearance = "dark" { didSet { save() } }
-    @Published var tabBarPosition = "under" { didSet { save() } }
+    @Published var tabBarPosition = "top" { didSet { save() } }
     @Published var restoreTabs = true { didSet { save() } }
     @Published var showPreviewByDefault = false { didSet { save() } }
     @Published var persistedTabs: [PersistedTab] = [] { didSet { save() } }
@@ -188,7 +188,7 @@ final class AppStore: ObservableObject {
             openLastFolderOnLaunch = state.openLastFolderOnLaunch ?? false
             iconDensity = state.iconDensity ?? "medium"
             appearance = state.appearance ?? "dark"
-            tabBarPosition = state.tabBarPosition ?? "under"
+            tabBarPosition = state.tabBarPosition == "side" ? "side" : "top"
             restoreTabs = state.restoreTabs ?? true
             showPreviewByDefault = state.showPreviewByDefault ?? false
             persistedTabs = state.persistedTabs ?? []
@@ -380,9 +380,9 @@ final class AppStore: ObservableObject {
 
     var iconPx: CGFloat {
         switch iconDensity {
-        case "small": return 108
-        case "large": return 172
-        default: return 138
+        case "small": return 121
+        case "large": return 201
+        default: return 154
         }
     }
 

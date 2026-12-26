@@ -139,6 +139,7 @@ final class WindowState: ObservableObject {
     @Published var activeTabID: UUID?
     @Published var paneLayout: PaneLayout = .single
     @Published var focusedPaneIndex = 0
+    @Published var showSidebar = true
     @Published var showPreview = false
     @Published var showSearch = false
     @Published var showGoToFolder = false
@@ -348,9 +349,15 @@ final class WindowState: ObservableObject {
         let tab = TabModel(directory: dir)
         tab.browser.store = store
         tabs.append(tab)
-        activeTabID = tab.id
+        activateTab(tab.id)
+    }
+
+    func activateTab(_ id: UUID) {
+        guard let tab = tabs.first(where: { $0.id == id }) else { return }
+        activeTabID = id
         focusedPaneIndex = 0
-        showBrowser()
+        selection = tab.browser.directory.standardizedFileURL == store?.trashURL.standardizedFileURL
+            ? .trash : .folder(tab.browser.directory.path)
         persistTabs()
     }
 
@@ -358,10 +365,12 @@ final class WindowState: ObservableObject {
         guard let idx = tabs.firstIndex(where: { $0.id == id }), !tabs[idx].pinned else { return }
         tabs.remove(at: idx)
         if activeTabID == id {
-            activeTabID = tabs.last?.id
-        }
-        if tabs.isEmpty {
-            selection = .home
+            if let next = tabs.isEmpty ? nil : tabs[min(idx, tabs.count - 1)].id {
+                activateTab(next)
+            } else {
+                activeTabID = nil
+                selection = .home
+            }
         }
         persistTabs()
     }
