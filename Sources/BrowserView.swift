@@ -133,6 +133,7 @@ struct AppHeaderBar: View {
         case .aboutMac: return store.t("sidebar.aboutMac")
         case .iphone: return store.t("sidebar.yourIPhone")
         case .trash: return store.t("sidebar.trash")
+        case .vault(let id): return store.collections.first { $0.id == id }?.name ?? "Collections"
         case .workspace(let id):
             return store.workspaces.first(where: { $0.id == id })?.name ?? store.t("sidebar.workspaces")
         case .tag(let name):

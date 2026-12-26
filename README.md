@@ -106,3 +106,15 @@ The encrypted master recovery record is stored separately at `~/Library/Applicat
 - **Settings (`⌘,`)** — Redesigned 2-pane Settings window with `General` (10-language switcher + System Default, Appearance, Theme color, Icon density, Terminal/Editor, Downloads folder, Full Disk Access), `Window & Tabs`, `App Icon` (5 live selectable variants: Finder Plus, Glass Folder, Midnight, Sunset, Emerald), `Protection` (AES-256-GCM `.finderlock` master password & recovery backup), and `Shortcuts` reference
 
 State persists to `~/Library/Application Support/Finder Plus/store.json` (automatically migrated from `Files/store.json` if present).
+
+## Collections
+
+Use **+** beside Collections to create a named collection. Encrypted collections share your master password. Unencrypted collections open without a password and their contents and backups are readable, including masked fields. Collection names and storage modes are always visible. Storage mode is fixed at creation. Each collection has its own 64 MiB limit, backup, search and sidebar position. Right-click to rename or move a collection to Trash. New collections use UUID filenames in the Finder Plus Application Support Collections directory. Restore backups into a collection of the same type.
+
+### Original Private Vault
+
+Open Private Vault below Workspaces. Use the existing master password or set it up on first use. Drop regular files into the unlocked vault or use Import. Originals stay where they are. New creates notes, logins, API keys, IDs, passports and payment cards. Use Edit to assign a folder, tags or expiry. Expiring shows overdue items and items due within 30 days. Search covers titles, types, folders and tags. Pictures, PDFs and small UTF-8 files preview in memory. Other formats require explicit unencrypted export.
+
+The encrypted collection is stored separately from store.json in Protection/collections.fpvault. It uses a dedicated key derived from the Finder Plus master key and has a 64 MiB total serialized size limit. Content is decrypted in memory while open. Save edits before locking. Leaving Collections, hiding the app, sleep, screen lock and inactivity lock the vault. Switching apps alone keeps it open for drag and drop. The in-app lock shortcut is Control-Command-Shift-L. Copied fields are cleared after 30 seconds by default or on lock if unchanged. Clipboard managers may retain copies.
+
+Back up both the encrypted vault (gear menu) and master recovery record (Settings → Protection) to new files. On a new Mac, restore the recovery record with its corresponding password before unlocking Collections. Restore Missing Items merges by identifier and leaves existing entries unchanged. There is no password reset. Protect exported plaintext separately.

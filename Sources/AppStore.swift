@@ -85,6 +85,7 @@ struct Sticker: Identifiable, Codable, Hashable {
 
 struct PersistedState: Codable {
     var folderBookmarks: [FolderBookmark] = []
+    var collections: [FileCollection]?
     var workspaces: [Workspace] = []
     var webBookmarks: [WebBookmark] = []
     var networkServers: [NetworkServer] = []
@@ -142,6 +143,7 @@ struct PersistedState: Codable {
 @MainActor
 final class AppStore: ObservableObject {
     @Published var folderBookmarks: [FolderBookmark] = [] { didSet { save() } }
+    @Published var collections: [FileCollection] = [.original] { didSet { save() } }
     @Published var workspaces: [Workspace] = [] { didSet { save() } }
     @Published var webBookmarks: [WebBookmark] = [] { didSet { save() } }
     @Published var networkServers: [NetworkServer] = [] { didSet { save() } }
@@ -228,6 +230,7 @@ final class AppStore: ObservableObject {
            var state = try? JSONDecoder().decode(PersistedState.self, from: data) {
             state.migrateLegacyPaneLayout()
             folderBookmarks = state.folderBookmarks
+            collections = state.collections ?? [.original]
             workspaces = state.workspaces
             webBookmarks = state.webBookmarks
             networkServers = state.networkServers
@@ -312,6 +315,7 @@ final class AppStore: ObservableObject {
         guard !isLoading else { return }
         var state = PersistedState()
         state.folderBookmarks = folderBookmarks
+        state.collections = collections
         state.workspaces = workspaces
         state.webBookmarks = webBookmarks
         state.networkServers = networkServers
