@@ -147,7 +147,7 @@ struct ProtectionKeyStore {
         try Self.secureWrite(JSONEncoder().encode(record), to: recordURL, replace: replace)
     }
 
-    private static func secureWrite(_ data: Data, to destination: URL, replace: Bool) throws {
+    static func secureWrite(_ data: Data, to destination: URL, replace: Bool) throws {
         let tmp = destination.deletingLastPathComponent().appendingPathComponent(".finderplus-key-\(UUID().uuidString)")
         let handle = try ProtectedArchive.exclusiveWriter(tmp)
         defer { try? handle.close(); try? FileManager.default.removeItem(at: tmp) }

@@ -207,6 +207,10 @@ struct DetailView: View {
                     AboutMacView()
                 case .tag(let name):
                     TagResultsView(tagName: name)
+                case .vault(let id):
+                    if let collection = store.collections.first(where: { $0.id == id }) {
+                        CollectionsVaultView(collection: collection).id(id)
+                    }
                 case .workspace(let id):
                     WorkspaceView(workspaceID: id)
                 case .iphone:

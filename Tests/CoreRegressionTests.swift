@@ -1,10 +1,44 @@
 import Foundation
 import AppKit
 import PDFKit
+import CryptoKit
 
 @main
 struct FinderPlusRegressions {
     @MainActor static func main() async throws {
+        let vaultMaster = SymmetricKey(size: .bits256)
+        let vaultKey = VaultDisk.key(vaultMaster)
+        let record = VaultEntry(kind: .login, title: "Hidden title", folder: "Example", tags: "Sensitive",
+                                fields: ["Password":"secret value"], attachment: Data("private attachment".utf8))
+        let sealed = try VaultDisk.seal([record], key: vaultKey)
+        for marker in ["Hidden title", "secret value", "private attachment"] {
+            precondition(sealed.range(of: Data(marker.utf8)) == nil)
+        }
+        let decoded = try VaultDisk.open(sealed, key: vaultKey)
+        precondition(decoded.first?.fields == record.fields && decoded.first?.attachment == record.attachment)
+        precondition(record.matches("sensitive") && !record.matches("secret value"))
+        var damaged = sealed
+        damaged[damaged.count - 1] ^= 1
+        precondition((try? VaultDisk.open(damaged, key: vaultKey)) == nil)
+        precondition((try? VaultDisk.open(sealed, key: vaultMaster)) == nil)
+        print("PASS: Collections encrypted records, attachment, search boundaries, wrong key and tamper rejection")
+        let plainCollection = FileCollection(id: UUID(), name: "Recipes", encrypted: false)
+        let privateCollection = FileCollection(id: UUID(), name: "Receipts", encrypted: true)
+        precondition(FileCollection.original.url == VaultDisk.url)
+        precondition(plainCollection.url != privateCollection.url && privateCollection.url != VaultDisk.url)
+        let clearData = try plainCollection.encode([record], key: nil)
+        let clearItems = try plainCollection.decode(clearData, key: nil)
+        precondition(clearItems.first?.fields == record.fields)
+        precondition((try? privateCollection.encode([record], key: nil)) == nil)
+        precondition((try? privateCollection.decode(clearData, key: vaultKey)) == nil)
+        precondition((try? plainCollection.decode(sealed, key: nil)) == nil)
+        let originalItems = try FileCollection.original.decode(sealed, key: vaultKey)
+        precondition(originalItems.first?.id == record.id)
+        var catalogState = PersistedState()
+        catalogState.collections = [.original, plainCollection, privateCollection]
+        let restoredCatalog = try JSONDecoder().decode(PersistedState.self, from: JSONEncoder().encode(catalogState))
+        precondition(restoredCatalog.collections == catalogState.collections)
+        print("PASS: collection storage isolation, encryption mode, legacy vault and catalog persistence")
         // Old workspace records must decode without the newly added resources.
         let oldJSON = """
         {"id":"D6B0E8C9-CF35-4B29-B7D9-F9A7F241CC12","name":"Existing","paths":["/tmp/example"],"note":"Old description","cover":"Blue"}

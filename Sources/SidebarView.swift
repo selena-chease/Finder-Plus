@@ -9,6 +9,9 @@ struct SidebarView: View {
     @ObservedObject private var bonjour = BonjourBrowser.shared
     @ObservedObject private var tagCatalog = FinderTagCatalog.shared
     @State private var connectTarget: NetworkServer?
+    @State private var creatingCollection = false
+    @State private var renamingCollection: FileCollection?
+    @State private var removingCollection: FileCollection?
     @State private var showAddTag = false
     @State private var reorderDrag = SidebarDragState()
 
@@ -57,6 +60,25 @@ struct SidebarView: View {
                 } header: {
                     sectionHeader(store.t("sidebar.workspaces"), help: store.t("sidebar.newWorkspace")) { window.showNewWorkspace = true }
                         .modifier(leadingDrop(group: "workspaces", order: workspaceIDs))
+                }
+
+                Section {
+                    ForEach(collectionIDs, id: \.self) { id in
+                        if let item = store.collections.first(where: { $0.id.uuidString == id }) {
+                            nav(.vault(item.id)) {
+                                SidebarLabel(item.name, symbol: item.encrypted ? "lock.fill" : "square.stack.3d.up", color: Theme.accent)
+                            }
+                            .help(item.encrypted ? "Encrypted" : "Unencrypted")
+                            .contextMenu {
+                                Button("Rename…") { renamingCollection = item }
+                                Button("Delete Collection…", role: .destructive) { removingCollection = item }
+                            }
+                            .modifier(reorderRow(group: "collections", id: id, order: collectionIDs))
+                        }
+                    }
+                } header: {
+                    sectionHeader("Collections", help: "New Collection") { creatingCollection = true }
+                        .modifier(leadingDrop(group: "collections", order: collectionIDs))
                 }
 
                 Section {
@@ -172,6 +194,21 @@ struct SidebarView: View {
                 connectTarget = NetworkServer(name: "", address: "smb://")
             }
         }
+        .sheet(isPresented: $creatingCollection) { CollectionForm() }
+        .sheet(item: $renamingCollection) { item in CollectionForm(existing: item) }
+        .alert("Move collection to Trash?", isPresented: Binding(get: { removingCollection != nil }, set: { if !$0 { removingCollection = nil } }), presenting: removingCollection) { item in
+            Button("Move to Trash", role: .destructive) {
+                do {
+                    if FileManager.default.fileExists(atPath: item.url.path) {
+                        try FileManager.default.trashItem(at: item.url, resultingItemURL: nil)
+                    }
+                    if window.selection == .vault(item.id) { window.selection = .home }
+                    store.collections.removeAll { $0.id == item.id }
+                    store.flushState()
+                } catch { window.errorMessage = error.localizedDescription }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { item in Text("“\(item.name)” and its stored items will be removed. Original files are unchanged.") }
         .sheet(isPresented: $showAddTag) {
             AddFinderTagSheet(initialURLs: window.isBrowsingFolder ? Array(window.focusedBrowser.selection) : [])
                 .environmentObject(store).environmentObject(window)
@@ -203,6 +240,7 @@ struct SidebarView: View {
         ids.append(contentsOf: store.customLocationPaths.map { "custom:" + $0 })
         return store.sidebarOrder("locations", ids: ids)
     }
+    private var collectionIDs: [String] { store.sidebarOrder("collections", ids: store.collections.map { $0.id.uuidString }) }
     private var workspaceIDs: [String] { store.sidebarOrder("workspaces", ids: store.workspaces.map { $0.id.uuidString }) }
     private var favoriteIDs: [String] { store.sidebarOrder("favorites", ids: store.favoriteFolders.map { "favorite:" + $0.path } + ["bookmarks"]) }
     private var tagIDs: [String] { store.sidebarOrder("tags", ids: tagCatalog.tags.map(\.name)) }
