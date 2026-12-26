@@ -13,12 +13,9 @@ struct BrowserContainerView: View {
                 BrowserTabBar()
             }
             BrowserTopBar(browser: window.focusedBrowser)
+            Divider().overlay(Theme.stroke)
             if window.paneLayout != .single {
                 DualPaneActionBar(browser: window.focusedBrowser, otherBrowser: window.otherBrowser)
-            }
-            if window.paneLayout == .single, let tab = window.activeTab {
-                PathBarView(browser: tab.browser)
-                Divider().overlay(Theme.stroke)
             }
             HStack(spacing: 0) {
                 paneGrid
@@ -295,7 +292,6 @@ struct BrowserTopBar: View {
                 }
 
                 Spacer(minLength: 4)
-                filterField
                 layoutMenu
                 HeaderButton(symbol: "sidebar.right", title: "Toggle Inspector", active: window.showPreview) {
                     window.showPreview.toggle()
@@ -305,28 +301,6 @@ struct BrowserTopBar: View {
             .padding(.vertical, 5)
         }
         .background(Theme.sidebarBG.opacity(0.65))
-    }
-
-    private var filterField: some View {
-        HStack(spacing: 5) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 11))
-                .foregroundStyle(Theme.tertiary)
-            TextField(store.t("browser.filter"), text: $browser.filter)
-                .textFieldStyle(.plain)
-                .font(.system(size: 11.5))
-            Button { browser.filter = "" } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.tertiary)
-            }
-            .buttonStyle(.plain)
-            .opacity(browser.filter.isEmpty ? 0 : 1)
-            .disabled(browser.filter.isEmpty)
-        }
-        .padding(.horizontal, 9)
-        .frame(width: 115, height: 30)
-        .background(RoundedRectangle(cornerRadius: 7).fill(Theme.subtleFill))
     }
 
     private var sortMenu: some View {
@@ -556,16 +530,18 @@ struct TabChip: View {
 
 // MARK: - Path bar
 
-struct PathBarView: View {
+struct PathBreadcrumbsView: View {
     @ObservedObject var browser: BrowserModel
     var compact = false
-    @EnvironmentObject var store: AppStore
-    @EnvironmentObject var window: WindowState
-    @State private var gitInfo: GitInfo?
-    @State private var showNote = false
 
     private var crumbs: [URL] {
-        let components = browser.directory.standardizedFileURL.pathComponents
+        let std = browser.directory.standardizedFileURL
+        let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
+        let cloudDocsPrefix = home + "/Library/Mobile Documents/com~apple~CloudDocs"
+        let mobileDocsPrefix = home + "/Library/Mobile Documents"
+        let cloudStoragePrefix = home + "/Library/CloudStorage"
+
+        let components = std.pathComponents
         var chain: [URL] = []
         var current = URL(fileURLWithPath: "/")
         for (idx, comp) in components.enumerated() {
@@ -576,26 +552,55 @@ struct PathBarView: View {
                 chain.append(current)
             }
         }
-        return chain.isEmpty ? [URL(fileURLWithPath: "/")] : chain
+        if chain.isEmpty { return [URL(fileURLWithPath: "/")] }
+
+        // Collapse internal ~/Library/Mobile Documents/com~apple~CloudDocs prefix to start at "iCloud Drive".
+        if std.path == cloudDocsPrefix || std.path.hasPrefix(cloudDocsPrefix + "/") {
+            if let idx = chain.firstIndex(where: { $0.path == cloudDocsPrefix }) {
+                return Array(chain[idx...])
+            }
+        } else if std.path == mobileDocsPrefix || std.path.hasPrefix(mobileDocsPrefix + "/") {
+            if let idx = chain.firstIndex(where: { $0.path == mobileDocsPrefix }) {
+                return Array(chain[idx...])
+            }
+        } else if std.path.hasPrefix(cloudStoragePrefix + "/") {
+            if let idx = chain.firstIndex(where: { $0.path == cloudStoragePrefix }), idx + 1 < chain.count {
+                return Array(chain[(idx + 1)...])
+            }
+        }
+        return chain
     }
 
     var body: some View {
-        HStack(spacing: 6) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 3) {
-                    ForEach(Array(crumbs.enumerated()), id: \.element.path) { index, url in
-                        if index > 0 {
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 8, weight: .semibold))
-                                .foregroundStyle(Theme.tertiary)
-                        }
-                        Button(url.displayName) { browser.navigate(to: url) }
-                            .buttonStyle(.plain)
-                            .font(.system(size: compact ? 10.5 : 11.5, weight: index == crumbs.count - 1 ? .semibold : .regular))
-                            .foregroundStyle(index == crumbs.count - 1 ? Theme.text : Theme.secondary)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 3) {
+                ForEach(Array(crumbs.enumerated()), id: \.element.path) { index, url in
+                    if index > 0 {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(Theme.tertiary)
                     }
+                    Button(url.displayName) { browser.navigate(to: url) }
+                        .buttonStyle(.plain)
+                        .font(.system(size: compact ? 10.5 : 11, weight: index == crumbs.count - 1 ? .semibold : .regular))
+                        .foregroundStyle(index == crumbs.count - 1 ? Theme.text : Theme.secondary)
                 }
             }
+        }
+    }
+}
+
+struct PathBarView: View {
+    @ObservedObject var browser: BrowserModel
+    var compact = false
+    @EnvironmentObject var store: AppStore
+    @EnvironmentObject var window: WindowState
+    @State private var gitInfo: GitInfo?
+    @State private var showNote = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            PathBreadcrumbsView(browser: browser, compact: compact)
             Spacer(minLength: 6)
             if let noteText = store.note(for: browser.directory) {
                 let note = FolderNote(text: noteText)
@@ -740,33 +745,94 @@ struct StatusBar: View {
     @ObservedObject var browser: BrowserModel
     @EnvironmentObject var store: AppStore
     @State private var freeSpace: String?
+    @State private var gitInfo: GitInfo?
+    @State private var showNote = false
 
     var body: some View {
         HStack(spacing: 8) {
-            Text("\(browser.items.count) \(store.t("browser.items"))")
-            if !browser.selection.isEmpty {
-                let selected = browser.selectedItems
-                let total = selected.reduce(Int64(0)) { $0 + $1.size }
-                Text("· \(selected.count) \(store.t("browser.selected"))" + (total > 0 ? " (\(ByteCountFormatter.string(fromByteCount: total, countStyle: .file)))" : ""))
-            }
-            if let free = freeSpace {
-                Text("· \(free) \(store.t("browser.available"))")
-            }
-            Spacer()
+            PathBreadcrumbsView(browser: browser, compact: false)
+                .layoutPriority(1)
 
+            if let noteText = store.note(for: browser.directory) {
+                let note = FolderNote(text: noteText)
+                Button { showNote = true } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "note.text")
+                            .font(.system(size: 9))
+                        Text(note.chipText)
+                            .font(.system(size: 10.5, weight: .medium))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(Color(hex: 0x4A3B00))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(Theme.yellow.opacity(0.92)))
+                }
+                .buttonStyle(.plain)
+                .help("Folder note")
+            }
+
+            if let git = gitInfo {
+                HStack(spacing: 4) {
+                    Image(systemName: "arrow.triangle.branch")
+                        .font(.system(size: 9))
+                    Text(git.branch)
+                        .font(.system(size: 10.5, weight: .medium))
+                    if git.changes > 0 {
+                        Text("\(git.changes)")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(Theme.orange)
+                    }
+                }
+                .foregroundStyle(Theme.secondary)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(Capsule().fill(Theme.subtleFill))
+            }
+
+            Button { showNote = true } label: {
+                Image(systemName: "note.text.badge.plus")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.tertiary)
+            }
+            .buttonStyle(.plain)
+            .help("Add a folder note")
+
+            Spacer(minLength: 8)
+
+            HStack(spacing: 6) {
+                Text("\(browser.items.count) \(store.t("browser.items"))")
+                if !browser.selection.isEmpty {
+                    let selected = browser.selectedItems
+                    let total = selected.reduce(Int64(0)) { $0 + $1.size }
+                    Text("· \(selected.count) \(store.t("browser.selected"))" + (total > 0 ? " (\(ByteCountFormatter.string(fromByteCount: total, countStyle: .file)))" : ""))
+                }
+                if let free = freeSpace {
+                    Text("· \(free) \(store.t("browser.available"))")
+                }
+            }
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
         }
         .font(.system(size: 11))
         .foregroundStyle(Theme.secondary)
         .padding(.horizontal, 12)
         .padding(.vertical, 5)
         .background(Theme.sidebarBG.opacity(0.5))
+        .popover(isPresented: $showNote) {
+            FolderNoteEditor(directory: browser.directory)
+                .environmentObject(store)
+        }
         .task(id: browser.directory) {
             let dir = browser.directory
-            freeSpace = await Task.detached(priority: .utility) {
+            async let free: String? = Task.detached(priority: .utility) {
                 guard let rv = try? dir.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
                       let free = rv.volumeAvailableCapacityForImportantUsage else { return nil }
                 return ByteCountFormatter.string(fromByteCount: free, countStyle: .file)
             }.value
+            async let git = GitStatus.info(for: dir)
+            freeSpace = await free
+            gitInfo = await git
         }
     }
 }

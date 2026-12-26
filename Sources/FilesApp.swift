@@ -79,7 +79,6 @@ struct RootView: View {
             store.applyAppIcon()
             window.attach(store: store)
             ShelfController.shared.attach(store: store)
-            IPhoneManager.shared.start()
             if store.openLastFolderOnLaunch, !window.isBrowsingFolder, let last = store.lastFolder, FileManager.default.fileExists(atPath: last) {
                 window.openFolder(URL(fileURLWithPath: last))
             }

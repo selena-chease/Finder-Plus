@@ -3,16 +3,24 @@ import AppKit
 import PDFKit
 
 enum SearchScope: String, CaseIterable, Hashable {
-    case all, addedThisWeek, largeFiles, screenshots, pdfs
+    case currentFolder, all, addedThisWeek, largeFiles, screenshots, pdfs
 
     var title: String {
         switch self {
+        case .currentFolder: return "Current folder"
         case .all: return "All files"
         case .addedThisWeek: return "This week"
         case .largeFiles: return "Large files"
         case .screenshots: return "Screenshots"
         case .pdfs: return "PDFs"
         }
+    }
+
+    func title(for folderName: String?) -> String {
+        if self == .currentFolder, let folderName, !folderName.isEmpty {
+            return "In “\(folderName)”"
+        }
+        return title
     }
 }
 
@@ -61,12 +69,110 @@ final class SearchModel: NSObject, ObservableObject {
     private var generation = UUID()
     private var gatheringFinished = false
 
-    func search(_ text: String, includeContents: Bool, workspaces: [Workspace], bookmarks: [FolderBookmark], scope: SearchScope) {
+    func search(_ text: String, includeContents: Bool, workspaces: [Workspace], bookmarks: [FolderBookmark], scope: SearchScope, currentFolder: URL? = nil) {
         stop()
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         term = trimmed
         self.includeContents = includeContents
         localMatches = []
+
+        // Selected-folder filter/search: fast local scan that works on all folders and external drives.
+        if scope == .currentFolder, let folder = currentFolder {
+            guard !trimmed.isEmpty else {
+                results = []
+                counts = [:]
+                return
+            }
+            let token = generation
+            let needle = trimmed
+            let searchContents = includeContents
+            isSearching = true
+            worker = Task {
+                let hits = await Task.detached(priority: .userInitiated) { () -> [SearchResult] in
+                    let fm = FileManager.default
+                    let keys: [URLResourceKey] = [.isDirectoryKey, .isPackageKey, .contentModificationDateKey]
+                    let rootStd = folder.standardizedFileURL.path
+                    var matches: [SearchResult] = []
+                    var visited = 0
+                    let maxVisited = 5_000
+                    let maxMatches = 300
+                    let textExts: Set<String> = [
+                        "txt", "md", "markdown", "swift", "py", "js", "ts", "json", "xml",
+                        "yml", "yaml", "sh", "c", "h", "m", "csv", "log", "toml", "html", "css",
+                    ]
+
+                    func makeResult(_ url: URL, rv: URLResourceValues?) -> SearchResult {
+                        let isDir = rv?.isDirectory == true && rv?.isPackage != true
+                        let kind: SearchResult.Kind
+                        if isDir { kind = .folder }
+                        else {
+                            switch FileKindGroup.of(FileItem(url: url, name: url.lastPathComponent, isDirectory: false,
+                                isPackage: false, isHidden: false, size: 0, modified: nil, created: nil, kind: "", tags: [])) {
+                            case .images: kind = .image
+                            case .videos: kind = .video
+                            case .music: kind = .music
+                            default: kind = .document
+                            }
+                        }
+                        return SearchResult(
+                            id: url.path,
+                            kind: kind,
+                            url: url,
+                            title: url.displayName,
+                            subtitle: url.deletingLastPathComponent().shortPath,
+                            modified: rv?.contentModificationDate
+                        )
+                    }
+
+                    if let enumerator = fm.enumerator(
+                        at: folder,
+                        includingPropertiesForKeys: keys,
+                        options: [.skipsPackageDescendants, .skipsHiddenFiles]
+                    ) {
+                        for case let url as URL in enumerator {
+                            if Task.isCancelled || visited >= maxVisited || matches.count >= maxMatches { break }
+                            visited += 1
+                            if url.pathExtension.lowercased() == "photoslibrary" {
+                                enumerator.skipDescendants()
+                                continue
+                            }
+                            let std = url.standardizedFileURL
+                            let rv = try? std.resourceValues(forKeys: Set(keys))
+                            let nameMatched = std.displayName.localizedCaseInsensitiveContains(needle)
+                                || std.lastPathComponent.localizedCaseInsensitiveContains(needle)
+                            var contentMatched = false
+                            if !nameMatched && searchContents && rv?.isDirectory != true && textExts.contains(std.pathExtension.lowercased()) {
+                                if let handle = try? FileHandle(forReadingFrom: std) {
+                                    defer { try? handle.close() }
+                                    if let data = try? handle.read(upToCount: 100_000),
+                                       let text = String(data: data, encoding: .utf8),
+                                       text.localizedCaseInsensitiveContains(needle) {
+                                        contentMatched = true
+                                    }
+                                }
+                            }
+                            if nameMatched || contentMatched {
+                                matches.append(makeResult(std, rv: rv))
+                            }
+                        }
+                    }
+
+                    return matches.sorted { a, b in
+                        let aDirect = a.url?.deletingLastPathComponent().standardizedFileURL.path == rootStd
+                        let bDirect = b.url?.deletingLastPathComponent().standardizedFileURL.path == rootStd
+                        if aDirect != bDirect { return aDirect }
+                        if (a.kind == .folder) != (b.kind == .folder) { return a.kind == .folder }
+                        return a.title.localizedStandardCompare(b.title) == .orderedAscending
+                    }
+                }.value
+                guard !Task.isCancelled, token == generation else { return }
+                publish(hits)
+                isSearching = false
+            }
+            return
+        }
+
+        let effectiveScope: SearchScope = (scope == .currentFolder) ? .all : scope
         if !trimmed.isEmpty {
             for ws in workspaces {
                 let resource = ws.content.first {
@@ -92,7 +198,7 @@ final class SearchModel: NSObject, ObservableObject {
             }
         }
         publish(localMatches)
-        guard !trimmed.isEmpty || scope != .all else {
+        guard !trimmed.isEmpty || effectiveScope != .all else {
             results = []
             counts = [:]
             return
@@ -111,8 +217,8 @@ final class SearchModel: NSObject, ObservableObject {
             }
         }
         var scopePreds: [NSPredicate] = []
-        switch scope {
-        case .all:
+        switch effectiveScope {
+        case .currentFolder, .all:
             break
         case .addedThisWeek:
             scopePreds.append(NSPredicate(format: "kMDItemFSContentChangeDate >= %@", Date().addingTimeInterval(-7 * 86400) as NSDate))
@@ -263,12 +369,22 @@ struct UniversalSearchField: View {
 
     private var expanded: Bool { focused }
 
+    private var placeholderText: String {
+        if compact {
+            if window.isBrowsingFolder && window.searchScope == .currentFolder {
+                return "Search \(window.focusedBrowser.title)"
+            }
+            return "Search this Mac"
+        }
+        return "Search files, folders, workspaces…"
+    }
+
     var body: some View {
         HStack(spacing: compact ? 7 : 10) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: compact ? 13 : 17, weight: .medium))
                 .foregroundStyle(expanded ? Theme.accent : Theme.tertiary)
-            TextField(compact ? "Search this Mac" : "Search files, folders, workspaces…", text: $window.searchTerm)
+            TextField(placeholderText, text: $window.searchTerm)
                 .textFieldStyle(.plain)
                 .font(.system(size: compact ? 12 : 15))
                 .foregroundStyle(Theme.text)
@@ -347,8 +463,16 @@ struct InlineSearchView: View {
         let term: String
         let scope: SearchScope
         let includeContents: Bool
+        let folderPath: String?
     }
-    private var request: Request { Request(term: window.searchTerm, scope: window.searchScope, includeContents: includeContents) }
+    private var request: Request {
+        Request(
+            term: window.searchTerm,
+            scope: window.searchScope,
+            includeContents: includeContents,
+            folderPath: window.isBrowsingFolder ? window.focusedBrowser.directory.path : nil
+        )
+    }
 
     private var shown: [SearchResult] {
         let filtered = model.results.filter { kindFilter == nil || $0.kind == kindFilter }
@@ -365,10 +489,12 @@ struct InlineSearchView: View {
                 if model.isSearching { ProgressView().controlSize(.small) }
                 Spacer()
                 Picker("Scope", selection: $window.searchScope) {
-                    ForEach(SearchScope.allCases, id: \.self) { scope in Text(scope.title).tag(scope) }
+                    ForEach(SearchScope.allCases, id: \.self) { scope in
+                        Text(scope.title(for: window.isBrowsingFolder ? window.focusedBrowser.title : nil)).tag(scope)
+                    }
                 }
                 .labelsHidden()
-                .frame(width: 130)
+                .frame(width: 155)
                 Chip(label: "File contents", active: includeContents) { includeContents.toggle() }
                 Button { window.closeSearch() } label: {
                     Image(systemName: "xmark")
@@ -414,15 +540,18 @@ struct InlineSearchView: View {
         .clipShape(RoundedRectangle(cornerRadius: embedded ? 12 : 0))
         .task(id: request) {
             let current = request
-            model.prepareForSearch(pending: !current.term.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || current.scope != .all)
+            let trimmed = current.term.trimmingCharacters(in: .whitespacesAndNewlines)
+            model.prepareForSearch(pending: !trimmed.isEmpty || (current.scope != .all && current.scope != .currentFolder))
             selectedID = nil
             scrollID = nil
             kindFilter = nil
             // Typing quickly no longer creates dozens of overlapping queries.
             do { try await Task.sleep(nanoseconds: 240_000_000) } catch { return }
             guard !Task.isCancelled else { return }
+            let folderURL = current.folderPath.map { URL(fileURLWithPath: $0) }
             model.search(current.term, includeContents: current.includeContents,
-                         workspaces: store.workspaces, bookmarks: store.folderBookmarks, scope: current.scope)
+                         workspaces: store.workspaces, bookmarks: store.folderBookmarks,
+                         scope: current.scope, currentFolder: folderURL)
         }
         .onDisappear { model.stop() }
         .onChange(of: shown.map(\.id)) { _, ids in
@@ -460,7 +589,9 @@ struct InlineSearchView: View {
                     .font(.system(size: 30))
                     .foregroundStyle(Theme.tertiary)
                 Text(model.isSearching ? "Searching…" :
-                    request.term.isEmpty && request.scope == .all ? "Type to search your Mac" : "No results")
+                    request.term.isEmpty && request.scope == .currentFolder && window.isBrowsingFolder
+                        ? "Type to search in “\(window.focusedBrowser.title)”"
+                        : (request.term.isEmpty && request.scope == .all ? "Type to search your Mac" : "No results"))
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(Theme.secondary)
             }

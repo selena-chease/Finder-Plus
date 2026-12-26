@@ -141,7 +141,10 @@ struct TransferProgress: Identifiable {
 final class WindowState: ObservableObject {
     @Published var selection: SidebarItem? = .home {
         didSet {
-            if oldValue != selection && showSearch { closeSearch() }
+            if oldValue != selection {
+                if showSearch { closeSearch() }
+                else { searchScope = isBrowsingFolder ? .currentFolder : .all }
+            }
         }
     }
     @Published var previousSelection: SidebarItem = .home
@@ -363,6 +366,9 @@ final class WindowState: ObservableObject {
     }
 
     func focusSearch() {
+        if !showSearch {
+            searchScope = isBrowsingFolder ? .currentFolder : .all
+        }
         showSearch = true
         searchFocusRequest = UUID()
     }
@@ -370,7 +376,7 @@ final class WindowState: ObservableObject {
     func closeSearch() {
         showSearch = false
         searchTerm = ""
-        searchScope = .all
+        searchScope = isBrowsingFolder ? .currentFolder : .all
     }
 
     var isBrowsingFolder: Bool {

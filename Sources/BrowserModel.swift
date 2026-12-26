@@ -52,10 +52,7 @@ final class BrowserModel: ObservableObject {
         startWatching()
     }
 
-    var title: String {
-        if directory.path == "/" { return URL.startupDiskName }
-        return directory.lastPathComponent.isEmpty ? directory.displayName : directory.lastPathComponent
-    }
+    var title: String { directory.displayName }
     var canGoBack: Bool { !backStack.isEmpty }
     var canGoForward: Bool { !forwardStack.isEmpty }
     var canGoUp: Bool { directory.path != "/" }

@@ -85,13 +85,15 @@ enum DirectoryLoader {
             }
             // Read native tag metadata directly; Launch Services may be unavailable
             // or the URL tag-name cache may lag behind a Finder tag edit.
-            let nativeTags = FinderTag.definitions(on: u)
-            let tagNames = nativeTags.isEmpty
+            // Skip .photoslibrary packages so macOS never prompts for Photos permission.
+            let isPhotosLibrary = u.pathExtension.lowercased() == "photoslibrary"
+            let nativeTags = isPhotosLibrary ? [] : FinderTag.definitions(on: u)
+            let tagNames = isPhotosLibrary ? [] : (nativeTags.isEmpty
                 ? (try? u.resourceValues(forKeys: [.tagNamesKey]))?.tagNames ?? []
-                : nativeTags.map(\.name)
+                : nativeTags.map(\.name))
             return FileItem(
                 url: u,
-                name: fm.displayName(atPath: u.path),
+                name: u.displayName,
                 isDirectory: isDir,
                 isPackage: isPkg,
                 isHidden: rv.isHidden ?? false,
@@ -167,7 +169,62 @@ extension URL {
 
     var displayName: String {
         if path == "/" { return URL.startupDiskName }
-        return FileManager.default.displayName(atPath: path)
+        let raw = lastPathComponent
+        if let friendly = URL.friendlySpecialName(for: raw, parent: deletingLastPathComponent().lastPathComponent) {
+            return friendly
+        }
+        let fmName = FileManager.default.displayName(atPath: path)
+        if let friendly = URL.friendlySpecialName(for: fmName, parent: deletingLastPathComponent().lastPathComponent) {
+            return friendly
+        }
+        return fmName
+    }
+
+    private static let knownCloudContainerNames: [String: String] = [
+        "com~apple~CloudDocs": "iCloud Drive",
+        "com~apple~Pages": "Pages",
+        "com~apple~Numbers": "Numbers",
+        "com~apple~Keynote": "Keynote",
+        "com~apple~Preview": "Preview",
+        "com~apple~TextEdit": "TextEdit",
+        "com~apple~ScriptEditor2": "Script Editor",
+        "com~apple~QuickTimePlayerX": "QuickTime Player",
+        "com~apple~Automator": "Automator",
+        "com~apple~mail": "Mail",
+        "com~apple~shoebox": "Wallet",
+        "iCloud~is~workflow~my~workflows": "Shortcuts",
+    ]
+
+    static func friendlySpecialName(for component: String, parent: String) -> String? {
+        if let exact = knownCloudContainerNames[component] {
+            return exact
+        }
+        if component == "Mobile Documents" && parent == "Library" {
+            return "iCloud Drive"
+        }
+        // Generic iCloud app containers like com~apple~Freeform or iCloud~md~obsidian
+        if component.contains("~"),
+           (component.hasPrefix("com~") || component.hasPrefix("iCloud~") || component.hasPrefix("org~") || component.hasPrefix("net~")) {
+            let parts = component.split(separator: "~").map(String.init)
+            if let tail = parts.last, !tail.isEmpty {
+                let cleaned = tail.replacingOccurrences(of: "-", with: " ")
+                    .replacingOccurrences(of: "_", with: " ")
+                return cleaned.prefix(1).uppercased() + cleaned.dropFirst()
+            }
+        }
+        // CloudStorage providers under ~/Library/CloudStorage/
+        if parent == "CloudStorage" {
+            if component.hasPrefix("GoogleDrive") { return "Google Drive" }
+            if component == "OneDrive-Personal" { return "OneDrive" }
+            if component.hasPrefix("OneDrive-") {
+                let suffix = String(component.dropFirst("OneDrive-".count))
+                return suffix.isEmpty ? "OneDrive" : "OneDrive – \(suffix)"
+            }
+            if component.hasPrefix("Dropbox") { return "Dropbox" }
+            if component.hasPrefix("Box-") { return "Box" }
+            if component.hasPrefix("ProtonDrive") { return "Proton Drive" }
+        }
+        return nil
     }
 
     var isBrowsableDirectory: Bool {

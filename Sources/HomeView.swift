@@ -403,8 +403,11 @@ struct HomeView: View {
     }
 
     private func loadPhotoFrame() async {
-        let folder = store.photoFrameFolder.map { URL(fileURLWithPath: $0) }
-            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Pictures")
+        guard let customPath = store.photoFrameFolder, !customPath.isEmpty else {
+            photoURL = nil
+            return
+        }
+        let folder = URL(fileURLWithPath: customPath)
         let photos = await Task.detached(priority: .utility) {
             DirectoryLoader.load(folder, showHidden: false).filter { $0.group == .images }
         }.value
@@ -881,7 +884,7 @@ struct HomeView: View {
                         .fill(LinearGradient(colors: [Theme.accent.opacity(0.4), Theme.pink.opacity(0.3)], startPoint: .topLeading, endPoint: .bottomTrailing))
                         .frame(height: 92)
                         .overlay {
-                            Text("Add photos to Pictures")
+                            Text("Choose a photo folder")
                                 .font(.system(size: 10.5))
                                 .foregroundStyle(Theme.secondary)
                         }
