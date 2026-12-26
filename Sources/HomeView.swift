@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct HomeView: View {
     @EnvironmentObject var store: AppStore
     @EnvironmentObject var window: WindowState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var downloads: [FileItem] = []
     @State private var diskTotal: Int64 = 0
     @State private var diskFree: Int64 = 0
@@ -67,31 +68,9 @@ struct HomeView: View {
                             .padding(.top, hasWallpaper ? 28 : 10)
 
                             VStack(spacing: 10) {
-                                Button {
-                                    window.showSearch = true
-                                } label: {
-                                    HStack(spacing: 10) {
-                                        Image(systemName: "magnifyingglass")
-                                            .font(.system(size: 14))
-                                            .foregroundStyle(hasWallpaper ? Color.white.opacity(0.7) : Theme.tertiary)
-                                        Text(store.t("home.searchPlaceholder"))
-                                            .font(.system(size: 14.5))
-                                            .foregroundStyle(hasWallpaper ? Color.white.opacity(0.85) : Theme.secondary)
-                                        Spacer()
-                                        Label(store.t("home.onThisMac"), systemImage: "laptopcomputer")
-                                            .font(.system(size: 10.5, weight: .medium))
-                                            .foregroundStyle(hasWallpaper ? Color.white.opacity(0.7) : Theme.tertiary)
-                                        Text("⌘K")
-                                            .font(.system(size: 10, weight: .semibold))
-                                            .foregroundStyle(hasWallpaper ? Color.white.opacity(0.8) : Theme.tertiary)
-                                            .padding(.horizontal, 6)
-                                            .padding(.vertical, 2)
-                                            .background(RoundedRectangle(cornerRadius: 4).fill(hasWallpaper ? Color.white.opacity(0.14) : Theme.strongFill))
-                                    }
-                                    .padding(.horizontal, 16)
-                                    .padding(.vertical, 12)
-                                }
-                                .buttonStyle(.plain)
+                                UniversalSearchField()
+                                    .padding(.horizontal, 12)
+                                    .padding(.top, 12)
 
                                 ScrollView(.horizontal, showsIndicators: false) {
                                     HStack(spacing: 7) {
@@ -122,7 +101,12 @@ struct HomeView: View {
                         }
                         .frame(maxWidth: .infinity)
 
-                        HStack(alignment: .top, spacing: 18) {
+                        if window.showSearch {
+                            InlineSearchView(embedded: true)
+                                .transition(.opacity)
+                                .padding(.bottom, 44)
+                        } else {
+                            recentsSection
                             VStack(alignment: .leading, spacing: 12) {
                                 HStack {
                                     Text(store.t("home.widgets"))
@@ -164,107 +148,71 @@ struct HomeView: View {
                                 }
                             }
                             .frame(maxWidth: .infinity)
-
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text(store.t("home.recent"))
-                                    .font(.system(size: 10.5, weight: .bold))
-                                    .foregroundStyle(hasWallpaper ? Color.white.opacity(0.8) : Theme.tertiary)
-                                if store.recentPaths.isEmpty {
-                                    Text("Files and folders you open appear here.")
-                                        .font(.system(size: 11))
-                                        .foregroundStyle(Theme.tertiary)
-                                }
-                                ForEach(store.recentPaths.prefix(9), id: \.self) { path in
-                                    let url = URL(fileURLWithPath: path)
-                                    Button {
-                                        window.open([url])
-                                    } label: {
-                                        HStack(spacing: 8) {
-                                            Image(nsImage: NSWorkspace.shared.icon(forFile: path))
-                                                .resizable().frame(width: 20, height: 20)
-                                            VStack(alignment: .leading, spacing: 1) {
-                                                Text(url.displayName)
-                                                    .font(.system(size: 11.5, weight: .medium))
-                                                    .foregroundStyle(Theme.text)
-                                                    .lineLimit(1)
-                                                Text(RelativeDate.string((try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate))
-                                                    .font(.system(size: 9.5))
-                                                    .foregroundStyle(Theme.tertiary)
-                                            }
-                                            Spacer()
-                                        }
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 4.5)
-                                        .background(RoundedRectangle(cornerRadius: 8).fill(hasWallpaper ? Theme.card.opacity(0.75) : Color.clear))
-                                        .contentShape(Rectangle())
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                            .frame(width: 235, alignment: .topLeading)
+                            .padding(.top, 6)
+                            .padding(.bottom, 54)
                         }
-                        .padding(.top, 8)
-                        .padding(.bottom, 54)
                     }
                     .padding(24)
                 }
 
-                ForEach($store.stickers) { $sticker in
-                    StickerView(sticker: $sticker, editing: editingStickers, container: geo.size) {
-                        store.stickers.removeAll { $0.id == sticker.id }
+                if !window.showSearch {
+                    ForEach($store.stickers) { $sticker in
+                        StickerView(sticker: $sticker, editing: editingStickers, container: geo.size) {
+                            store.stickers.removeAll { $0.id == sticker.id }
+                        }
                     }
-                }
 
-                VStack {
-                    Spacer()
-                    HStack(spacing: 8) {
+                    VStack {
                         Spacer()
-                        Button {
-                            showBackdropPicker.toggle()
-                        } label: {
-                            Label(store.t("home.backdrop"), systemImage: "photo.on.rectangle")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(Theme.text)
-                                .padding(.horizontal, 11)
-                                .padding(.vertical, 5.5)
-                                .background(Capsule().fill(Theme.card.opacity(0.92)))
-                                .overlay(Capsule().strokeBorder(Theme.stroke))
-                        }
-                        .buttonStyle(.plain)
-                        .popover(isPresented: $showBackdropPicker) {
-                            backdropPicker
-                        }
-
-                        Button {
-                            editingStickers.toggle()
-                        } label: {
-                            Label(editingStickers ? store.t("home.done") : store.t("home.stickers"), systemImage: "face.smiling")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(editingStickers ? Color.white : Theme.text)
-                                .padding(.horizontal, 11)
-                                .padding(.vertical, 5.5)
-                                .background(Capsule().fill(editingStickers ? Theme.accent : Theme.card.opacity(0.92)))
-                                .overlay(Capsule().strokeBorder(Theme.stroke))
-                        }
-                        .buttonStyle(.plain)
-
-                        if editingStickers {
+                        HStack(spacing: 8) {
+                            Spacer()
                             Button {
-                                showStickerPicker = true
+                                showBackdropPicker.toggle()
                             } label: {
-                                Image(systemName: "plus")
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 26, height: 26)
-                                    .background(Circle().fill(Theme.accent))
+                                Label(store.t("home.backdrop"), systemImage: "photo.on.rectangle")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(Theme.text)
+                                    .padding(.horizontal, 11)
+                                    .padding(.vertical, 5.5)
+                                    .background(Capsule().fill(Theme.card.opacity(0.92)))
+                                    .overlay(Capsule().strokeBorder(Theme.stroke))
                             }
                             .buttonStyle(.plain)
-                            .popover(isPresented: $showStickerPicker) {
-                                stickerPicker
+                            .popover(isPresented: $showBackdropPicker) {
+                                backdropPicker
+                            }
+
+                            Button {
+                                editingStickers.toggle()
+                            } label: {
+                                Label(editingStickers ? store.t("home.done") : store.t("home.stickers"), systemImage: "face.smiling")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(editingStickers ? Color.white : Theme.text)
+                                    .padding(.horizontal, 11)
+                                    .padding(.vertical, 5.5)
+                                    .background(Capsule().fill(editingStickers ? Theme.accent : Theme.card.opacity(0.92)))
+                                    .overlay(Capsule().strokeBorder(Theme.stroke))
+                            }
+                            .buttonStyle(.plain)
+
+                            if editingStickers {
+                                Button {
+                                    showStickerPicker = true
+                                } label: {
+                                    Image(systemName: "plus")
+                                        .font(.system(size: 11, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .frame(width: 26, height: 26)
+                                        .background(Circle().fill(Theme.accent))
+                                }
+                                .buttonStyle(.plain)
+                                .popover(isPresented: $showStickerPicker) {
+                                    stickerPicker
+                                }
                             }
                         }
+                        .padding(14)
                     }
-                    .padding(14)
                 }
             }
         }
@@ -357,6 +305,77 @@ struct HomeView: View {
             .overlay(Capsule().strokeBorder(hasWallpaper ? Color.white.opacity(0.15) : Theme.stroke, lineWidth: 1))
         }
         .buttonStyle(.plain)
+    }
+
+    private var recentsSection: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Button {
+                store.recentsCollapsed.toggle()
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: store.recentsCollapsed ? "chevron.right" : "chevron.down")
+                        .font(.system(size: 10, weight: .semibold))
+                    Text(store.t("home.recent"))
+                        .font(.system(size: 12, weight: .semibold))
+                    Text("\(store.recentPaths.count)")
+                        .font(.system(size: 10, weight: .medium))
+                        .opacity(0.7)
+                    Spacer()
+                }
+                .foregroundStyle(hasWallpaper ? Color.white.opacity(0.85) : Theme.secondary)
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(store.recentsCollapsed ? "Expand recent items" : "Collapse recent items")
+            if !store.recentsCollapsed {
+                if store.recentPaths.isEmpty {
+                    Text("Files and folders you open appear here.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(hasWallpaper ? Color.white.opacity(0.7) : Theme.tertiary)
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        LazyHStack(spacing: 9) {
+                            ForEach(store.recentPaths, id: \.self) { path in
+                                let url = URL(fileURLWithPath: path)
+                                Button { window.open([url]) } label: {
+                                    HStack(spacing: 10) {
+                                        Image(nsImage: NSWorkspace.shared.icon(forFile: path))
+                                            .resizable().aspectRatio(contentMode: .fit)
+                                            .frame(width: 34, height: 34)
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(url.displayName)
+                                                .font(.system(size: 12, weight: .medium))
+                                                .foregroundStyle(Theme.text)
+                                                .lineLimit(1)
+                                            Text(url.deletingLastPathComponent().displayName)
+                                                .font(.system(size: 10))
+                                                .foregroundStyle(Theme.secondary)
+                                                .lineLimit(1)
+                                        }
+                                        Spacer(minLength: 0)
+                                    }
+                                    .padding(10)
+                                    .frame(width: 180, height: 58)
+                                    .background(RoundedRectangle(cornerRadius: 10).fill(hasWallpaper ? Theme.card.opacity(0.9) : Theme.card))
+                                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.stroke))
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .contextMenu {
+                                    Button(store.isBookmarked(url) ? "Remove from Bookmarks" : "Add to Bookmarks") {
+                                        store.toggleBookmark(url)
+                                    }
+                                    Button("Remove from Recents") { store.recentPaths.removeAll { $0 == path } }
+                                }
+                            }
+                        }
+                    }
+                    .frame(height: 60)
+                }
+            }
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: store.recentsCollapsed)
     }
 
     private func openSearch(term: String, scope: SearchScope) {

@@ -9,12 +9,31 @@ struct FolderBookmark: Identifiable, Codable, Hashable {
     var path: String
 }
 
+enum WorkspaceResourceKind: String, Codable, CaseIterable {
+    case note, webpage
+}
+
+struct WorkspaceResource: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var kind: WorkspaceResourceKind
+    var title: String
+    var value: String
+    var details: String? = nil
+    var added = Date()
+}
+
 struct Workspace: Identifiable, Codable, Hashable {
     var id = UUID()
     var name: String
     var paths: [String] = []
     var note: String = ""
     var cover: String = "Purple"
+    // Optional on disk so older stores decode without data loss.
+    var resources: [WorkspaceResource]? = nil
+    var content: [WorkspaceResource] {
+        get { resources ?? [] }
+        set { resources = newValue }
+    }
 }
 
 struct WebBookmark: Identifiable, Codable, Hashable {
@@ -67,11 +86,16 @@ struct PersistedState: Codable {
     var networkServers: [NetworkServer] = []
     var pinnedFolders: [String] = []
     var recentPaths: [String] = []
+    var recentsCollapsed: Bool?
+    var legacyWebBookmarksMigrated: Bool?
     var folderNotes: [String: String] = [:]
     var lastFolder: String?
     var openLastFolderOnLaunch: Bool?
     var iconDensity: String?
     var appearance: String?
+    var themeAccent: UInt32?
+    var customLocationPaths: [String]?
+    var tagSeedPaths: [String]?
     var tabBarPosition: String?
     var restoreTabs: Bool?
     var showPreviewByDefault: Bool?
@@ -103,11 +127,16 @@ final class AppStore: ObservableObject {
     @Published var networkServers: [NetworkServer] = [] { didSet { save() } }
     @Published var pinnedFolders: [String] = [] { didSet { save() } }
     @Published var recentPaths: [String] = [] { didSet { save() } }
+    @Published var recentsCollapsed = false { didSet { save() } }
+    private var legacyWebBookmarksMigrated = false
     @Published var folderNotes: [String: String] = [:] { didSet { save() } }
     @Published var lastFolder: String? { didSet { save() } }
     @Published var openLastFolderOnLaunch = false { didSet { save() } }
     @Published var iconDensity = "medium" { didSet { save() } }
     @Published var appearance = "dark" { didSet { save() } }
+    @Published var themeAccent: UInt32 = Theme.defaultAccent { didSet { Theme.setAccent(themeAccent); save() } }
+    @Published var customLocationPaths: [String] = [] { didSet { save() } }
+    @Published var tagSeedPaths: [String] = [] { didSet { save() } }
     @Published var tabBarPosition = "top" { didSet { save() } }
     @Published var restoreTabs = true { didSet { save() } }
     @Published var showPreviewByDefault = false { didSet { save() } }
@@ -183,11 +212,16 @@ final class AppStore: ObservableObject {
             networkServers = state.networkServers
             pinnedFolders = state.pinnedFolders
             recentPaths = state.recentPaths
+            recentsCollapsed = state.recentsCollapsed ?? false
+            legacyWebBookmarksMigrated = state.legacyWebBookmarksMigrated ?? false
             folderNotes = state.folderNotes
             lastFolder = state.lastFolder
             openLastFolderOnLaunch = state.openLastFolderOnLaunch ?? false
             iconDensity = state.iconDensity ?? "medium"
             appearance = state.appearance ?? "dark"
+            themeAccent = (state.themeAccent ?? Theme.defaultAccent) & 0xFFFFFF
+            customLocationPaths = state.customLocationPaths ?? []
+            tagSeedPaths = state.tagSeedPaths ?? []
             tabBarPosition = state.tabBarPosition == "side" ? "side" : "top"
             restoreTabs = state.restoreTabs ?? true
             showPreviewByDefault = state.showPreviewByDefault ?? false
@@ -210,7 +244,20 @@ final class AppStore: ObservableObject {
             language = state.language ?? "system"
             appIcon = state.appIcon ?? AppIconVariant.finderPlus.rawValue
         }
+        let shouldMigrate = !legacyWebBookmarksMigrated && !webBookmarks.isEmpty
+        if shouldMigrate {
+            var archive = Workspace(name: "Saved webpages", note: "Webpages imported from your previous bookmarks.", cover: "Blue")
+            archive.content = webBookmarks.map { bookmark in
+                let details = ([bookmark.collection] + bookmark.tags + (bookmark.favourite ? ["Favourite"] : [])).joined(separator: " · ")
+                return WorkspaceResource(id: bookmark.id, kind: .webpage, title: bookmark.title,
+                                         value: bookmark.urlString, details: details, added: bookmark.added)
+            }
+            workspaces.append(archive)
+            legacyWebBookmarksMigrated = true
+        }
+        Theme.setAccent(themeAccent)
         isLoading = false
+        if shouldMigrate { save() }
         applyAppIcon()
         refreshSystemLocations()
         let nc = NSWorkspace.shared.notificationCenter
@@ -247,11 +294,16 @@ final class AppStore: ObservableObject {
         state.networkServers = networkServers
         state.pinnedFolders = pinnedFolders
         state.recentPaths = recentPaths
+        state.recentsCollapsed = recentsCollapsed
+        state.legacyWebBookmarksMigrated = legacyWebBookmarksMigrated
         state.folderNotes = folderNotes
         state.lastFolder = lastFolder
         state.openLastFolderOnLaunch = openLastFolderOnLaunch
         state.iconDensity = iconDensity
         state.appearance = appearance
+        state.themeAccent = themeAccent
+        state.customLocationPaths = customLocationPaths
+        state.tagSeedPaths = tagSeedPaths
         state.tabBarPosition = tabBarPosition
         state.restoreTabs = restoreTabs
         state.showPreviewByDefault = showPreviewByDefault
@@ -301,9 +353,36 @@ final class AppStore: ObservableObject {
         }
     }
 
+    func isBookmarked(_ url: URL) -> Bool {
+        folderBookmarks.contains { $0.path == url.standardizedFileURL.path }
+    }
+
     func bookmarkFolder(_ url: URL) {
-        guard !folderBookmarks.contains(where: { $0.path == url.path }) else { return }
-        folderBookmarks.append(FolderBookmark(name: url.displayName, path: url.path))
+        guard url.isFileURL, !isBookmarked(url) else { return }
+        folderBookmarks.append(FolderBookmark(name: url.displayName, path: url.standardizedFileURL.path))
+    }
+
+    func toggleBookmark(_ url: URL) {
+        if isBookmarked(url) {
+            folderBookmarks.removeAll { $0.path == url.standardizedFileURL.path }
+        } else {
+            bookmarkFolder(url)
+        }
+    }
+
+    @discardableResult
+    func addWorkspaceURL(_ url: URL, to id: UUID) -> Bool {
+        guard let index = workspaces.firstIndex(where: { $0.id == id }) else { return false }
+        if url.isFileURL {
+            let path = url.standardizedFileURL.path
+            guard !workspaces[index].paths.contains(path) else { return false }
+            workspaces[index].paths.append(path)
+        } else {
+            guard ["http", "https"].contains(url.scheme?.lowercased() ?? ""), let host = url.host, !host.isEmpty,
+                  !workspaces[index].content.contains(where: { $0.kind == .webpage && $0.value == url.absoluteString }) else { return false }
+            workspaces[index].content.append(WorkspaceResource(kind: .webpage, title: host, value: url.absoluteString))
+        }
+        return true
     }
 
     func note(for url: URL) -> String? { folderNotes[url.path] }
@@ -320,6 +399,15 @@ final class AppStore: ObservableObject {
     func moveNote(from oldPath: String, to newPath: String) {
         if let note = folderNotes.removeValue(forKey: oldPath) {
             folderNotes[newPath] = note
+        }
+        customLocationPaths = customLocationPaths.map { $0 == oldPath ? newPath : $0 }
+        tagSeedPaths = tagSeedPaths.map { $0 == oldPath ? newPath : $0 }
+        for index in folderBookmarks.indices where folderBookmarks[index].path == oldPath {
+            folderBookmarks[index].path = newPath
+            folderBookmarks[index].name = URL(fileURLWithPath: newPath).displayName
+        }
+        for index in workspaces.indices where workspaces[index].paths.contains(oldPath) {
+            workspaces[index].paths = workspaces[index].paths.map { $0 == oldPath ? newPath : $0 }
         }
     }
 
@@ -353,6 +441,13 @@ final class AppStore: ObservableObject {
         let item = order.remove(at: idx)
         order.insert(item, at: dest)
         sidebarFavoriteOrder = order
+    }
+
+    func addLocation(_ url: URL) {
+        guard url.isFileURL, url.isBrowsableDirectory else { return }
+        let path = url.standardizedFileURL.path
+        guard !customLocationPaths.contains(path) else { return }
+        customLocationPaths.append(path)
     }
 
     var iCloudDrive: URL? { cachedICloudDrive }

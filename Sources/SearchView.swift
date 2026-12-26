@@ -2,8 +2,24 @@ import SwiftUI
 import AppKit
 import PDFKit
 
-enum SearchScope: String {
+enum SearchScope: String, CaseIterable, Hashable {
     case all, addedThisWeek, largeFiles, screenshots, pdfs
+
+    var title: String {
+        switch self {
+        case .all: return "All files"
+        case .addedThisWeek: return "This week"
+        case .largeFiles: return "Large files"
+        case .screenshots: return "Screenshots"
+        case .pdfs: return "PDFs"
+        }
+    }
+}
+
+enum SearchActionKind { case next, previous, open, reveal }
+struct SearchAction: Equatable {
+    let id = UUID()
+    let kind: SearchActionKind
 }
 
 struct SearchResult: Identifiable, Hashable {
@@ -41,30 +57,41 @@ final class SearchModel: NSObject, ObservableObject {
     private var localMatches: [SearchResult] = []
     private var term = ""
     private var includeContents = false
-    private var fileURLs: [URL] = []
+    private var worker: Task<Void, Never>?
+    private var generation = UUID()
+    private var gatheringFinished = false
 
-    func search(_ text: String, includeContents: Bool, workspaces: [Workspace], bookmarks: [WebBookmark], scope: SearchScope) {
+    func search(_ text: String, includeContents: Bool, workspaces: [Workspace], bookmarks: [FolderBookmark], scope: SearchScope) {
         stop()
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         term = trimmed
         self.includeContents = includeContents
         localMatches = []
-        fileURLs = []
         if !trimmed.isEmpty {
-            for ws in workspaces where ws.name.localizedCaseInsensitiveContains(trimmed) {
-                localMatches.append(SearchResult(
-                    id: "ws-\(ws.id)", kind: .workspace, url: nil,
-                    title: ws.name, subtitle: "\(ws.paths.count) folders", workspaceID: ws.id
-                ))
+            for ws in workspaces {
+                let resource = ws.content.first {
+                    $0.title.localizedCaseInsensitiveContains(trimmed) ||
+                    $0.value.localizedCaseInsensitiveContains(trimmed)
+                }
+                if ws.name.localizedCaseInsensitiveContains(trimmed) || ws.note.localizedCaseInsensitiveContains(trimmed) || resource != nil {
+                    localMatches.append(SearchResult(
+                        id: "ws-\(ws.id)", kind: .workspace, url: nil,
+                        title: ws.name,
+                        subtitle: resource.map { "Matches: \($0.title)" } ?? "\(ws.paths.count + ws.content.count) items",
+                        workspaceID: ws.id
+                    ))
+                }
             }
-            for bm in bookmarks where bm.title.localizedCaseInsensitiveContains(trimmed)
-                || bm.urlString.localizedCaseInsensitiveContains(trimmed) {
+            for bm in bookmarks where bm.name.localizedCaseInsensitiveContains(trimmed)
+                || bm.path.localizedCaseInsensitiveContains(trimmed) {
+                let url = URL(fileURLWithPath: bm.path)
                 localMatches.append(SearchResult(
-                    id: "bm-\(bm.id)", kind: .bookmark, url: URL(string: bm.urlString),
-                    title: bm.title, subtitle: URL(string: bm.urlString)?.host ?? bm.urlString, bookmarkID: bm.id
+                    id: "bm-\(bm.id)", kind: .bookmark, url: url,
+                    title: bm.name, subtitle: url.deletingLastPathComponent().shortPath, bookmarkID: bm.id
                 ))
             }
         }
+        publish(localMatches)
         guard !trimmed.isEmpty || scope != .all else {
             results = []
             counts = [:]
@@ -73,11 +100,11 @@ final class SearchModel: NSObject, ObservableObject {
         let q = NSMetadataQuery()
         var textPred: NSPredicate?
         if !trimmed.isEmpty {
-            let namePred = NSPredicate(format: "kMDItemDisplayName LIKE[c] %@", "*\(trimmed)*")
+            let namePred = NSPredicate(format: "kMDItemDisplayName CONTAINS[cd] %@", trimmed)
             if includeContents {
                 textPred = NSCompoundPredicate(orPredicateWithSubpredicates: [
                     namePred,
-                    NSPredicate(format: "kMDItemTextContent LIKE[c] %@", "*\(trimmed)*"),
+                    NSPredicate(format: "kMDItemTextContent CONTAINS[cd] %@", trimmed),
                 ])
             } else {
                 textPred = namePred
@@ -99,8 +126,12 @@ final class SearchModel: NSObject, ObservableObject {
         var all: [NSPredicate] = []
         if let textPred { all.append(textPred) }
         all.append(contentsOf: scopePreds)
-        q.predicate = all.isEmpty ? NSPredicate(value: true) : NSCompoundPredicate(andPredicateWithSubpredicates: all)
-        q.searchScopes = [NSMetadataQueryLocalComputerScope]
+        // Spotlight rejects a compound AND predicate containing only one operand.
+        // Supply a single predicate directly rather than wrapping it.
+        q.predicate = all.count == 1 ? all[0] : NSCompoundPredicate(andPredicateWithSubpredicates: all)
+        // The default scope includes all indexed locations. Setting the local-computer
+        // scope explicitly can raise an Objective-C exception on some macOS systems.
+        q.notificationBatchingInterval = 0.35
         for name in [Notification.Name.NSMetadataQueryGatheringProgress, .NSMetadataQueryDidFinishGathering] {
             let obs = NotificationCenter.default.addObserver(forName: name, object: q, queue: .main) { [weak self] note in
                 let finished = note.name == .NSMetadataQueryDidFinishGathering
@@ -111,77 +142,87 @@ final class SearchModel: NSObject, ObservableObject {
             }
             observers.append(obs)
         }
-        isSearching = true
-        if !q.start() { isSearching = false }
         query = q
-        rebuild()
+        gatheringFinished = false
+        isSearching = true
+        if !q.start() { stop() }
     }
 
     func stop() {
-        if let q = query {
-            q.stop()
-            for obs in observers { NotificationCenter.default.removeObserver(obs) }
-            observers = []
-            query = nil
-        }
+        // Detach observers and invalidate identity before stopping: a queued
+        // gathering callback must never touch a stopped or replaced query.
+        generation = UUID()
+        worker?.cancel()
+        worker = nil
+        let previous = query
+        query = nil
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers.removeAll()
+        if let previous, previous.isStarted && !previous.isStopped { previous.stop() }
         isSearching = false
     }
 
+    func prepareForSearch(pending: Bool) {
+        stop()
+        publish([])
+        isSearching = pending
+    }
+
     private func gather(query q: NSMetadataQuery?, finished: Bool) {
-        guard let q else { return }
+        guard let q, q === query, !q.isStopped else { return }
+        gatheringFinished = gatheringFinished || finished
         q.disableUpdates()
-        var urls: [URL] = []
-        for i in 0..<min(q.resultCount, 400) {
+        var paths = Set<String>()
+        for i in 0..<min(q.resultCount, 500) {
             if let item = q.result(at: i) as? NSMetadataItem,
                let path = item.value(forAttribute: NSMetadataItemPathKey) as? String {
-                urls.append(URL(fileURLWithPath: path))
+                paths.insert(path)
             }
         }
         q.enableUpdates()
-        fileURLs = urls
-        rebuild()
-        if finished {
-            isSearching = false
+        let token = generation
+        let locals = localMatches
+        worker?.cancel()
+        worker = Task {
+            let hits = await Task.detached(priority: .userInitiated) {
+                let alreadyMatched = Set(locals.compactMap { $0.url?.standardizedFileURL.path })
+                return paths.compactMap { path -> SearchResult? in
+                    let url = URL(fileURLWithPath: path).standardizedFileURL
+                    guard !alreadyMatched.contains(url.path) else { return nil }
+                    let rv = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .contentModificationDateKey])
+                    let isDir = rv?.isDirectory == true && rv?.isPackage != true
+                    let kind: SearchResult.Kind
+                    if isDir { kind = .folder }
+                    else {
+                        switch FileKindGroup.of(FileItem(url: url, name: url.lastPathComponent, isDirectory: false,
+                            isPackage: false, isHidden: false, size: 0, modified: nil, created: nil, kind: "", tags: [])) {
+                        case .images: kind = .image
+                        case .videos: kind = .video
+                        case .music: kind = .music
+                        default: kind = .document
+                        }
+                    }
+                    return SearchResult(id: url.path, kind: kind, url: url, title: url.displayName,
+                        subtitle: url.deletingLastPathComponent().shortPath, modified: rv?.contentModificationDate)
+                }.sorted { a, b in
+                    if (a.kind == .folder) != (b.kind == .folder) { return a.kind == .folder }
+                    return a.title.localizedStandardCompare(b.title) == .orderedAscending
+                }
+            }.value
+            guard !Task.isCancelled, token == generation, q === query else { return }
+            var seen = Set<String>()
+            publish((locals + hits).filter { seen.insert($0.id).inserted })
+            if gatheringFinished { isSearching = false }
         }
     }
 
-    private func rebuild() {
-        var out: [SearchResult] = localMatches
-        let sorted = fileURLs.sorted { a, b in
-            let aDir = a.isBrowsableDirectory
-            let bDir = b.isBrowsableDirectory
-            if aDir != bDir { return aDir }
-            return a.displayName.localizedStandardCompare(b.displayName) == .orderedAscending
-        }
-        for url in sorted {
-            let isDir = url.isBrowsableDirectory
-            let kind: SearchResult.Kind
-            if isDir {
-                kind = .folder
-            } else {
-                switch FileKindGroup.of(FileItem(url: url, name: url.displayName, isDirectory: false, isPackage: false, isHidden: false, size: 0, modified: nil, created: nil, kind: "", tags: [])) {
-                case .images: kind = .image
-                case .videos: kind = .video
-                case .music: kind = .music
-                default: kind = .document
-                }
-            }
-            let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-            out.append(SearchResult(
-                id: url.path, kind: kind, url: url,
-                title: url.displayName,
-                subtitle: url.deletingLastPathComponent().shortPath,
-                modified: modified
-            ))
-        }
-        var newCounts: [SearchResult.Kind: Int] = [:]
-        for r in out { newCounts[r.kind, default: 0] += 1 }
-        counts = newCounts
-        results = out
+    private func publish(_ results: [SearchResult]) {
+        counts = Dictionary(grouping: results, by: \.kind).mapValues(\.count)
+        self.results = results
     }
 
     func snippet(for result: SearchResult) async -> String? {
-        guard includeContents, !term.isEmpty, let url = result.url else { return nil }
+        guard includeContents, !term.isEmpty, let url = result.url, url.isFileURL, result.kind == .document else { return nil }
         let needle = term
         if url.pathExtension.lowercased() == "pdf" {
             return await Task.detached(priority: .utility) {
@@ -212,275 +253,288 @@ final class SearchModel: NSObject, ObservableObject {
     }
 }
 
-struct SearchOverlay: View {
+// The same query is edited in the permanent header and in Home.
+struct UniversalSearchField: View {
+    var compact = false
+    var receivesShortcut = false
+    @EnvironmentObject var window: WindowState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @FocusState private var focused: Bool
+
+    private var expanded: Bool { focused || window.showSearch }
+
+    var body: some View {
+        HStack(spacing: compact ? 7 : 10) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: compact ? 13 : 17, weight: .medium))
+                .foregroundStyle(expanded ? Theme.accent : Theme.tertiary)
+            TextField(compact ? "Search this Mac" : "Search files, folders, workspaces…", text: $window.searchTerm)
+                .textFieldStyle(.plain)
+                .font(.system(size: compact ? 12 : 15))
+                .foregroundStyle(Theme.text)
+                .focused($focused)
+                .onSubmit {
+                    if window.showSearch { window.searchAction = SearchAction(kind: .open) }
+                    else { window.showSearch = true }
+                }
+                .onKeyPress(.downArrow) {
+                    guard window.showSearch else { return .ignored }
+                    window.searchAction = SearchAction(kind: .next)
+                    return .handled
+                }
+                .onKeyPress(.upArrow) {
+                    guard window.showSearch else { return .ignored }
+                    window.searchAction = SearchAction(kind: .previous)
+                    return .handled
+                }
+                .onKeyPress(keys: [.return]) { press in
+                    guard press.modifiers.contains(.option), window.showSearch else { return .ignored }
+                    window.searchAction = SearchAction(kind: .reveal)
+                    return .handled
+                }
+                .onExitCommand { window.closeSearch(); focused = false }
+
+            if window.showSearch || !window.searchTerm.isEmpty {
+                Button {
+                    window.closeSearch()
+                    focused = false
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(Theme.secondary)
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Close search (Esc)")
+                .transition(.opacity)
+            } else {
+                Text("⌘K")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Theme.tertiary)
+                    .padding(.horizontal, 4)
+            }
+        }
+        .padding(.horizontal, compact ? 9 : 14)
+        .frame(height: compact ? 34 : 50)
+        .frame(maxWidth: compact ? 300 : .infinity)
+        .background(RoundedRectangle(cornerRadius: compact ? 8 : 11).fill(Theme.elevated))
+        .overlay {
+            RoundedRectangle(cornerRadius: compact ? 8 : 11)
+                .strokeBorder(expanded ? Theme.accent.opacity(0.75) : Theme.stroke, lineWidth: expanded ? 1.5 : 1)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: expanded)
+        }
+        .onChange(of: window.searchTerm) { _, value in
+            if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { window.showSearch = true }
+        }
+        .onChange(of: window.searchFocusRequest) { _, _ in
+            if receivesShortcut { focused = true }
+        }
+        .onChange(of: window.showSearch) { _, active in
+            if !active { focused = false }
+        }
+    }
+}
+
+struct InlineSearchView: View {
+    var embedded: Bool
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
     @StateObject private var model = SearchModel()
-    @State private var term = ""
-    @State private var includeContents = true
+    @State private var includeContents = false
     @State private var kindFilter: SearchResult.Kind?
-    @State private var scope: SearchScope = .all
-    @State private var selected = 0
-    @FocusState private var fieldFocused: Bool
+    @State private var selectedID: String?
+    @State private var scrollID: String?
+
+    private struct Request: Hashable {
+        let term: String
+        let scope: SearchScope
+        let includeContents: Bool
+    }
+    private var request: Request { Request(term: window.searchTerm, scope: window.searchScope, includeContents: includeContents) }
 
     private var shown: [SearchResult] {
-        guard let kindFilter else { return model.results }
-        return model.results.filter { $0.kind == kindFilter }
+        let filtered = model.results.filter { kindFilter == nil || $0.kind == kindFilter }
+        let order: [SearchResult.Kind] = [.workspace, .bookmark, .folder, .image, .video, .document, .music]
+        return order.flatMap { kind in filtered.filter { $0.kind == kind } }
     }
 
     var body: some View {
-        ZStack {
-            Color.black.opacity(0.5)
-                .ignoresSafeArea()
-                .onTapGesture { close() }
-            VStack(spacing: 0) {
-                HStack(spacing: 9) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Theme.secondary)
-                    TextField("Search folders, files and workspaces…", text: $term)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 15))
-                        .foregroundStyle(Theme.text)
-                        .focused($fieldFocused)
-                        .onSubmit { openSelected() }
-                    if model.isSearching {
-                        ProgressView().controlSize(.small)
-                    }
-                    Chip(label: "Contents", active: includeContents) {
-                        includeContents.toggle()
-                        runSearch()
-                    }
-                    Button { close() } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(Theme.tertiary)
-                    }
-                    .buttonStyle(.plain)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                Text("Search results")
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                if model.isSearching { ProgressView().controlSize(.small) }
+                Spacer()
+                Picker("Scope", selection: $window.searchScope) {
+                    ForEach(SearchScope.allCases, id: \.self) { scope in Text(scope.title).tag(scope) }
                 }
-                .padding(14)
-
-                Divider().overlay(Theme.stroke)
-
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        Chip(label: "All", count: model.results.count, active: kindFilter == nil) {
-                            kindFilter = nil
-                            selected = 0
-                        }
-                        ForEach(SearchResult.Kind.allCases, id: \.self) { kind in
-                            Chip(label: kind.rawValue, count: model.counts[kind] ?? 0, active: kindFilter == kind) {
-                                kindFilter = kind
-                                selected = 0
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
+                .labelsHidden()
+                .frame(width: 130)
+                Chip(label: "File contents", active: includeContents) { includeContents.toggle() }
+                Button { window.closeSearch() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .help("Close search")
+            }
+            .padding(14)
 
-                Divider().overlay(Theme.stroke)
-
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 14) {
-                            if shown.isEmpty {
-                                VStack(spacing: 6) {
-                                    Text(term.isEmpty && scope == .all ? "Type to search your Mac" : "No results")
-                                        .font(.system(size: 13.5, weight: .medium))
-                                        .foregroundStyle(Theme.secondary)
-                                    Text("Folders appear first, then media thumbnails, then documents with matching lines.")
-                                        .font(.system(size: 11))
-                                        .foregroundStyle(Theme.tertiary)
-                                }
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 48)
-                            } else {
-                                let workspaces = shown.filter { $0.kind == .workspace }
-                                if !workspaces.isEmpty {
-                                    sectionHeader("WORKSPACES")
-                                    VStack(spacing: 3) {
-                                        ForEach(workspaces) { item in
-                                            let idx = shown.firstIndex(of: item) ?? 0
-                                            SearchRowView(result: item, term: term, selected: idx == selected, model: model)
-                                                .id(item.id)
-                                                .onTapGesture { selected = idx }
-                                                .onTapGesture(count: 2) { open(item) }
-                                        }
-                                    }
-                                }
-
-                                let folders = shown.filter { $0.kind == .folder }
-                                if !folders.isEmpty {
-                                    sectionHeader("FOLDERS")
-                                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                                        ForEach(folders.prefix(12)) { item in
-                                            let idx = shown.firstIndex(of: item) ?? 0
-                                            SearchFolderCard(result: item, selected: idx == selected)
-                                                .id(item.id)
-                                                .onTapGesture { selected = idx }
-                                                .onTapGesture(count: 2) { open(item) }
-                                        }
-                                    }
-                                    .padding(.horizontal, 14)
-                                }
-
-                                let media = shown.filter { $0.kind == .image || $0.kind == .video }
-                                if !media.isEmpty {
-                                    sectionHeader("IMAGES AND VIDEOS")
-                                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
-                                        ForEach(media.prefix(24)) { item in
-                                            let idx = shown.firstIndex(of: item) ?? 0
-                                            SearchMediaCard(result: item, selected: idx == selected)
-                                                .id(item.id)
-                                                .onTapGesture { selected = idx }
-                                                .onTapGesture(count: 2) { open(item) }
-                                        }
-                                    }
-                                    .padding(.horizontal, 14)
-                                }
-
-                                let docs = shown.filter { $0.kind == .document || $0.kind == .music || $0.kind == .bookmark }
-                                if !docs.isEmpty {
-                                    sectionHeader("DOCUMENTS AND MUSIC")
-                                    VStack(spacing: 2) {
-                                        ForEach(docs.prefix(40)) { item in
-                                            let idx = shown.firstIndex(of: item) ?? 0
-                                            SearchRowView(result: item, term: term, selected: idx == selected, model: model)
-                                                .id(item.id)
-                                                .onTapGesture { selected = idx }
-                                                .onTapGesture(count: 2) { open(item) }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        .padding(.vertical, 10)
-                    }
-                    .onChange(of: selected) { _, new in
-                        if shown.indices.contains(new) {
-                            proxy.scrollTo(shown[new].id, anchor: .center)
-                        }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    Chip(label: "All", count: model.results.count, active: kindFilter == nil) { kindFilter = nil }
+                    ForEach(SearchResult.Kind.allCases, id: \.self) { kind in
+                        Chip(label: kind.rawValue, count: model.counts[kind] ?? 0, active: kindFilter == kind) { kindFilter = kind }
                     }
                 }
-
-                Divider().overlay(Theme.stroke)
-
-                HStack(spacing: 12) {
-                    Text("\(shown.count) results")
-                        .font(.system(size: 10.5, weight: .medium))
-                    keyHint("↑↓", "move")
-                    keyHint("↩", "open")
-                    keyHint("Space", "Peek")
-                    keyHint("⌥↩", "show in folder")
-                    keyHint("Esc", "closes")
-                    Spacer()
-                }
-                .foregroundStyle(Theme.tertiary)
                 .padding(.horizontal, 14)
-                .padding(.vertical, 8)
+                .padding(.bottom, 10)
             }
-            .frame(width: 720, height: 560)
-            .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.stroke))
-            .shadow(color: .black.opacity(0.4), radius: 30, y: 12)
-            .clipShape(RoundedRectangle(cornerRadius: 14))
-        }
-        .focusable()
-        .focusEffectDisabled()
-        .onKeyPress(.upArrow) {
-            selected = max(0, selected - 1)
-            return .handled
-        }
-        .onKeyPress(.downArrow) {
-            selected = min(max(0, shown.count - 1), selected + 1)
-            return .handled
-        }
-        .onKeyPress(.escape) { close(); return .handled }
-        .onKeyPress(.space) {
-            guard !fieldFocused else { return .ignored }
-            if shown.indices.contains(selected), let url = shown[selected].url, !url.isBrowsableDirectory {
-                window.peekState = PeekState(urls: [url], index: 0)
+            Divider().overlay(Theme.hairline)
+            ScrollViewReader { proxy in
+                Group {
+                    if embedded { resultContent }
+                    else { ScrollView { resultContent } }
+                }
+                .onChange(of: scrollID) { _, id in
+                    if let id { proxy.scrollTo(id, anchor: .center) }
+                }
             }
-            return .handled
-        }
-        .onKeyPress(keys: [.return]) { press in
-            if press.modifiers.contains(.option) {
-                revealSelected()
-            } else {
-                openSelected()
+            Divider().overlay(Theme.hairline)
+            HStack {
+                Text("\(shown.count) results")
+                Spacer()
+                Text("↑↓ select   Return open   ⌥Return reveal   Esc close")
             }
-            return .handled
+            .font(.system(size: 11))
+            .foregroundStyle(Theme.secondary)
+            .padding(12)
         }
-        .onAppear {
-            fieldFocused = true
-            term = window.searchTerm
-            scope = window.searchScope
-            window.searchTerm = ""
-            window.searchScope = .all
-            runSearch()
+        .background(Theme.card)
+        .clipShape(RoundedRectangle(cornerRadius: embedded ? 12 : 0))
+        .task(id: request) {
+            let current = request
+            model.prepareForSearch(pending: !current.term.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || current.scope != .all)
+            selectedID = nil
+            scrollID = nil
+            kindFilter = nil
+            // Typing quickly no longer creates dozens of overlapping queries.
+            do { try await Task.sleep(nanoseconds: 240_000_000) } catch { return }
+            guard !Task.isCancelled else { return }
+            model.search(current.term, includeContents: current.includeContents,
+                         workspaces: store.workspaces, bookmarks: store.folderBookmarks, scope: current.scope)
         }
         .onDisappear { model.stop() }
-        .onChange(of: term) { _, _ in
-            selected = 0
-            runSearch()
+        .onChange(of: shown.map(\.id)) { _, ids in
+            if let selectedID, ids.contains(selectedID) { return }
+            selectedID = ids.first
         }
-    }
-
-    private func sectionHeader(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 10, weight: .bold))
-            .foregroundStyle(Theme.tertiary)
-            .padding(.horizontal, 14)
-    }
-
-    private func keyHint(_ key: String, _ label: String) -> some View {
-        HStack(spacing: 3) {
-            Text(key)
-                .font(.system(size: 9.5, weight: .semibold))
-                .padding(.horizontal, 4)
-                .padding(.vertical, 1)
-                .background(RoundedRectangle(cornerRadius: 3).fill(Theme.strongFill))
-            Text(label).font(.system(size: 10))
+        .onChange(of: window.searchAction) { _, action in
+            guard let action else { return }
+            switch action.kind {
+            case .next: moveSelection(1)
+            case .previous: moveSelection(-1)
+            case .open: if let item = selectedResult { open(item) }
+            case .reveal: if let item = selectedResult { reveal(item) }
+            }
         }
+        .onExitCommand { window.closeSearch() }
     }
 
-    private func runSearch() {
-        model.search(term, includeContents: includeContents, workspaces: store.workspaces, bookmarks: store.webBookmarks, scope: scope)
+    private var selectedResult: SearchResult? {
+        shown.first { $0.id == selectedID } ?? shown.first
     }
 
-    private func close() {
-        window.showSearch = false
+    private func moveSelection(_ delta: Int) {
+        let items = shown
+        guard !items.isEmpty else { return }
+        let i = items.firstIndex { $0.id == selectedID } ?? (delta > 0 ? -1 : items.count)
+        selectedID = items[min(max(i + delta, 0), items.count - 1)].id
+        scrollID = selectedID
     }
 
-    private func openSelected() {
-        guard shown.indices.contains(selected) else { return }
-        open(shown[selected])
-    }
-
-    private func revealSelected() {
-        guard shown.indices.contains(selected), let url = shown[selected].url else { return }
-        close()
-        if url.isBrowsableDirectory {
-            window.openFolder(url)
+    @ViewBuilder private var resultContent: some View {
+        if shown.isEmpty {
+            VStack(spacing: 9) {
+                Image(systemName: model.isSearching ? "magnifyingglass" : "doc.text.magnifyingglass")
+                    .font(.system(size: 30))
+                    .foregroundStyle(Theme.tertiary)
+                Text(model.isSearching ? "Searching…" :
+                    request.term.isEmpty && request.scope == .all ? "Type to search your Mac" : "No results")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Theme.secondary)
+            }
+            .frame(maxWidth: .infinity, minHeight: 200)
         } else {
-            window.openFolder(url.deletingLastPathComponent())
-            window.activeBrowser?.selection = [url]
+            LazyVStack(alignment: .leading, spacing: 12) {
+                ForEach([SearchResult.Kind.workspace, .bookmark, .folder, .image, .video, .document, .music], id: \.self) { kind in
+                    let items = shown.filter { $0.kind == kind }
+                    if !items.isEmpty {
+                        Text(kind.rawValue.uppercased())
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(Theme.tertiary)
+                            .padding(.horizontal, 14)
+                        if kind == .folder || kind == .image || kind == .video {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: kind == .folder ? 220 : 155), spacing: 10)], spacing: 10) {
+                                ForEach(items) { item in
+                                    Group {
+                                        if kind == .folder { SearchFolderCard(result: item, selected: item.id == selectedID) }
+                                        else { SearchMediaCard(result: item, selected: item.id == selectedID) }
+                                    }
+                                    .id(item.id)
+                                    .onTapGesture(count: 2) { open(item) }
+                                    .onTapGesture { selectedID = item.id }
+                                    .contextMenu { resultMenu(item) }
+                                }
+                            }
+                            .padding(.horizontal, 14)
+                        } else {
+                            ForEach(items) { item in
+                                SearchRowView(result: item, term: request.term, selected: item.id == selectedID, model: model)
+                                    .id(item.id)
+                                    .onTapGesture(count: 2) { open(item) }
+                                    .onTapGesture { selectedID = item.id }
+                                    .contextMenu { resultMenu(item) }
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(.vertical, 12)
         }
+    }
+
+    @ViewBuilder private func resultMenu(_ item: SearchResult) -> some View {
+        Button("Open") { open(item) }
+        if let url = item.url, url.isFileURL {
+            Button("Show in Folder") { reveal(item) }
+            Button(store.isBookmarked(url) ? "Remove from Bookmarks" : "Add to Bookmarks") {
+                store.toggleBookmark(url)
+            }
+            if !store.workspaces.isEmpty {
+                Menu("Add to Workspace") {
+                    ForEach(store.workspaces) { ws in
+                        Button(ws.name) { store.addWorkspaceURL(url, to: ws.id) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func reveal(_ result: SearchResult) {
+        guard let url = result.url, url.isFileURL else { return }
+        window.closeSearch()
+        window.openFolder(url.deletingLastPathComponent())
+        window.activeBrowser?.selection = [url]
     }
 
     private func open(_ result: SearchResult) {
-        close()
-        if let id = result.workspaceID {
-            window.selection = .workspace(id)
-        } else if let url = result.url {
-            if url.isBrowsableDirectory {
-                window.openFolder(url)
-            } else if result.kind == .bookmark {
-                NSWorkspace.shared.open(url)
-            } else {
-                window.open([url])
-            }
-        }
+        window.closeSearch()
+        if let id = result.workspaceID { window.selection = .workspace(id) }
+        else if let url = result.url, url.isFileURL { window.open([url]) }
     }
 }
 
@@ -607,8 +661,11 @@ struct SearchRowView: View {
                 .padding(.horizontal, 8)
         )
         .contentShape(Rectangle())
-        .task(id: result.id) {
-            snippet = await model.snippet(for: result)
+        .task(id: result.id + "|" + term) {
+            snippet = nil
+            let loaded = await model.snippet(for: result)
+            guard !Task.isCancelled else { return }
+            snippet = loaded
         }
     }
 
@@ -633,15 +690,12 @@ struct SearchRowView: View {
     }
 
     private func snippetView(_ line: String) -> Text {
-        let lowered = line.lowercased()
-        let needle = term.lowercased()
-        guard !needle.isEmpty, let range = lowered.range(of: needle) else {
+        guard !term.isEmpty,
+              let range = line.range(of: term, options: [.caseInsensitive, .diacriticInsensitive]) else {
             return Text(line).foregroundStyle(Theme.secondary)
         }
-        let start = line.index(line.startIndex, offsetBy: lowered.distance(from: lowered.startIndex, to: range.lowerBound))
-        let end = line.index(start, offsetBy: needle.count)
-        return Text(line[line.startIndex..<start]).foregroundStyle(Theme.secondary)
-            + Text(line[start..<end]).bold().foregroundStyle(Theme.text)
-            + Text(line[end...]).foregroundStyle(Theme.secondary)
+        return Text(line[..<range.lowerBound]).foregroundStyle(Theme.secondary)
+            + Text(line[range]).bold().foregroundStyle(Theme.text)
+            + Text(line[range.upperBound...]).foregroundStyle(Theme.secondary)
     }
 }

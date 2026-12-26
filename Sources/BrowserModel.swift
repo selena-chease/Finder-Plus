@@ -6,7 +6,14 @@ final class BrowserModel: ObservableObject {
     @Published var directory: URL
     @Published private(set) var items: [FileItem] = []
     @Published var selection: Set<URL> = []
-    @Published var viewMode: ViewMode = .icons
+    @Published var viewMode: ViewMode = .icons {
+        didSet {
+            if viewMode != .icons && grouping != .none {
+                grouping = .none
+                kindFilter = nil
+            }
+        }
+    }
     @Published var sortKey: SortKey = .name { didSet { resort() } }
     @Published var sortAscending = true { didSet { resort() } }
     @Published var grouping: Grouping = .none { didSet { resort() } }
@@ -82,6 +89,29 @@ final class BrowserModel: ObservableObject {
             buckets[label, default: []].append(item)
         }
         return order.map { ($0, buckets[$0] ?? []) }
+    }
+
+    struct TagGroup: Identifiable {
+        let tag: String?
+        let items: [FileItem]
+        var id: String { tag.map { "tag:" + $0 } ?? "untagged" }
+        var label: String { tag ?? "Untagged" }
+    }
+
+    var tagGroups: [TagGroup] {
+        var groups: [String: [FileItem]] = [:]
+        var untagged: [FileItem] = []
+        for item in items {
+            let names = Set(item.tags.filter { !$0.isEmpty })
+            if names.isEmpty { untagged.append(item) }
+            else {
+                for name in names { groups[name, default: []].append(item) }
+            }
+        }
+        var result = groups.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+            .map { TagGroup(tag: $0, items: groups[$0] ?? []) }
+        if !untagged.isEmpty { result.append(TagGroup(tag: nil, items: untagged)) }
+        return result
     }
 
     func navigate(to url: URL, recordHistory: Bool = true) {

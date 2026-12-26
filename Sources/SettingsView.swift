@@ -33,6 +33,30 @@ struct SettingsView: View {
                 }
                 .pickerStyle(.segmented)
 
+                LabeledContent("Theme color") {
+                    HStack(spacing: 8) {
+                        ForEach([Theme.defaultAccent, 0x0A84FF, 0x30A46C, 0xE5484D, 0xF5A524, 0xD946A8] as [UInt32], id: \.self) { hex in
+                            Button { store.themeAccent = hex } label: {
+                                Circle().fill(Color(hex: hex)).frame(width: 20, height: 20)
+                                    .overlay(Circle().strokeBorder(store.themeAccent == hex ? Theme.text : .clear, lineWidth: 2))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(String(format: "Color #%06X", hex))
+                            .accessibilityAddTraits(store.themeAccent == hex ? .isSelected : [])
+                        }
+                        ColorPicker("Custom theme color", selection: Binding(
+                            get: { Color(hex: store.themeAccent) },
+                            set: { color in
+                                guard let rgb = NSColor(color).usingColorSpace(.sRGB) else { return }
+                                store.themeAccent = UInt32((rgb.redComponent * 255).rounded()) << 16
+                                    | UInt32((rgb.greenComponent * 255).rounded()) << 8
+                                    | UInt32((rgb.blueComponent * 255).rounded())
+                            }
+                        ), supportsOpacity: false)
+                        .labelsHidden()
+                    }
+                }
+
                 Picker(store.t("settings.iconDensity"), selection: $store.iconDensity) {
                     Text(store.t("settings.small")).tag("small")
                     Text(store.t("settings.medium")).tag("medium")
@@ -124,12 +148,11 @@ struct SettingsView: View {
                     shortcutRow("⌥⌘K", "Open Smart Clean")
                     shortcutRow("⇧⌘H", "Go Home")
                     shortcutRow("⇧⌘K", "Connect to Server (SMB/NAS)")
-                    shortcutRow("⇧⌘L", "Add link to Bookmarks")
+                    shortcutRow("⇧⌘L", "Bookmark selection")
                     shortcutRow("⌥⌘S", "Toggle sidebar")
                     shortcutRow("⇧⌘P", "Toggle inspector pane")
                     shortcutRow("⇧⌘.", "Toggle hidden files")
                     shortcutRow("⌘1 / ⌘2 / ⌘4 / ⌘3", "Icons / List / Columns / Gallery view")
-                    shortcutRow("⌘+ / ⌘−", "Larger / smaller icons")
                     shortcutRow("⌘T / ⌘W", "New tab / Close tab")
                     shortcutRow("⌃1–⌃9", "Switch workspace")
                     shortcutRow("⌥⇧⌘T", "Open folder in Terminal")
@@ -140,7 +163,8 @@ struct SettingsView: View {
             }
             .tabItem { Label(store.t("settings.shortcuts"), systemImage: "keyboard") }
         }
-        .frame(width: 560, height: 390)
+        .frame(width: 590, height: 430)
+        .tint(Theme.accent)
     }
 
     private func shortcutRow(_ keys: String, _ desc: String) -> some View {

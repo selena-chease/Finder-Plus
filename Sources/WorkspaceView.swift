@@ -7,7 +7,8 @@ struct WorkspaceView: View {
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var folderStats: FolderStats
     @State private var activeTab: WorkspaceTab = .overview
-    @State private var density = "medium"
+    private var density: String { store.iconDensity }
+    @State private var draftResource: WorkspaceResource?
     @State private var filter = ""
     @State private var renameText = ""
     @State private var noteText = ""
@@ -21,6 +22,8 @@ struct WorkspaceView: View {
         case folders = "Folders"
         case images = "Images"
         case documents = "Documents"
+        case notes = "Notes"
+        case webpages = "Webpages"
     }
 
     private var workspace: Workspace? {
@@ -42,8 +45,8 @@ struct WorkspaceView: View {
                 isHidden: rv?.isHidden ?? false,
                 size: Int64(rv?.totalFileAllocatedSize ?? rv?.fileSize ?? 0),
                 modified: rv?.contentModificationDate, created: rv?.creationDate,
-                kind: kind, tags: rv?.tagNames ?? [],
-                tagColorIndices: (rv?.tagNames ?? []).isEmpty ? [:] : FinderTag.colorIndices(on: url)
+                kind: kind, tags: FinderTag.names(on: url),
+                tagColorIndices: FinderTag.colorIndices(on: url)
             )
         }
         .filter { filter.isEmpty || $0.name.localizedCaseInsensitiveContains(filter) }
@@ -56,6 +59,12 @@ struct WorkspaceView: View {
             let folders = items.filter(\.isBrowsable)
             let images = items.filter { !$0.isBrowsable && $0.group == .images }
             let docs = items.filter { !$0.isBrowsable && $0.group != .images }
+            let resources = ws.content.filter {
+                filter.isEmpty || $0.title.localizedCaseInsensitiveContains(filter) ||
+                $0.value.localizedCaseInsensitiveContains(filter)
+            }
+            let notes = resources.filter { $0.kind == .note }
+            let webpages = resources.filter { $0.kind == .webpage }
 
             VStack(spacing: 0) {
                 // Top toolbar
@@ -64,19 +73,6 @@ struct WorkspaceView: View {
                         .font(.system(size: 13.5, weight: .semibold))
                         .foregroundStyle(Theme.text)
                     Spacer()
-                    HStack(spacing: 2) {
-                        ForEach([("small", "S"), ("medium", "M"), ("large", "L")], id: \.0) { key, label in
-                            Button(label) { density = key }
-                                .buttonStyle(.plain)
-                                .font(.system(size: 10.5, weight: density == key ? .bold : .medium))
-                                .foregroundStyle(density == key ? Theme.text : Theme.secondary)
-                                .frame(width: 24, height: 22)
-                                .background(Circle().fill(density == key ? Theme.strongFill : Color.clear))
-                        }
-                    }
-                    .padding(2)
-                    .background(Capsule().fill(Theme.subtleFill))
-
                     HStack(spacing: 5) {
                         Image(systemName: "magnifyingglass")
                             .font(.system(size: 10.5))
@@ -122,6 +118,8 @@ struct WorkspaceView: View {
                                         ws.note.isEmpty ? nil : ws.note,
                                         "\(folders.count) folder\(folders.count == 1 ? "" : "s")",
                                         "\(images.count + docs.count) file\(images.count + docs.count == 1 ? "" : "s")",
+                                        "\(notes.count) notes",
+                                        "\(webpages.count) webpages",
                                         totalSize > 0 ? ByteCountFormatter.string(fromByteCount: totalSize, countStyle: .file) : nil,
                                         lastModified.map { "changed \(RelativeDate.string($0))" }
                                     ].compactMap { $0 }
@@ -134,6 +132,9 @@ struct WorkspaceView: View {
                                     Menu {
                                         Button("Add Folders…") { addItems(to: ws.id, folders: true) }
                                         Button("Add Files…") { addItems(to: ws.id, folders: false) }
+                                        Divider()
+                                        Button("Add Note…") { draftResource = WorkspaceResource(kind: .note, title: "", value: "") }
+                                        Button("Add Webpage…") { draftResource = WorkspaceResource(kind: .webpage, title: "", value: "") }
                                     } label: {
                                         HStack(spacing: 5) {
                                             Image(systemName: "plus").font(.system(size: 11, weight: .bold))
@@ -177,24 +178,28 @@ struct WorkspaceView: View {
                             }
 
                             // Underlined section tabs
-                            HStack(spacing: 20) {
-                                SectionPillTab(title: "Overview", count: items.count, active: activeTab == .overview, color: accent) { activeTab = .overview }
-                                SectionPillTab(title: "Folders", count: folders.count, active: activeTab == .folders, color: accent) { activeTab = .folders }
-                                SectionPillTab(title: "Images", count: images.count, active: activeTab == .images, color: accent) { activeTab = .images }
-                                SectionPillTab(title: "Documents", count: docs.count, active: activeTab == .documents, color: accent) { activeTab = .documents }
-                                Spacer()
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 20) {
+                                    SectionPillTab(title: "Overview", count: items.count + resources.count, active: activeTab == .overview, color: accent) { activeTab = .overview }
+                                    SectionPillTab(title: "Folders", count: folders.count, active: activeTab == .folders, color: accent) { activeTab = .folders }
+                                    SectionPillTab(title: "Images", count: images.count, active: activeTab == .images, color: accent) { activeTab = .images }
+                                    SectionPillTab(title: "Documents", count: docs.count, active: activeTab == .documents, color: accent) { activeTab = .documents }
+                                    SectionPillTab(title: "Notes", count: notes.count, active: activeTab == .notes, color: accent) { activeTab = .notes }
+                                    SectionPillTab(title: "Webpages", count: webpages.count, active: activeTab == .webpages, color: accent) { activeTab = .webpages }
+                                    Spacer(minLength: 0)
+                                }
                             }
                             .overlay(alignment: .bottom) {
                                 Divider().overlay(Theme.hairline)
                             }
 
-                            if ws.paths.isEmpty {
+                            if ws.paths.isEmpty && ws.content.isEmpty {
                                 VStack(spacing: 10) {
                                     GlassFolderIcon(color: accent, symbol: "plus", width: 72)
                                     Text("Nothing in this workspace yet")
                                         .font(.system(size: 15, weight: .semibold))
                                         .foregroundStyle(Theme.text)
-                                    Text("Drop folders or files anywhere on this page, or click + Add. Nothing moves on disk.")
+                                    Text("Drop files, folders or webpage links here, or use Add to create a note. Nothing moves on disk.")
                                         .font(.system(size: 12))
                                         .foregroundStyle(Theme.secondary)
                                         .multilineTextAlignment(.center)
@@ -229,6 +234,28 @@ struct WorkspaceView: View {
                                         }
                                     }
                                 }
+                                if (activeTab == .overview || activeTab == .notes) && !notes.isEmpty {
+                                    SectionHeader(title: "Notes", count: notes.count)
+                                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: 12)], spacing: 12) {
+                                        ForEach(notes) { resource in resourceCard(resource, workspaceID: ws.id, accent: accent) }
+                                    }
+                                }
+                                if (activeTab == .overview || activeTab == .webpages) && !webpages.isEmpty {
+                                    SectionHeader(title: "Webpages", count: webpages.count)
+                                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 255), spacing: 12)], spacing: 12) {
+                                        ForEach(webpages) { resource in resourceCard(resource, workspaceID: ws.id, accent: accent) }
+                                    }
+                                }
+                                if activeTab == .notes && notes.isEmpty {
+                                    Button { draftResource = WorkspaceResource(kind: .note, title: "", value: "") } label: {
+                                        Label("Add Note", systemImage: "plus")
+                                    }.padding(.vertical, 12)
+                                }
+                                if activeTab == .webpages && webpages.isEmpty {
+                                    Button { draftResource = WorkspaceResource(kind: .webpage, title: "", value: "") } label: {
+                                        Label("Add Webpage", systemImage: "plus")
+                                    }.padding(.vertical, 12)
+                                }
                             }
                         }
                         .padding(.horizontal, 24)
@@ -238,13 +265,20 @@ struct WorkspaceView: View {
             }
             .background(Theme.windowBG)
             .dropDestination(for: URL.self) { urls, _ in
-                if let idx = store.workspaces.firstIndex(where: { $0.id == ws.id }) {
-                    for url in urls where !store.workspaces[idx].paths.contains(url.path) {
-                        store.workspaces[idx].paths.append(url.path)
+                let added = urls.filter { store.addWorkspaceURL($0, to: ws.id) }.count
+                if added > 0 { window.statusMessage = "Added \(added) item\(added == 1 ? "" : "s") to \(ws.name)" }
+                return added > 0
+            }
+            .sheet(item: $draftResource) { resource in
+                WorkspaceResourceEditor(resource: resource) { updated in
+                    guard let index = store.workspaces.firstIndex(where: { $0.id == ws.id }) else { return }
+                    if let existing = store.workspaces[index].content.firstIndex(where: { $0.id == updated.id }) {
+                        store.workspaces[index].content[existing] = updated
+                    } else {
+                        store.workspaces[index].content.append(updated)
                     }
-                    window.statusMessage = "Added \(urls.count) item\(urls.count == 1 ? "" : "s") to \(ws.name)"
+                    activeTab = updated.kind == .note ? .notes : .webpages
                 }
-                return true
             }
             .task(id: ws.paths) {
                 let paths = ws.paths
@@ -285,6 +319,86 @@ struct WorkspaceView: View {
             }
         } else {
             ContentUnavailableView("Workspace not found", systemImage: "questionmark.folder")
+        }
+    }
+
+    private func resourceCard(_ resource: WorkspaceResource, workspaceID: UUID, accent: Color) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 10) {
+                Image(systemName: resource.kind == .note ? "note.text" : "globe")
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(accent)
+                    .frame(width: 36, height: 36)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(accent.opacity(0.13)))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(resource.title)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(1)
+                    if resource.kind == .webpage {
+                        Text(URL(string: resource.value)?.host ?? resource.value)
+                            .font(.system(size: 11)).foregroundStyle(Theme.secondary).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+                HeaderButton(symbol: "pencil", title: "Edit") { draftResource = resource }
+            }
+            Text(resource.value)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.secondary)
+                .lineLimit(resource.kind == .note ? 5 : 2)
+                .textSelection(.enabled)
+            if let details = resource.details, !details.isEmpty {
+                Text(details).font(.system(size: 10)).foregroundStyle(Theme.tertiary).lineLimit(2)
+            }
+            Spacer(minLength: 0)
+            HStack {
+                Button(resource.kind == .note ? "Edit Note" : "Open Webpage") {
+                    openResource(resource)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(accent)
+                .font(.system(size: 11, weight: .semibold))
+                Spacer()
+                Button {
+                    if let index = store.workspaces.firstIndex(where: { $0.id == workspaceID }) {
+                        store.workspaces[index].content.removeAll { $0.id == resource.id }
+                    }
+                } label: {
+                    Image(systemName: "xmark.circle")
+                        .foregroundStyle(Theme.tertiary)
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Remove from Workspace")
+            }
+        }
+        .padding(12)
+        .frame(minHeight: 125, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fileOSCard()
+        .contextMenu {
+            Button(resource.kind == .note ? "Edit Note" : "Open Webpage") { openResource(resource) }
+            Button("Edit…") { draftResource = resource }
+            Button("Copy") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(resource.value, forType: .string)
+            }
+            Button("Remove from Workspace") {
+                if let index = store.workspaces.firstIndex(where: { $0.id == workspaceID }) {
+                    store.workspaces[index].content.removeAll { $0.id == resource.id }
+                }
+            }
+        }
+    }
+
+    private func openResource(_ resource: WorkspaceResource) {
+        if resource.kind == .note { draftResource = resource }
+        else if let url = URL(string: resource.value), ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
+            NSWorkspace.shared.open(url)
+        } else {
+            window.errorMessage = "This webpage has an invalid URL."
         }
     }
 
@@ -413,5 +527,68 @@ struct WorkspaceView: View {
         for url in panel.urls where !store.workspaces[idx].paths.contains(url.path) {
             store.workspaces[idx].paths.append(url.path)
         }
+    }
+}
+
+private struct WorkspaceResourceEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @State var resource: WorkspaceResource
+    let save: (WorkspaceResource) -> Void
+
+    private var validatedURL: URL? {
+        let trimmed = resource.value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let candidate = trimmed.contains("://") ? trimmed : "https://" + trimmed
+        guard let url = URL(string: candidate), ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+              let host = url.host, !host.isEmpty else { return nil }
+        return url
+    }
+
+    private var canSave: Bool {
+        if resource.kind == .note {
+            return !resource.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                   !resource.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        return validatedURL != nil
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(resource.kind == .note ? "Workspace Note" : "Workspace Webpage")
+                .font(.system(size: 18, weight: .semibold))
+            TextField("Title", text: $resource.title)
+                .textFieldStyle(.roundedBorder)
+            if resource.kind == .note {
+                TextEditor(text: $resource.value)
+                    .font(.system(size: 13))
+                    .frame(minHeight: 180)
+                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.stroke))
+            } else {
+                TextField("https://example.com", text: $resource.value)
+                    .textFieldStyle(.roundedBorder)
+                if !resource.value.isEmpty && validatedURL == nil {
+                    Text("Enter a valid webpage URL.").font(.caption).foregroundStyle(Theme.red)
+                }
+            }
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Save") {
+                    var updated = resource
+                    updated.title = updated.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if let url = validatedURL, updated.kind == .webpage {
+                        updated.value = url.absoluteString
+                        if updated.title.isEmpty { updated.title = url.host ?? "Webpage" }
+                    } else if updated.title.isEmpty {
+                        updated.title = updated.value.split(separator: "\n").first.map { String($0.prefix(65)) } ?? "Note"
+                    }
+                    save(updated)
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(!canSave)
+            }
+        }
+        .padding(20)
+        .frame(width: 440)
     }
 }

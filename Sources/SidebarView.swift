@@ -8,131 +8,94 @@ struct SidebarView: View {
     @ObservedObject private var bonjour = BonjourBrowser.shared
     @ObservedObject private var tagCatalog = FinderTagCatalog.shared
     @State private var connectTarget: NetworkServer?
+    @State private var showAddTag = false
+
+    private var sidebarSelection: Binding<SidebarItem?> {
+        Binding(get: { window.selection }, set: { item in
+            // SwiftUI can clear List selection when the active directory has no
+            // sidebar row. Only explicit row selections should navigate.
+            guard let item, item != window.selection else { return }
+            handleSelection(item)
+        })
+    }
     @State private var diskTotal: Int64 = 0
     @State private var diskFree: Int64 = 0
     @State private var hostName = Host.current().localizedName ?? "Mac"
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Image(nsImage: store.appIconImage)
-                    .resizable()
-                    .frame(width: 22, height: 22)
-                    .clipShape(RoundedRectangle(cornerRadius: 5))
-                Text("Finder Plus")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(Theme.text)
-                Spacer()
-                Button {
-                    window.newTab()
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Theme.secondary)
-                        .frame(width: 22, height: 22)
-                        .background(Circle().fill(Theme.subtleFill))
-                }
-                .buttonStyle(.plain)
-                .help("New Tab (⌘T)")
-            }
-            .padding(.horizontal, 14)
-            .padding(.top, 12)
-            .padding(.bottom, 8)
-
-            Button {
-                window.showSearch = true
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 10.5))
-                    Text(store.t("sidebar.search"))
-                        .font(.system(size: 11.5))
-                    Spacer()
-                    Text("⌘K")
-                        .font(.system(size: 9.5, weight: .semibold))
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1.5)
-                        .background(RoundedRectangle(cornerRadius: 4).fill(Theme.strongFill))
-                }
-                .foregroundStyle(Theme.secondary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(RoundedRectangle(cornerRadius: 7).fill(Theme.subtleFill))
-                .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Theme.hairline, lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 12)
-            .padding(.bottom, 6)
-
-            List(selection: $window.selection) {
+            List(selection: sidebarSelection) {
                 Section {
-                    Label(store.t("sidebar.home"), systemImage: "house")
-                        .font(.system(size: 12))
+                    SidebarLabel(store.t("sidebar.home"), symbol: "house")
                         .tag(SidebarItem.home)
                 }
 
-                if store.tabBarPosition == "side" && !window.tabs.isEmpty {
-                    Section("Tabs") {
-                        ForEach(window.orderedTabs) { tab in
-                            SidebarTabRow(tab: tab)
+                Section {
+                    if let iCloud = store.iCloudDrive {
+                        SidebarLabel(store.t("sidebar.iCloudDrive"), symbol: "cloud")
+                            .tag(SidebarItem.folder(iCloud.path))
+                    }
+                    SidebarLabel(FileManager.default.homeDirectoryForCurrentUser.lastPathComponent, symbol: "person.crop.circle")
+                        .tag(SidebarItem.folder(FileManager.default.homeDirectoryForCurrentUser.path))
+                    ForEach(store.volumes, id: \.path) { url in
+                        SidebarLabel(url.displayName, symbol: url.path == "/" ? "internaldrive" : "externaldrive")
+                            .tag(SidebarItem.folder(url.path))
+                    }
+                    HStack(spacing: 8) {
+                        SidebarLabel(iphone.deviceName ?? store.t("sidebar.yourIPhone"), symbol: "iphone",
+                                     color: iphone.deviceName != nil ? Theme.accent : Theme.secondary)
+                        Spacer(minLength: 0)
+                        if iphone.deviceName != nil {
+                            Circle().fill(Theme.green).frame(width: 6, height: 6)
                         }
                     }
-                }
-
-                Section(store.t("sidebar.workspaces")) {
-                    ForEach(store.workspaces) { ws in
-                        HStack(spacing: 7) {
-                            Image(systemName: "folder.fill")
-                                .font(.system(size: 12))
-                                .foregroundStyle(WorkspaceCover.color(ws.cover))
-                            Text(ws.name)
-                                .font(.system(size: 12))
-                                .lineLimit(1)
-                        }
-                        .tag(SidebarItem.workspace(ws.id))
-                        .contextMenu {
-                            Button("Open") { window.selection = .workspace(ws.id) }
-                            Button("Delete Workspace", role: .destructive) {
-                                store.workspaces.removeAll { $0.id == ws.id }
-                                if window.selection == .workspace(ws.id) { window.selection = .home }
+                    .tag(SidebarItem.iphone)
+                    SidebarLabel(store.t("sidebar.applications"), symbol: "square.grid.2x2")
+                        .tag(SidebarItem.folder("/Applications"))
+                    SidebarLabel(store.t("sidebar.trash"), symbol: "trash")
+                        .tag(SidebarItem.trash)
+                    ForEach(store.customLocationPaths, id: \.self) { path in
+                        let url = URL(fileURLWithPath: path)
+                        SidebarLabel(url.displayName, symbol: "folder")
+                            .tag(SidebarItem.location(path))
+                            .contextMenu {
+                                Button("Remove Location") {
+                                    store.customLocationPaths.removeAll { $0 == path }
+                                    if window.selection == .location(path) { window.selection = .folder(path) }
+                                }
                             }
-                        }
                     }
-                    Button {
-                        window.showNewWorkspace = true
-                    } label: {
-                        Label(store.t("sidebar.newWorkspace"), systemImage: "plus")
-                            .font(.system(size: 12))
-                            .foregroundStyle(Theme.secondary)
-                    }
-                    .buttonStyle(.plain)
+                } header: {
+                    sectionHeader(store.t("sidebar.locations"), help: "Add Location", action: chooseLocations)
                 }
 
-                Section(store.t("sidebar.bookmarks")) {
-                    HStack {
-                        Label(store.t("sidebar.allBookmarks"), systemImage: "bookmark")
-                            .font(.system(size: 12))
-                        Spacer()
-                        Text("\(store.webBookmarks.count)")
-                            .font(.system(size: 10.5))
+                Section {
+                    if store.workspaces.isEmpty {
+                        Text("No workspaces")
+                            .font(.system(size: 11))
                             .foregroundStyle(Theme.tertiary)
                     }
-                    .tag(SidebarItem.webBookmarks)
-                    HStack {
-                        Label(store.t("sidebar.favourites"), systemImage: "star")
-                            .font(.system(size: 12))
-                        Spacer()
-                        Text("\(store.webBookmarks.filter(\.favourite).count)")
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(Theme.tertiary)
+                    ForEach(store.workspaces) { ws in
+                        SidebarLabel(ws.name, symbol: "folder.fill", color: WorkspaceCover.color(ws.cover))
+                            .tag(SidebarItem.workspace(ws.id))
+                            .dropDestination(for: URL.self) { urls, _ in
+                                urls.map { store.addWorkspaceURL($0, to: ws.id) }.contains(true)
+                            }
+                            .contextMenu {
+                                Button("Open") { window.selection = .workspace(ws.id) }
+                                Button("Delete Workspace", role: .destructive) {
+                                    store.workspaces.removeAll { $0.id == ws.id }
+                                    if window.selection == .workspace(ws.id) { window.selection = .home }
+                                }
+                            }
                     }
-                    .tag(SidebarItem.webBookmarksFavourites)
+                } header: {
+                    sectionHeader(store.t("sidebar.workspaces"), help: "New Workspace") { window.showNewWorkspace = true }
                 }
 
-                Section(store.t("sidebar.favorites")) {
+                Section {
                     ForEach(store.favoriteFolders, id: \.path) { url in
-                        Label(url.displayName, systemImage: symbol(for: url))
-                            .font(.system(size: 12))
+                        SidebarLabel(url.displayName, symbol: symbol(for: url))
                             .tag(SidebarItem.folder(url.path))
                             .dropDestination(for: URL.self) { urls, _ in
                                 window.drop(urls, onto: url, copy: NSEvent.modifierFlags.contains(.option))
@@ -141,30 +104,67 @@ struct SidebarView: View {
                             .contextMenu {
                                 Button("Move Up") { store.moveFavorite(url.path, by: -1) }
                                 Button("Move Down") { store.moveFavorite(url.path, by: 1) }
+                                Button(store.isBookmarked(url) ? "Remove from Bookmarks" : "Add to Bookmarks") {
+                                    store.toggleBookmark(url)
+                                }
                                 Button(store.isPinned(url) ? "Unpin from Home" : "Pin to Home") { store.togglePin(url) }
                             }
                     }
-                    ForEach(store.folderBookmarks) { bookmark in
-                        Label(bookmark.name, systemImage: "folder")
-                            .font(.system(size: 12))
-                            .tag(SidebarItem.folder(bookmark.path))
-                            .dropDestination(for: URL.self) { urls, _ in
-                                window.drop(urls, onto: URL(fileURLWithPath: bookmark.path), copy: NSEvent.modifierFlags.contains(.option))
-                                return true
-                            }
-                            .contextMenu {
-                                Button("Remove from Sidebar") {
-                                    store.folderBookmarks.removeAll { $0.id == bookmark.id }
-                                }
-                            }
+                    HStack {
+                        SidebarLabel(store.t("sidebar.bookmarks"), symbol: "bookmark")
+                        Spacer(minLength: 0)
+                        Text("\(store.folderBookmarks.count)")
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(Theme.tertiary)
+                        addButton(help: "Add Bookmark", action: chooseBookmarks)
+                    }
+                    .tag(SidebarItem.bookmarks)
+                    .dropDestination(for: URL.self) { urls, _ in
+                        let files = urls.filter(\.isFileURL)
+                        for url in files { store.bookmarkFolder(url) }
+                        return !files.isEmpty
+                    }
+                } header: {
+                    sectionHeader(store.t("sidebar.favorites"), help: "Add Bookmark", action: chooseBookmarks)
+                }
+
+                Section {
+                    ForEach(tagCatalog.tags) { tag in
+                        HStack(spacing: 8) {
+                            Circle()
+                                .fill(tag.color)
+                                .frame(width: 9, height: 9)
+                                .frame(width: 18, height: 18)
+                            Text(tag.name)
+                                .font(.system(size: 12))
+                                .lineLimit(1)
+                        }
+                        .tag(SidebarItem.tag(tag.name))
+                    }
+                } header: {
+                    sectionHeader(store.t("sidebar.tags"), help: "Add Finder Tag") { showAddTag = true }
+                }
+
+                Section {
+                    ForEach(store.networkServers) { server in
+                        NetworkServerRow(server: server, onConnect: { connectTarget = server })
+                    }
+                    ForEach(unlistedDiscoveredServers) { found in
+                        Button { connectTarget = NetworkServer(name: found.name, address: found.address) } label: {
+                            SidebarLabel(found.name, symbol: "externaldrive.connected.to.line.below")
+                        }
+                        .buttonStyle(.plain)
+                    }
+                } header: {
+                    sectionHeader(store.t("sidebar.network"), help: "Add Network Server") {
+                        connectTarget = NetworkServer(name: "", address: "smb://")
                     }
                 }
 
                 Section(store.t("sidebar.tools")) {
                     HStack {
-                        Label(store.t("sidebar.freeUpSpace"), systemImage: "sparkles")
-                            .font(.system(size: 12))
-                        Spacer()
+                        SidebarLabel(store.t("sidebar.freeUpSpace"), symbol: "sparkles")
+                        Spacer(minLength: 0)
                         if let hint = store.freeableHint, hint > 0 {
                             Text(ByteCountFormatter.string(fromByteCount: hint, countStyle: .file))
                                 .font(.system(size: 10, weight: .medium))
@@ -173,9 +173,8 @@ struct SidebarView: View {
                     }
                     .tag(SidebarItem.smartClean)
                     HStack {
-                        Label(store.t("sidebar.installed"), systemImage: "shippingbox")
-                            .font(.system(size: 12))
-                        Spacer()
+                        SidebarLabel(store.t("sidebar.installed"), symbol: "shippingbox")
+                        Spacer(minLength: 0)
                         if let count = store.packageCountHint {
                             Text("\(count)")
                                 .font(.system(size: 10.5))
@@ -183,102 +182,15 @@ struct SidebarView: View {
                         }
                     }
                     .tag(SidebarItem.packages)
-                    Label(store.t("sidebar.aiAgents"), systemImage: "cpu")
-                        .font(.system(size: 12))
+                    SidebarLabel(store.t("sidebar.aiAgents"), symbol: "cpu")
                         .tag(SidebarItem.aiAgents)
-                    Label(store.t("sidebar.aboutMac"), systemImage: "desktopcomputer")
-                        .font(.system(size: 12))
+                    SidebarLabel(store.t("sidebar.aboutMac"), symbol: "desktopcomputer")
                         .tag(SidebarItem.aboutMac)
                 }
 
-                Section(store.t("sidebar.locations")) {
-                    if let iCloud = store.iCloudDrive {
-                        Label(store.t("sidebar.iCloudDrive"), systemImage: "cloud")
-                            .font(.system(size: 12))
-                            .tag(SidebarItem.folder(iCloud.path))
-                    }
-                    Label(FileManager.default.homeDirectoryForCurrentUser.lastPathComponent, systemImage: "person.crop.circle")
-                        .font(.system(size: 12))
-                        .tag(SidebarItem.folder(FileManager.default.homeDirectoryForCurrentUser.path))
-                    ForEach(store.volumes, id: \.path) { url in
-                        Label(url.displayName, systemImage: url.path == "/" ? "internaldrive" : "externaldrive")
-                            .font(.system(size: 12))
-                            .tag(SidebarItem.folder(url.path))
-                    }
-                    HStack(spacing: 6) {
-                        Image(systemName: "iphone")
-                            .font(.system(size: 12))
-                            .foregroundStyle(iphone.deviceName != nil ? Theme.accent : Theme.secondary)
-                        Text(iphone.deviceName ?? store.t("sidebar.yourIPhone"))
-                            .font(.system(size: 12))
-                            .lineLimit(1)
-                        Spacer()
-                        if iphone.deviceName != nil {
-                            Circle()
-                                .fill(Theme.green)
-                                .frame(width: 6, height: 6)
-                        }
-                    }
-                    .tag(SidebarItem.iphone)
-                    Label(store.t("sidebar.applications"), systemImage: "square.grid.2x2")
-                        .font(.system(size: 12))
-                        .tag(SidebarItem.folder("/Applications"))
-                    Label(store.t("sidebar.trash"), systemImage: "trash")
-                        .font(.system(size: 12))
-                        .tag(SidebarItem.trash)
-                }
-
-                Section {
-                    ForEach(store.networkServers) { server in
-                        NetworkServerRow(server: server, onConnect: { connectTarget = server })
-                    }
-                    ForEach(unlistedDiscoveredServers) { found in
-                        Button {
-                            connectTarget = NetworkServer(name: found.name, address: found.address)
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "externaldrive.connected.to.line.below")
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(Theme.tertiary)
-                                Text(found.name)
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(Theme.secondary)
-                                    .lineLimit(1)
-                                Spacer()
-                            }
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    Button {
-                        connectTarget = NetworkServer(name: "", address: "smb://")
-                    } label: {
-                        Label(store.t("sidebar.connectServer"), systemImage: "plus")
-                            .font(.system(size: 12))
-                            .foregroundStyle(Theme.secondary)
-                    }
-                    .buttonStyle(.plain)
-                } header: {
-                    HStack(spacing: 5) {
-                        Text(store.t("sidebar.network"))
-                        Text("BETA")
-                            .font(.system(size: 8, weight: .bold))
-                            .padding(.horizontal, 4)
-                            .padding(.vertical, 1)
-                            .background(Capsule().fill(Theme.accent.opacity(0.28)))
-                            .foregroundStyle(Theme.accent)
-                    }
-                }
-
-                Section(store.t("sidebar.tags")) {
-                    ForEach(tagCatalog.tags) { tag in
-                        HStack(spacing: 7) {
-                            Circle()
-                                .fill(tag.color)
-                                .frame(width: 9, height: 9)
-                            Text(tag.name)
-                                .font(.system(size: 12))
-                        }
-                        .tag(SidebarItem.tag(tag.name))
+                if store.tabBarPosition == "side" && !window.tabs.isEmpty {
+                    Section("Tabs") {
+                        ForEach(window.orderedTabs) { tab in SidebarTabRow(tab: tab) }
                     }
                 }
             }
@@ -326,14 +238,15 @@ struct SidebarView: View {
             .background(Theme.sidebarBG)
         }
         .background(Theme.sidebarBG)
-        .onChange(of: window.selection) { _, new in
-            handleSelection(new)
-        }
         .onChange(of: window.showConnectServer) { _, show in
             if show {
                 window.showConnectServer = false
                 connectTarget = NetworkServer(name: "", address: "smb://")
             }
+        }
+        .sheet(isPresented: $showAddTag) {
+            AddFinderTagSheet(initialURLs: window.isBrowsingFolder ? Array(window.focusedBrowser.selection) : [])
+                .environmentObject(store).environmentObject(window)
         }
         .sheet(item: $connectTarget) { server in
             ConnectServerSheet(server: server)
@@ -345,6 +258,7 @@ struct SidebarView: View {
         }
         .task {
             tagCatalog.start()
+            await tagCatalog.registerURLs(store.tagSeedPaths.map { URL(fileURLWithPath: $0) })
             BonjourBrowser.shared.start()
             let root = URL(fileURLWithPath: "/")
             if let rv = try? root.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]) {
@@ -363,28 +277,66 @@ struct SidebarView: View {
         }
     }
 
-    private func handleSelection(_ item: SidebarItem?) {
+    private func handleSelection(_ item: SidebarItem) {
         switch item {
-        case .folder(let path):
+        case .folder(let path), .location(let path):
             let url = URL(fileURLWithPath: path)
-            if window.activeBrowser?.directory.standardizedFileURL != url.standardizedFileURL {
+            if window.activeBrowser?.directory.standardizedFileURL != url.standardizedFileURL || !window.isBrowsingFolder {
                 window.openFolder(url)
             }
+            window.selection = item
         case .trash:
-            if window.activeBrowser?.directory.standardizedFileURL != store.trashURL.standardizedFileURL {
-                window.openFolder(store.trashURL)
-            }
+            window.openFolder(store.trashURL)
+            window.selection = .trash
         case .network(let id):
             guard let server = store.networkServers.first(where: { $0.id == id }) else { return }
-            if let mount = server.mountPath,
-               FileManager.default.fileExists(atPath: mount) {
+            if let mount = server.mountPath, FileManager.default.fileExists(atPath: mount) {
                 window.openFolder(URL(fileURLWithPath: mount))
                 window.selection = .network(id)
-            } else {
-                connectTarget = server
-            }
+            } else { connectTarget = server }
         default:
-            break
+            window.selection = item
+        }
+    }
+
+    private func addButton(help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: "plus").font(.system(size: 11, weight: .semibold))
+                .frame(width: 24, height: 22).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Theme.secondary)
+        .help(help).accessibilityLabel(help)
+    }
+
+    private func sectionHeader(_ title: String, help: String, action: @escaping () -> Void) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            addButton(help: help, action: action)
+        }
+    }
+
+    private func chooseLocations() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Add Location"
+        if panel.runModal() == .OK {
+            for url in panel.urls { store.addLocation(url) }
+        }
+    }
+
+    private func chooseBookmarks() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = true
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Add Bookmark"
+        if panel.runModal() == .OK {
+            for url in panel.urls { store.bookmarkFolder(url) }
+            window.selection = .bookmarks
         }
     }
 
@@ -401,23 +353,58 @@ struct SidebarView: View {
     }
 }
 
+// Consistent fixed-width icon column for all standard sidebar rows.
+struct SidebarLabel: View {
+    let title: String
+    let symbol: String
+    var color: Color = Theme.secondary
+
+    init(_ title: String, symbol: String, color: Color = Theme.secondary) {
+        self.title = title
+        self.symbol = symbol
+        self.color = color
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(color)
+                .frame(width: 18, height: 18)
+            Text(title)
+                .font(.system(size: 12))
+                .lineLimit(1)
+        }
+    }
+}
+
 struct SidebarTabRow: View {
     @ObservedObject var tab: TabModel
+    @ObservedObject var browser: BrowserModel
     @EnvironmentObject var window: WindowState
+
+    init(tab: TabModel) { self.tab = tab; self.browser = tab.browser }
 
     private var isActive: Bool { window.activeTabID == tab.id }
     private var tint: Color { TabColor.color(tab.colorName) ?? Theme.accent }
 
     var body: some View {
         HStack(spacing: 6) {
-            Circle()
+            Button { window.activateTab(tab.id) } label: {
+                HStack(spacing: 6) {
+                    Circle()
                 .fill(tint)
                 .frame(width: 7, height: 7)
+                .frame(width: 18, height: 18)
             Text(tab.title)
                 .font(.system(size: 12, weight: isActive ? .semibold : .regular))
                 .foregroundStyle(isActive ? Theme.text : Theme.secondary)
                 .lineLimit(1)
-            Spacer()
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
             if tab.pinned {
                 Image(systemName: "pin.fill")
                     .font(.system(size: 8))
@@ -429,14 +416,12 @@ struct SidebarTabRow: View {
                     Image(systemName: "xmark")
                         .font(.system(size: 8, weight: .bold))
                         .foregroundStyle(Theme.tertiary)
+                        .frame(width: 24, height: 24).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).help("Close Tab")
             }
         }
         .contentShape(Rectangle())
-        .onTapGesture {
-            window.activateTab(tab.id)
-        }
     }
 }
 
@@ -458,18 +443,12 @@ struct NetworkServerRow: View {
         if mounted, let mount = server.mountPath {
             DisclosureGroup {
                 ForEach(shares, id: \.path) { share in
-                    Label(share.displayName, systemImage: "folder")
-                        .font(.system(size: 12))
+                    SidebarLabel(share.displayName, symbol: "folder")
                         .tag(SidebarItem.folder(share.path))
                 }
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "externaldrive.connected.to.line.below")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.accent)
-                    Text(server.name)
-                        .font(.system(size: 12))
-                        .lineLimit(1)
+                    SidebarLabel(server.name, symbol: "externaldrive.connected.to.line.below", color: Theme.accent)
                     Spacer()
                     Button {
                         disconnect(mount: mount)
@@ -490,15 +469,7 @@ struct NetworkServerRow: View {
                 }.value
             }
         } else {
-            HStack(spacing: 6) {
-                Image(systemName: "network")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.tertiary)
-                Text(server.name)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.secondary)
-                    .lineLimit(1)
-            }
+            SidebarLabel(server.name, symbol: "network")
             .tag(SidebarItem.network(server.id))
             .contextMenu {
                 Button("Connect") { onConnect() }

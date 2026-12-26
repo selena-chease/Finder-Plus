@@ -56,20 +56,22 @@ open "Finder Plus.app"
 
 The app is signed locally (ad-hoc) and is not sandboxed so it can browse folders, mount network shares, inspect local dev tools/logs, and open Terminal/editors. macOS will ask for permission the first time you open Desktop, Documents, or Downloads.
 
+Run the core regression tests for workspace persistence, native Finder tag grouping, bookmarks, and search cancellation with `./Scripts/test_core.sh`.
+
 ## Features
 
 - **Adaptive Light & Dark Theme** — Dark, Light, or System appearance (`Settings › General`), macOS Finder-inspired icon with a Plus badge, segmented storage bars, and glass folder cards
-- **Sidebar** — Animated show/hide (⌥⌘S), resizable width, Home, optional sidebar tab mode, workspaces, All Bookmarks & Favourites, reorderable favorites + custom folder bookmarks, tools with live freeable-space and package-count hints, iCloud Drive / volumes / Your iPhone / Trash, Bonjour-discovered + saved SMB/NAS servers, native Finder tag names and colors, and clickable Mac storage footer opening About This Mac
+- **Sidebar** — Animated show/hide (⌥⌘S), resizable width, Home, Locations, Workspaces with inline add button, Favourites including file/folder Bookmarks, native Finder tags, Network and Tools. Consistent icon alignment and an optional sidebar tab mode
 - **Tabs & Persistence** — Browser-style folder tabs with pin, rename, color, close-others, drag reorder, persistence across launches, and two tab bar positions (top tab strip above the action header, or sidebar)
 - **Multi-Pane Layouts** — Single, Side by Side (`⌘D`), Stacked, Three Panes, and Four Panes with saved layouts, `Tab` pane cycling, `⌘U` swap, `F5` copy / `F6` move, drag & drop between panes, conflict prompt (`Keep Both` / `Replace` / `Skip`), and cancellable transfer progress banner
-- **Views** — Icons grid (`⌘1`), List (`⌘2`), Gallery (`⌘3`), and Miller Columns (`⌘4`), grouping (`None` / `Kind` / `Date`), sorting, hidden files (`⇧⌘.`), and icon density S/M/L (`⌘+` / `⌘−`)
+- **Views** — Icons grid (`⌘1`), List (`⌘2`), Gallery (`⌘3`), and Miller Columns (`⌘4`), grouping (`None` / `Kind` / `Date` / `Tags`), sorting, hidden files (`⇧⌘.`), and icon density in Settings
 - **Glass Folder Cards & Inspector** — Stable loading placeholders, item counts and background-computed sizes, content-aware symbols, clickable folder info buttons, **Folder at a glance** 2-level expandable tree when selecting a folder, and **Current Folder Inspector** (`What takes the space`, suggestions, and `Tidy Downloads…` CTA)
-- **Action Header** — Direct buttons for creating folders, tidying, opening in Terminal/editor, hidden files, and refreshing; dedicated sort and layout controls
+- **Action Header** — Always visible on every page, with sidebar toggle, global search, navigation, and direct buttons for creating folders, tidying, opening in Terminal/editor, hidden files, and refreshing; dedicated sort and layout controls
 - **Path Bar & Quick Go** — Breadcrumbs, Git branch + change count chip, folder-note chips with to-dos, and `⌘L` with Tab path completion, Spotlight folder-name search, and developer commands (`code .`, `cursor .`, `xed .`, `zed`, `warp`, `terminal`, `open .`)
-- **Search (`⌘K`)** — Spotlight + local workspace/bookmark search with folders-first 2-column cards, 4-column image/video thumbnail grid with durations, full-text content search with bold match-highlighted snippets, Peek, and reveal
-- **Home Dashboard** — Optional atmospheric/custom backdrop wallpaper, time-aware greeting + Downloads count, centered search bar with quick-filter chips, editable widgets (Today, Downloads Inbox, Disk Space, World Clock with city picker, Photo Frame with folder picker, Pinned Folder), recent items, and emoji/custom-image stickers
-- **Workspaces** — Cover-banner project pages aggregating folders and files from anywhere without moving them, Overview/Folders/Images/Documents underlined tabs, drag-and-drop add, `⌃1–⌃9` to switch, `⌥⌘N` to create
-- **Web Bookmarks** — All Bookmarks & Favourites, collections, tags, **Grid / List / Masonry / Headlines** layouts, `⌘V` paste-link card with automatic `<title>` and `og:image` cover fetching, and star toggles
+- **Search (`⌘K`)** — Debounced inline Spotlight + local workspace/bookmark search with folders-first 2-column cards, 4-column image/video thumbnail grid with durations, full-text content search with bold match-highlighted snippets, Peek, and reveal
+- **Home Dashboard** — Optional atmospheric/custom backdrop wallpaper, time-aware greeting + Downloads count, inline search bar with quick-filter chips, editable widgets (Today, Downloads Inbox, Disk Space, World Clock with city picker, Photo Frame with folder picker, Pinned Folder), persistent collapsible horizontal recents, and emoji/custom-image stickers
+- **Workspaces** — Cover-banner project pages aggregating local files, folders, editable notes and webpages, with type tabs and drag-and-drop. Create with the sidebar plus or `⌥⌘N`. Previously saved webpage bookmarks migrate into a dedicated Saved webpages workspace
+- **Bookmarks** — Favourite local files and folders, accessible under Favourites; add via browser actions, context menu, file picker or drag-and-drop without moving originals
 - **Smart Downloads (`⌥⌘T`)** — Previews sorting loose files in Downloads (or any folder) into kind folders while skipping active downloads (`.download`, `.crdownload`, `.part`, `.tmp`) and name conflicts, with Undo
 - **Smart Clean (`⌥⌘K`)** — Segmented storage bar and 9 suggestion cards across `Safe to clear` and `Your call`, Trash-first with Undo and file inspection sheet
 - **Installed Packages** — Homebrew (formulae, casks, and reverse-dependency `Why it's here` pills), npm, pip, Cargo, and Go with segmented tool bar, cache tidy-up chips, duplicate flags, inline size bars, copyable cleanup commands, and Save List

@@ -51,13 +51,14 @@ enum Grouping: String, CaseIterable, Identifiable {
     case none = "None"
     case kind = "Kind"
     case date = "Date"
+    case tags = "Tags"
     var id: String { rawValue }
 }
 
 enum DirectoryLoader {
     static let keys: Set<URLResourceKey> = [
         .isDirectoryKey, .isPackageKey, .fileSizeKey, .totalFileAllocatedSizeKey,
-        .contentModificationDateKey, .creationDateKey, .isHiddenKey, .typeIdentifierKey, .tagNamesKey,
+        .contentModificationDateKey, .creationDateKey, .isHiddenKey,
     ]
 
     static func load(_ url: URL, showHidden: Bool) -> [FileItem] {
@@ -74,11 +75,18 @@ enum DirectoryLoader {
             let kind: String
             if isDir && !isPkg {
                 kind = "Folder"
-            } else if let tid = rv.typeIdentifier, let t = UTType(tid), let desc = t.localizedDescription {
+            } else if let tid = (try? u.resourceValues(forKeys: [.typeIdentifierKey]))?.typeIdentifier,
+                      let t = UTType(tid), let desc = t.localizedDescription {
                 kind = desc
             } else {
                 kind = u.pathExtension.isEmpty ? "Document" : u.pathExtension.uppercased()
             }
+            // Read native tag metadata directly; Launch Services may be unavailable
+            // or the URL tag-name cache may lag behind a Finder tag edit.
+            let nativeTags = FinderTag.definitions(on: u)
+            let tagNames = nativeTags.isEmpty
+                ? (try? u.resourceValues(forKeys: [.tagNamesKey]))?.tagNames ?? []
+                : nativeTags.map(\.name)
             return FileItem(
                 url: u,
                 name: fm.displayName(atPath: u.path),
@@ -89,8 +97,9 @@ enum DirectoryLoader {
                 modified: rv.contentModificationDate,
                 created: rv.creationDate,
                 kind: kind,
-                tags: rv.tagNames ?? [],
-                tagColorIndices: (rv.tagNames ?? []).isEmpty ? [:] : FinderTag.colorIndices(on: u)
+                tags: tagNames,
+                tagColorIndices: Dictionary(nativeTags.map { ($0.name, $0.colorIndex ?? 0) },
+                                            uniquingKeysWith: { first, _ in first })
             )
         }
     }

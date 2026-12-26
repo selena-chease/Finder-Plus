@@ -14,6 +14,7 @@ struct FilesApp: App {
                 .environmentObject(folderStats)
                 .frame(minWidth: 1080, minHeight: 640)
         }
+        .windowStyle(.hiddenTitleBar)
         .commands { FilesCommands() }
         Settings {
             SettingsView()
@@ -33,49 +34,40 @@ struct RootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 0) {
-            // Keep the sidebar mounted at its normal width. Animate only the
-            // clipping viewport, so rows never reflow or flash during collapse.
-            SidebarView()
-                .frame(width: sidebarWidth)
-                .frame(maxHeight: .infinity)
-                .frame(width: window.showSidebar ? sidebarWidth : 0, alignment: .trailing)
-                .clipped()
-                .allowsHitTesting(window.showSidebar)
-                .accessibilityHidden(!window.showSidebar)
+        VStack(spacing: 0) {
+            AppHeaderBar(browser: window.isBrowsingFolder ? window.focusedBrowser : (window.activeBrowser ?? window.focusedBrowser))
+            HStack(spacing: 0) {
+                // Keep the sidebar mounted at its normal width. Animate only the
+                // clipping viewport, so rows never reflow or flash during collapse.
+                SidebarView()
+                    .frame(width: sidebarWidth)
+                    .frame(maxHeight: .infinity)
+                    .frame(width: window.showSidebar ? sidebarWidth : 0, alignment: .trailing)
+                    .clipped()
+                    .allowsHitTesting(window.showSidebar)
+                    .accessibilityHidden(!window.showSidebar)
 
-            Rectangle()
-                .fill(Theme.stroke)
-                .frame(width: window.showSidebar ? 1 : 0)
-                .overlay {
-                    Color.clear
-                        .frame(width: 8)
-                        .contentShape(Rectangle())
-                        .gesture(DragGesture(minimumDistance: 1)
-                            .onChanged { value in
-                                let start = sidebarDragStart ?? sidebarWidth
-                                sidebarDragStart = start
-                                sidebarWidth = min(300, max(205, start + value.translation.width))
-                            }
-                            .onEnded { _ in sidebarDragStart = nil })
-                }
-                .allowsHitTesting(window.showSidebar)
+                Rectangle()
+                    .fill(Theme.stroke)
+                    .frame(width: window.showSidebar ? 1 : 0)
+                    .overlay {
+                        Color.clear
+                            .frame(width: 8)
+                            .contentShape(Rectangle())
+                            .gesture(DragGesture(minimumDistance: 1)
+                                .onChanged { value in
+                                    let start = sidebarDragStart ?? sidebarWidth
+                                    sidebarDragStart = start
+                                    sidebarWidth = min(300, max(205, start + value.translation.width))
+                                }
+                                .onEnded { _ in sidebarDragStart = nil })
+                    }
+                    .allowsHitTesting(window.showSidebar)
 
-            DetailView()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: window.showSidebar)
-        .toolbar {
-            ToolbarItem(placement: .navigation) {
-                Button {
-                    window.showSidebar.toggle()
-                } label: {
-                    Image(systemName: "sidebar.left")
-                        .foregroundStyle(window.showSidebar ? Theme.accent : Theme.secondary)
-                }
-                .help(window.showSidebar ? "Hide Sidebar" : "Show Sidebar")
-                .accessibilityLabel(window.showSidebar ? "Hide Sidebar" : "Show Sidebar")
+                DetailView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: window.showSidebar)
         }
         .environmentObject(window)
         .focusedObject(window)
@@ -96,19 +88,45 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             // Finder may have changed a file's tags while this app was inactive.
             switch window.selection {
-            case .folder, .trash, .network:
+            case .folder, .location, .trash, .network:
                 Task { await window.reloadAllPanes() }
             default:
                 break
             }
         }
-        .overlay {
-            if window.showSearch {
-                SearchOverlay()
-                    .environmentObject(window)
-                    .environmentObject(store)
-                    .transition(.opacity)
+        .sheet(item: $window.sheet) { sheet in
+            switch sheet {
+            case .newFolder(let parent): NewFolderSheet(parent: parent)
+            case .rename(let item): RenameSheet(item: item)
+            case .markdown(let url): MarkdownEditorSheet(url: url)
             }
+        }
+        .overlay(alignment: .bottom) {
+            VStack(spacing: 8) {
+                if let progress = window.transferProgress { TransferProgressBanner(progress: progress) }
+                if let message = window.statusMessage {
+                    HStack(spacing: 10) {
+                        Text(message).font(.system(size: 12, weight: .medium))
+                        if !window.undoJournal.isEmpty {
+                            Button("Undo") { window.undoLast() }
+                                .buttonStyle(.plain)
+                                .foregroundStyle(Theme.accent)
+                        }
+                    }
+                    .foregroundStyle(Theme.text)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 9)
+                    .background(Capsule().fill(Theme.elevated))
+                    .overlay(Capsule().strokeBorder(Theme.stroke))
+                    .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+                    .task(id: message) {
+                        try? await Task.sleep(nanoseconds: 4_000_000_000)
+                        guard !Task.isCancelled else { return }
+                        if window.statusMessage == message { window.statusMessage = nil }
+                    }
+                }
+            }
+            .padding(.bottom, 30)
         }
         .overlay {
             if window.peekState != nil {
@@ -120,10 +138,6 @@ struct RootView: View {
         .sheet(isPresented: $window.showGoToFolder) {
             GoToFolderSheet()
                 .environmentObject(window)
-        }
-        .sheet(isPresented: $window.showAddBookmark) {
-            AddWebBookmarkSheet(defaultCollection: "General")
-                .environmentObject(store)
         }
         .alert("New Workspace", isPresented: $window.showNewWorkspace) {
             TextField("Name", text: $newWorkspaceName)
@@ -137,7 +151,7 @@ struct RootView: View {
             }
             Button("Cancel", role: .cancel) { newWorkspaceName = "" }
         } message: {
-            Text("A workspace gathers folders from anywhere on one page. Nothing moves.")
+            Text("Gather files, folders, notes and webpages in one place. Nothing moves on disk.")
         }
         .alert("Something went wrong", isPresented: errorPresented) {
             Button("OK", role: .cancel) {}
@@ -184,38 +198,46 @@ struct RootView: View {
 struct DetailView: View {
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
-            switch window.selection ?? .home {
-            case .home:
-                HomeView()
-            case .webBookmarks:
-                WebBookmarksView(favouritesOnly: false)
-            case .webBookmarksFavourites:
-                WebBookmarksView(favouritesOnly: true)
-            case .smartDownloads:
-                SmartDownloadsView(targetFolder: window.tidyTargetURL ?? store.downloadsURL)
-                    .id((window.tidyTargetURL ?? store.downloadsURL).path)
-            case .smartClean:
-                SmartCleanView()
-            case .packages:
-                PackagesView()
-            case .aiAgents:
-                AIAgentsView()
-            case .aboutMac:
-                AboutMacView()
-            case .tag(let name):
-                TagResultsView(tagName: name)
-            case .workspace(let id):
-                WorkspaceView(workspaceID: id)
-            case .iphone:
-                IPhoneView()
-            case .markdown(let url):
-                MarkdownPageView(url: url, onBack: { window.closeMarkdown() })
-                    .id(url)
-            case .folder, .trash, .network:
-                BrowserContainerView()
+            if window.showSearch && window.selection != .home {
+                InlineSearchView(embedded: false)
+                    .transition(.opacity)
+            } else {
+                switch window.selection ?? .home {
+                case .home:
+                    HomeView()
+                case .bookmarks:
+                    FileBookmarksView()
+                case .webBookmarks:
+                    WebBookmarksView(favouritesOnly: false)
+                case .webBookmarksFavourites:
+                    WebBookmarksView(favouritesOnly: true)
+                case .smartDownloads:
+                    SmartDownloadsView(targetFolder: window.tidyTargetURL ?? store.downloadsURL)
+                        .id((window.tidyTargetURL ?? store.downloadsURL).path)
+                case .smartClean:
+                    SmartCleanView()
+                case .packages:
+                    PackagesView()
+                case .aiAgents:
+                    AIAgentsView()
+                case .aboutMac:
+                    AboutMacView()
+                case .tag(let name):
+                    TagResultsView(tagName: name)
+                case .workspace(let id):
+                    WorkspaceView(workspaceID: id)
+                case .iphone:
+                    IPhoneView()
+                case .markdown(let url):
+                    MarkdownPageView(url: url, onBack: { window.closeMarkdown() })
+                        .id(url)
+                case .folder, .location, .trash, .network:
+                    BrowserContainerView()
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -451,7 +473,7 @@ struct GoToFolderSheet: View {
         await withCheckedContinuation { cont in
             let q = NSMetadataQuery()
             q.predicate = NSPredicate(format: "kMDItemDisplayName CONTAINS[cd] %@ && kMDItemContentType == 'public.folder'", name)
-            q.searchScopes = [NSMetadataQueryLocalComputerScope]
+            // Use the default indexed search scope; setting a scope can throw.
             final class Token: @unchecked Sendable {
                 var observer: NSObjectProtocol?
                 var query: NSMetadataQuery?
@@ -511,8 +533,13 @@ struct FilesCommands: Commands {
             .keyboardShortcut("n", modifiers: [.command, .shift])
             Button("New Workspace…") { window?.showNewWorkspace = true }
                 .keyboardShortcut("n", modifiers: [.command, .option])
+        }
+        CommandGroup(replacing: .windowArrangement) {
             Button("Close Tab") { window?.closeActiveTab() }
                 .keyboardShortcut("w")
+                .disabled(window?.activeTab == nil || window?.activeTab?.pinned == true)
+            Button("Close Window") { NSApp.keyWindow?.performClose(nil) }
+                .keyboardShortcut("w", modifiers: [.command, .shift])
         }
         CommandMenu("Go") {
             Button("Back") { window?.focusedBrowser.goBack() }
@@ -524,9 +551,9 @@ struct FilesCommands: Commands {
             Divider()
             Button("Go to Folder…") { window?.showGoToFolder = true }
                 .keyboardShortcut("l")
-            Button("Search") { window?.showSearch = true }
+            Button("Search") { window?.focusSearch() }
                 .keyboardShortcut("k")
-            Button("Home") { window?.selection = .home }
+            Button("Home") { window?.closeSearch(); window?.selection = .home }
                 .keyboardShortcut("h", modifiers: [.command, .shift])
             Button("Smart Clean") { window?.selection = .smartClean }
                 .keyboardShortcut("k", modifiers: [.command, .option])
@@ -567,10 +594,6 @@ struct FilesCommands: Commands {
             }
             .keyboardShortcut(".", modifiers: [.command, .shift])
             Divider()
-            Button("Larger Icons") { cycleDensity(1) }
-                .keyboardShortcut("+")
-            Button("Smaller Icons") { cycleDensity(-1) }
-                .keyboardShortcut("-")
             Button("Refresh") {
                 if let window { Task { await window.focusedBrowser.reload() } }
             }
@@ -605,8 +628,12 @@ struct FilesCommands: Commands {
             Divider()
             Button("Compress") { window?.compressSelection() }
             Button("Extract") { window?.extractSelection() }
-            Button("Add Link to Bookmarks…") { window?.showAddBookmark = true }
-                .keyboardShortcut("l", modifiers: [.command, .shift])
+            Button("Bookmark Selection") {
+                guard let window, let store else { return }
+                let targets = window.focusedBrowser.selection.isEmpty ? [window.focusedBrowser.directory] : Array(window.focusedBrowser.selection)
+                for url in targets { store.bookmarkFolder(url) }
+            }
+            .keyboardShortcut("l", modifiers: [.command, .shift])
             Divider()
             Button("Copy to Other Pane") { window?.copyToOtherPane(move: false) }
                 .keyboardShortcut(KeyEquivalent(Character(UnicodeScalar(0xF708)!)), modifiers: [])
@@ -625,11 +652,4 @@ struct FilesCommands: Commands {
         }
     }
 
-    private func cycleDensity(_ delta: Int) {
-        guard let store else { return }
-        let order = ["small", "medium", "large"]
-        let idx = order.firstIndex(of: store.iconDensity) ?? 1
-        let next = min(max(idx + delta, 0), order.count - 1)
-        store.iconDensity = order[next]
-    }
 }

@@ -2,6 +2,12 @@ import SwiftUI
 import AppKit
 import QuickLookThumbnailing
 import AVFoundation
+import Observation
+
+@Observable final class AccentPalette {
+    var hex: UInt32 = 0x7C6AF2
+    static let shared = AccentPalette()
+}
 
 enum Theme {
     private static func dynamic(light: UInt32, dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) -> Color {
@@ -31,10 +37,17 @@ enum Theme {
     static let subtleFill = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.06)
     static let strongFill = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.09, darkAlpha: 0.10)
 
-    static let accent = Color(hex: 0x7C6AF2)
-    static let accentDeep = Color(hex: 0x5B4FD0)
-    static let accentSoft = Color(hex: 0x7C6AF2).opacity(0.20)
-    static let selection = Color(hex: 0x5B4FD0)
+    static let defaultAccent: UInt32 = 0x7C6AF2
+    static var accent: Color { Color(hex: AccentPalette.shared.hex) }
+    static var accentDeep: Color {
+        let hex = AccentPalette.shared.hex
+        return Color(red: Double((hex >> 16) & 255) / 255 * 0.79,
+                     green: Double((hex >> 8) & 255) / 255 * 0.79,
+                     blue: Double(hex & 255) / 255 * 0.79)
+    }
+    static var accentSoft: Color { accent.opacity(0.20) }
+    static var selection: Color { accentDeep }
+    static func setAccent(_ hex: UInt32) { AccentPalette.shared.hex = hex & 0xFFFFFF }
     static let green = Color(hex: 0x30D158)
     static let yellow = Color(hex: 0xFFD60A)
     static let orange = Color(hex: 0xFF9F0A)
@@ -571,6 +584,7 @@ struct StatusPill: View {
 
 struct PanelCard<Content: View>: View {
     var padding: CGFloat = 16
+    var minHeight: CGFloat? = nil
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -578,7 +592,7 @@ struct PanelCard<Content: View>: View {
             content
         }
         .padding(padding)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: Theme.cardRadius).fill(Theme.card))
         .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Theme.stroke))
     }

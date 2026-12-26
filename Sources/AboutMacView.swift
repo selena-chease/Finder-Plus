@@ -7,6 +7,10 @@ struct MacInfo {
     var cores = "…"
     var memory = "…"
     var macOS = "…"
+    var build = "—"
+    var architecture = "—"
+    var modelIdentifier = "—"
+    var kernel = "—"
     var diskFree: Int64 = 0
     var diskTotal: Int64 = 0
     var fileSystem = "APFS"
@@ -44,7 +48,7 @@ struct AboutMacView: View {
                     Text(info.modelName)
                         .font(.system(size: 24, weight: .bold))
                         .foregroundStyle(Theme.text)
-                    Text("\(info.chip) · \(info.memory) · \(info.macOS)")
+                    Text("\(info.chip) · \(info.memory)")
                         .font(.system(size: 12.5))
                         .foregroundStyle(Theme.secondary)
                     HStack(spacing: 8) {
@@ -58,7 +62,7 @@ struct AboutMacView: View {
 
                 // 2-column cards: Battery Health + Startup Disk
                 HStack(alignment: .top, spacing: 14) {
-                    PanelCard(padding: 18) {
+                    PanelCard(padding: 18, minHeight: 226) {
                         HStack {
                             Label("Battery Health", systemImage: "battery.100")
                                 .font(.system(size: 13.5, weight: .bold))
@@ -78,7 +82,7 @@ struct AboutMacView: View {
                     }
                     .frame(maxWidth: .infinity)
 
-                    PanelCard(padding: 18) {
+                    PanelCard(padding: 18, minHeight: 226) {
                         HStack {
                             Label("Startup Disk", systemImage: "internaldrive")
                                 .font(.system(size: 13.5, weight: .bold))
@@ -135,6 +139,16 @@ struct AboutMacView: View {
                         }
                     }
                 }
+                PanelCard(padding: 18) {
+                    Label("System Information", systemImage: "info.circle")
+                        .font(.system(size: 13.5, weight: .bold)).foregroundStyle(Theme.text)
+                    specRow("macOS version", info.macOS)
+                    specRow("Build", info.build)
+                    specRow("Model identifier", info.modelIdentifier)
+                    specRow("Architecture", info.architecture)
+                    specRow("Kernel", info.kernel)
+                    specRow("Uptime", info.uptime)
+                }
             }
             .padding(24)
         }
@@ -178,7 +192,12 @@ struct AboutMacView: View {
                 m.cores = Shell.run("/usr/sbin/sysctl", ["-n", "hw.ncpu"])?
                     .trimmingCharacters(in: .whitespacesAndNewlines) ?? "—"
                 m.memory = ByteCountFormatter.string(fromByteCount: Int64(ProcessInfo.processInfo.physicalMemory), countStyle: .memory)
-                m.macOS = ProcessInfo.processInfo.operatingSystemVersionString
+                let version = ProcessInfo.processInfo.operatingSystemVersion
+                m.macOS = "\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)"
+                m.build = Shell.run("/usr/bin/sw_vers", ["-buildVersion"])?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "—"
+                m.modelIdentifier = Shell.run("/usr/sbin/sysctl", ["-n", "hw.model"])?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "—"
+                m.architecture = Shell.run("/usr/bin/uname", ["-m"])?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "—"
+                m.kernel = Shell.run("/usr/bin/uname", ["-r"])?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "—"
                 let root = URL(fileURLWithPath: "/")
                 if let rv = try? root.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]) {
                     m.diskTotal = Int64(rv.volumeTotalCapacity ?? 0)

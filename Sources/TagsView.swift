@@ -4,7 +4,7 @@ import Darwin
 
 // Finder stores each tag as a name followed by a newline and color index in
 // the com.apple.metadata:_kMDItemUserTags binary property list.
-struct FinderTagDefinition: Identifiable, Hashable {
+struct FinderTagDefinition: Identifiable, Hashable, Codable {
     let name: String
     let colorIndex: Int?
     var id: String { name }
@@ -55,6 +55,12 @@ enum FinderTag {
         ((try? rawTags(on: url)) ?? []).map(decode)
     }
 
+    static func names(on url: URL) -> [String] {
+        let native = definitions(on: url)
+        if !native.isEmpty { return native.map(\.name) }
+        return (try? url.resourceValues(forKeys: [.tagNamesKey]))?.tagNames ?? []
+    }
+
     static func colorIndices(on url: URL) -> [String: Int] {
         Dictionary(definitions(on: url).map { ($0.name, $0.colorIndex ?? 0) },
                    uniquingKeysWith: { first, _ in first })
@@ -103,6 +109,7 @@ final class FinderTagCatalog: NSObject, ObservableObject {
     private var defaultColors: [String: Int] = [:]
     private var observedColors: [String: Int] = [:]
     private var indexedNames: Set<String> = []
+    private var knownSources: [String: Set<URL>] = [:]
     private var query: NSMetadataQuery?
     private var samplingTask: Task<Void, Never>?
 
@@ -119,7 +126,9 @@ final class FinderTagCatalog: NSObject, ObservableObject {
             .flatMap { try? PropertyListSerialization.propertyList(from: $0, options: [], format: nil) as? [String: Any] } ?? [:]
 
         var config: [String: Int] = [:]
-        var ordered = (prefs["FavoriteTagNames"] as? [String] ?? []).filter { !$0.isEmpty }
+        let favorites = (prefs["FavoriteTagNames"] as? [String] ?? []).map(FinderTag.decode)
+        var ordered = favorites.map(\.name).filter { !$0.isEmpty }
+        for favorite in favorites where (favorite.colorIndex ?? 0) > 0 { config[favorite.name] = favorite.colorIndex }
         let syncedValues = synced["values"] as? [String: Any]
         let syncedTagValue = (syncedValues?["FinderTagDict"] as? [String: Any])?["value"]
         for dictionary in [prefs["FinderTagDict"], synced["FinderTagDict"], syncedTagValue] {
@@ -127,7 +136,7 @@ final class FinderTagCatalog: NSObject, ObservableObject {
             for record in records {
                 guard let name = record["n"] as? String, !name.isEmpty else { continue }
                 if !ordered.contains(name) { ordered.append(name) }
-                config[name] = record["l"] as? Int ?? 0
+                if let index = record["l"] as? Int, (0...7).contains(index) { config[name] = index }
             }
         }
 
@@ -149,7 +158,8 @@ final class FinderTagCatalog: NSObject, ObservableObject {
         guard query == nil else { return }
         let q = NSMetadataQuery()
         q.predicate = NSPredicate(format: "kMDItemUserTags LIKE %@", "*")
-        q.searchScopes = [NSMetadataQueryLocalComputerScope]
+        // The default scope includes all indexed locations. Setting the local-computer
+        // scope explicitly can raise an Objective-C exception on some macOS systems.
         q.valueListAttributes = ["kMDItemUserTags"]
         q.notificationBatchingInterval = 1
         for name in [Notification.Name.NSMetadataQueryDidFinishGathering, .NSMetadataQueryDidUpdate] {
@@ -165,10 +175,36 @@ final class FinderTagCatalog: NSObject, ObservableObject {
 
     // Also register real tags from opened folders, including those outside
     // Spotlight's indexed locations.
+    func registeredURLs(for name: String) -> [URL] {
+        Array(knownSources[name, default: []]).filter { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
+    func registerURLs(_ urls: [URL]) async {
+        let entries = await Task.detached(priority: .utility) {
+            urls.map { ($0, FinderTag.definitions(on: $0)) }
+        }.value
+        guard !Task.isCancelled else { return }
+        for (url, tags) in entries { registerNative(tags, on: url) }
+        publish()
+    }
+
+    private func registerNative(_ tags: [FinderTagDefinition], on url: URL) {
+        let url = url.standardizedFileURL
+        for name in Array(knownSources.keys) { knownSources[name]?.remove(url) }
+        for tag in tags {
+            knownSources[tag.name, default: []].insert(url)
+            indexedNames.insert(tag.name)
+            if let index = tag.colorIndex { observedColors[tag.name] = index }
+        }
+    }
+
     func register(_ items: [FileItem]) {
         var changed = false
         for item in items {
+            let url = item.url.standardizedFileURL
+            for name in Array(knownSources.keys) where !item.tags.contains(name) { knownSources[name]?.remove(url) }
             for name in item.tags {
+                knownSources[name, default: []].insert(url)
                 let index = item.tagColorIndices[name]
                 if let index, observedColors[name] != index {
                     observedColors[name] = index
@@ -199,7 +235,9 @@ final class FinderTagCatalog: NSObject, ObservableObject {
                   let path = item.value(forAttribute: NSMetadataItemPathKey) as? String,
                   let values = item.value(forAttribute: "kMDItemUserTags") as? [String] else { continue }
             for value in values {
-                let name = FinderTag.decode(value).name
+                let decoded = FinderTag.decode(value)
+                let name = decoded.name
+                if value.contains("\n"), let color = decoded.colorIndex { observedColors[name] = color }
                 names.insert(name)
                 if configuredColors[name] == nil, (samples[name]?.count ?? 0) < 3 {
                     samples[name, default: []].append(URL(fileURLWithPath: path))
@@ -224,7 +262,7 @@ final class FinderTagCatalog: NSObject, ObservableObject {
                 return colors
             }.value
             guard !Task.isCancelled else { return }
-            observedColors.merge(colors) { _, new in new }
+            observedColors.merge(colors) { old, new in new == 0 && old != 0 ? old : new }
             publish()
         }
     }
@@ -245,12 +283,16 @@ final class TagQueryModel: NSObject, ObservableObject {
     @Published var results: [URL] = []
     @Published var isSearching = false
     private var query: NSMetadataQuery?
+    private var currentTag = ""
 
     func start(tag: String) {
         stop()
+        currentTag = tag
+        results = FinderTagCatalog.shared.registeredURLs(for: tag)
         let q = NSMetadataQuery()
         q.predicate = NSPredicate(format: "kMDItemUserTags == %@", tag)
-        q.searchScopes = [NSMetadataQueryLocalComputerScope]
+        // The default scope includes all indexed locations. Setting the local-computer
+        // scope explicitly can raise an Objective-C exception on some macOS systems.
         NotificationCenter.default.addObserver(
             self, selector: #selector(gather(_:)),
             name: .NSMetadataQueryDidFinishGathering, object: q
@@ -265,15 +307,20 @@ final class TagQueryModel: NSObject, ObservableObject {
         )
         isSearching = true
         query = q
-        if !q.start() { stop() }
+        if !q.start() {
+            let local = results
+            stop()
+            results = local
+        }
     }
 
     func stop() {
         if let q = query {
-            q.stop()
+            query = nil
             NotificationCenter.default.removeObserver(self, name: .NSMetadataQueryDidFinishGathering, object: q)
             NotificationCenter.default.removeObserver(self, name: .NSMetadataQueryGatheringProgress, object: q)
             NotificationCenter.default.removeObserver(self, name: .NSMetadataQueryDidUpdate, object: q)
+            if q.isStarted && !q.isStopped { q.stop() }
         }
         query = nil
         isSearching = false
@@ -291,7 +338,7 @@ final class TagQueryModel: NSObject, ObservableObject {
             }
         }
         q.enableUpdates()
-        results = urls.sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+        results = Array(Set(urls + FinderTagCatalog.shared.registeredURLs(for: currentTag))).sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
         if note.name == .NSMetadataQueryDidFinishGathering { isSearching = false }
     }
 }
@@ -389,5 +436,90 @@ struct TagResultsView: View {
         .background(Theme.windowBG)
         .task(id: tagName) { model.start(tag: tagName) }
         .onDisappear { model.stop() }
+    }
+}
+
+// A Finder tag becomes a real system tag when it is applied to an item. Never
+// create a detached app-local label or modify Finder's private preferences.
+struct AddFinderTagSheet: View {
+    let initialURLs: [URL]
+    @EnvironmentObject var store: AppStore
+    @EnvironmentObject var window: WindowState
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var catalog = FinderTagCatalog.shared
+    @State private var name = ""
+    @State private var colorIndex = 6
+    @State private var urls: [URL] = []
+    @State private var loading = false
+    @State private var error: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Add Finder Tag").font(.title2.bold())
+            TextField("Tag name", text: $name).textFieldStyle(.roundedBorder)
+            HStack(spacing: 10) {
+                Text("Color")
+                ForEach(0...7, id: \.self) { index in
+                    Button { colorIndex = index } label: {
+                        Circle().fill(FinderTag.color(index: index) ?? Theme.tertiary.opacity(0.35))
+                            .frame(width: 24, height: 24)
+                            .overlay(Circle().strokeBorder(colorIndex == index ? Theme.text : .clear, lineWidth: 2))
+                    }.buttonStyle(.plain)
+                        .help(NSWorkspace.shared.fileLabels.indices.contains(index) ? NSWorkspace.shared.fileLabels[index] : "No color")
+                }
+            }
+            HStack {
+                Text("\(urls.count) selected files or folders").foregroundStyle(Theme.secondary)
+                Spacer()
+                Button("Choose…") {
+                    let panel = NSOpenPanel()
+                    panel.canChooseDirectories = true
+                    panel.canChooseFiles = true
+                    panel.allowsMultipleSelection = true
+                    if panel.runModal() == .OK { urls = panel.urls }
+                }
+            }
+            Text("Tags are saved on the selected items and are available in Finder.")
+                .font(.caption).foregroundStyle(Theme.secondary)
+            if let error { Text(error).font(.caption).foregroundStyle(Theme.red) }
+            HStack {
+                if loading { ProgressView().controlSize(.small) }
+                Spacer()
+                Button("Cancel") { dismiss() }.disabled(loading)
+                Button("Add Tag") { apply() }
+                    .disabled(loading || urls.isEmpty || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(22).frame(width: 420)
+        .onAppear { urls = initialURLs }
+    }
+
+    private func apply() {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !trimmed.contains("\n"), !trimmed.contains("\r") else { error = "Enter a valid tag name."; return }
+        let tag = catalog.tags.first { $0.name == trimmed } ?? FinderTagDefinition(name: trimmed, colorIndex: colorIndex)
+        let targets = urls
+        loading = true
+        Task {
+            let successes = await Task.detached(priority: .userInitiated) {
+                targets.filter { url in
+                    do { try FinderTag.set(tag, enabled: true, on: url); return true }
+                    catch { return false }
+                }
+            }.value
+            await catalog.registerURLs(successes)
+            for url in successes where !store.tagSeedPaths.contains(url.standardizedFileURL.path) {
+                store.tagSeedPaths.append(url.standardizedFileURL.path)
+            }
+            await window.reloadAllPanes()
+            loading = false
+            if successes.count == targets.count {
+                window.selection = .tag(tag.name)
+                dismiss()
+            } else {
+                error = "Tagged \(successes.count) of \(targets.count) items. Check file permissions and retry."
+            }
+        }
     }
 }

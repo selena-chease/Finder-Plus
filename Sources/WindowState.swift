@@ -4,6 +4,7 @@ import AppKit
 
 enum SidebarItem: Hashable {
     case home
+    case bookmarks
     case webBookmarks
     case webBookmarksFavourites
     case smartDownloads
@@ -13,6 +14,7 @@ enum SidebarItem: Hashable {
     case aboutMac
     case workspace(UUID)
     case folder(String)
+    case location(String)
     case trash
     case network(UUID)
     case tag(String)
@@ -111,7 +113,7 @@ enum BrowserSheet: Identifiable {
 struct PeekState {
     var urls: [URL]
     var index: Int
-    var url: URL { urls[index] }
+    var url: URL? { urls.indices.contains(index) ? urls[index] : nil }
 }
 
 struct FileConflictPrompt: Identifiable {
@@ -133,7 +135,11 @@ struct TransferProgress: Identifiable {
 
 @MainActor
 final class WindowState: ObservableObject {
-    @Published var selection: SidebarItem? = .home
+    @Published var selection: SidebarItem? = .home {
+        didSet {
+            if oldValue != selection && showSearch { closeSearch() }
+        }
+    }
     @Published var previousSelection: SidebarItem = .home
     @Published var tabs: [TabModel] = []
     @Published var activeTabID: UUID?
@@ -154,8 +160,9 @@ final class WindowState: ObservableObject {
     @Published var draggedTabID: UUID?
     @Published var searchTerm = ""
     @Published var searchScope: SearchScope = .all
+    @Published var searchFocusRequest = UUID()
+    @Published var searchAction: SearchAction?
     @Published var showNewWorkspace = false
-    @Published var showAddBookmark = false
     @Published var tidyTargetURL: URL?
     @Published var pendingConflict: FileConflictPrompt?
     @Published var transferProgress: TransferProgress?
@@ -342,6 +349,24 @@ final class WindowState: ObservableObject {
         persistTabs()
     }
 
+    func focusSearch() {
+        showSearch = true
+        searchFocusRequest = UUID()
+    }
+
+    func closeSearch() {
+        showSearch = false
+        searchTerm = ""
+        searchScope = .all
+    }
+
+    var isBrowsingFolder: Bool {
+        switch selection {
+        case .folder, .location, .trash, .network: return true
+        default: return false
+        }
+    }
+
     // MARK: - Tabs
 
     func newTab(directory: URL? = nil) {
@@ -354,21 +379,28 @@ final class WindowState: ObservableObject {
 
     func activateTab(_ id: UUID) {
         guard let tab = tabs.first(where: { $0.id == id }) else { return }
+        closeSearch()
         activeTabID = id
         focusedPaneIndex = 0
-        selection = tab.browser.directory.standardizedFileURL == store?.trashURL.standardizedFileURL
-            ? .trash : .folder(tab.browser.directory.path)
+        selection = sidebarItem(for: tab.browser.directory)
         persistTabs()
     }
 
     func closeTab(_ id: UUID) {
-        guard let idx = tabs.firstIndex(where: { $0.id == id }), !tabs[idx].pinned else { return }
-        tabs.remove(at: idx)
-        if activeTabID == id {
-            if let next = tabs.isEmpty ? nil : tabs[min(idx, tabs.count - 1)].id {
-                activateTab(next)
-            } else {
+        guard let index = tabs.firstIndex(where: { $0.id == id }), !tabs[index].pinned else { return }
+        // Choose the next tab in visual order, including pinned tabs, before
+        // removing the current tab. Closing a background tab never activates it.
+        let visible = orderedTabs.map(\.id)
+        let visibleIndex = visible.firstIndex(of: id) ?? 0
+        let next = visible.dropFirst(visibleIndex + 1).first ?? visible.prefix(visibleIndex).last
+        let wasActive = activeTabID == id
+        tabs.remove(at: index)
+        if wasActive {
+            if let next { activateTab(next) }
+            else {
+                closeSearch()
                 activeTabID = nil
+                focusedPaneIndex = 0
                 selection = .home
             }
         }
@@ -381,22 +413,32 @@ final class WindowState: ObservableObject {
 
     // MARK: - Navigation
 
+    func sidebarItem(for url: URL) -> SidebarItem {
+        let path = url.standardizedFileURL.path
+        if path == store?.trashURL.standardizedFileURL.path { return .trash }
+        if store?.customLocationPaths.contains(path) == true { return .location(path) }
+        return .folder(path)
+    }
+
     func showBrowser() {
         switch selection {
-        case .folder, .trash, .network:
+        case .folder, .location, .trash, .network:
             break
         default:
-            selection = .folder(focusedBrowser.directory.path)
+            focusedPaneIndex = 0
+            if let tab = activeTab { selection = sidebarItem(for: tab.browser.directory) }
+            else { newTab() }
         }
     }
 
     func openFolder(_ url: URL) {
+        closeSearch()
         if activeBrowser == nil {
             newTab(directory: url)
         }
-        let browser = activeBrowser!
+        guard let browser = activeBrowser else { return }
         browser.navigate(to: url)
-        let targetSelection: SidebarItem = url.path == store?.trashURL.path ? .trash : .folder(url.path)
+        let targetSelection = sidebarItem(for: url)
         if selection != targetSelection {
             selection = targetSelection
         }
@@ -445,12 +487,13 @@ final class WindowState: ObservableObject {
     }
 
     func peek(url: URL, in browser: BrowserModel) {
-        let urls = browser.items.filter { !$0.isBrowsable }.map(\.url)
-        guard let index = urls.firstIndex(of: url) else {
-            quickLookURL = url
-            return
+        let urls = browser.items.map(\.url)
+        let normalized = url.standardizedFileURL
+        if let index = urls.firstIndex(where: { $0.standardizedFileURL == normalized }) {
+            peekState = PeekState(urls: urls, index: index)
+        } else {
+            peekState = PeekState(urls: [url], index: 0)
         }
-        peekState = PeekState(urls: urls, index: index)
     }
 
     func swapPanes() {
