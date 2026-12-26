@@ -1532,11 +1532,22 @@ struct FileListView: View {
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var folderStats: FolderStats
     @EnvironmentObject var store: AppStore
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        // Use the visible sorted/filtered item order, rather than a file's
+        // original directory index, so stripes stay correct after reordering.
+        let alternateRows: Set<URL> = Set(browser.items.enumerated().compactMap { index, item in
+            index.isMultiple(of: 2) ? nil : item.id
+        })
         Table(browser.items, selection: $browser.selection) {
             TableColumn(store.t("browser.name")) { item in
                 NameCell(item: item)
+                    .background {
+                        FileListRowStripe(color: Theme.listRowBackground(
+                            alternate: alternateRows.contains(item.id), dark: colorScheme == .dark))
+                            .allowsHitTesting(false)
+                    }
                     .onDrag { NSItemProvider(object: item.url as NSURL) }
                     .dropDestination(for: URL.self) { urls, _ in
                         guard item.isBrowsable else { return false }
@@ -1572,12 +1583,68 @@ struct FileListView: View {
             }
             .width(min: 90, ideal: 130)
         }
+        // The custom colors belong only to real file rows, not AppKit's
+        // synthetic empty stripes beneath the last item.
+        .alternatingRowBackgrounds(.disabled)
         .scrollContentBackground(.hidden)
         .background(Theme.windowBG)
         .contextMenu(forSelectionType: URL.self) { urls in
             ItemContextMenu(urls: Array(urls), browser: browser)
         } primaryAction: { urls in
             window.open(Array(urls), in: browser)
+        }
+    }
+}
+
+/// SwiftUI Table offers native alternation but no custom stripe palette.
+/// Set the enclosing AppKit row's background, not the individual cells:
+/// the native table continues to draw selection, focus and drop highlights.
+struct FileListRowStripe: NSViewRepresentable {
+    let color: NSColor
+
+    func makeNSView(context: Context) -> RowProbe {
+        let view = RowProbe()
+        view.stripeColor = color
+        return view
+    }
+
+    func updateNSView(_ view: RowProbe, context: Context) {
+        view.stripeColor = color
+        view.applyStripe()
+    }
+
+    final class RowProbe: NSView {
+        var stripeColor: NSColor = .clear
+
+        override func viewDidMoveToSuperview() {
+            super.viewDidMoveToSuperview()
+            applyStripe()
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            applyStripe()
+        }
+
+        override func layout() {
+            super.layout()
+            applyStripe()
+        }
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        func applyStripe() {
+            var ancestor = superview
+            while let view = ancestor {
+                if let row = view as? NSTableRowView {
+                    if row.backgroundColor != stripeColor {
+                        row.backgroundColor = stripeColor
+                        row.needsDisplay = true
+                    }
+                    return
+                }
+                ancestor = view.superview
+            }
         }
     }
 }
@@ -1594,8 +1661,9 @@ struct NameCell: View {
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.accent)
             } else {
-                Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
+                Image(nsImage: ThumbnailCache.shared.nativeIcon(for: item.url))
                     .resizable()
+                    .aspectRatio(contentMode: .fit)
                     .frame(width: 16, height: 16)
             }
             Text(item.name)

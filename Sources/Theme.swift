@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import QuickLookThumbnailing
+import UniformTypeIdentifiers
 import AVFoundation
 import Observation
 
@@ -36,6 +37,17 @@ enum Theme {
     static let tertiary = dynamic(light: 0x8A8A96, dark: 0x6E6E7A)
     static let subtleFill = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.06)
     static let strongFill = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.09, darkAlpha: 0.10)
+
+    // Slightly stronger zebra striping while retaining the browser's base
+    // surface and the native selection highlight.
+    static func listRowBackground(alternate: Bool, dark: Bool) -> NSColor {
+        let hex: UInt32 = dark
+            ? (alternate ? 0x222228 : 0x141417)
+            : (alternate ? 0xEAEAF0 : 0xF6F6F9)
+        return NSColor(srgbRed: CGFloat((hex >> 16) & 255) / 255,
+                       green: CGFloat((hex >> 8) & 255) / 255,
+                       blue: CGFloat(hex & 255) / 255, alpha: 1)
+    }
 
     static let defaultAccent: UInt32 = 0x7C6AF2
     static var accent: Color { Color(hex: AccentPalette.shared.hex) }
@@ -256,11 +268,19 @@ struct GlassFolderIcon: View {
 final class ThumbnailCache {
     static let shared = ThumbnailCache()
     private let cache = NSCache<NSString, NSImage>()
+    private let icons = NSCache<NSURL, NSImage>()
     private var pending: [NSString: Task<NSImage?, Never>] = [:]
     private var durations: [String: String] = [:]
 
     func image(for url: URL, size: CGFloat) -> NSImage? {
         cache.object(forKey: key(url, size))
+    }
+
+    func nativeIcon(for url: URL) -> NSImage {
+        if let hit = icons.object(forKey: url as NSURL) { return hit }
+        let icon = NativeFileIcon.bundledImage(for: url) ?? NSWorkspace.shared.icon(forFile: url.path)
+        icons.setObject(icon, forKey: url as NSURL)
+        return icon
     }
 
     func load(_ url: URL, size: CGFloat) async -> NSImage? {
@@ -306,48 +326,118 @@ final class ThumbnailCache {
     }
 }
 
+/// Native icons already include their silhouette and shadows. In particular,
+/// do not ask Quick Look to put an application icon on a thumbnail plate.
+enum FileThumbnailStyle: Equatable {
+    case nativeIcon, media, document
+
+    static func forURL(_ url: URL) -> Self {
+        let ext = url.pathExtension.lowercased()
+        if ["app", "appex", "bundle", "plugin", "prefpane", "framework", "kext"].contains(ext) {
+            return .nativeIcon
+        }
+        // Launch Services type lookup is not always available (e.g. on
+        // disconnected volumes). Common filename extensions remain reliable.
+        if ["png", "jpg", "jpeg", "heic", "heif", "gif", "webp", "tif", "tiff",
+            "bmp", "svg", "ico", "avif", "dng", "raw", "cr2", "nef", "arw",
+            "mp4", "mov", "m4v", "mpeg", "mpg", "avi", "mkv", "webm"].contains(ext) {
+            return .media
+        }
+        let type = ext.isEmpty ? nil : UTType(filenameExtension: ext)
+        if type?.conforms(to: .applicationBundle) == true { return .nativeIcon }
+        if type?.conforms(to: .image) == true || type?.conforms(to: .movie) == true { return .media }
+        return .document
+    }
+}
+
+/// Read an app's original icon artwork without running the application or
+/// invoking Quick Look. Launch Services can return a blank or framed generic
+/// placeholder, so the declared bundle artwork is preferable when available.
+enum NativeFileIcon {
+    static func bundledImage(for url: URL) -> NSImage? {
+        guard FileThumbnailStyle.forURL(url) == .nativeIcon,
+              let bundle = Bundle(url: url), let resources = bundle.resourceURL else { return nil }
+
+        let names = [
+            bundle.object(forInfoDictionaryKey: "CFBundleIconFile") as? String,
+            bundle.object(forInfoDictionaryKey: "CFBundleIconName") as? String
+        ].compactMap { $0 }
+
+        for name in names where !name.isEmpty {
+            // Only resolve declared local resources, never arbitrary paths
+            // from an untrusted bundle's Info.plist.
+            guard (name as NSString).lastPathComponent == name, name != ".", name != ".." else { continue }
+            let candidate = URL(fileURLWithPath: name)
+            let filename = candidate.pathExtension.isEmpty ? name + ".icns" : name
+            let iconURL = resources.appendingPathComponent(filename)
+            let resolvedRoot = resources.resolvingSymlinksInPath().standardizedFileURL.path
+            let resolvedIcon = iconURL.resolvingSymlinksInPath().standardizedFileURL.path
+            guard resolvedIcon.hasPrefix(resolvedRoot + "/"),
+                  let size = (try? iconURL.resourceValues(forKeys: [.fileSizeKey]))?.fileSize,
+                  size > 0, size <= 32 * 1024 * 1024,
+                  let image = NSImage(contentsOf: iconURL), image.isValid else { continue }
+            return image
+        }
+        return nil
+    }
+}
+
 struct FileThumbnail: View {
     let url: URL
     var size: CGFloat = 120
     var corner: CGFloat = 8
     @State private var image: NSImage?
+    @State private var loadedRequest: Request?
 
     private struct Request: Hashable {
         let url: URL
         let size: CGFloat
     }
 
+    private var request: Request { Request(url: url, size: size) }
+    private var style: FileThumbnailStyle { FileThumbnailStyle.forURL(url) }
+
     var body: some View {
         Group {
             if ProtectedArchive.isProtected(url) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: corner).fill(Theme.accentSoft)
-                    Image(systemName: "lock.shield.fill")
-                        .font(.system(size: size * 0.46, weight: .semibold))
-                        .foregroundStyle(Theme.accent)
-                }
-            } else if let image {
-                Image(nsImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-            } else {
-                ZStack {
-                    Theme.elevated
-                    Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                Image(systemName: "lock.shield.fill")
+                    .font(.system(size: size * 0.64, weight: .semibold))
+                    .foregroundStyle(Theme.accent)
+            } else if style != .nativeIcon, loadedRequest == request, let image {
+                if style == .media {
+                    Image(nsImage: image)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .frame(width: size, height: size)
+                        .clipShape(RoundedRectangle(cornerRadius: corner))
+                } else {
+                    Image(nsImage: image)
                         .resizable()
                         .aspectRatio(contentMode: .fit)
-                        .frame(width: size * 0.86, height: size * 0.86)
+                        .frame(width: size, height: size)
                 }
+            } else {
+                // A transparent icon, not a second background or inner frame.
+                Image(nsImage: ThumbnailCache.shared.nativeIcon(for: url))
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: size * 0.94, height: size * 0.94)
             }
         }
         .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: corner))
-        .task(id: Request(url: url, size: size)) {
-            guard !ProtectedArchive.isProtected(url) else { image = nil; return }
-            image = ThumbnailCache.shared.image(for: url, size: size)
-            let loaded = await ThumbnailCache.shared.load(url, size: size)
+        .task(id: request) {
+            let current = request
+            guard !ProtectedArchive.isProtected(url), style != .nativeIcon else {
+                image = nil
+                loadedRequest = nil
+                return
+            }
+            image = ThumbnailCache.shared.image(for: current.url, size: current.size)
+            loadedRequest = current
+            let loaded = await ThumbnailCache.shared.load(current.url, size: current.size)
             guard !Task.isCancelled else { return }
             image = loaded
+            loadedRequest = current
         }
     }
 }

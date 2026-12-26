@@ -10,7 +10,7 @@ import CoreServices
 // One bounded, cancellable preview loader shared by the inspector and Peek.
 struct FilePreviewPayload {
     enum Content {
-        case image(NSImage), pdf(PDFDocument), text(String), media, folder([URL], Int), protectedItem, quickLook, unavailable
+        case image(NSImage), pdf(PDFDocument), text(String), media, folder([URL], Int), nativeIcon, protectedItem, quickLook, unavailable
     }
     let content: Content
     var dimensions: String?
@@ -32,7 +32,9 @@ struct FilePreviewPayload {
         let ext = url.pathExtension.lowercased()
         let type = UTType(filenameExtension: ext)
         let rv = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .creationDateKey])
-        if rv?.isDirectory == true && rv?.isPackage != true {
+        if FileThumbnailStyle.forURL(url) == .nativeIcon {
+            payload = FilePreviewPayload(content: .nativeIcon)
+        } else if rv?.isDirectory == true && rv?.isPackage != true {
             let children = (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])) ?? []
             let ordered = children.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
             payload = FilePreviewPayload(content: .folder(Array(ordered.prefix(80)), children.count))
@@ -101,7 +103,7 @@ struct CommonFilePreview: View {
                     Image(nsImage: image).resizable().aspectRatio(contentMode: .fit)
                         .padding(compact ? 4 : 12)
                 case .pdf(let document):
-                    PDFKitView(document: document).background(Theme.subtleFill)
+                    PDFKitView(document: document)
                 case .media:
                     MediaFilePreview(url: url, compact: compact).id(url)
                 case .text(let text):
@@ -129,6 +131,8 @@ struct CommonFilePreview: View {
                             if count > children.count { Text("And \(count - children.count) more…").foregroundStyle(Theme.secondary) }
                         }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
                     }
+                case .nativeIcon:
+                    FileThumbnail(url: url, size: compact ? 172 : 256)
                 case .protectedItem:
                     ContentUnavailableView("Password Protected", systemImage: "lock.shield.fill", description: Text("Unlock with the master password to access its contents."))
                 case .quickLook:
@@ -141,7 +145,6 @@ struct CommonFilePreview: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.subtleFill)
     }
 }
 

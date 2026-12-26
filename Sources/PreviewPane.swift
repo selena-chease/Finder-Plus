@@ -114,8 +114,7 @@ struct PreviewContent: View {
     private var preview: some View {
         CommonFilePreview(url: item.url, payload: payload, compact: true)
             .frame(height: 232)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.stroke).allowsHitTesting(false))
+            .clipped()
     }
 
     private func load() async {

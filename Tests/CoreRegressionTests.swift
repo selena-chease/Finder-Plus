@@ -226,6 +226,55 @@ struct FinderPlusRegressions {
         if case .unlock = window.sheet {} else { preconditionFailure("Quick Look bypassed unlock") }
         print("PASS: stable sidebar route after reordering and protected-item open, Peek/Quick Look routing")
 
+        // Transparent app and bundle icons must never go through the
+        // document-thumbnail renderer. Media and real document previews remain.
+        let exampleApp = dir.appendingPathComponent("Example.APP", isDirectory: true)
+        try FileManager.default.createDirectory(at: exampleApp, withIntermediateDirectories: false)
+        precondition(FileThumbnailStyle.forURL(exampleApp) == .nativeIcon)
+        let bundleContents = exampleApp.appendingPathComponent("Contents", isDirectory: true)
+        let iconResources = bundleContents.appendingPathComponent("Resources", isDirectory: true)
+        try FileManager.default.createDirectory(at: iconResources, withIntermediateDirectories: true)
+        let bundleInfo: [String: String] = [
+            "CFBundleIdentifier": "com.finderplus.test.example",
+            "CFBundlePackageType": "APPL",
+            "CFBundleIconFile": "PreviewIcon.png"
+        ]
+        let infoData = try PropertyListSerialization.data(fromPropertyList: bundleInfo, format: .xml, options: 0)
+        try infoData.write(to: bundleContents.appendingPathComponent("Info.plist"))
+        let iconBitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 16, pixelsHigh: 16, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        iconBitmap.setColor(.systemRed, atX: 8, y: 8)
+        try iconBitmap.representation(using: .png, properties: [:])!.write(to: iconResources.appendingPathComponent("PreviewIcon.png"))
+        precondition(NativeFileIcon.bundledImage(for: exampleApp)?.isValid == true)
+
+        precondition(FileThumbnailStyle.forURL(dir.appendingPathComponent("Example.prefPane")) == .nativeIcon)
+        precondition(FileThumbnailStyle.forURL(dir.appendingPathComponent("photo.jpg")) == .media)
+        precondition(FileThumbnailStyle.forURL(dir.appendingPathComponent("video.mp4")) == .media)
+        precondition(FileThumbnailStyle.forURL(dir.appendingPathComponent("report.pdf")) == .document)
+        let appPreview = await FilePreviewPayload.load(exampleApp)
+        if case .nativeIcon = appPreview.content {} else { preconditionFailure("An app preview must use its native icon") }
+
+        // Palette contrast remains moderate in both appearances. Verify that
+        // the native row probe recolors the whole row, including after reuse.
+        for dark in [false, true] {
+            let plain = Theme.listRowBackground(alternate: false, dark: dark)
+            let striped = Theme.listRowBackground(alternate: true, dark: dark)
+            let difference = abs(plain.redComponent - striped.redComponent)
+            precondition(difference >= 0.035 && difference <= 0.075)
+            let nativeRow = NSTableRowView(frame: NSRect(x: 0, y: 0, width: 400, height: 24))
+            let cell = NSView(frame: nativeRow.bounds)
+            nativeRow.addSubview(cell)
+            let probe = FileListRowStripe.RowProbe(frame: cell.bounds)
+            probe.stripeColor = striped
+            cell.addSubview(probe)
+            probe.applyStripe()
+            precondition(nativeRow.backgroundColor == striped)
+            probe.stripeColor = plain
+            probe.applyStripe()
+            precondition(nativeRow.backgroundColor == plain)
+            precondition(probe.hitTest(.zero) == nil)
+        }
+        print("PASS: native application previews, media/document classification and light/dark list row contrast")
+
         let textFile = dir.appendingPathComponent("large.txt")
         try Data(repeating: 65, count: FilePreviewPayload.maximumTextBytes + 100).write(to: textFile)
         let textPreview = await FilePreviewPayload.load(textFile)
