@@ -18,6 +18,7 @@ struct FilesApp: App {
         Settings {
             SettingsView()
                 .environmentObject(store)
+                .environment(\.locale, store.locale)
         }
     }
 }
@@ -40,7 +41,9 @@ struct RootView: View {
         .focusedObject(store)
         .tint(Theme.accent)
         .preferredColorScheme(store.colorScheme)
+        .environment(\.locale, store.locale)
         .onAppear {
+            store.applyAppIcon()
             window.attach(store: store)
             ShelfController.shared.attach(store: store)
             IPhoneManager.shared.start()

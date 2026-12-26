@@ -19,10 +19,10 @@ struct HomeView: View {
     private var greeting: String {
         let hour = Calendar.current.component(.hour, from: .now)
         switch hour {
-        case 5..<12: return "Good morning"
-        case 12..<18: return "Good afternoon"
-        case 18..<22: return "Good evening"
-        default: return "Winding down"
+        case 5..<12: return store.t("home.morning")
+        case 12..<18: return store.t("home.afternoon")
+        case 18..<22: return store.t("home.evening")
+        default: return store.t("home.windingDown")
         }
     }
 
@@ -74,11 +74,11 @@ struct HomeView: View {
                                         Image(systemName: "magnifyingglass")
                                             .font(.system(size: 14))
                                             .foregroundStyle(hasWallpaper ? Color.white.opacity(0.7) : Theme.tertiary)
-                                        Text("Search files and folders")
+                                        Text(store.t("home.searchPlaceholder"))
                                             .font(.system(size: 14.5))
                                             .foregroundStyle(hasWallpaper ? Color.white.opacity(0.85) : Theme.secondary)
                                         Spacer()
-                                        Label("On this Mac", systemImage: "laptopcomputer")
+                                        Label(store.t("home.onThisMac"), systemImage: "laptopcomputer")
                                             .font(.system(size: 10.5, weight: .medium))
                                             .foregroundStyle(hasWallpaper ? Color.white.opacity(0.7) : Theme.tertiary)
                                         Text("⌘K")
@@ -95,10 +95,10 @@ struct HomeView: View {
 
                                 ScrollView(.horizontal, showsIndicators: false) {
                                     HStack(spacing: 7) {
-                                        quickChip("Added this week", color: Theme.green, symbol: "clock.fill") { openSearch(term: "", scope: .addedThisWeek) }
-                                        quickChip("Screenshots", color: Theme.blue, symbol: "camera.viewfinder") { openSearch(term: "", scope: .screenshots) }
-                                        quickChip("Large files", color: Theme.orange, symbol: "externaldrive.fill") { openSearch(term: "", scope: .largeFiles) }
-                                        quickChip("PDFs", color: Theme.red, symbol: "doc.richtext.fill") { openSearch(term: "", scope: .pdfs) }
+                                        quickChip(store.t("home.addedThisWeek"), color: Theme.green, symbol: "clock.fill") { openSearch(term: "", scope: .addedThisWeek) }
+                                        quickChip(store.t("home.screenshots"), color: Theme.blue, symbol: "camera.viewfinder") { openSearch(term: "", scope: .screenshots) }
+                                        quickChip(store.t("home.largeFiles"), color: Theme.orange, symbol: "externaldrive.fill") { openSearch(term: "", scope: .largeFiles) }
+                                        quickChip(store.t("home.pdfs"), color: Theme.red, symbol: "doc.richtext.fill") { openSearch(term: "", scope: .pdfs) }
                                         quickChip("Try “invoice”", color: Theme.accent, symbol: "sparkles") { openSearch(term: "invoice", scope: .all) }
                                     }
                                     .padding(.horizontal, 12)
@@ -125,11 +125,11 @@ struct HomeView: View {
                         HStack(alignment: .top, spacing: 18) {
                             VStack(alignment: .leading, spacing: 12) {
                                 HStack {
-                                    Text("WIDGETS")
+                                    Text(store.t("home.widgets"))
                                         .font(.system(size: 10.5, weight: .bold))
                                         .foregroundStyle(hasWallpaper ? Color.white.opacity(0.8) : Theme.tertiary)
                                     Spacer()
-                                    Button(editingWidgets ? "Done" : "Edit") {
+                                    Button(editingWidgets ? store.t("home.done") : store.t("home.edit")) {
                                         editingWidgets.toggle()
                                     }
                                     .buttonStyle(.plain)
@@ -166,7 +166,7 @@ struct HomeView: View {
                             .frame(maxWidth: .infinity)
 
                             VStack(alignment: .leading, spacing: 8) {
-                                Text("RECENT")
+                                Text(store.t("home.recent"))
                                     .font(.system(size: 10.5, weight: .bold))
                                     .foregroundStyle(hasWallpaper ? Color.white.opacity(0.8) : Theme.tertiary)
                                 if store.recentPaths.isEmpty {
@@ -222,7 +222,7 @@ struct HomeView: View {
                         Button {
                             showBackdropPicker.toggle()
                         } label: {
-                            Label("Backdrop", systemImage: "photo.on.rectangle")
+                            Label(store.t("home.backdrop"), systemImage: "photo.on.rectangle")
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(Theme.text)
                                 .padding(.horizontal, 11)
@@ -238,7 +238,7 @@ struct HomeView: View {
                         Button {
                             editingStickers.toggle()
                         } label: {
-                            Label(editingStickers ? "Done" : "Stickers", systemImage: "face.smiling")
+                            Label(editingStickers ? store.t("home.done") : store.t("home.stickers"), systemImage: "face.smiling")
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(editingStickers ? Color.white : Theme.text)
                                 .padding(.horizontal, 11)

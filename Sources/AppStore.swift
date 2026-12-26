@@ -91,6 +91,8 @@ struct PersistedState: Codable {
     var photoFrameFolder: String?
     var customAgentProjects: [String]?
     var sidebarFavoriteOrder: [String]?
+    var language: String?
+    var appIcon: String?
 }
 
 @MainActor
@@ -125,12 +127,20 @@ final class AppStore: ObservableObject {
     @Published var photoFrameFolder: String? { didSet { save() } }
     @Published var customAgentProjects: [String] = [] { didSet { save() } }
     @Published var sidebarFavoriteOrder: [String] = [] { didSet { save() } }
+    @Published var language = "system" { didSet { save() } }
+    @Published var appIcon = AppIconVariant.finderPlus.rawValue {
+        didSet {
+            save()
+            applyAppIcon()
+        }
+    }
 
     // Transient hints shown in the sidebar (not persisted)
     @Published var freeableHint: Int64?
     @Published var packageCountHint: Int?
     @Published private(set) var cachedVolumes: [URL] = []
     @Published private(set) var cachedICloudDrive: URL?
+    @Published var appIconImage: NSImage = AppIconVariant.finderPlus.image(size: 256)
 
     private var saveWorkItem: DispatchWorkItem?
     private let saveQueue = DispatchQueue(label: "com.kristof.finderplus.store.save", qos: .utility)
@@ -197,8 +207,11 @@ final class AppStore: ObservableObject {
             photoFrameFolder = state.photoFrameFolder
             customAgentProjects = state.customAgentProjects ?? []
             sidebarFavoriteOrder = state.sidebarFavoriteOrder ?? []
+            language = state.language ?? "system"
+            appIcon = state.appIcon ?? AppIconVariant.finderPlus.rawValue
         }
         isLoading = false
+        applyAppIcon()
         refreshSystemLocations()
         let nc = NSWorkspace.shared.notificationCenter
         nc.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { [weak self] _ in
@@ -258,6 +271,8 @@ final class AppStore: ObservableObject {
         state.photoFrameFolder = photoFrameFolder
         state.customAgentProjects = customAgentProjects
         state.sidebarFavoriteOrder = sidebarFavoriteOrder
+        state.language = language
+        state.appIcon = appIcon
         let url = saveURL
         saveWorkItem?.cancel()
         let work = DispatchWorkItem {
@@ -377,6 +392,21 @@ final class AppStore: ObservableObject {
         case "system": return nil
         default: return .dark
         }
+    }
+
+    var locale: Locale {
+        Locale(identifier: (AppLanguage(rawValue: language) ?? .system).localeIdentifier)
+    }
+
+    func t(_ key: String) -> String {
+        L10n.t(key, language: language)
+    }
+
+    func applyAppIcon() {
+        let variant = AppIconVariant.from(appIcon)
+        let img = variant.image(size: 512)
+        appIconImage = img
+        NSApp?.applicationIconImage = img
     }
 
     // MARK: - Installed tools detection

@@ -14,7 +14,7 @@ struct SidebarView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                Image(nsImage: NSApp.applicationIconImage ?? NSImage())
+                Image(nsImage: store.appIconImage)
                     .resizable()
                     .frame(width: 22, height: 22)
                     .clipShape(RoundedRectangle(cornerRadius: 5))
@@ -44,7 +44,7 @@ struct SidebarView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 10.5))
-                    Text("Search everything")
+                    Text(store.t("sidebar.search"))
                         .font(.system(size: 11.5))
                     Spacer()
                     Text("⌘K")
@@ -65,7 +65,7 @@ struct SidebarView: View {
 
             List(selection: $window.selection) {
                 Section {
-                    Label("Home", systemImage: "house")
+                    Label(store.t("sidebar.home"), systemImage: "house")
                         .font(.system(size: 12))
                         .tag(SidebarItem.home)
                 }
@@ -78,7 +78,7 @@ struct SidebarView: View {
                     }
                 }
 
-                Section("Workspaces") {
+                Section(store.t("sidebar.workspaces")) {
                     ForEach(store.workspaces) { ws in
                         HStack(spacing: 7) {
                             Image(systemName: "folder.fill")
@@ -100,16 +100,16 @@ struct SidebarView: View {
                     Button {
                         window.showNewWorkspace = true
                     } label: {
-                        Label("New Workspace…", systemImage: "plus")
+                        Label(store.t("sidebar.newWorkspace"), systemImage: "plus")
                             .font(.system(size: 12))
                             .foregroundStyle(Theme.secondary)
                     }
                     .buttonStyle(.plain)
                 }
 
-                Section("Bookmarks") {
+                Section(store.t("sidebar.bookmarks")) {
                     HStack {
-                        Label("All Bookmarks", systemImage: "bookmark")
+                        Label(store.t("sidebar.allBookmarks"), systemImage: "bookmark")
                             .font(.system(size: 12))
                         Spacer()
                         Text("\(store.webBookmarks.count)")
@@ -118,7 +118,7 @@ struct SidebarView: View {
                     }
                     .tag(SidebarItem.webBookmarks)
                     HStack {
-                        Label("Favourites", systemImage: "star")
+                        Label(store.t("sidebar.favourites"), systemImage: "star")
                             .font(.system(size: 12))
                         Spacer()
                         Text("\(store.webBookmarks.filter(\.favourite).count)")
@@ -128,7 +128,7 @@ struct SidebarView: View {
                     .tag(SidebarItem.webBookmarksFavourites)
                 }
 
-                Section("Favorites") {
+                Section(store.t("sidebar.favorites")) {
                     ForEach(store.favoriteFolders, id: \.path) { url in
                         Label(url.displayName, systemImage: symbol(for: url))
                             .font(.system(size: 12))
@@ -159,9 +159,9 @@ struct SidebarView: View {
                     }
                 }
 
-                Section("Tools") {
+                Section(store.t("sidebar.tools")) {
                     HStack {
-                        Label("Free Up Space", systemImage: "sparkles")
+                        Label(store.t("sidebar.freeUpSpace"), systemImage: "sparkles")
                             .font(.system(size: 12))
                         Spacer()
                         if let hint = store.freeableHint, hint > 0 {
@@ -172,7 +172,7 @@ struct SidebarView: View {
                     }
                     .tag(SidebarItem.smartClean)
                     HStack {
-                        Label("Installed", systemImage: "shippingbox")
+                        Label(store.t("sidebar.installed"), systemImage: "shippingbox")
                             .font(.system(size: 12))
                         Spacer()
                         if let count = store.packageCountHint {
@@ -182,17 +182,17 @@ struct SidebarView: View {
                         }
                     }
                     .tag(SidebarItem.packages)
-                    Label("AI Agents", systemImage: "cpu")
+                    Label(store.t("sidebar.aiAgents"), systemImage: "cpu")
                         .font(.system(size: 12))
                         .tag(SidebarItem.aiAgents)
-                    Label("About This Mac", systemImage: "desktopcomputer")
+                    Label(store.t("sidebar.aboutMac"), systemImage: "desktopcomputer")
                         .font(.system(size: 12))
                         .tag(SidebarItem.aboutMac)
                 }
 
-                Section("Locations") {
+                Section(store.t("sidebar.locations")) {
                     if let iCloud = store.iCloudDrive {
-                        Label("iCloud Drive", systemImage: "cloud")
+                        Label(store.t("sidebar.iCloudDrive"), systemImage: "cloud")
                             .font(.system(size: 12))
                             .tag(SidebarItem.folder(iCloud.path))
                     }
@@ -208,7 +208,7 @@ struct SidebarView: View {
                         Image(systemName: "iphone")
                             .font(.system(size: 12))
                             .foregroundStyle(iphone.deviceName != nil ? Theme.accent : Theme.secondary)
-                        Text(iphone.deviceName ?? "Your iPhone")
+                        Text(iphone.deviceName ?? store.t("sidebar.yourIPhone"))
                             .font(.system(size: 12))
                             .lineLimit(1)
                         Spacer()
@@ -219,10 +219,10 @@ struct SidebarView: View {
                         }
                     }
                     .tag(SidebarItem.iphone)
-                    Label("Applications", systemImage: "square.grid.2x2")
+                    Label(store.t("sidebar.applications"), systemImage: "square.grid.2x2")
                         .font(.system(size: 12))
                         .tag(SidebarItem.folder("/Applications"))
-                    Label("Trash", systemImage: "trash")
+                    Label(store.t("sidebar.trash"), systemImage: "trash")
                         .font(.system(size: 12))
                         .tag(SidebarItem.trash)
                 }
@@ -251,14 +251,14 @@ struct SidebarView: View {
                     Button {
                         connectTarget = NetworkServer(name: "", address: "smb://")
                     } label: {
-                        Label("Connect to Server…", systemImage: "plus")
+                        Label(store.t("sidebar.connectServer"), systemImage: "plus")
                             .font(.system(size: 12))
                             .foregroundStyle(Theme.secondary)
                     }
                     .buttonStyle(.plain)
                 } header: {
                     HStack(spacing: 5) {
-                        Text("Network")
+                        Text(store.t("sidebar.network"))
                         Text("BETA")
                             .font(.system(size: 8, weight: .bold))
                             .padding(.horizontal, 4)
@@ -268,7 +268,7 @@ struct SidebarView: View {
                     }
                 }
 
-                Section("Tags") {
+                Section(store.t("sidebar.tags")) {
                     ForEach(FinderTag.colors, id: \.name) { tag in
                         HStack(spacing: 7) {
                             Circle()
@@ -309,7 +309,7 @@ struct SidebarView: View {
                                 }
                             }
                             .frame(height: 3)
-                            Text("\(ByteCountFormatter.string(fromByteCount: diskFree, countStyle: .file)) free")
+                            Text("\(ByteCountFormatter.string(fromByteCount: diskFree, countStyle: .file)) \(store.t("sidebar.free"))")
                                 .font(.system(size: 9.5))
                                 .foregroundStyle(Theme.tertiary)
                         }

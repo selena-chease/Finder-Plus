@@ -281,7 +281,7 @@ struct BrowserTopBar: View {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 10.5))
                     .foregroundStyle(Theme.tertiary)
-                TextField("Filter", text: Binding(
+                TextField(store.t("browser.filter"), text: Binding(
                     get: { browser.filter },
                     set: { browser.filter = $0 }
                 ))
@@ -695,14 +695,14 @@ struct StatusBar: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text("\(browser.items.count) items")
+            Text("\(browser.items.count) \(store.t("browser.items"))")
             if !browser.selection.isEmpty {
                 let selected = browser.selectedItems
                 let total = selected.reduce(Int64(0)) { $0 + $1.size }
-                Text("· \(selected.count) selected" + (total > 0 ? " (\(ByteCountFormatter.string(fromByteCount: total, countStyle: .file)))" : ""))
+                Text("· \(selected.count) \(store.t("browser.selected"))" + (total > 0 ? " (\(ByteCountFormatter.string(fromByteCount: total, countStyle: .file)))" : ""))
             }
             if let free = freeSpace {
-                Text("· \(free) available")
+                Text("· \(free) \(store.t("browser.available"))")
             }
             Spacer()
             HStack(spacing: 3) {
@@ -917,7 +917,7 @@ struct BrowserPane: View {
                     Image(systemName: "folder")
                         .font(.system(size: 34))
                         .foregroundStyle(Theme.tertiary)
-                    Text(browser.filter.isEmpty ? "Empty Folder" : "No matches")
+                    Text(browser.filter.isEmpty ? store.t("browser.emptyFolder") : store.t("browser.noMatches"))
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(Theme.secondary)
                 }
@@ -1156,7 +1156,7 @@ struct CardGridView: View {
                     switch browser.grouping {
                     case .none:
                         if !browser.folders.isEmpty {
-                            SectionHeader(title: "Folders", count: browser.folders.count)
+                            SectionHeader(title: store.t("browser.folders"), count: browser.folders.count)
                             LazyVGrid(columns: columns, spacing: 14) {
                                 ForEach(browser.folders) { item in
                                     folderCell(item)
@@ -1164,7 +1164,7 @@ struct CardGridView: View {
                             }
                         }
                         if !browser.files.isEmpty {
-                            SectionHeader(title: "Files", count: browser.files.count)
+                            SectionHeader(title: store.t("browser.files"), count: browser.files.count)
                             LazyVGrid(columns: columns, spacing: 14) {
                                 ForEach(browser.files) { item in
                                     fileCell(item)
@@ -1173,7 +1173,7 @@ struct CardGridView: View {
                         }
                     case .kind:
                         if !browser.folders.isEmpty {
-                            SectionHeader(title: "Folders", count: browser.folders.count)
+                            SectionHeader(title: store.t("browser.folders"), count: browser.folders.count)
                             LazyVGrid(columns: columns, spacing: 14) {
                                 ForEach(browser.folders) { item in
                                     folderCell(item)
@@ -1181,7 +1181,7 @@ struct CardGridView: View {
                             }
                         }
                         if !browser.kindGroups.isEmpty {
-                            SectionHeader(title: "By kind", count: browser.kindGroups.count)
+                            SectionHeader(title: store.t("browser.byKind"), count: browser.kindGroups.count)
                             LazyVGrid(columns: columns, spacing: 14) {
                                 ForEach(browser.kindGroups, id: \.kind) { group in
                                     KindFolderCard(kind: group.kind, items: group.items) {

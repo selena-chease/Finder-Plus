@@ -1,0 +1,247 @@
+import AppKit
+import Foundation
+
+enum AppIconVariant: String, CaseIterable, Identifiable {
+    case finderPlus
+    case glassFolder
+    case midnightFinder
+    case sunsetFinder
+    case emeraldFinder
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .finderPlus: return "Finder Plus"
+        case .glassFolder: return "Glass Folder"
+        case .midnightFinder: return "Midnight"
+        case .sunsetFinder: return "Sunset"
+        case .emeraldFinder: return "Emerald"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .finderPlus: return "Current"
+        case .glassFolder: return "Previous"
+        case .midnightFinder: return "Dark Neon"
+        case .sunsetFinder: return "Warm Coral"
+        case .emeraldFinder: return "Mint Jade"
+        }
+    }
+
+    static func from(_ raw: String) -> AppIconVariant {
+        AppIconVariant(rawValue: raw) ?? .finderPlus
+    }
+
+    func image(size px: Int = 512) -> NSImage {
+        guard let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ) else {
+            return NSImage()
+        }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        switch self {
+        case .glassFolder:
+            drawGlassFolder(px: px)
+        case .finderPlus:
+            drawFinderVariant(
+                px: px,
+                leftTop: NSColor(srgbRed: 0.275, green: 0.720, blue: 1.000, alpha: 1),
+                leftBottom: NSColor(srgbRed: 0.075, green: 0.455, blue: 0.960, alpha: 1),
+                rightTop: NSColor(srgbRed: 0.965, green: 0.985, blue: 1.000, alpha: 1),
+                rightBottom: NSColor(srgbRed: 0.855, green: 0.925, blue: 0.995, alpha: 1),
+                feature: NSColor(srgbRed: 0.08, green: 0.13, blue: 0.22, alpha: 0.92),
+                badgeTop: NSColor(srgbRed: 0.54, green: 0.46, blue: 0.98, alpha: 1),
+                badgeBottom: NSColor(srgbRed: 0.34, green: 0.25, blue: 0.85, alpha: 1)
+            )
+        case .midnightFinder:
+            drawFinderVariant(
+                px: px,
+                leftTop: NSColor(srgbRed: 0.16, green: 0.21, blue: 0.36, alpha: 1),
+                leftBottom: NSColor(srgbRed: 0.08, green: 0.11, blue: 0.21, alpha: 1),
+                rightTop: NSColor(srgbRed: 0.11, green: 0.14, blue: 0.22, alpha: 1),
+                rightBottom: NSColor(srgbRed: 0.05, green: 0.07, blue: 0.12, alpha: 1),
+                feature: NSColor(srgbRed: 0.39, green: 0.83, blue: 1.00, alpha: 0.96),
+                badgeTop: NSColor(srgbRed: 0.22, green: 0.74, blue: 0.97, alpha: 1),
+                badgeBottom: NSColor(srgbRed: 0.11, green: 0.48, blue: 0.86, alpha: 1)
+            )
+        case .sunsetFinder:
+            drawFinderVariant(
+                px: px,
+                leftTop: NSColor(srgbRed: 1.00, green: 0.47, blue: 0.38, alpha: 1),
+                leftBottom: NSColor(srgbRed: 0.91, green: 0.24, blue: 0.48, alpha: 1),
+                rightTop: NSColor(srgbRed: 1.00, green: 0.96, blue: 0.94, alpha: 1),
+                rightBottom: NSColor(srgbRed: 1.00, green: 0.86, blue: 0.82, alpha: 1),
+                feature: NSColor(srgbRed: 0.24, green: 0.08, blue: 0.16, alpha: 0.92),
+                badgeTop: NSColor(srgbRed: 1.00, green: 0.68, blue: 0.18, alpha: 1),
+                badgeBottom: NSColor(srgbRed: 0.95, green: 0.42, blue: 0.12, alpha: 1)
+            )
+        case .emeraldFinder:
+            drawFinderVariant(
+                px: px,
+                leftTop: NSColor(srgbRed: 0.20, green: 0.83, blue: 0.60, alpha: 1),
+                leftBottom: NSColor(srgbRed: 0.02, green: 0.59, blue: 0.41, alpha: 1),
+                rightTop: NSColor(srgbRed: 0.93, green: 0.99, blue: 0.96, alpha: 1),
+                rightBottom: NSColor(srgbRed: 0.82, green: 0.97, blue: 0.90, alpha: 1),
+                feature: NSColor(srgbRed: 0.05, green: 0.20, blue: 0.16, alpha: 0.92),
+                badgeTop: NSColor(srgbRed: 0.08, green: 0.72, blue: 0.65, alpha: 1),
+                badgeBottom: NSColor(srgbRed: 0.05, green: 0.46, blue: 0.53, alpha: 1)
+            )
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        let img = NSImage(size: NSSize(width: px, height: px))
+        img.addRepresentation(rep)
+        return img
+    }
+
+    private func drawFinderVariant(
+        px: Int,
+        leftTop: NSColor,
+        leftBottom: NSColor,
+        rightTop: NSColor,
+        rightBottom: NSColor,
+        feature: NSColor,
+        badgeTop: NSColor,
+        badgeBottom: NSColor
+    ) {
+        let ctx = NSGraphicsContext.current!.cgContext
+        let s = CGFloat(px) / 1024.0
+        func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * s, y: y * s) }
+        func rc(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> NSRect {
+            NSRect(x: x * s, y: y * s, width: w * s, height: h * s)
+        }
+
+        let iconRect = rc(100, 100, 824, 824)
+        let squircle = NSBezierPath(roundedRect: iconRect, xRadius: 188 * s, yRadius: 188 * s)
+
+        ctx.saveGState()
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.28)
+        shadow.shadowOffset = NSSize(width: 0, height: -18 * s)
+        shadow.shadowBlurRadius = 36 * s
+        shadow.set()
+        NSColor.white.setFill()
+        squircle.fill()
+        ctx.restoreGState()
+
+        NSGraphicsContext.saveGraphicsState()
+        squircle.addClip()
+
+        NSGradient(colors: [rightTop, rightBottom])!.draw(in: iconRect, angle: -90)
+
+        let leftFace = NSBezierPath()
+        leftFace.move(to: pt(100, 924))
+        leftFace.line(to: pt(555, 924))
+        leftFace.curve(to: pt(474, 488), controlPoint1: pt(512, 760), controlPoint2: pt(474, 620))
+        leftFace.line(to: pt(556, 488))
+        leftFace.curve(to: pt(532, 100), controlPoint1: pt(538, 350), controlPoint2: pt(522, 220))
+        leftFace.line(to: pt(100, 100))
+        leftFace.close()
+
+        ctx.saveGState()
+        let faceShadow = NSShadow()
+        faceShadow.shadowColor = NSColor.black.withAlphaComponent(0.22)
+        faceShadow.shadowOffset = NSSize(width: 14 * s, height: -8 * s)
+        faceShadow.shadowBlurRadius = 26 * s
+        faceShadow.set()
+        leftBottom.setFill()
+        leftFace.fill()
+        ctx.restoreGState()
+
+        NSGradient(colors: [leftTop, leftBottom])!.draw(in: leftFace, angle: -90)
+
+        let sheen = NSGradient(colors: [NSColor.white.withAlphaComponent(0.24), NSColor.white.withAlphaComponent(0)])!
+        sheen.draw(in: rc(100, 740, 824, 184), angle: -90)
+
+        feature.setFill()
+        NSBezierPath(roundedRect: rc(306, 566, 52, 120), xRadius: 26 * s, yRadius: 26 * s).fill()
+        NSBezierPath(roundedRect: rc(666, 566, 52, 120), xRadius: 26 * s, yRadius: 26 * s).fill()
+
+        let smile = NSBezierPath()
+        smile.move(to: pt(268, 356))
+        smile.curve(to: pt(756, 356), controlPoint1: pt(390, 212), controlPoint2: pt(634, 212))
+        smile.lineWidth = 46 * s
+        smile.lineCapStyle = .round
+        feature.setStroke()
+        smile.stroke()
+
+        NSGraphicsContext.restoreGraphicsState()
+
+        NSColor.white.withAlphaComponent(0.32).setStroke()
+        squircle.lineWidth = max(1, 4 * s)
+        squircle.stroke()
+
+        // Plus badge
+        let badgeRect = rc(656, 86, 286, 286)
+        let badgeCircle = NSBezierPath(ovalIn: badgeRect)
+
+        ctx.saveGState()
+        let badgeShadow = NSShadow()
+        badgeShadow.shadowColor = NSColor.black.withAlphaComponent(0.32)
+        badgeShadow.shadowOffset = NSSize(width: 0, height: -10 * s)
+        badgeShadow.shadowBlurRadius = 22 * s
+        badgeShadow.set()
+        badgeBottom.setFill()
+        badgeCircle.fill()
+        ctx.restoreGState()
+
+        NSGradient(colors: [badgeTop, badgeBottom])!.draw(in: badgeCircle, angle: -90)
+        NSColor.white.withAlphaComponent(0.45).setStroke()
+        badgeCircle.lineWidth = max(1, 6 * s)
+        badgeCircle.stroke()
+
+        NSColor.white.setFill()
+        let cx = badgeRect.midX
+        let cy = badgeRect.midY
+        let armLen = 148 * s
+        let armThick = 34 * s
+        NSBezierPath(roundedRect: NSRect(x: cx - armLen / 2, y: cy - armThick / 2, width: armLen, height: armThick), xRadius: armThick / 2, yRadius: armThick / 2).fill()
+        NSBezierPath(roundedRect: NSRect(x: cx - armThick / 2, y: cy - armLen / 2, width: armThick, height: armLen), xRadius: armThick / 2, yRadius: armThick / 2).fill()
+    }
+
+    private func drawGlassFolder(px: Int) {
+        let s = CGFloat(px) / 1024.0
+        func r(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> NSRect {
+            NSRect(x: x * s, y: y * s, width: w * s, height: h * s)
+        }
+        let bg = NSBezierPath(roundedRect: r(100, 100, 824, 824), xRadius: 188 * s, yRadius: 188 * s)
+        NSGradient(colors: [
+            NSColor(srgbRed: 0.424, green: 0.361, blue: 0.906, alpha: 1),
+            NSColor(srgbRed: 0.282, green: 0.204, blue: 0.831, alpha: 1),
+        ])!.draw(in: bg, angle: -90)
+
+        NSGraphicsContext.saveGraphicsState()
+        bg.addClip()
+        NSGradient(colors: [NSColor.white.withAlphaComponent(0.28), NSColor.white.withAlphaComponent(0)])!
+            .draw(in: r(100, 660, 824, 264), angle: -90)
+        NSGraphicsContext.restoreGraphicsState()
+
+        NSColor.white.withAlphaComponent(0.24).setStroke()
+        bg.lineWidth = max(1, 3 * s)
+        bg.stroke()
+
+        NSColor(srgbRed: 0.86, green: 0.84, blue: 1.0, alpha: 0.92).setFill()
+        NSBezierPath(roundedRect: r(235, 550, 230, 145), xRadius: 38 * s, yRadius: 38 * s).fill()
+        NSColor(srgbRed: 0.80, green: 0.77, blue: 1.0, alpha: 0.90).setFill()
+        NSBezierPath(roundedRect: r(235, 320, 554, 330), xRadius: 52 * s, yRadius: 52 * s).fill()
+
+        NSColor.white.withAlphaComponent(0.75).setFill()
+        NSBezierPath(roundedRect: r(278, 392, 468, 240), xRadius: 26 * s, yRadius: 26 * s).fill()
+        NSColor.white.withAlphaComponent(0.96).setFill()
+        NSBezierPath(roundedRect: r(264, 364, 496, 245), xRadius: 26 * s, yRadius: 26 * s).fill()
+
+        let frontPath = NSBezierPath(roundedRect: r(216, 280, 592, 318), xRadius: 56 * s, yRadius: 56 * s)
+        NSGradient(colors: [
+            NSColor(srgbRed: 0.67, green: 0.62, blue: 1.0, alpha: 0.88),
+            NSColor(srgbRed: 0.45, green: 0.37, blue: 0.94, alpha: 0.95),
+        ])!.draw(in: frontPath, angle: -90)
+
+        NSColor.white.withAlphaComponent(0.50).setStroke()
+        frontPath.lineWidth = max(1, 5 * s)
+        frontPath.stroke()
+    }
+}

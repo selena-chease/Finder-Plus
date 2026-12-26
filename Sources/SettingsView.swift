@@ -18,41 +18,49 @@ struct SettingsView: View {
         TabView {
             // General Tab
             Form {
-                Picker("Appearance", selection: $store.appearance) {
-                    Text("Dark").tag("dark")
-                    Text("Light").tag("light")
-                    Text("System").tag("system")
+                Picker(store.t("settings.language"), selection: $store.language) {
+                    Text(AppLanguage.system.displayLabel).tag(AppLanguage.system.rawValue)
+                    Divider()
+                    ForEach(AppLanguage.explicitLanguages) { lang in
+                        Text(lang.displayLabel).tag(lang.rawValue)
+                    }
+                }
+
+                Picker(store.t("settings.appearance"), selection: $store.appearance) {
+                    Text(store.t("settings.dark")).tag("dark")
+                    Text(store.t("settings.light")).tag("light")
+                    Text(store.t("settings.system")).tag("system")
                 }
                 .pickerStyle(.segmented)
 
-                Picker("Icon density", selection: $store.iconDensity) {
-                    Text("Small").tag("small")
-                    Text("Medium").tag("medium")
-                    Text("Large").tag("large")
+                Picker(store.t("settings.iconDensity"), selection: $store.iconDensity) {
+                    Text(store.t("settings.small")).tag("small")
+                    Text(store.t("settings.medium")).tag("medium")
+                    Text(store.t("settings.large")).tag("large")
                 }
                 .pickerStyle(.segmented)
 
-                Picker("Terminal", selection: Binding(
+                Picker(store.t("settings.terminal"), selection: Binding(
                     get: { store.terminalApp ?? installedTerminals.first ?? "Terminal" },
                     set: { store.terminalApp = $0 }
                 )) {
                     ForEach(installedTerminals, id: \.self) { Text($0).tag($0) }
                 }
 
-                Picker("Editor", selection: Binding(
+                Picker(store.t("settings.editor"), selection: Binding(
                     get: { store.editorApp ?? installedEditors.first ?? "Xcode" },
                     set: { store.editorApp = $0 }
                 )) {
                     ForEach(installedEditors, id: \.self) { Text($0).tag($0) }
                 }
 
-                LabeledContent("Downloads folder") {
+                LabeledContent(store.t("settings.downloadsFolder")) {
                     HStack(spacing: 8) {
                         Text(store.downloadsURL.shortPath)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
-                        Button("Choose…") {
+                        Button(store.t("settings.choose")) {
                             let panel = NSOpenPanel()
                             panel.canChooseDirectories = true
                             panel.canChooseFiles = false
@@ -64,8 +72,8 @@ struct SettingsView: View {
                     }
                 }
 
-                LabeledContent("Full Disk Access") {
-                    Button("Open System Settings…") {
+                LabeledContent(store.t("settings.fullDiskAccess")) {
+                    Button(store.t("settings.openSystemSettings")) {
                         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
                             NSWorkspace.shared.open(url)
                         }
@@ -73,7 +81,7 @@ struct SettingsView: View {
                     .controlSize(.small)
                 }
 
-                LabeledContent("State file") {
+                LabeledContent(store.t("settings.stateFile")) {
                     Text("~/Library/Application Support/Finder Plus/store.json")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -81,22 +89,27 @@ struct SettingsView: View {
                 }
             }
             .padding(20)
-            .tabItem { Label("General", systemImage: "gearshape") }
+            .tabItem { Label(store.t("settings.general"), systemImage: "gearshape") }
+
+            // App Icon Tab
+            AppIconSettingsTab()
+                .environmentObject(store)
+                .tabItem { Label(store.t("settings.appIcon"), systemImage: "app.badge") }
 
             // Window & Tabs Tab
             Form {
-                Toggle("Open last folder on launch instead of Home", isOn: $store.openLastFolderOnLaunch)
-                Toggle("Restore tabs across launches", isOn: $store.restoreTabs)
-                Toggle("Show inspector pane by default", isOn: $store.showPreviewByDefault)
-                Picker("Tab bar position", selection: $store.tabBarPosition) {
-                    Text("In toolbar").tag("top")
-                    Text("Under toolbar").tag("under")
-                    Text("In sidebar").tag("side")
+                Toggle(store.t("settings.openLastFolder"), isOn: $store.openLastFolderOnLaunch)
+                Toggle(store.t("settings.restoreTabs"), isOn: $store.restoreTabs)
+                Toggle(store.t("settings.showInspectorDefault"), isOn: $store.showPreviewByDefault)
+                Picker(store.t("settings.tabBarPosition"), selection: $store.tabBarPosition) {
+                    Text(store.t("settings.inToolbar")).tag("top")
+                    Text(store.t("settings.underToolbar")).tag("under")
+                    Text(store.t("settings.inSidebar")).tag("side")
                 }
                 .pickerStyle(.segmented)
             }
             .padding(20)
-            .tabItem { Label("Window & Tabs", systemImage: "macwindow") }
+            .tabItem { Label(store.t("settings.windowTabs"), systemImage: "macwindow") }
 
             // Shortcuts Tab
             ScrollView {
@@ -125,9 +138,9 @@ struct SettingsView: View {
                 }
                 .padding(18)
             }
-            .tabItem { Label("Shortcuts", systemImage: "keyboard") }
+            .tabItem { Label(store.t("settings.shortcuts"), systemImage: "keyboard") }
         }
-        .frame(width: 520, height: 340)
+        .frame(width: 560, height: 390)
     }
 
     private func shortcutRow(_ keys: String, _ desc: String) -> some View {
@@ -142,6 +155,76 @@ struct SettingsView: View {
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
             Spacer()
+        }
+    }
+}
+
+private struct AppIconSettingsTab: View {
+    @EnvironmentObject var store: AppStore
+    @State private var previews: [AppIconVariant: NSImage] = [:]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(store.t("settings.chooseAppIcon"))
+                    .font(.system(size: 14, weight: .semibold))
+                Text(store.t("settings.appIconHint"))
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+            }
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 5), spacing: 12) {
+                ForEach(AppIconVariant.allCases) { variant in
+                    let selected = store.appIcon == variant.rawValue
+                    Button {
+                        store.appIcon = variant.rawValue
+                    } label: {
+                        VStack(spacing: 6) {
+                            if let img = previews[variant] {
+                                Image(nsImage: img)
+                                    .resizable()
+                                    .aspectRatio(contentMode: .fit)
+                                    .frame(width: 68, height: 68)
+                            } else {
+                                RoundedRectangle(cornerRadius: 14)
+                                    .fill(Color.secondary.opacity(0.15))
+                                    .frame(width: 68, height: 68)
+                            }
+                            Text(variant.title)
+                                .font(.system(size: 11, weight: selected ? .bold : .medium))
+                                .lineLimit(1)
+                            Text(variant.subtitle)
+                                .font(.system(size: 9.5))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        .padding(.vertical, 10)
+                        .padding(.horizontal, 6)
+                        .frame(maxWidth: .infinity)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12)
+                                .fill(selected ? Theme.accent.opacity(0.18) : Color.secondary.opacity(0.06))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12)
+                                .strokeBorder(selected ? Theme.accent : Color.secondary.opacity(0.18), lineWidth: selected ? 2 : 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            Spacer()
+        }
+        .padding(20)
+        .onAppear {
+            if previews.isEmpty {
+                var map: [AppIconVariant: NSImage] = [:]
+                for v in AppIconVariant.allCases {
+                    map[v] = v.image(size: 160)
+                }
+                previews = map
+            }
         }
     }
 }
