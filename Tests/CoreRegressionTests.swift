@@ -92,11 +92,16 @@ struct FinderPlusRegressions {
         precondition(FinderTagCatalog.shared.tags.first(where: { $0.name == "Project A" })?.colorIndex == 6)
         precondition(FinderTagCatalog.shared.registeredURLs(for: "Project B").contains(tagged.standardizedFileURL))
         // Verify the visible color mapping, not just the stored metadata indices.
-        let expectedColors: [NSColor] = [.systemGray, .systemGreen, .systemPurple, .systemBlue,
-                                         .systemYellow, .systemRed, .systemOrange]
-        for (offset, expected) in expectedColors.enumerated() {
-            precondition(FinderTag.nativeColor(index: offset + 1) == expected)
+        for index in 1...7 {
+            precondition(FinderTag.nativeColor(index: index) == NSWorkspace.shared.fileLabelColors[index])
         }
+        let records = ["FinderTags": [["n": "Recolored", "l": 4], ["n": "Cleared", "l": 0]]]
+        let bytes = try PropertyListSerialization.data(fromPropertyList: records, format: .binary, options: 0)
+        let tags = FinderTagPreferences.definitions(["values": ["FinderTagDict": ["value": bytes]]])
+        precondition(tags.map(\.colorIndex) == [4, 0])
+        precondition(FinderTag.resolvedIndex(configured: 4, file: 6, fallback: 2) == 4)
+        precondition(FinderTag.resolvedIndex(configured: 0, file: 6, fallback: 2) == 0)
+        precondition(FinderTag.resolvedIndex(configured: nil, file: 6, fallback: 2) == 6)
         precondition(FinderTag.nativeColor(index: 0) == nil)
         precondition(FinderTag.decode("Unknown color").colorIndex == nil)
         precondition(FinderTag.decode("No Color\n0").colorIndex == 0)

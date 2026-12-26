@@ -14,21 +14,16 @@ struct FinderTagDefinition: Identifiable, Hashable, Codable {
 enum FinderTag {
     static let attribute = "com.apple.metadata:_kMDItemUserTags"
 
-    // Finder tag metadata uses these indices, NOT rainbow ordering.
-    // Use modern macOS semantic colors instead of NSWorkspace's legacy
-    // file-label swatches (notably its yellow-green and pastel red).
     @MainActor
     static func nativeColor(index: Int?) -> NSColor? {
-        switch index {
-        case 1: return .systemGray
-        case 2: return .systemGreen
-        case 3: return .systemPurple
-        case 4: return .systemBlue
-        case 5: return .systemYellow
-        case 6: return .systemRed
-        case 7: return .systemOrange
-        default: return nil
-        }
+        guard let index, (1...7).contains(index) else { return nil }
+        let palette = NSWorkspace.shared.fileLabelColors
+        return palette.indices.contains(index) ? palette[index] : nil
+    }
+
+    static func resolvedIndex(configured: Int?, file: Int?, fallback: Int?) -> Int? {
+        // Explicit zero means Finder removed the color, even on older files.
+        configured ?? file ?? fallback
     }
 
     @MainActor
@@ -87,8 +82,10 @@ enum FinderTag {
 
     @MainActor
     static func color(for tagName: String, on url: URL? = nil, indices: [String: Int] = [:]) -> Color? {
-        let index = indices[tagName] ?? url.flatMap { colorIndices(on: $0)[tagName] }
-            ?? FinderTagCatalog.shared.tags.first { $0.name == tagName }?.colorIndex
+        let catalog = FinderTagCatalog.shared
+        let index = resolvedIndex(configured: catalog.configuredColors[tagName],
+                                  file: indices[tagName] ?? url.flatMap { colorIndices(on: $0)[tagName] },
+                                  fallback: catalog.tags.first { $0.name == tagName }?.colorIndex)
         return color(index: index)
     }
 
@@ -124,7 +121,9 @@ final class FinderTagCatalog: NSObject, ObservableObject {
     static let shared = FinderTagCatalog()
     @Published private(set) var tags: [FinderTagDefinition] = []
     private var preferredNames: [String] = []
-    private var configuredColors: [String: Int] = [:]
+    private var preferencesTask: Task<Void, Never>?
+    private var synchronizedTags: [FinderTagDefinition] = []
+    fileprivate private(set) var configuredColors: [String: Int] = [:]
     private var defaultColors: [String: Int] = [:]
     private var observedColors: [String: Int] = [:]
     private var indexedNames: Set<String> = []
@@ -152,14 +151,10 @@ final class FinderTagCatalog: NSObject, ObservableObject {
         for favorite in favorites {
             if let index = favorite.colorIndex { config[favorite.name] = index }
         }
-        let syncedValues = synced["values"] as? [String: Any]
-        let syncedTagValue = (syncedValues?["FinderTagDict"] as? [String: Any])?["value"]
-        for dictionary in [synced["FinderTagDict"], syncedTagValue, prefs["FinderTagDict"]] {
-            guard let records = (dictionary as? [String: Any])?["FinderTags"] as? [[String: Any]] else { continue }
-            for record in records {
-                guard let name = record["n"] as? String, !name.isEmpty else { continue }
-                if !ordered.contains(name) { ordered.append(name) }
-                if let index = record["l"] as? Int, (0...7).contains(index) { config[name] = index }
+        for source in [synced, prefs] {
+            for tag in FinderTagPreferences.definitions(source) {
+                if !ordered.contains(tag.name) { ordered.append(tag.name) }
+                config[tag.name] = tag.colorIndex
             }
         }
 
@@ -171,8 +166,23 @@ final class FinderTagCatalog: NSObject, ObservableObject {
         }
         defaultColors = Dictionary(labels.enumerated().filter { (1...7).contains($0.offset) }
             .map { ($0.element, $0.offset) }, uniquingKeysWith: { first, _ in first })
-        preferredNames = ordered
-        configuredColors = config
+        applyPreferences(ordered, config)
+        preferencesTask?.cancel()
+        preferencesTask = Task { [weak self] in
+            let tags = await Task.detached(priority: .utility) { FinderTagPreferences.synchronizedTags() }.value
+            guard let self, !Task.isCancelled else { return }
+            self.synchronizedTags = tags
+            self.applyPreferences(ordered, config)
+        }
+    }
+
+    private func applyPreferences(_ names: [String], _ colors: [String: Int]) {
+        preferredNames = names
+        configuredColors = colors
+        for tag in synchronizedTags {
+            if !preferredNames.contains(tag.name) { preferredNames.append(tag.name) }
+            configuredColors[tag.name] = tag.colorIndex
+        }
         publish()
     }
 
@@ -217,7 +227,7 @@ final class FinderTagCatalog: NSObject, ObservableObject {
         for tag in tags {
             knownSources[tag.name, default: []].insert(url)
             indexedNames.insert(tag.name)
-            if let index = tag.colorIndex { observedColors[tag.name] = index }
+            if let index = tag.colorIndex, observedColors[tag.name, default: 0] == 0 { observedColors[tag.name] = index }
         }
     }
 
@@ -229,7 +239,7 @@ final class FinderTagCatalog: NSObject, ObservableObject {
             for name in item.tags {
                 knownSources[name, default: []].insert(url)
                 let index = item.tagColorIndices[name]
-                if let index, observedColors[name] != index {
+                if let index, observedColors[name] != index, observedColors[name, default: 0] == 0 {
                     observedColors[name] = index
                     changed = true
                 }
@@ -260,7 +270,7 @@ final class FinderTagCatalog: NSObject, ObservableObject {
             for value in values {
                 let decoded = FinderTag.decode(value)
                 let name = decoded.name
-                if let color = decoded.colorIndex { observedColors[name] = color }
+                if let color = decoded.colorIndex, observedColors[name, default: 0] == 0 { observedColors[name] = color }
                 names.insert(name)
                 if configuredColors[name] == nil, (samples[name]?.count ?? 0) < 3 {
                     samples[name, default: []].append(URL(fileURLWithPath: path))
@@ -277,7 +287,7 @@ final class FinderTagCatalog: NSObject, ObservableObject {
         samplingTask = Task {
             let colors = await Task.detached(priority: .utility) {
                 var colors: [String: Int] = [:]
-                for url in paths {
+                for url in paths.sorted(by: { $0.path < $1.path }) {
                     for (name, index) in FinderTag.colorIndices(on: url) {
                         if colors[name] == nil || colors[name] == 0 { colors[name] = index }
                     }
@@ -285,7 +295,7 @@ final class FinderTagCatalog: NSObject, ObservableObject {
                 return colors
             }.value
             guard !Task.isCancelled else { return }
-            observedColors.merge(colors) { _, new in new }
+            observedColors.merge(colors) { old, new in old == 0 ? new : old }
             publish()
         }
     }
