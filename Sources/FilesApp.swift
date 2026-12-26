@@ -69,6 +69,7 @@ struct RootView: View {
             }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: window.showSidebar)
         }
+        .ignoresSafeArea(.container, edges: .top)
         .environmentObject(window)
         .focusedObject(window)
         .focusedObject(store)

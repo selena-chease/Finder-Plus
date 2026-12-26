@@ -111,6 +111,7 @@ struct AppHeaderBar: View {
     @ObservedObject var browser: BrowserModel
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
+    @State private var titlebarHeight: CGFloat = 28
 
     private var bookmarkTargets: [URL] {
         window.isBrowsingFolder && !browser.selection.isEmpty ? Array(browser.selection) : [browser.directory]
@@ -147,7 +148,7 @@ struct AppHeaderBar: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Window titlebar row aligned with the macOS traffic-light buttons.
+            // Window titlebar row aligned pixel-exact with the macOS traffic-light buttons.
             ZStack {
                 Text(currentLocationTitle)
                     .font(.system(size: 13, weight: .semibold))
@@ -155,10 +156,12 @@ struct AppHeaderBar: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .padding(.horizontal, 90)
-                    .help(currentLocationHelp)
+                    .allowsHitTesting(false)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 28)
+            .frame(height: titlebarHeight)
+            .background(WindowTitlebarMetricsReader(titlebarHeight: $titlebarHeight))
+            .help(currentLocationHelp)
 
             // Main toolbar row: sidebar toggle & navigation on the left, actions + search on the right.
             HStack(spacing: 10) {
@@ -240,6 +243,37 @@ struct AppHeaderBar: View {
             window.showBrowser()
         }
         action()
+    }
+}
+
+private struct WindowTitlebarMetricsReader: NSViewRepresentable {
+    @Binding var titlebarHeight: CGFloat
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        DispatchQueue.main.async { update(from: view) }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        DispatchQueue.main.async { update(from: nsView) }
+    }
+
+    private func update(from view: NSView) {
+        guard let win = view.window else { return }
+        if let close = win.standardWindowButton(.closeButton) {
+            let rectInWindow = close.convert(close.bounds, to: nil)
+            let distFromTopToCenter = win.frame.height - rectInWindow.midY
+            let exactHeight = max(28, round(distFromTopToCenter * 2))
+            if abs(titlebarHeight - exactHeight) > 0.5 {
+                titlebarHeight = exactHeight
+            }
+        } else {
+            let h = win.frame.height - win.contentLayoutRect.height
+            if h > 0, abs(titlebarHeight - h) > 0.5 {
+                titlebarHeight = h
+            }
+        }
     }
 }
 
