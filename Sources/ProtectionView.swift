@@ -36,6 +36,11 @@ final class ProtectionController: ObservableObject {
             let master = try keys.unlock(password: password)
             return urls.map { url in
                 do {
+                    let sourcePath = url.resolvingSymlinksInPath().standardizedFileURL.path
+                    let keyPath = keys.recordURL.resolvingSymlinksInPath().standardizedFileURL.path
+                    guard keyPath != sourcePath, !keyPath.hasPrefix(sourcePath.hasSuffix("/") ? sourcePath : sourcePath + "/") else {
+                        throw ProtectionError.io("Do not protect the folder containing the master recovery record.")
+                    }
                     let result = try ProtectedArchive.protect(url, master: master, trashOriginal: trashOriginal)
                     return Outcome(source: url, output: result.archive,
                         message: result.warning ?? (result.originalTrashed ? "Encrypted; original moved to Trash" : "Encrypted copy created; original unchanged"),

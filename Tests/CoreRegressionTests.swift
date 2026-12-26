@@ -95,6 +95,28 @@ struct FinderPlusRegressions {
         precondition(window.peekState?.url?.resolvingSymlinksInPath().path == secondFolder.resolvingSymlinksInPath().path)
         precondition(PeekState(urls: [], index: 0).url == nil)
         print("PASS: tab switching, tab order, background/active/last tab closing, pinned tabs, Peek navigation")
+        // Reorder IDs independently of the active route: navigation must never
+        // follow a row's old numeric position or open another folder.
+        let selectedWorkspace = UUID()
+        let anotherWorkspace = UUID()
+        window.selection = .workspace(selectedWorkspace)
+        let ids = [selectedWorkspace.uuidString, anotherWorkspace.uuidString]
+        let reordered = SidebarOrdering.move(ids, source: ids[0], target: ids[1])
+        precondition(reordered == [ids[1], ids[0]] && window.selection == .workspace(selectedWorkspace))
+        window.selection = .location(dir.path)
+        window.updateSidebarSelection(for: dir)
+        precondition(window.selection == .location(dir.path))
+        window.selection = .folder(dir.path)
+        window.updateSidebarSelection(for: dir)
+        precondition(window.selection == .folder(dir.path))
+        window.protect([tagged])
+        if case .protect(let urls) = window.sheet { precondition(urls == [tagged]) } else { preconditionFailure("Protect action missing") }
+        let protectedURL = dir.appendingPathComponent("sample.finderlock")
+        window.open([protectedURL])
+        if case .unlock(let urls) = window.sheet { precondition(urls == [protectedURL]) } else { preconditionFailure("Opening encrypted item must ask for password") }
+        window.quickLook(protectedURL)
+        if case .unlock = window.sheet {} else { preconditionFailure("Quick Look bypassed unlock") }
+        print("PASS: stable sidebar route after reordering and protected-item open, Peek/Quick Look routing")
 
         let textFile = dir.appendingPathComponent("large.txt")
         try Data(repeating: 65, count: FilePreviewPayload.maximumTextBytes + 100).write(to: textFile)

@@ -56,7 +56,19 @@ open "Finder Plus.app"
 
 The app is signed locally (ad-hoc) and is not sandboxed so it can browse folders, mount network shares, inspect local dev tools/logs, and open Terminal/editors. macOS will ask for permission the first time you open Desktop, Documents, or Downloads.
 
+Run the password-protection regression tests (password changes, backup/restore, archive round trips, and tamper rejection) with `./Scripts/test_protection.sh`.
+
 Run the core regression tests for workspace and theme persistence, sidebar ordering, native Finder tag grouping/colors, tab switching and closing, preview loading, bookmarks, and search cancellation with `./Scripts/test_core.sh`.
+
+## Password protection
+
+1. Open **Settings → Protection** and set a master password of at least 12 characters. Back up the encrypted recovery record and keep that backup separately from the protected items. There is no password reset.
+2. Select files or folders in the browser, then choose **Password Protect…** from the context menu (or Protect Selection from File). Finder Plus creates authenticated AES-256-GCM encrypted `.finderlock` archives using CryptoKit. Folder contents, including hidden files and native tar-supported metadata, are streamed directly from the source; archive names and sizes remain visible.
+3. By default, the original is unchanged. Choose the optional, separately confirmed **Move originals to Trash** action to remove originals from their original locations after successful encryption and verification. Trash, backups, other copies, linked targets and restored plaintext are not protected by this feature; this is not secure erasure.
+4. Open a protected item to enter the master password and restore a plaintext copy to a chosen folder. Existing files are never overwritten, and the original encrypted archive stays intact. Protect an edited copy again to save a new locked version.
+5. Change the password in Settings. Changing it rewraps the same random master key rather than re-encrypting each archive. Back up the updated recovery record; older recovery records still work with the password they were created with, so revoke or remove stale backups as appropriate.
+
+The encrypted master recovery record is stored separately at `~/Library/Application Support/Finder Plus/Protection/master-key.json`. Without this record (or a saved backup) and its password, the archives cannot be restored. The record contains a salted PBKDF2-HMAC-SHA256-wrapped key, not the password. Encryption and extraction happen locally.
 
 ## Features
 

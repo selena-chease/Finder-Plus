@@ -11,24 +11,17 @@ struct SidebarView: View {
     @State private var connectTarget: NetworkServer?
     @State private var showAddTag = false
 
-    private var sidebarSelection: Binding<SidebarItem?> {
-        Binding(get: { window.selection }, set: { item in
-            // SwiftUI can clear List selection when the active directory has no
-            // sidebar row. Only explicit row selections should navigate.
-            guard let item, item != window.selection else { return }
-            handleSelection(item)
-        })
-    }
     @State private var diskTotal: Int64 = 0
     @State private var diskFree: Int64 = 0
     @State private var hostName = Host.current().localizedName ?? "Mac"
 
     var body: some View {
         VStack(spacing: 0) {
-            List(selection: sidebarSelection) {
+            // Navigation is identity-driven, not AppKit List row-position selection.
+            // Reordering a row cannot cause a different location to open.
+            List {
                 Section {
-                    SidebarLabel(store.t("sidebar.home"), symbol: "house")
-                        .tag(SidebarItem.home)
+                    nav(.home) { SidebarLabel(store.t("sidebar.home"), symbol: "house") }
                 }
 
                 Section {
@@ -45,8 +38,7 @@ struct SidebarView: View {
                     }
                     ForEach(workspaceIDs, id: \.self) { id in
                         if let ws = store.workspaces.first(where: { $0.id.uuidString == id }) {
-                            SidebarLabel(ws.name, symbol: "folder.fill", color: WorkspaceCover.color(ws.cover))
-                                .tag(SidebarItem.workspace(ws.id))
+                            nav(.workspace(ws.id)) { SidebarLabel(ws.name, symbol: "folder.fill", color: WorkspaceCover.color(ws.cover)) }
                                 .dropDestination(for: URL.self) { urls, _ in
                                     urls.map { store.addWorkspaceURL($0, to: ws.id) }.contains(true)
                                 }
@@ -75,14 +67,15 @@ struct SidebarView: View {
                 Section {
                     ForEach(tagIDs, id: \.self) { id in
                         if let tag = tagCatalog.tags.first(where: { $0.name == id }) {
-                            HStack(spacing: 8) {
-                                Group {
-                                    if let color = FinderTag.color(index: tag.colorIndex) { Circle().fill(color) }
-                                    else { Circle().strokeBorder(Theme.tertiary, lineWidth: 1) }
-                                }.frame(width: 10, height: 10).frame(width: 18, height: 18)
-                                Text(tag.name).font(.system(size: 12)).lineLimit(1)
+                            nav(.tag(tag.name)) {
+                                HStack(spacing: 8) {
+                                    Group {
+                                        if let color = FinderTag.color(index: tag.colorIndex) { Circle().fill(color) }
+                                        else { Circle().strokeBorder(Theme.tertiary, lineWidth: 1) }
+                                    }.frame(width: 10, height: 10).frame(width: 18, height: 18)
+                                    Text(tag.name).font(.system(size: 12)).lineLimit(1)
+                                }
                             }
-                            .tag(SidebarItem.tag(tag.name))
                             .modifier(SidebarReorderRow(group: "tags", id: id, order: tagIDs))
                         }
                     }
@@ -209,30 +202,36 @@ struct SidebarView: View {
     }
     private var toolIDs: [String] { store.sidebarOrder("tools", ids: ["clean", "packages", "agents", "about"]) }
 
+    private func nav<Content: View>(_ item: SidebarItem, @ViewBuilder label: () -> Content) -> some View {
+        SidebarNavigationButton(item: item, action: { handleSelection(item) }, label: label())
+    }
+
     @ViewBuilder private func locationRow(_ id: String) -> some View {
         switch id {
         case "icloud":
-            if let url = store.iCloudDrive { SidebarLabel(store.t("sidebar.iCloudDrive"), symbol: "cloud").tag(SidebarItem.folder(url.path)) }
+            if let url = store.iCloudDrive { nav(.folder(url.path)) { SidebarLabel(store.t("sidebar.iCloudDrive"), symbol: "cloud") } }
         case "home-directory":
             let home = FileManager.default.homeDirectoryForCurrentUser
-            SidebarLabel(home.lastPathComponent, symbol: "person.crop.circle").tag(SidebarItem.folder(home.path))
+            nav(.folder(home.path)) { SidebarLabel(home.lastPathComponent, symbol: "person.crop.circle") }
         case "iphone":
-            HStack(spacing: 8) {
-                SidebarLabel(iphone.deviceName ?? store.t("sidebar.yourIPhone"), symbol: "iphone", color: iphone.deviceName != nil ? Theme.accent : Theme.secondary)
-                Spacer(minLength: 0)
-                if iphone.deviceName != nil { Circle().fill(Theme.green).frame(width: 6, height: 6) }
-            }.tag(SidebarItem.iphone)
-        case "applications": SidebarLabel(store.t("sidebar.applications"), symbol: "square.grid.2x2").tag(SidebarItem.folder("/Applications"))
-        case "trash": SidebarLabel(store.t("sidebar.trash"), symbol: "trash").tag(SidebarItem.trash)
+            nav(.iphone) {
+                HStack(spacing: 8) {
+                    SidebarLabel(iphone.deviceName ?? store.t("sidebar.yourIPhone"), symbol: "iphone", color: iphone.deviceName != nil ? Theme.accent : Theme.secondary)
+                    Spacer(minLength: 0)
+                    if iphone.deviceName != nil { Circle().fill(Theme.green).frame(width: 6, height: 6) }
+                }
+            }
+        case "applications": nav(.folder("/Applications")) { SidebarLabel(store.t("sidebar.applications"), symbol: "square.grid.2x2") }
+        case "trash": nav(.trash) { SidebarLabel(store.t("sidebar.trash"), symbol: "trash") }
         default:
             if id.hasPrefix("drive:") {
                 let path = String(id.dropFirst(6))
                 let url = URL(fileURLWithPath: path)
-                SidebarLabel(url.displayName, symbol: path == "/" ? "internaldrive" : "externaldrive").tag(SidebarItem.folder(path))
+                nav(.folder(path)) { SidebarLabel(url.displayName, symbol: path == "/" ? "internaldrive" : "externaldrive") }
             } else if id.hasPrefix("custom:") {
                 let path = String(id.dropFirst(7))
                 let url = URL(fileURLWithPath: path)
-                SidebarLabel(url.displayName, symbol: "folder").tag(SidebarItem.location(path))
+                nav(.location(path)) { SidebarLabel(url.displayName, symbol: "folder") }
                     .contextMenu {
                         Button("Remove Location") {
                             store.customLocationPaths.removeAll { $0 == path }
@@ -245,13 +244,16 @@ struct SidebarView: View {
 
     @ViewBuilder private func favoriteRow(_ id: String) -> some View {
         if id == "bookmarks" {
-            HStack {
-                SidebarLabel(store.t("sidebar.bookmarks"), symbol: "bookmark")
-                Spacer(minLength: 0)
-                Text("\(store.folderBookmarks.count)").font(.system(size: 10.5)).foregroundStyle(Theme.tertiary)
+            HStack(spacing: 2) {
+                nav(.bookmarks) {
+                    HStack {
+                        SidebarLabel(store.t("sidebar.bookmarks"), symbol: "bookmark")
+                        Spacer(minLength: 0)
+                        Text("\(store.folderBookmarks.count)").font(.system(size: 10.5)).foregroundStyle(Theme.tertiary)
+                    }
+                }
                 addButton(help: "Add Bookmark", action: chooseBookmarks)
             }
-            .tag(SidebarItem.bookmarks)
             .dropDestination(for: URL.self) { urls, _ in
                 let files = urls.filter(\.isFileURL)
                 for url in files { store.bookmarkFolder(url) }
@@ -260,7 +262,7 @@ struct SidebarView: View {
         } else {
             let path = String(id.dropFirst(9))
             let url = URL(fileURLWithPath: path)
-            SidebarLabel(url.displayName, symbol: symbol(for: url)).tag(SidebarItem.folder(path))
+            nav(.folder(path)) { SidebarLabel(url.displayName, symbol: symbol(for: url)) }
                 .dropDestination(for: URL.self) { urls, _ in
                     window.drop(urls, onto: url, copy: NSEvent.modifierFlags.contains(.option)); return true
                 }
@@ -284,21 +286,25 @@ struct SidebarView: View {
     @ViewBuilder private func toolRow(_ id: String) -> some View {
         switch id {
         case "clean":
-            HStack {
-                SidebarLabel(store.t("sidebar.freeUpSpace"), symbol: "sparkles")
-                Spacer(minLength: 0)
-                if let hint = store.freeableHint, hint > 0 {
-                    Text(ByteCountFormatter.string(fromByteCount: hint, countStyle: .file)).font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.green)
+            nav(.smartClean) {
+                HStack {
+                    SidebarLabel(store.t("sidebar.freeUpSpace"), symbol: "sparkles")
+                    Spacer(minLength: 0)
+                    if let hint = store.freeableHint, hint > 0 {
+                        Text(ByteCountFormatter.string(fromByteCount: hint, countStyle: .file)).font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.green)
+                    }
                 }
-            }.tag(SidebarItem.smartClean)
+            }
         case "packages":
-            HStack {
-                SidebarLabel(store.t("sidebar.installed"), symbol: "shippingbox")
-                Spacer(minLength: 0)
-                if let count = store.packageCountHint { Text("\(count)").font(.system(size: 10.5)).foregroundStyle(Theme.tertiary) }
-            }.tag(SidebarItem.packages)
-        case "agents": SidebarLabel(store.t("sidebar.aiAgents"), symbol: "cpu").tag(SidebarItem.aiAgents)
-        default: SidebarLabel(store.t("sidebar.aboutMac"), symbol: "desktopcomputer").tag(SidebarItem.aboutMac)
+            nav(.packages) {
+                HStack {
+                    SidebarLabel(store.t("sidebar.installed"), symbol: "shippingbox")
+                    Spacer(minLength: 0)
+                    if let count = store.packageCountHint { Text("\(count)").font(.system(size: 10.5)).foregroundStyle(Theme.tertiary) }
+                }
+            }
+        case "agents": nav(.aiAgents) { SidebarLabel(store.t("sidebar.aiAgents"), symbol: "cpu") }
+        default: nav(.aboutMac) { SidebarLabel(store.t("sidebar.aboutMac"), symbol: "desktopcomputer") }
         }
     }
 
@@ -312,6 +318,8 @@ struct SidebarView: View {
     }
 
     private func handleSelection(_ item: SidebarItem) {
+        if item == window.selection && !window.showSearch { return }
+        window.closeSearch()
         switch item {
         case .folder(let path), .location(let path):
             let url = URL(fileURLWithPath: path)
@@ -388,6 +396,28 @@ struct SidebarView: View {
 }
 
 // Consistent fixed-width icon column for all standard sidebar rows.
+// The route is the single source of truth for highlighting. These buttons
+// intentionally never use List(selection:) or row-index selection callbacks.
+private struct SidebarNavigationButton<Label: View>: View {
+    let item: SidebarItem
+    let action: () -> Void
+    let label: Label
+    @EnvironmentObject var window: WindowState
+    private var selected: Bool { window.selection == item }
+
+    var body: some View {
+        Button(action: action) {
+            label
+                .frame(maxWidth: .infinity, minHeight: 23, alignment: .leading)
+                .padding(.horizontal, 4)
+                .background(RoundedRectangle(cornerRadius: 5).fill(selected ? Theme.accentSoft : Color.clear))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
 struct SidebarLabel: View {
     let title: String
     let symbol: String
@@ -456,7 +486,9 @@ struct SidebarTabRow: View {
                 .buttonStyle(.plain).help("Close Tab")
             }
         }
+        .background(RoundedRectangle(cornerRadius: 5).fill(isActive ? Theme.accentSoft : Color.clear))
         .contentShape(Rectangle())
+        .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 }
 
@@ -478,13 +510,15 @@ struct NetworkServerRow: View {
         if mounted, let mount = server.mountPath {
             DisclosureGroup {
                 ForEach(shares, id: \.path) { share in
-                    SidebarLabel(share.displayName, symbol: "folder")
-                        .tag(SidebarItem.folder(share.path))
+                    SidebarNavigationButton(item: .folder(share.path), action: { window.openFolder(share) },
+                                            label: SidebarLabel(share.displayName, symbol: "folder"))
                 }
             } label: {
                 HStack(spacing: 6) {
-                    SidebarLabel(server.name, symbol: "externaldrive.connected.to.line.below", color: Theme.accent)
-                    Spacer()
+                    SidebarNavigationButton(item: .network(server.id), action: {
+                        window.openFolder(URL(fileURLWithPath: mount)); window.selection = .network(server.id)
+                    }, label: SidebarLabel(server.name, symbol: "externaldrive.connected.to.line.below", color: Theme.accent))
+                    Spacer(minLength: 0)
                     Button {
                         disconnect(mount: mount)
                     } label: {
@@ -504,8 +538,7 @@ struct NetworkServerRow: View {
                 }.value
             }
         } else {
-            SidebarLabel(server.name, symbol: "network")
-            .tag(SidebarItem.network(server.id))
+            SidebarNavigationButton(item: .network(server.id), action: onConnect, label: SidebarLabel(server.name, symbol: "network"))
             .contextMenu {
                 Button("Connect") { onConnect() }
                 Button("Remove", role: .destructive) {

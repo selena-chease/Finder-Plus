@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+STAGE="$(mktemp -d)"
+trap 'rm -rf "$STAGE"' EXIT
+swiftc -Onone -parse-as-library -swift-version 5 \
+    -target "$(uname -m)-apple-macosx14.0" \
+    "$ROOT/Sources/ProtectedArchive.swift" "$ROOT/Tests/ProtectionRegressionTests.swift" \
+    -o "$STAGE/protection-regressions"
+"$STAGE/protection-regressions"

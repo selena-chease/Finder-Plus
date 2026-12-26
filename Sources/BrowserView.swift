@@ -952,10 +952,7 @@ struct BrowserPane: View {
         .onChange(of: browser.directory) { _, new in
             window.persistLayout()
             guard paneIndex == 0, browser === window.activeBrowser else { return }
-            let target = window.sidebarItem(for: new)
-            if window.selection != target {
-                window.selection = target
-            }
+            window.updateSidebarSelection(for: new)
             window.persistTabs()
         }
         .dropDestination(for: URL.self) { urls, _ in

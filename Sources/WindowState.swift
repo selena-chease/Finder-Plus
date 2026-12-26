@@ -434,6 +434,22 @@ final class WindowState: ObservableObject {
         return .folder(path)
     }
 
+    // A directory can have multiple sidebar destinations (for example a custom
+    // Location and a Favourite). Keep the explicitly selected destination when
+    // the browser reports that same directory, rather than selecting its alias.
+    func updateSidebarSelection(for url: URL) {
+        let path = url.standardizedFileURL.path
+        let currentPath: String?
+        switch selection {
+        case .folder(let p), .location(let p): currentPath = p
+        case .trash: currentPath = store?.trashURL.path
+        case .network(let id): currentPath = store?.networkServers.first(where: { $0.id == id })?.mountPath
+        default: currentPath = nil
+        }
+        if let currentPath, URL(fileURLWithPath: currentPath).standardizedFileURL.path == path { return }
+        selection = sidebarItem(for: url)
+    }
+
     func showBrowser() {
         switch selection {
         case .folder, .location, .trash, .network:
@@ -452,10 +468,7 @@ final class WindowState: ObservableObject {
         }
         guard let browser = activeBrowser else { return }
         browser.navigate(to: url)
-        let targetSelection = sidebarItem(for: url)
-        if selection != targetSelection {
-            selection = targetSelection
-        }
+        updateSidebarSelection(for: url)
         if focusedPaneIndex != 0 {
             focusedPaneIndex = 0
         }

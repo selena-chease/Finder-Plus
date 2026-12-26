@@ -1,0 +1,68 @@
+import Foundation
+import CryptoKit
+@main struct Test {
+    static func main() throws {
+        let fm = FileManager.default
+        let tmp = fm.temporaryDirectory.appendingPathComponent("fp-protect-test-" + UUID().uuidString)
+        try fm.createDirectory(at: tmp, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: tmp) }
+        let keyStore = ProtectionKeyStore(recordURL: tmp.appendingPathComponent("key/master.json"))
+        let old = "old password 123!", new = "new password 456!"
+        do { try keyStore.create(password: "too short"); fatalError("Weak password accepted") } catch ProtectionError.passwordTooShort {}
+        try keyStore.create(password: old)
+        do { try keyStore.create(password: new); fatalError("Existing master overwritten") } catch ProtectionError.masterExists {}
+        do { _ = try keyStore.unlock(password: "incorrect password"); fatalError("Wrong password accepted") } catch ProtectionError.wrongPassword {}
+        let key = try keyStore.unlock(password: old)
+        let source = tmp.appendingPathComponent("Private 🔒.txt")
+        let bytes = Data(repeating: 0x41, count: 2_500_000) + Data("secret plaintext marker".utf8)
+        try bytes.write(to: source)
+        let result = try ProtectedArchive.protect(source, master: key)
+        precondition(fm.fileExists(atPath: source.path) && !result.originalTrashed)
+        let encryptedData = try Data(contentsOf: result.archive)
+        precondition(encryptedData.range(of: Data("secret plaintext marker".utf8)) == nil)
+        try ProtectedArchive.verify(result.archive, master: key)
+        let recovered = try ProtectedArchive.restore(result.archive, into: tmp, master: key)
+        let recoveredData = try Data(contentsOf: recovered)
+        precondition(recovered.path != source.path && recoveredData == bytes)
+        let folder = tmp.appendingPathComponent("folder")
+        try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+        try Data("nested".utf8).write(to: folder.appendingPathComponent(".hidden"))
+        try fm.createDirectory(at: folder.appendingPathComponent("empty"), withIntermediateDirectories: false)
+        let lockedFolder = try ProtectedArchive.protect(folder, master: key).archive
+        let restoredFolder = try ProtectedArchive.restore(lockedFolder, into: tmp, master: key)
+        let nested = try Data(contentsOf: restoredFolder.appendingPathComponent(".hidden"))
+        precondition(nested == Data("nested".utf8))
+        precondition(fm.fileExists(atPath: restoredFolder.appendingPathComponent("empty").path))
+        try keyStore.change(current: old, new: new)
+        do { _ = try keyStore.unlock(password: old); fatalError("Old password still works") } catch ProtectionError.wrongPassword {}
+        let newKey = try keyStore.unlock(password: new)
+        try ProtectedArchive.verify(result.archive, master: newKey)
+        let backup = tmp.appendingPathComponent("backup.json")
+        try keyStore.backup(to: backup)
+        let restoredStore = ProtectionKeyStore(recordURL: tmp.appendingPathComponent("restore/master.json"))
+        try restoredStore.restore(from: backup, password: new)
+        try ProtectedArchive.verify(lockedFolder, master: restoredStore.unlock(password: new))
+        var corrupt = try Data(contentsOf: result.archive)
+        corrupt[70] ^= 0x80
+        let damaged = tmp.appendingPathComponent("damaged.finderlock")
+        try corrupt.write(to: damaged)
+        do { _ = try ProtectedArchive.restore(damaged, into: tmp, master: newKey); fatalError("Corrupt archive restored") } catch ProtectionError.invalidArchive {}
+        let truncated = tmp.appendingPathComponent("truncated.finderlock")
+        try Data(encryptedData.dropLast(10)).write(to: truncated)
+        do { try ProtectedArchive.verify(truncated, master: newKey); fatalError("Truncated archive verified") } catch ProtectionError.invalidArchive {}
+        do { try ProtectedArchive.verify(result.archive, master: SymmetricKey(size: .bits256)); fatalError("Wrong key verified") } catch ProtectionError.invalidArchive {}
+        // Reorder the first two ciphertext records, preserving each individual
+        // ciphertext/tag. Authentication must reject their new positions.
+        func recordEnd(_ offset: Int) -> Int {
+            let length = encryptedData[offset..<(offset + 4)].reduce(0) { ($0 << 8) | Int($1) }
+            return offset + 4 + length
+        }
+        let first = 40, end1 = recordEnd(first), end2 = recordEnd(end1)
+        let reordered = tmp.appendingPathComponent("reordered.finderlock")
+        let reorderedData = Data(encryptedData.prefix(first)) + Data(encryptedData[end1..<end2]) + Data(encryptedData[first..<end1]) + Data(encryptedData.suffix(from: end2))
+        try reorderedData.write(to: reordered)
+        do { try ProtectedArchive.verify(reordered, master: newKey); fatalError("Reordered records verified") } catch ProtectionError.invalidArchive {}
+        precondition((try? fm.contentsOfDirectory(atPath: tmp.path).filter { $0.hasPrefix(".finderplus-unlock-") }.isEmpty) == true)
+        print("PASS: password creation/change, recovery backup, encrypted multi-chunk file and folder round trips, collision safety, incorrect password and key, corruption, truncation and record-reordering rejection")
+    }
+}
