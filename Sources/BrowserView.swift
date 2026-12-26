@@ -781,58 +781,11 @@ struct StatusBar: View {
     @ObservedObject var browser: BrowserModel
     @EnvironmentObject var store: AppStore
     @State private var freeSpace: String?
-    @State private var gitInfo: GitInfo?
-    @State private var showNote = false
 
     var body: some View {
         HStack(spacing: 8) {
             PathBreadcrumbsView(browser: browser, compact: false)
                 .layoutPriority(1)
-
-            if let noteText = store.note(for: browser.directory) {
-                let note = FolderNote(text: noteText)
-                Button { showNote = true } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "note.text")
-                            .font(.system(size: 9))
-                        Text(note.chipText)
-                            .font(.system(size: 10.5, weight: .medium))
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(Color(hex: 0x4A3B00))
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 2)
-                    .background(Capsule().fill(Theme.yellow.opacity(0.92)))
-                }
-                .buttonStyle(.plain)
-                .help("Folder note")
-            }
-
-            if let git = gitInfo {
-                HStack(spacing: 4) {
-                    Image(systemName: "arrow.triangle.branch")
-                        .font(.system(size: 9))
-                    Text(git.branch)
-                        .font(.system(size: 10.5, weight: .medium))
-                    if git.changes > 0 {
-                        Text("\(git.changes)")
-                            .font(.system(size: 10.5, weight: .semibold))
-                            .foregroundStyle(Theme.orange)
-                    }
-                }
-                .foregroundStyle(Theme.secondary)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 2)
-                .background(Capsule().fill(Theme.subtleFill))
-            }
-
-            Button { showNote = true } label: {
-                Image(systemName: "note.text.badge.plus")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.tertiary)
-            }
-            .buttonStyle(.plain)
-            .help("Add a folder note")
 
             Spacer(minLength: 8)
 
@@ -855,20 +808,13 @@ struct StatusBar: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 5)
         .background(Theme.sidebarBG.opacity(0.5))
-        .popover(isPresented: $showNote) {
-            FolderNoteEditor(directory: browser.directory)
-                .environmentObject(store)
-        }
         .task(id: browser.directory) {
             let dir = browser.directory
-            async let free: String? = Task.detached(priority: .utility) {
+            freeSpace = await Task.detached(priority: .utility) {
                 guard let rv = try? dir.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
                       let free = rv.volumeAvailableCapacityForImportantUsage else { return nil }
                 return ByteCountFormatter.string(fromByteCount: free, countStyle: .file)
             }.value
-            async let git = GitStatus.info(for: dir)
-            freeSpace = await free
-            gitInfo = await git
         }
     }
 }
