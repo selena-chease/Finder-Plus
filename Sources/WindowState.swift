@@ -379,12 +379,23 @@ final class WindowState: ObservableObject {
     }
 
     func moveTab(dragged: UUID?, before target: UUID) {
+        moveTab(dragged: dragged, target: target, edge: nil)
+    }
+
+    func moveTab(dragged: UUID?, target: UUID, edge: SidebarInsertionEdge?) {
         guard let dragged, dragged != target,
               let source = tabs.first(where: { $0.id == dragged }),
               let destination = tabs.first(where: { $0.id == target }),
               source.pinned == destination.pinned else { return }
         let order = orderedTabs.map { $0.id.uuidString }
-        let moved = SidebarOrdering.move(order, source: dragged.uuidString, target: target.uuidString)
+        let moved: [String]
+        if let edge {
+            moved = SidebarOrdering.insert(order, source: dragged.uuidString, at: SidebarInsertion(row: target.uuidString, edge: edge))
+        } else {
+            // Preserve the existing horizontal tab-strip drag behaviour.
+            moved = SidebarOrdering.move(order, source: dragged.uuidString, target: target.uuidString)
+        }
+        guard moved != order else { return }
         let previous = tabs
         tabs = moved.compactMap { id in previous.first(where: { $0.id.uuidString == id }) }
         persistTabs()

@@ -471,9 +471,9 @@ final class AppStore: ObservableObject {
         SidebarOrdering.apply(saved: sidebarGroupOrders[group] ?? [], current: ids)
     }
 
-    func reorderSidebar(_ group: String, ids: [String], source: String, target: String) {
+    func reorderSidebar(_ group: String, ids: [String], source: String, target: SidebarInsertion) {
         let current = sidebarOrder(group, ids: ids)
-        let next = SidebarOrdering.move(current, source: source, target: target)
+        let next = SidebarOrdering.insert(current, source: source, at: target)
         if next != current { sidebarGroupOrders[group] = next }
     }
 
@@ -617,7 +617,43 @@ struct FolderNote {
 
 // Resolve saved ordering against live rows: disconnected/removed entries never
 // appear as phantom rows, and newly discovered entries are appended.
+enum SidebarInsertionEdge: Equatable {
+    case before, after
+
+    static func at(y: CGFloat, height: CGFloat) -> Self {
+        y < max(height, 1) / 2 ? .before : .after
+    }
+}
+
+/// A boundary, expressed relative to a stable row identity rather than a
+/// numeric index. The line displayed during a drag represents this exact value.
+struct SidebarInsertion: Equatable {
+    let row: String
+    let edge: SidebarInsertionEdge
+}
+
 enum SidebarOrdering {
+    /// Represent each gap only once: the bottom of a row and the top of the
+    /// next row resolve to the same insertion boundary.
+    static func boundary(in order: [String], row: String, edge: SidebarInsertionEdge) -> SidebarInsertion? {
+        guard let index = order.firstIndex(of: row) else { return nil }
+        if edge == .after, index + 1 < order.count {
+            return SidebarInsertion(row: order[index + 1], edge: .before)
+        }
+        return SidebarInsertion(row: row, edge: edge)
+    }
+
+    static func insert(_ order: [String], source: String, at insertion: SidebarInsertion) -> [String] {
+        guard source != insertion.row,
+              let from = order.firstIndex(of: source),
+              order.contains(insertion.row) else { return order }
+        var result = order
+        result.remove(at: from)
+        guard let target = result.firstIndex(of: insertion.row) else { return order }
+        result.insert(source, at: target + (insertion.edge == .after ? 1 : 0))
+        return result
+    }
+
     static func apply(saved: [String], current: [String]) -> [String] {
         let available = Set(current)
         var seen = Set<String>()

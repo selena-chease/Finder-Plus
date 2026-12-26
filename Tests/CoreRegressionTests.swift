@@ -31,6 +31,37 @@ struct FinderPlusRegressions {
         precondition(SidebarOrdering.move(["A", "B", "C"], source: "A", target: "C") == ["B", "C", "A"])
         precondition(SidebarOrdering.move(["A", "B", "C"], source: "C", target: "A") == ["C", "A", "B"])
         precondition(SidebarOrdering.move(["A", "B"], source: "other-group", target: "A") == ["A", "B"])
+        // The visual insertion gap and the persisted order must agree for
+        // every source row, hit-row and half of a row (including boundaries).
+        let rowIDs = ["A", "B", "C", "D"]
+        precondition(SidebarInsertionEdge.at(y: 0, height: 26) == .before)
+        precondition(SidebarInsertionEdge.at(y: 12.9, height: 26) == .before)
+        precondition(SidebarInsertionEdge.at(y: 13, height: 26) == .after)
+        precondition(SidebarInsertionEdge.at(y: 25.9, height: 26) == .after)
+        precondition(SidebarInsertionEdge.at(y: 39, height: 80) == .before)
+        precondition(SidebarInsertionEdge.at(y: 41, height: 80) == .after)
+        for (sourceIndex, source) in rowIDs.enumerated() {
+            for (hitIndex, hit) in rowIDs.enumerated() {
+                for edge in [SidebarInsertionEdge.before, .after] {
+                    let insertion = SidebarOrdering.boundary(in: rowIDs, row: hit, edge: edge)!
+                    let slot = hitIndex + (edge == .after ? 1 : 0)
+                    var expected = rowIDs
+                    expected.remove(at: sourceIndex)
+                    expected.insert(source, at: slot - (sourceIndex < slot ? 1 : 0))
+                    precondition(SidebarOrdering.insert(rowIDs, source: source, at: insertion) == expected)
+                }
+            }
+        }
+        let firstBoundary = SidebarOrdering.boundary(in: rowIDs, row: "A", edge: .before)!
+        let lastBoundary = SidebarOrdering.boundary(in: rowIDs, row: "D", edge: .after)!
+        precondition(SidebarOrdering.insert(rowIDs, source: "D", at: firstBoundary) == ["D", "A", "B", "C"])
+        precondition(SidebarOrdering.insert(rowIDs, source: "A", at: lastBoundary) == ["B", "C", "D", "A"])
+        precondition(SidebarOrdering.insert(rowIDs, source: "external", at: firstBoundary) == rowIDs)
+        precondition(SidebarOrdering.boundary(in: rowIDs, row: "missing", edge: .before) == nil)
+        precondition(SidebarOrdering.boundary(in: rowIDs, row: "A", edge: .after) ==
+                     SidebarOrdering.boundary(in: rowIDs, row: "B", edge: .before))
+        print("PASS: exact sidebar insertion boundaries, first/last positions and all drag directions")
+
         Theme.setAccent(0x22BB77)
         precondition(AccentPalette.shared.hex == 0x22BB77)
         Theme.setAccent(Theme.defaultAccent)
@@ -89,8 +120,15 @@ struct FinderPlusRegressions {
         precondition(window.activeTabID == first && window.tabs.count == 2)
         window.cycleTab(by: 1)
         precondition(window.activeTabID == third && window.activeBrowser?.directory == thirdFolder)
-        window.moveTab(dragged: third, before: first)
-        precondition(window.orderedTabs.map(\.id) == [third, first])
+        window.moveTab(dragged: third, target: first, edge: .before)
+        precondition(window.orderedTabs.map(\.id) == [third, first] && window.activeTabID == third)
+        window.moveTab(dragged: third, target: first, edge: .after)
+        precondition(window.orderedTabs.map(\.id) == [first, third] && window.activeTabID == third)
+        window.moveTab(dragged: third, target: first, edge: .before)
+        window.tabs.first(where: { $0.id == third })?.pinned = true
+        window.moveTab(dragged: first, target: third, edge: .before)
+        precondition(window.orderedTabs.map(\.id) == [third, first] && window.activeTabID == third)
+        window.tabs.first(where: { $0.id == third })?.pinned = false
         window.closeTab(third)
         precondition(window.activeTabID == first)
         window.activeTab?.pinned = true
@@ -171,7 +209,7 @@ struct FinderPlusRegressions {
         let anotherWorkspace = UUID()
         window.selection = .workspace(selectedWorkspace)
         let ids = [selectedWorkspace.uuidString, anotherWorkspace.uuidString]
-        let reordered = SidebarOrdering.move(ids, source: ids[0], target: ids[1])
+        let reordered = SidebarOrdering.insert(ids, source: ids[0], at: SidebarInsertion(row: ids[1], edge: .after))
         precondition(reordered == [ids[1], ids[0]] && window.selection == .workspace(selectedWorkspace))
         window.selection = .location(dir.path)
         window.updateSidebarSelection(for: dir)

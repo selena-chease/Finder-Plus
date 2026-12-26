@@ -10,6 +10,7 @@ struct SidebarView: View {
     @ObservedObject private var tagCatalog = FinderTagCatalog.shared
     @State private var connectTarget: NetworkServer?
     @State private var showAddTag = false
+    @State private var reorderDrag = SidebarDragState()
 
     @State private var diskTotal: Int64 = 0
     @State private var diskFree: Int64 = 0
@@ -26,10 +27,11 @@ struct SidebarView: View {
 
                 Section {
                     ForEach(locationIDs, id: \.self) { id in
-                        locationRow(id).modifier(SidebarReorderRow(group: "locations", id: id, order: locationIDs))
+                        locationRow(id).modifier(reorderRow(group: "locations", id: id, order: locationIDs))
                     }
                 } header: {
                     sectionHeader(store.t("sidebar.locations"), help: store.t("sidebar.addLocation"), action: chooseLocations)
+                        .modifier(leadingDrop(group: "locations", order: locationIDs))
                 }
 
                 Section {
@@ -49,19 +51,21 @@ struct SidebarView: View {
                                         if window.selection == .workspace(ws.id) { window.selection = .home }
                                     }
                                 }
-                                .modifier(SidebarReorderRow(group: "workspaces", id: id, order: workspaceIDs))
+                                .modifier(reorderRow(group: "workspaces", id: id, order: workspaceIDs))
                         }
                     }
                 } header: {
                     sectionHeader(store.t("sidebar.workspaces"), help: store.t("sidebar.newWorkspace")) { window.showNewWorkspace = true }
+                        .modifier(leadingDrop(group: "workspaces", order: workspaceIDs))
                 }
 
                 Section {
                     ForEach(favoriteIDs, id: \.self) { id in
-                        favoriteRow(id).modifier(SidebarReorderRow(group: "favorites", id: id, order: favoriteIDs))
+                        favoriteRow(id).modifier(reorderRow(group: "favorites", id: id, order: favoriteIDs))
                     }
                 } header: {
                     sectionHeader(store.t("sidebar.favorites"), help: store.t("sidebar.addBookmark"), action: chooseBookmarks)
+                        .modifier(leadingDrop(group: "favorites", order: favoriteIDs))
                 }
 
                 Section {
@@ -76,38 +80,44 @@ struct SidebarView: View {
                                     Text(tag.name).font(.system(size: 12)).lineLimit(1)
                                 }
                             }
-                            .modifier(SidebarReorderRow(group: "tags", id: id, order: tagIDs))
+                            .modifier(reorderRow(group: "tags", id: id, order: tagIDs))
                         }
                     }
                 } header: {
                     sectionHeader(store.t("sidebar.tags"), help: store.t("sidebar.addTag")) { showAddTag = true }
+                        .modifier(leadingDrop(group: "tags", order: tagIDs))
                 }
 
                 Section {
                     ForEach(networkIDs, id: \.self) { id in
-                        networkRow(id).modifier(SidebarReorderRow(group: "network", id: id, order: networkIDs))
+                        networkRow(id).modifier(reorderRow(group: "network", id: id, order: networkIDs))
                     }
                 } header: {
                     sectionHeader(store.t("sidebar.network"), help: store.t("sidebar.addNetworkServer")) {
                         connectTarget = NetworkServer(name: "", address: "smb://")
                     }
+                    .modifier(leadingDrop(group: "network", order: networkIDs))
                 }
 
-                Section(store.t("sidebar.tools")) {
+                Section {
                     ForEach(toolIDs, id: \.self) { id in
-                        toolRow(id).modifier(SidebarReorderRow(group: "tools", id: id, order: toolIDs))
+                        toolRow(id).modifier(reorderRow(group: "tools", id: id, order: toolIDs))
                     }
+                } header: {
+                    Text(store.t("sidebar.tools"))
+                        .modifier(leadingDrop(group: "tools", order: toolIDs))
                 }
 
                 if store.tabBarPosition == "side" && !window.tabs.isEmpty {
-                    Section("Tabs") {
+                    Section {
                         ForEach(window.orderedTabs) { tab in
                             SidebarTabRow(tab: tab)
-                                .dropDestination(for: String.self) { values, _ in
-                                    guard let source = values.first.flatMap(UUID.init(uuidString:)), window.tabs.contains(where: { $0.id == source }) else { return false }
-                                    window.moveTab(dragged: source, before: tab.id)
-                                    return true
-                                }
+                                .modifier(reorderRow(group: tabGroup(tab), id: tab.id.uuidString, order: tabIDs(pinned: tab.pinned)))
+                        }
+                    } header: {
+                        if let first = window.orderedTabs.first {
+                            Text("Tabs")
+                                .modifier(leadingDrop(group: tabGroup(first), order: tabIDs(pinned: first.pinned)))
                         }
                     }
                 }
@@ -200,6 +210,33 @@ struct SidebarView: View {
         store.sidebarOrder("network", ids: store.networkServers.map { "saved:" + $0.id.uuidString } + unlistedDiscoveredServers.map { "discovered:" + $0.id })
     }
     private var toolIDs: [String] { store.sidebarOrder("tools", ids: ["clean", "packages", "agents", "about"]) }
+
+    private func tabGroup(_ tab: TabModel) -> String { tab.pinned ? "tabs-pinned" : "tabs-unpinned" }
+
+    private func tabIDs(pinned: Bool) -> [String] {
+        window.orderedTabs.filter { $0.pinned == pinned }.map { $0.id.uuidString }
+    }
+
+    private func applyInsertion(group: String, order: [String], source: String, insertion: SidebarInsertion) {
+        if group == "tabs-pinned" || group == "tabs-unpinned" {
+            guard let from = UUID(uuidString: source), let to = UUID(uuidString: insertion.row) else { return }
+            window.moveTab(dragged: from, target: to, edge: insertion.edge)
+        } else {
+            store.reorderSidebar(group, ids: order, source: source, target: insertion)
+        }
+    }
+
+    private func reorderRow(group: String, id: String, order: [String]) -> SidebarReorderRow {
+        SidebarReorderRow(group: group, id: id, order: order, drag: $reorderDrag) { source, insertion in
+            applyInsertion(group: group, order: order, source: source, insertion: insertion)
+        }
+    }
+
+    private func leadingDrop(group: String, order: [String]) -> SidebarLeadingDrop {
+        SidebarLeadingDrop(group: group, order: order, drag: $reorderDrag) { source, insertion in
+            applyInsertion(group: group, order: order, source: source, insertion: insertion)
+        }
+    }
 
     private func nav<Content: View>(_ item: SidebarItem, @ViewBuilder label: () -> Content) -> some View {
         SidebarNavigationButton(item: item, action: { handleSelection(item) }, label: label())
@@ -468,7 +505,6 @@ struct SidebarTabRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .onDrag { NSItemProvider(object: tab.id.uuidString as NSString) }
             if tab.pinned {
                 Image(systemName: "pin.fill")
                     .font(.system(size: 8))
@@ -574,39 +610,162 @@ enum WorkspaceCover {
 }
 
 // A private drag type prevents sidebar ordering from being interpreted as a
-// filesystem drop. Only a source belonging to the target group can be moved.
-private struct SidebarRowDrag: Codable { let group: String; let id: String }
+// filesystem drop. In-process state lets us validate a source during hover,
+// without asynchronously decoding an item provider after the user drops.
+private struct SidebarRowDrag: Codable, Equatable {
+    let group: String
+    let id: String
+    static let type = UTType(exportedAs: "com.finderplus.sidebar-row")
+}
+
+private struct SidebarDropOwner: Equatable {
+    let group: String
+    let row: String
+    let isHeader: Bool
+}
+
+private struct SidebarDropHover: Equatable {
+    let owner: SidebarDropOwner
+    let insertion: SidebarInsertion
+}
+
+private struct SidebarDragState {
+    var source: SidebarRowDrag?
+    var hover: SidebarDropHover?
+}
+
+private struct SidebarInsertionDropDelegate: DropDelegate {
+    let owner: SidebarDropOwner
+    let order: [String]
+    let rowHeight: CGFloat
+    @Binding var drag: SidebarDragState
+    let onMove: (String, SidebarInsertion) -> Void
+
+    func validateDrop(info: DropInfo) -> Bool {
+        guard info.hasItemsConforming(to: [SidebarRowDrag.type]),
+              let source = drag.source, source.group == owner.group,
+              order.contains(source.id), order.contains(owner.row) else { return false }
+        return true
+    }
+
+    private func insertion(for info: DropInfo) -> SidebarInsertion? {
+        guard validateDrop(info: info) else { return nil }
+        let edge: SidebarInsertionEdge = owner.isHeader ? .before : .at(y: info.location.y, height: rowHeight)
+        return SidebarOrdering.boundary(in: order, row: owner.row, edge: edge)
+    }
+
+    private func update(info: DropInfo) -> Bool {
+        guard let insertion = insertion(for: info) else {
+            if drag.hover?.owner == owner { drag.hover = nil }
+            return false
+        }
+        let hover = SidebarDropHover(owner: owner, insertion: insertion)
+        if drag.hover != hover { drag.hover = hover }
+        return true
+    }
+
+    func dropEntered(info: DropInfo) { _ = update(info: info) }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: update(info: info) ? .move : .forbidden)
+    }
+
+    func dropExited(info: DropInfo) {
+        // The next row may already have claimed the same gap. Don't erase
+        // its indicator when the previous row receives its exit callback.
+        if drag.hover?.owner == owner { drag.hover = nil }
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        guard let source = drag.source, let insertion = insertion(for: info) else {
+            if drag.hover?.owner == owner { drag.hover = nil }
+            return false
+        }
+        drag = SidebarDragState()
+        onMove(source.id, insertion)
+        return true
+    }
+}
+
+private struct SidebarInsertionLine: View {
+    var body: some View {
+        HStack(spacing: 0) {
+            Circle().fill(Theme.accent).frame(width: 6, height: 6)
+            Capsule().fill(Theme.accent).frame(height: 2.5)
+        }
+        .padding(.leading, 2)
+        .padding(.trailing, 4)
+        .frame(height: 6)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 private struct SidebarReorderRow: ViewModifier {
     let group: String
     let id: String
     let order: [String]
-    @EnvironmentObject var store: AppStore
-    @State private var targeted = false
-    private static let dragType = UTType(exportedAs: "com.finderplus.sidebar-row")
+    @Binding var drag: SidebarDragState
+    let onMove: (String, SidebarInsertion) -> Void
+    @State private var rowHeight: CGFloat = 26
+
+    private func showsLine(_ edge: SidebarInsertionEdge) -> Bool {
+        drag.hover?.owner.group == group && drag.hover?.insertion == SidebarInsertion(row: id, edge: edge)
+    }
 
     func body(content: Content) -> some View {
         content
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
             .contentShape(Rectangle())
+            .background {
+                GeometryReader { geometry in
+                    Color.clear
+                        .onAppear { rowHeight = geometry.size.height }
+                        .onChange(of: geometry.size.height) { _, height in rowHeight = height }
+                }
+            }
+            .overlay(alignment: .top) {
+                if showsLine(.before) { SidebarInsertionLine() }
+            }
             .overlay(alignment: .bottom) {
-                if targeted { Capsule().fill(Theme.accent).frame(height: 2).allowsHitTesting(false) }
+                if showsLine(.after) { SidebarInsertionLine() }
             }
             .onDrag {
+                let source = SidebarRowDrag(group: group, id: id)
+                drag = SidebarDragState(source: source)
                 let provider = NSItemProvider()
-                if let data = try? JSONEncoder().encode(SidebarRowDrag(group: group, id: id)) {
-                    provider.registerDataRepresentation(forTypeIdentifier: Self.dragType.identifier, visibility: .ownProcess) { completion in
+                if let data = try? JSONEncoder().encode(source) {
+                    provider.registerDataRepresentation(forTypeIdentifier: SidebarRowDrag.type.identifier, visibility: .ownProcess) { completion in
                         completion(data, nil); return nil
                     }
                 }
                 return provider
             }
-            .onDrop(of: [Self.dragType], isTargeted: $targeted) { providers in
-                guard let provider = providers.first else { return false }
-                provider.loadDataRepresentation(forTypeIdentifier: Self.dragType.identifier) { data, _ in
-                    guard let data, let source = try? JSONDecoder().decode(SidebarRowDrag.self, from: data), source.group == group else { return }
-                    Task { @MainActor in store.reorderSidebar(group, ids: order, source: source.id, target: id) }
-                }
-                return true
-            }
+            .onDrop(of: [SidebarRowDrag.type], delegate: SidebarInsertionDropDelegate(
+                owner: SidebarDropOwner(group: group, row: id, isHeader: false),
+                order: order, rowHeight: rowHeight, drag: $drag, onMove: onMove))
+    }
+}
+
+/// The header provides a generous target above item one. Render its indicator
+/// on that first item's top edge, exactly as if its upper half were hovered.
+private struct SidebarLeadingDrop: ViewModifier {
+    let group: String
+    let order: [String]
+    @Binding var drag: SidebarDragState
+    let onMove: (String, SidebarInsertion) -> Void
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let first = order.first {
+            content
+                .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
+                .contentShape(Rectangle())
+                .onDrop(of: [SidebarRowDrag.type], delegate: SidebarInsertionDropDelegate(
+                    owner: SidebarDropOwner(group: group, row: first, isHeader: true),
+                    order: order, rowHeight: 22, drag: $drag, onMove: onMove))
+        } else {
+            content
+        }
     }
 }
