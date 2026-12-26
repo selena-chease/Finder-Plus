@@ -7,10 +7,10 @@ import Darwin
 // Passwords are never stored. A random 256-bit master key is wrapped by a
 // PBKDF2-derived key; changing the password only rewraps that same master key.
 enum ProtectionError: LocalizedError {
-    case passwordTooShort, wrongPassword, masterExists, noMaster, invalidRecord, invalidArchive, unsupportedItem, archiveFailed, changedSource, unsafeOutput, busy, randomFailure, io(String)
+    case emptyPassword, wrongPassword, masterExists, noMaster, invalidRecord, invalidArchive, unsupportedItem, archiveFailed, changedSource, unsafeOutput, busy, randomFailure, io(String)
     var errorDescription: String? {
         switch self {
-        case .passwordTooShort: return "Choose a master password with at least 12 characters."
+        case .emptyPassword: return "Enter a master password."
         case .wrongPassword: return "The master password is incorrect, or the recovery record is damaged."
         case .masterExists: return "A master password already exists. Change it with the current password instead."
         case .noMaster: return "Set a master password or restore your recovery record in Settings → Protection first."
@@ -68,7 +68,7 @@ struct ProtectionMasterRecord: Codable {
     }
 
     static func wrap(key: SymmetricKey, password: String) throws -> ProtectionMasterRecord {
-        guard password.count >= 12 else { throw ProtectionError.passwordTooShort }
+        guard !password.isEmpty else { throw ProtectionError.emptyPassword }
         let salt = try ProtectionCrypto.random(32)
         let wrappingKey = try ProtectionCrypto.derive(password: password, salt: salt, rounds: rounds)
         let rawKey = key.withUnsafeBytes { Data($0) }

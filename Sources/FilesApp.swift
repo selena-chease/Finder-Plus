@@ -35,7 +35,7 @@ struct RootView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            AppHeaderBar(browser: window.isBrowsingFolder ? window.focusedBrowser : (window.activeBrowser ?? window.focusedBrowser))
+            AppHeaderBar(browser: window.focusedBrowser)
             HStack(spacing: 0) {
                 // Keep the sidebar mounted at its normal width. Animate only the
                 // clipping viewport, so rows never reflow or flash during collapse.

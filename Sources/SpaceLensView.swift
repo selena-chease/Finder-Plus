@@ -527,7 +527,7 @@ struct SpaceBubbleField: View {
             window.openFolder(entry.url)
         } else {
             window.openFolder(entry.url.deletingLastPathComponent())
-            window.activeBrowser?.selection = [entry.url]
+            window.focusedBrowser.selection = [entry.url]
         }
     }
 }

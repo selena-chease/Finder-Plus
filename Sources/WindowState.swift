@@ -215,6 +215,7 @@ final class WindowState: ObservableObject {
             guard tab.focusedPaneIndex != index else { return }
             objectWillChange.send()
             tab.focusedPaneIndex = index
+            syncFocusedLocation()
             persistTabs()
         }
     }
@@ -280,12 +281,19 @@ final class WindowState: ObservableObject {
         objectWillChange.send()
         tab.paneLayout = layout
         if tab.focusedPaneIndex >= layout.paneCount { tab.focusedPaneIndex = 0 }
-        if isBrowsingFolder { tab.ensureVisiblePanesLoaded() }
+        if isBrowsingFolder { tab.ensureVisiblePanesLoaded(); syncFocusedLocation() }
         persistTabs()
     }
 
     func ensureActivePanesLoaded() {
         activeTab?.ensureVisiblePanesLoaded()
+    }
+
+    private func syncFocusedLocation() {
+        guard isBrowsingFolder, activeTab != nil else { return }
+        let url = focusedBrowser.directory
+        updateSidebarSelection(for: url)
+        store?.lastFolder = url.path
     }
 
     func cyclePaneFocus() {
@@ -311,7 +319,6 @@ final class WindowState: ObservableObject {
             guard FileManager.default.fileExists(atPath: path) else { continue }
             browser(at: idx).navigate(to: url)
         }
-        focusedPaneIndex = 0
         showBrowser()
         persistLayout()
     }
@@ -323,7 +330,7 @@ final class WindowState: ObservableObject {
         for browser in [tab.browser] + tab.extraPanes {
             browser.onDirectoryChanged = { [weak self] changed in
                 guard let self else { return }
-                if changed === self.activeBrowser, self.isBrowsingFolder {
+                if changed === self.focusedBrowser, self.isBrowsingFolder {
                     self.updateSidebarSelection(for: changed.directory)
                     self.store?.lastFolder = changed.directory.path
                 }
@@ -362,7 +369,7 @@ final class WindowState: ObservableObject {
         tabs = restoredTabs
         activeTabID = selectedID ?? restoredTabs[0].id
         if store.openLastFolderOnLaunch, let tab = activeTab {
-            selection = sidebarItem(for: tab.browser.directory)
+            selection = sidebarItem(for: focusedBrowser.directory)
             tab.ensureVisiblePanesLoaded()
         }
         persistTabs()
@@ -435,7 +442,7 @@ final class WindowState: ObservableObject {
     // MARK: - Tabs
 
     func newTab(directory: URL? = nil) {
-        let dir = directory ?? activeBrowser?.directory ?? FileManager.default.homeDirectoryForCurrentUser
+        let dir = directory ?? focusedBrowser.directory
         let tab = TabModel(directory: dir)
         configureTab(tab)
         tabs.append(tab)
@@ -446,9 +453,9 @@ final class WindowState: ObservableObject {
         guard let tab = tabs.first(where: { $0.id == id }) else { return }
         closeSearch()
         activeTabID = id
-        selection = sidebarItem(for: tab.browser.directory)
+        selection = sidebarItem(for: focusedBrowser.directory)
         tab.ensureVisiblePanesLoaded()
-        store?.lastFolder = tab.browser.directory.path
+        store?.lastFolder = focusedBrowser.directory.path
         persistTabs()
     }
 
@@ -507,9 +514,8 @@ final class WindowState: ObservableObject {
         case .folder, .location, .trash, .network:
             break
         default:
-            focusedPaneIndex = 0
             if let tab = activeTab {
-                selection = sidebarItem(for: tab.browser.directory)
+                selection = sidebarItem(for: focusedBrowser.directory)
                 tab.ensureVisiblePanesLoaded()
             }
             else { newTab() }
@@ -521,13 +527,10 @@ final class WindowState: ObservableObject {
         if activeBrowser == nil {
             newTab(directory: url)
         }
-        guard let browser = activeBrowser else { return }
-        browser.navigate(to: url)
+        focusedBrowser.navigate(to: url)
         updateSidebarSelection(for: url)
         store?.lastFolder = url.path
-        if focusedPaneIndex != 0 {
-            focusedPaneIndex = 0
-        }
+        ensureActivePanesLoaded()
         persistTabs()
     }
 
@@ -607,11 +610,12 @@ final class WindowState: ObservableObject {
     }
 
     func swapPanes() {
-        guard paneLayout != .single, let active = activeBrowser else { return }
+        guard paneLayout != .single else { return }
+        let active = focusedBrowser
+        let other = otherBrowser
         let a = active.directory
-        let b = extraPanes[0].directory
-        active.navigate(to: b)
-        extraPanes[0].navigate(to: a)
+        active.navigate(to: other.directory)
+        other.navigate(to: a)
         persistLayout()
     }
 

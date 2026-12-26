@@ -786,7 +786,7 @@ struct TagResultsView: View {
             window.openFolder(item.url)
         } else {
             window.openFolder(item.url.deletingLastPathComponent())
-            window.activeBrowser?.selection = [item.url]
+            window.focusedBrowser.selection = [item.url]
         }
     }
 

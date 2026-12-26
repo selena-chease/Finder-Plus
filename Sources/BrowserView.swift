@@ -103,6 +103,48 @@ struct BrowserContainerView: View {
             BrowserPane(browser: browser, paneIndex: index)
                 .id(ObjectIdentifier(browser))
         }
+        .background {
+            PaneClickMonitor {
+                guard window.isBrowsingFolder, window.peekState == nil, window.browser(at: index) === browser,
+                      index < window.paneLayout.paneCount else { return }
+                window.focusedPaneIndex = index
+            }
+        }
+    }
+}
+
+// Observe mouse-down before native tables, buttons and scroll views consume it.
+// Return the original event so selection, dragging and double-clicks still work.
+private struct PaneClickMonitor: NSViewRepresentable {
+    let activate: () -> Void
+    func makeNSView(context: Context) -> Probe {
+        let view = Probe()
+        view.activate = activate
+        return view
+    }
+    func updateNSView(_ view: Probe, context: Context) { view.activate = activate }
+    static func dismantleNSView(_ view: Probe, coordinator: ()) { view.stop() }
+
+    final class Probe: NSView {
+        var activate: (() -> Void)?
+        private var token: Any?
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            stop()
+            guard window != nil else { return }
+            token = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] event in
+                guard let self, let window = self.window, event.window === window,
+                      window.attachedSheet == nil, !self.isHiddenOrHasHiddenAncestor,
+                      self.bounds.intersection(self.visibleRect).contains(self.convert(event.locationInWindow, from: nil)) else { return event }
+                self.activate?()
+                return event
+            }
+        }
+        func stop() {
+            if let token { NSEvent.removeMonitor(token) }
+            token = nil
+        }
     }
 }
 
@@ -243,7 +285,6 @@ struct AppHeaderBar: View {
             if closeSearchOnly { return }
         }
         if !window.isBrowsingFolder {
-            window.focusedPaneIndex = 0
             window.showBrowser()
         }
         action()
@@ -1004,18 +1045,19 @@ struct BrowserPane: View {
         .focusable()
         .focusEffectDisabled()
         .onKeyPress(.space) {
-            guard window.peekState == nil, !window.showSearch, renamingURL == nil, let url = browser.selection.first else { return .ignored }
+            guard isFocused, window.peekState == nil, !window.showSearch, renamingURL == nil, let url = browser.selection.first else { return .ignored }
             window.peek(url: url, in: browser)
             return .handled
         }
         .onKeyPress(.return) {
-            guard browser.selection.count == 1, let url = browser.selection.first,
+            guard isFocused, browser.selection.count == 1, let url = browser.selection.first,
                   let item = browser.items.first(where: { $0.url == url }) else { return .ignored }
             renameText = item.name
             renamingURL = url
             return .handled
         }
         .onKeyPress(.escape) {
+            guard isFocused else { return .ignored }
             if renamingURL != nil {
                 renamingURL = nil
             } else {
@@ -1024,7 +1066,7 @@ struct BrowserPane: View {
             return .handled
         }
         .onKeyPress(keys: [.delete]) { press in
-            guard press.modifiers.contains(.command) else { return .ignored }
+            guard isFocused, press.modifiers.contains(.command) else { return .ignored }
             window.trash(urls: Array(browser.selection))
             return .handled
         }
@@ -1035,10 +1077,6 @@ struct BrowserPane: View {
                 return .handled
             }
             return .ignored
-        }
-        .onChange(of: browser.selection) { _, _ in
-            guard window.browser(at: paneIndex) === browser, paneIndex < window.paneLayout.paneCount else { return }
-            if window.focusedPaneIndex != paneIndex { window.focusedPaneIndex = paneIndex }
         }
         .dropDestination(for: URL.self) { urls, _ in
             let copy = NSEvent.modifierFlags.contains(.option)

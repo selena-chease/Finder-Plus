@@ -130,6 +130,6 @@ struct FileBookmarksView: View {
             return
         }
         window.openFolder(parent)
-        window.activeBrowser?.selection = [url]
+        window.focusedBrowser.selection = [url]
     }
 }

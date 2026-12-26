@@ -100,14 +100,14 @@ struct ProtectionSettingsTab: View {
                     if protection.configured {
                         SecureField("Current password", text: $currentPassword).textFieldStyle(.roundedBorder)
                     }
-                    SecureField(protection.configured ? "New password (at least 12 characters)" : "Password (at least 12 characters)", text: $newPassword)
+                    SecureField(protection.configured ? "New password" : "Password", text: $newPassword)
                         .textFieldStyle(.roundedBorder)
                     SecureField("Confirm password", text: $confirmation).textFieldStyle(.roundedBorder)
                     HStack {
                         if protection.busy { ProgressView().controlSize(.small) }
                         Spacer()
                         Button(protection.configured ? "Change Master Password" : "Set Master Password") { savePassword() }
-                            .disabled(protection.busy || newPassword.count < 12 || newPassword != confirmation || (protection.configured && currentPassword.isEmpty))
+                            .disabled(protection.busy || newPassword.isEmpty || newPassword != confirmation || (protection.configured && currentPassword.isEmpty))
                     }
                 }
                 PanelCard(padding: 14) {
@@ -210,7 +210,7 @@ struct ProtectionActionSheet: View {
                 if isProtecting {
                     Text("Create your master password first. It will be required for all protected items.")
                         .font(.system(size: 12)).foregroundStyle(Theme.secondary)
-                    SecureField("Master password (12+ characters)", text: $password).textFieldStyle(.roundedBorder)
+                    SecureField("Master password", text: $password).textFieldStyle(.roundedBorder)
                     SecureField("Confirm master password", text: $confirmation).textFieldStyle(.roundedBorder)
                     Text("There is no password reset. Back up your recovery record in Settings → Protection.")
                         .font(.caption).foregroundStyle(Theme.secondary)
@@ -218,7 +218,7 @@ struct ProtectionActionSheet: View {
                         Spacer()
                         Button("Cancel") { dismiss() }.disabled(protection.busy)
                         Button("Set Password") { configure() }
-                            .disabled(protection.busy || password.count < 12 || password != confirmation)
+                            .disabled(protection.busy || password.isEmpty || password != confirmation)
                             .keyboardShortcut(.defaultAction)
                     }
                 } else {
@@ -292,7 +292,7 @@ struct ProtectionActionSheet: View {
             }.frame(maxHeight: 230)
             HStack {
                 if let output = firstOutput {
-                    Button("Show in Folder") { dismiss(); window.openFolder(output.deletingLastPathComponent()); window.activeBrowser?.selection = [output] }
+                    Button("Show in Folder") { dismiss(); window.openFolder(output.deletingLastPathComponent()); window.focusedBrowser.selection = [output] }
                     if !isProtecting { Button("Open Restored Item") { dismiss(); window.open([output]) } }
                 }
                 Spacer()

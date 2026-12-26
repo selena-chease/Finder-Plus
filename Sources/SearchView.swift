@@ -668,7 +668,7 @@ struct InlineSearchView: View {
         guard let url = result.url, url.isFileURL else { return }
         window.closeSearch()
         window.openFolder(url.deletingLastPathComponent())
-        window.activeBrowser?.selection = [url]
+        window.focusedBrowser.selection = [url]
     }
 
     private func open(_ result: SearchResult) {

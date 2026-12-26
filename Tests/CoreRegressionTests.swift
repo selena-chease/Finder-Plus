@@ -217,6 +217,28 @@ struct FinderPlusRegressions {
         window.closeTab(independentTab)
         precondition(window.activeTabID == layoutTab && window.paneLayout == .four && window.focusedPaneIndex == 3)
 
+        precondition(window.selection == window.sidebarItem(for: thirdFolder))
+        window.openFolder(secondFolder)
+        precondition(window.focusedPaneIndex == 3 && window.focusedBrowser.directory.path == secondFolder.path)
+        precondition(window.browser(at: 0).directory.path == dir.path)
+        window.focusedBrowser.goBack()
+        precondition(window.selection == window.sidebarItem(for: thirdFolder))
+        window.browser(at: 1).navigate(to: dir)
+        precondition(window.focusedPaneIndex == 3 && window.selection == window.sidebarItem(for: thirdFolder))
+        window.selection = .home
+        window.showBrowser()
+        precondition(window.focusedPaneIndex == 3 && window.selection == window.sidebarItem(for: thirdFolder))
+        window.focusedPaneIndex = 1
+        precondition(window.selection == window.sidebarItem(for: dir))
+        window.openFolder(secondFolder)
+        window.newTab()
+        precondition(window.focusedBrowser.directory.path == secondFolder.path)
+        window.closeActiveTab()
+        precondition(window.focusedPaneIndex == 1 && window.selection == window.sidebarItem(for: secondFolder))
+        window.setPaneLayout(.single)
+        precondition(window.selection == window.sidebarItem(for: dir))
+        print("PASS: active pane navigation, sidebar sync, independent history and focus restoration")
+
         var legacy = PersistedState()
         legacy.persistedTabs = [PersistedTab(path: dir.path), PersistedTab(path: thirdFolder.path)]
         legacy.activeTabIndex = 1

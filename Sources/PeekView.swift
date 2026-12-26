@@ -126,7 +126,7 @@ struct PeekView: View {
             Button("Show in Folder") {
                 window.peekState = nil
                 window.openFolder(url.deletingLastPathComponent())
-                window.activeBrowser?.selection = [url]
+                window.focusedBrowser.selection = [url]
             }
             .buttonStyle(.plain)
             .font(.system(size: 11.5))

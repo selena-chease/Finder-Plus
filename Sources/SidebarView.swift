@@ -398,7 +398,7 @@ struct SidebarView: View {
         switch item {
         case .folder(let path), .location(let path):
             let url = URL(fileURLWithPath: path)
-            if window.activeBrowser?.directory.standardizedFileURL != url.standardizedFileURL || !window.isBrowsingFolder {
+            if window.focusedBrowser.directory.standardizedFileURL != url.standardizedFileURL || !window.isBrowsingFolder {
                 window.openFolder(url)
             }
             window.selection = item

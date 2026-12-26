@@ -465,7 +465,7 @@ struct WorkspaceView: View {
             Button("Peek") { window.peek(url: item.url, in: window.focusedBrowser) }
             Button("Show in Folder") {
                 window.openFolder(item.url.deletingLastPathComponent())
-                window.activeBrowser?.selection = [item.url]
+                window.focusedBrowser.selection = [item.url]
             }
             Button("Remove from Workspace") { removePath(item.url.path, from: wsID) }
         }

@@ -76,7 +76,7 @@ Run the core regression tests for workspace and theme persistence, sidebar order
 
 ## Password protection
 
-1. Open **Settings → Protection** and set a master password of at least 12 characters. Back up the encrypted recovery record and keep that backup separately from the protected items. There is no password reset.
+1. Open **Settings → Protection** and set a master password. A long, unique password is recommended. Back up the encrypted recovery record and keep that backup separately from the protected items. There is no password reset.
 2. Select files or folders in the browser, then choose **Password Protect…** from the context menu (or Protect Selection from File). Finder Plus creates authenticated AES-256-GCM encrypted `.finderlock` archives using CryptoKit. Folder contents, including hidden files and native tar-supported metadata, are streamed directly from the source; archive names and sizes remain visible.
 3. By default, the original is unchanged. Choose the optional, separately confirmed **Move originals to Trash** action to remove originals from their original locations after successful encryption and verification. Trash, backups, other copies, linked targets and restored plaintext are not protected by this feature; this is not secure erasure.
 4. Open a protected item to enter the master password and restore a plaintext copy to a chosen folder. Existing files are never overwritten, and the original encrypted archive stays intact. Protect an edited copy again to save a new locked version.

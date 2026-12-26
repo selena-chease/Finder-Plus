@@ -7,8 +7,8 @@ import CryptoKit
         try fm.createDirectory(at: tmp, withIntermediateDirectories: false)
         defer { try? fm.removeItem(at: tmp) }
         let keyStore = ProtectionKeyStore(recordURL: tmp.appendingPathComponent("key/master.json"))
-        let old = "old password 123!", new = "new password 456!"
-        do { try keyStore.create(password: "too short"); fatalError("Weak password accepted") } catch ProtectionError.passwordTooShort {}
+        let old = "a", new = "7"
+        do { try keyStore.create(password: ""); fatalError("Empty password accepted") } catch ProtectionError.emptyPassword {}
         try keyStore.create(password: old)
         do { try keyStore.create(password: new); fatalError("Existing master overwritten") } catch ProtectionError.masterExists {}
         do { _ = try keyStore.unlock(password: "incorrect password"); fatalError("Wrong password accepted") } catch ProtectionError.wrongPassword {}
