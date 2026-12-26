@@ -61,8 +61,8 @@ struct AboutMacView: View {
                 .padding(.top, 14)
 
                 // 2-column cards: Battery Health + Startup Disk
-                HStack(alignment: .top, spacing: 14) {
-                    PanelCard(padding: 18, minHeight: 226) {
+                EqualHeightCards(spacing: 14) {
+                    PanelCard(padding: 18, minHeight: 226, matchHeight: true) {
                         HStack {
                             Label("Battery Health", systemImage: "battery.100")
                                 .font(.system(size: 13.5, weight: .bold))
@@ -82,7 +82,7 @@ struct AboutMacView: View {
                     }
                     .frame(maxWidth: .infinity)
 
-                    PanelCard(padding: 18, minHeight: 226) {
+                    PanelCard(padding: 18, minHeight: 226, matchHeight: true) {
                         HStack {
                             Label("Startup Disk", systemImage: "internaldrive")
                                 .font(.system(size: 13.5, weight: .bold))
@@ -236,6 +236,23 @@ struct AboutMacView: View {
             gathered.displays = displays
             info = gathered
             loading = false
+        }
+    }
+}
+
+private struct EqualHeightCards: Layout {
+    let spacing: CGFloat
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? max(460, subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 230) * 2 + spacing
+        let column = max(0, (width - spacing * CGFloat(max(0, subviews.count - 1))) / CGFloat(max(1, subviews.count)))
+        let height = subviews.map { $0.sizeThatFits(ProposedViewSize(width: column, height: nil)).height }.max() ?? 0
+        return CGSize(width: width, height: height)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let column = max(0, (bounds.width - spacing * CGFloat(max(0, subviews.count - 1))) / CGFloat(max(1, subviews.count)))
+        for (index, subview) in subviews.enumerated() {
+            subview.place(at: CGPoint(x: bounds.minX + CGFloat(index) * (column + spacing), y: bounds.minY), anchor: .topLeading,
+                          proposal: ProposedViewSize(width: column, height: bounds.height))
         }
     }
 }

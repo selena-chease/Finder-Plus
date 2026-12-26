@@ -381,8 +381,9 @@ struct BrowserTabBar: View {
                         ForEach(window.orderedTabs) { tab in
                             TabChip(tab: tab)
                                 .id(tab.id)
-                                .dropDestination(for: String.self) { _, _ in
-                                    window.moveTab(dragged: window.draggedTabID, before: tab.id)
+                                .dropDestination(for: String.self) { values, _ in
+                                    guard let first = values.first, let id = UUID(uuidString: first), window.tabs.contains(where: { $0.id == id }) else { return false }
+                                    window.moveTab(dragged: id, before: tab.id)
                                     return true
                                 }
                         }
@@ -911,7 +912,7 @@ struct BrowserPane: View {
         .focusable()
         .focusEffectDisabled()
         .onKeyPress(.space) {
-            guard let url = browser.selection.first else { return .ignored }
+            guard window.peekState == nil, !window.showSearch, renamingURL == nil, let url = browser.selection.first else { return .ignored }
             window.peek(url: url, in: browser)
             return .handled
         }
@@ -935,7 +936,8 @@ struct BrowserPane: View {
             window.trash(urls: Array(browser.selection))
             return .handled
         }
-        .onKeyPress(.tab) {
+        .onKeyPress(keys: [.tab]) { press in
+            guard !press.modifiers.contains(.control), !press.modifiers.contains(.command) else { return .ignored }
             if window.paneLayout != .single {
                 window.cyclePaneFocus()
                 return .handled
@@ -1187,9 +1189,11 @@ struct CardGridView: View {
                         ForEach(browser.tagGroups) { group in
                             HStack(spacing: 7) {
                                 if let name = group.tag {
-                                    Circle()
-                                        .fill(FinderTag.color(for: name) ?? Theme.tertiary)
-                                        .frame(width: 9, height: 9)
+                                    if let color = FinderTag.color(for: name, indices: group.items.first?.tagColorIndices ?? [:]) {
+                                        Circle().fill(color).frame(width: 9, height: 9)
+                                    } else {
+                                        Circle().strokeBorder(Theme.tertiary, lineWidth: 1).frame(width: 9, height: 9)
+                                    }
                                 }
                                 SectionHeader(title: group.label, count: group.items.count)
                             }
@@ -1300,12 +1304,7 @@ struct FolderCard: View {
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
-                    if let first = item.tags.first {
-                        Circle()
-                            .fill(FinderTag.color(for: first, indices: item.tagColorIndices) ?? Theme.tertiary.opacity(0.5))
-                            .frame(width: 8, height: 8)
-                            .help(first)
-                    }
+                    if !item.tags.isEmpty { NativeTagDots(item: item, size: 8) }
                 }
                 if let subtitle {
                     Text(subtitle)
@@ -1398,11 +1397,10 @@ struct FileCard: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .padding(6)
                 }
-                if let first = item.tags.first {
-                    Circle()
-                        .fill(FinderTag.color(for: first, indices: item.tagColorIndices) ?? Theme.tertiary.opacity(0.5))
-                        .frame(width: 9, height: 9)
-                        .overlay(Circle().stroke(Color.white.opacity(0.85), lineWidth: 1))
+                if !item.tags.isEmpty {
+                    NativeTagDots(item: item, size: 9)
+                        .padding(3)
+                        .background(Capsule().fill(Theme.card.opacity(0.85)))
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                         .padding(8)
                 }
@@ -1522,11 +1520,7 @@ struct NameCell: View {
                 .foregroundStyle(Theme.text)
                 .lineLimit(1)
                 .opacity(item.isHidden ? 0.55 : 1)
-            if let first = item.tags.first {
-                Circle()
-                    .fill(FinderTag.color(for: first, indices: item.tagColorIndices) ?? Theme.tertiary.opacity(0.5))
-                    .frame(width: 7, height: 7)
-            }
+            if !item.tags.isEmpty { NativeTagDots(item: item, size: 7) }
         }
     }
 }
@@ -1562,7 +1556,10 @@ struct ItemContextMenu: View {
                         return "Updated tags on \(urls.count) item\(urls.count == 1 ? "" : "s")"
                     }
                 } label: {
-                    Label(tag.name, systemImage: allAssigned ? "checkmark.circle.fill" : assigned > 0 ? "minus.circle.fill" : "circle.fill")
+                    Label { Text(tag.name) } icon: {
+                        Image(systemName: allAssigned ? "checkmark.circle.fill" : assigned > 0 ? "minus.circle.fill" : "circle.fill")
+                            .foregroundStyle(tag.color)
+                    }
                 }
                 .disabled(urls.isEmpty)
             }

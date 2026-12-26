@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import PDFKit
 
 @main
 struct FinderPlusRegressions {
@@ -15,11 +16,25 @@ struct FinderPlusRegressions {
         var state = PersistedState()
         state.workspaces = [workspace]
         state.recentsCollapsed = true
+        state.themeAccent = 0x22BB77
+        state.customLocationPaths = ["/tmp/example"]
+        state.tagSeedPaths = ["/tmp/tagged"]
+        state.sidebarGroupOrders = ["locations": ["B", "A"], "tags": ["Project B", "Project A"]]
         state.recentPaths = ["/tmp/example"]
         state.folderBookmarks = [FolderBookmark(name: "Bookmarked file", path: "/tmp/example")]
         let roundTrip = try JSONDecoder().decode(PersistedState.self, from: JSONEncoder().encode(state))
         precondition(roundTrip.workspaces.first?.content.count == 2 && roundTrip.recentsCollapsed == true)
         precondition(roundTrip.folderBookmarks == state.folderBookmarks && roundTrip.recentPaths == state.recentPaths)
+        precondition(roundTrip.themeAccent == state.themeAccent && roundTrip.customLocationPaths == state.customLocationPaths)
+        precondition(roundTrip.tagSeedPaths == state.tagSeedPaths && roundTrip.sidebarGroupOrders == state.sidebarGroupOrders)
+        precondition(SidebarOrdering.apply(saved: ["B", "removed", "A", "B"], current: ["A", "B", "C"]) == ["B", "A", "C"])
+        precondition(SidebarOrdering.move(["A", "B", "C"], source: "A", target: "C") == ["B", "C", "A"])
+        precondition(SidebarOrdering.move(["A", "B", "C"], source: "C", target: "A") == ["C", "A", "B"])
+        precondition(SidebarOrdering.move(["A", "B"], source: "other-group", target: "A") == ["A", "B"])
+        Theme.setAccent(0x22BB77)
+        precondition(AccentPalette.shared.hex == 0x22BB77)
+        Theme.setAccent(Theme.defaultAccent)
+        print("PASS: persistent theme color, custom locations, tag sources, per-group ordering")
         print("PASS: existing workspace decoding, notes/webpages, file bookmarks and recents persistence")
 
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("finder-plus-check-" + UUID().uuidString)
@@ -40,7 +55,74 @@ struct FinderPlusRegressions {
         precondition(browser.tagGroups.first { $0.tag == nil }?.items.map { $0.url.lastPathComponent } == ["untagged.txt"])
         browser.viewMode = .list
         precondition(browser.grouping == .none)
-        print("PASS: grouping by actual Finder tags, multiple tags and untagged group")
+        precondition(FinderTag.colorIndices(on: tagged) == ["Project A": 6, "Project B": 3])
+        precondition(FinderTag.names(on: tagged) == ["Project A", "Project B"])
+        await FinderTagCatalog.shared.registerURLs([tagged])
+        precondition(FinderTagCatalog.shared.tags.first(where: { $0.name == "Project A" })?.colorIndex == 6)
+        precondition(FinderTagCatalog.shared.registeredURLs(for: "Project B").contains(tagged.standardizedFileURL))
+        print("PASS: grouping by actual Finder tags, multiple tags, native colors and untagged group")
+
+        let secondFolder = dir.appendingPathComponent("second", isDirectory: true)
+        let thirdFolder = dir.appendingPathComponent("third", isDirectory: true)
+        try FileManager.default.createDirectory(at: secondFolder, withIntermediateDirectories: false)
+        try FileManager.default.createDirectory(at: thirdFolder, withIntermediateDirectories: false)
+        let window = WindowState(initialDirectory: dir, autoLoad: false)
+        let first = window.activeTabID!
+        window.newTab(directory: secondFolder)
+        let second = window.activeTabID!
+        window.newTab(directory: thirdFolder)
+        let third = window.activeTabID!
+        window.activateTab(first)
+        precondition(window.activeTabID == first && window.activeBrowser?.directory == dir)
+        window.closeTab(second)
+        precondition(window.activeTabID == first && window.tabs.count == 2)
+        window.cycleTab(by: 1)
+        precondition(window.activeTabID == third && window.activeBrowser?.directory == thirdFolder)
+        window.moveTab(dragged: third, before: first)
+        precondition(window.orderedTabs.map(\.id) == [third, first])
+        window.closeTab(third)
+        precondition(window.activeTabID == first)
+        window.activeTab?.pinned = true
+        window.closeActiveTab()
+        precondition(window.tabs.count == 1)
+        window.activeTab?.pinned = false
+        window.closeActiveTab()
+        precondition(window.tabs.isEmpty && window.activeTabID == nil && window.selection == .home)
+        window.newTab(directory: dir)
+        window.peek(url: tagged, in: browser)
+        precondition(window.peekState?.url?.resolvingSymlinksInPath().path == tagged.resolvingSymlinksInPath().path)
+        window.peek(url: secondFolder, in: browser)
+        precondition(window.peekState?.url?.resolvingSymlinksInPath().path == secondFolder.resolvingSymlinksInPath().path)
+        precondition(PeekState(urls: [], index: 0).url == nil)
+        print("PASS: tab switching, tab order, background/active/last tab closing, pinned tabs, Peek navigation")
+
+        let textFile = dir.appendingPathComponent("large.txt")
+        try Data(repeating: 65, count: FilePreviewPayload.maximumTextBytes + 100).write(to: textFile)
+        let textPreview = await FilePreviewPayload.load(textFile)
+        if case .text(let text) = textPreview.content {
+            precondition(text.contains("Preview limited") && text.utf8.count < FilePreviewPayload.maximumTextBytes + 100)
+        } else { preconditionFailure("Text preview was not loaded") }
+        let imageFile = dir.appendingPathComponent("sample.png")
+        let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 12, pixelsHigh: 8, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        bitmap.setColor(.red, atX: 0, y: 0)
+        try bitmap.representation(using: .png, properties: [:])!.write(to: imageFile)
+        let imagePreview = await FilePreviewPayload.load(imageFile)
+        if case .image = imagePreview.content { precondition(imagePreview.dimensions == "12 × 8") }
+        else { preconditionFailure("Image preview failed") }
+        let pdfFile = dir.appendingPathComponent("sample.pdf")
+        var mediaBox = CGRect(x: 0, y: 0, width: 120, height: 80)
+        let context = CGContext(pdfFile as CFURL, mediaBox: &mediaBox, nil)!
+        context.beginPDFPage(nil)
+        context.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+        context.fill(CGRect(x: 5, y: 5, width: 20, height: 20))
+        context.endPDFPage()
+        context.closePDF()
+        let pdfPreview = await FilePreviewPayload.load(pdfFile)
+        precondition(pdfPreview.pageCount == 1)
+        let folderPreview = await FilePreviewPayload.load(dir)
+        if case .folder(_, let count) = folderPreview.content { precondition(count >= 7) }
+        else { preconditionFailure("Folder preview failed") }
+        print("PASS: bounded text, image dimensions, PDF page count and folder preview loading")
 
         let search = SearchModel()
         search.search("résumé", includeContents: false, workspaces: [workspace], bookmarks: state.folderBookmarks, scope: .all)

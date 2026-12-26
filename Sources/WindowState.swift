@@ -85,8 +85,8 @@ final class TabModel: ObservableObject, Identifiable {
     @Published var customTitle: String?
     @Published var colorName: String?
 
-    init(directory: URL) {
-        browser = BrowserModel(directory: directory)
+    init(directory: URL, autoLoad: Bool = true) {
+        browser = BrowserModel(directory: directory, autoLoad: autoLoad)
     }
 
     var title: String { customTitle ?? browser.title }
@@ -173,9 +173,9 @@ final class WindowState: ObservableObject {
     private var clipboard: (urls: [URL], cut: Bool)?
     private var restored = false
 
-    init() {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        let first = TabModel(directory: home)
+    init(initialDirectory: URL = FileManager.default.homeDirectoryForCurrentUser, autoLoad: Bool = true) {
+        let home = initialDirectory
+        let first = TabModel(directory: home, autoLoad: autoLoad)
         tabs = [first]
         activeTabID = first.id
         extraPanes = [
@@ -322,7 +322,7 @@ final class WindowState: ObservableObject {
         let index = min(store.activeTabIndex ?? 0, restoredTabs.count - 1)
         activeTabID = restoredTabs[max(0, index)].id
         if store.openLastFolderOnLaunch {
-            selection = .folder(restoredTabs[max(0, index)].browser.directory.path)
+            selection = sidebarItem(for: restoredTabs[max(0, index)].browser.directory)
         }
     }
 
@@ -340,13 +340,22 @@ final class WindowState: ObservableObject {
 
     func moveTab(dragged: UUID?, before target: UUID) {
         guard let dragged, dragged != target,
-              let from = tabs.firstIndex(where: { $0.id == dragged }),
-              let to = tabs.firstIndex(where: { $0.id == target }),
-              !tabs[from].pinned else { return }
-        let tab = tabs.remove(at: from)
-        let insertAt = tabs.firstIndex(where: { $0.id == target }) ?? to
-        tabs.insert(tab, at: insertAt)
+              let source = tabs.first(where: { $0.id == dragged }),
+              let destination = tabs.first(where: { $0.id == target }),
+              source.pinned == destination.pinned else { return }
+        let order = orderedTabs.map { $0.id.uuidString }
+        let moved = SidebarOrdering.move(order, source: dragged.uuidString, target: target.uuidString)
+        let previous = tabs
+        tabs = moved.compactMap { id in previous.first(where: { $0.id.uuidString == id }) }
         persistTabs()
+    }
+
+    func cycleTab(by offset: Int) {
+        let ordered = orderedTabs
+        guard !ordered.isEmpty else { return }
+        let current = ordered.firstIndex(where: { $0.id == activeTabID }) ?? 0
+        let next = ((current + offset) % ordered.count + ordered.count) % ordered.count
+        activateTab(ordered[next].id)
     }
 
     func focusSearch() {
@@ -383,6 +392,7 @@ final class WindowState: ObservableObject {
         activeTabID = id
         focusedPaneIndex = 0
         selection = sidebarItem(for: tab.browser.directory)
+        store?.lastFolder = tab.browser.directory.path
         persistTabs()
     }
 

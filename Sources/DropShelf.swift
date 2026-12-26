@@ -145,7 +145,7 @@ struct ShelfView: View {
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(.white)
             Spacer()
-            Text("Drop to move · ⌥ to copy · ⌥Space")
+            Text("Drop files here")
                 .font(.system(size: 10))
                 .foregroundStyle(.white.opacity(0.55))
             Button { shelf.toggle() } label: {

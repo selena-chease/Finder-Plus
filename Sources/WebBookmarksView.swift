@@ -57,7 +57,7 @@ struct WebBookmarksView: View {
                         .foregroundStyle(Theme.secondary)
                 }
                 Spacer()
-                Text("⌘V pastes a link")
+                Text("Paste a link")
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.tertiary)
                 HStack(spacing: 5) {
@@ -172,10 +172,10 @@ struct WebBookmarksView: View {
                 Image(systemName: "plus")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(Theme.secondary)
-                Text("Paste Link  ⌘V")
+                Text("Paste Link")
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Theme.text)
-                Text("Copy a link anywhere, then press ⌘V")
+                Text("Copy a link and paste it here")
                     .font(.system(size: 10.5))
                     .foregroundStyle(Theme.tertiary)
                     .multilineTextAlignment(.center)

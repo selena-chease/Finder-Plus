@@ -56,12 +56,12 @@ open "Finder Plus.app"
 
 The app is signed locally (ad-hoc) and is not sandboxed so it can browse folders, mount network shares, inspect local dev tools/logs, and open Terminal/editors. macOS will ask for permission the first time you open Desktop, Documents, or Downloads.
 
-Run the core regression tests for workspace persistence, native Finder tag grouping, bookmarks, and search cancellation with `./Scripts/test_core.sh`.
+Run the core regression tests for workspace and theme persistence, sidebar ordering, native Finder tag grouping/colors, tab switching and closing, preview loading, bookmarks, and search cancellation with `./Scripts/test_core.sh`.
 
 ## Features
 
-- **Adaptive Light & Dark Theme** — Dark, Light, or System appearance (`Settings › General`), macOS Finder-inspired icon with a Plus badge, segmented storage bars, and glass folder cards
-- **Sidebar** — Animated show/hide (⌥⌘S), resizable width, Home, Locations, Workspaces with inline add button, Favourites including file/folder Bookmarks, native Finder tags, Network and Tools. Consistent icon alignment and an optional sidebar tab mode
+- **Adaptive Light & Dark Theme** — Dark, Light, or System appearance and a persistent preset or custom accent color (`Settings › General`), macOS Finder-inspired icon with a Plus badge, segmented storage bars, and glass folder cards
+- **Sidebar** — Animated show/hide (⌥⌘S), resizable width, Home, Locations, Workspaces with inline add button, Favourites including file/folder Bookmarks, native Finder tags, Network and Tools. Consistent icon alignment, persistent drag-to-reorder within each group, inline add buttons for locations, workspaces, bookmarks, native Finder tags, and servers, and an optional sidebar tab mode
 - **Tabs & Persistence** — Browser-style folder tabs with pin, rename, color, close-others, drag reorder, persistence across launches, and two tab bar positions (top tab strip above the action header, or sidebar)
 - **Multi-Pane Layouts** — Single, Side by Side (`⌘D`), Stacked, Three Panes, and Four Panes with saved layouts, `Tab` pane cycling, `⌘U` swap, `F5` copy / `F6` move, drag & drop between panes, conflict prompt (`Keep Both` / `Replace` / `Skip`), and cancellable transfer progress banner
 - **Views** — Icons grid (`⌘1`), List (`⌘2`), Gallery (`⌘3`), and Miller Columns (`⌘4`), grouping (`None` / `Kind` / `Date` / `Tags`), sorting, hidden files (`⇧⌘.`), and icon density in Settings
@@ -69,7 +69,7 @@ Run the core regression tests for workspace persistence, native Finder tag group
 - **Action Header** — Always visible on every page, with sidebar toggle, global search, navigation, and direct buttons for creating folders, tidying, opening in Terminal/editor, hidden files, and refreshing; dedicated sort and layout controls
 - **Path Bar & Quick Go** — Breadcrumbs, Git branch + change count chip, folder-note chips with to-dos, and `⌘L` with Tab path completion, Spotlight folder-name search, and developer commands (`code .`, `cursor .`, `xed .`, `zed`, `warp`, `terminal`, `open .`)
 - **Search (`⌘K`)** — Debounced inline Spotlight + local workspace/bookmark search with folders-first 2-column cards, 4-column image/video thumbnail grid with durations, full-text content search with bold match-highlighted snippets, Peek, and reveal
-- **Home Dashboard** — Optional atmospheric/custom backdrop wallpaper, time-aware greeting + Downloads count, inline search bar with quick-filter chips, editable widgets (Today, Downloads Inbox, Disk Space, World Clock with city picker, Photo Frame with folder picker, Pinned Folder), persistent collapsible horizontal recents, and emoji/custom-image stickers
+- **Home Dashboard** — Optional atmospheric/custom backdrop wallpaper, time-aware greeting + Downloads count, inline search bar with quick-filter chips, editable widgets (Today, Downloads Inbox, Disk Space, World Clock with city picker, Photo Frame with folder picker, Pinned Folder), persistent collapsible horizontal recents, mounted-drive capacity cards, workspace cards, and emoji/custom-image stickers
 - **Workspaces** — Cover-banner project pages aggregating local files, folders, editable notes and webpages, with type tabs and drag-and-drop. Create with the sidebar plus or `⌥⌘N`. Previously saved webpage bookmarks migrate into a dedicated Saved webpages workspace
 - **Bookmarks** — Favourite local files and folders, accessible under Favourites; add via browser actions, context menu, file picker or drag-and-drop without moving originals
 - **Smart Downloads (`⌥⌘T`)** — Previews sorting loose files in Downloads (or any folder) into kind folders while skipping active downloads (`.download`, `.crdownload`, `.part`, `.tmp`) and name conflicts, with Undo
@@ -78,10 +78,10 @@ Run the core regression tests for workspace persistence, native Finder tag group
 - **AI Agents** — `Today / Week / Month` stacked token usage chart (Claude Code & Codex logs), listening localhost servers with open/stop (SIGTERM with confirmation), and project cards with git branch, MCP/file counts, active port badges, and `+ Add a Project…`
 - **Your iPhone** — USB browsing via `ImageCaptureCore` with day-grouped photos, videos, and screenshots, `Not on Mac yet` / `Photos` / `Videos` / `Screenshots` / `All` filters, `On Mac` copy tracking, and multi-select copy with Undo
 - **Notch Drop Shelf (`⌥Space`)** — Borderless top-center floating drawer styled under the notch: drop onto pinned glass folders to move (hold `⌥` to copy) with Undo, or keep files in the thumbnail Holding tray
-- **About This Mac** — Model, chip, core count, memory, macOS, uptime, FileVault/SIP/Firewall, Battery Health, Startup Disk bar, and display resolutions/refresh rates
+- **About This Mac** — Model, chip, core count, memory, macOS version and build, kernel, model identifier, architecture, uptime, FileVault/SIP/Firewall, equal-height Battery Health and Startup Disk cards, and display resolutions/refresh rates
 - **Network (SMB/NAS, Beta)** — Bonjour `_smb._tcp.` discovery in the sidebar and `Connect to Server…` (`⇧⌘K`), NetFS mount, Keychain passwords, and `⏏` disconnect
 - **Markdown Viewer & Editor** — Opens `.md` files as a full in-window page with `<` Back navigation, `Edited` badge, `Revert` / `Save`, `Preview / Edit / Split` modes, interactive `- [ ]` checkboxes, and clickable `On This Page` heading outline
-- **Peek (`Space`) & Quick Look (`⌘Y`)** — Inline modal preview for PDFs, videos, images, Markdown, and code with metadata info panel, `ShareLink`, `Open With`, `Add to Workspace`, and arrow navigation
-- **Settings (`⌘,`)** — `General` (10-language switcher + System Default, Appearance, Icon density, Terminal/Editor, Downloads folder, Full Disk Access), `App Icon` (5 live selectable variants: Finder Plus, Glass Folder, Midnight, Sunset, Emerald), `Window & Tabs`, and `Shortcuts` reference
+- **Peek (`Space`) & Quick Look (`⌘Y`)** — Shared bounded previews for folders, PDFs, audio/video, images, Markdown, text and code, native Quick Look previews for supported office and other formats, plus metadata info panel, `ShareLink`, `Open With`, `Add to Workspace`, and arrow navigation
+- **Settings (`⌘,`)** — `General` (10-language switcher + System Default, Appearance, Theme color, Icon density, Terminal/Editor, Downloads folder, Full Disk Access), `App Icon` (5 live selectable variants: Finder Plus, Glass Folder, Midnight, Sunset, Emerald), `Window & Tabs`, and `Shortcuts` reference
 
 State persists to `~/Library/Application Support/Finder Plus/store.json` (automatically migrated from `Files/store.json` if present).

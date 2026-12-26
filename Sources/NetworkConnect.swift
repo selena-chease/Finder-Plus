@@ -202,6 +202,8 @@ struct ConnectServerSheet: View {
                 Spacer()
                 Button("Cancel") { dismiss() }
                     .keyboardShortcut(.cancelAction)
+                Button("Save Server") { saveServer() }
+                    .disabled(connecting || address.isEmpty)
                 Button("Connect") { connect() }
                     .keyboardShortcut(.defaultAction)
                     .disabled(connecting || address.isEmpty)
@@ -218,6 +220,27 @@ struct ConnectServerSheet: View {
                 password = KeychainHelper.load(server: host, account: server.username) ?? ""
             }
         }
+    }
+
+    private func saveServer() {
+        let addr = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: addr), let scheme = url.scheme?.lowercased(),
+              ["smb", "afp", "nfs"].contains(scheme), let host = url.host, !host.isEmpty else {
+            error = "Enter a valid server address, e.g. smb://server.local/share"
+            return
+        }
+        let display = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let user = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let idx = store.networkServers.firstIndex(where: { $0.id == server.id || $0.address == addr }) {
+            store.networkServers[idx].name = display.isEmpty ? host : display
+            if store.networkServers[idx].address != addr { store.networkServers[idx].mountPath = nil }
+            store.networkServers[idx].address = addr
+            store.networkServers[idx].username = user
+        } else {
+            store.networkServers.append(NetworkServer(name: display.isEmpty ? host : display, address: addr, username: user))
+        }
+        if rememberPassword && !password.isEmpty && !user.isEmpty { KeychainHelper.save(password: password, server: host, account: user) }
+        dismiss()
     }
 
     private func connect() {

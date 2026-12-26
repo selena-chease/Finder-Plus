@@ -107,6 +107,8 @@ struct HomeView: View {
                                 .padding(.bottom, 44)
                         } else {
                             recentsSection
+                            HomeDrivesSection(hasWallpaper: hasWallpaper)
+                            HomeWorkspacesSection(hasWallpaper: hasWallpaper)
                             VStack(alignment: .leading, spacing: 12) {
                                 HStack {
                                     Text(store.t("home.widgets"))
@@ -823,5 +825,129 @@ struct WidgetCard<Content: View>: View {
             }
         }
         .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Theme.stroke))
+    }
+}
+
+private struct HomeDrivesSection: View {
+    @EnvironmentObject var store: AppStore
+    @EnvironmentObject var window: WindowState
+    let hasWallpaper: Bool
+    @State private var details: [String: DriveDetails] = [:]
+    private struct DriveDetails {
+        let name: String
+        let total: Int64
+        let free: Int64
+        let internalDrive: Bool
+    }
+    private var drives: [URL] {
+        let root = URL(fileURLWithPath: "/", isDirectory: true)
+        let urls = store.volumes.contains(where: { $0.path == "/" }) ? store.volumes : [root] + store.volumes
+        var seen = Set<String>()
+        return urls.filter { seen.insert($0.path).inserted }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text("Drives").font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(hasWallpaper ? .white.opacity(0.85) : Theme.secondary)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 205), spacing: 10)], spacing: 10) {
+                ForEach(drives, id: \.path) { url in
+                    let detail = details[url.path]
+                    Button { window.openFolder(url) } label: {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 10) {
+                                Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable()
+                                    .aspectRatio(contentMode: .fit).frame(width: 42, height: 42)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(detail?.name ?? (url.path == "/" ? "Startup Disk" : url.displayName))
+                                        .font(.system(size: 13, weight: .semibold)).lineLimit(1).foregroundStyle(Theme.text)
+                                    Text(detail?.internalDrive == true || url.path == "/" ? "Internal drive" : "Mounted drive")
+                                        .font(.system(size: 10.5)).foregroundStyle(Theme.secondary)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            if let detail, detail.total > 0 {
+                                let fraction = max(0, min(1, Double(detail.total - detail.free) / Double(detail.total)))
+                                GeometryReader { geo in
+                                    ZStack(alignment: .leading) {
+                                        Capsule().fill(Theme.strongFill)
+                                        Capsule().fill(Theme.accent).frame(width: geo.size.width * fraction)
+                                    }
+                                }.frame(height: 5)
+                                Text("\(Formatters.size(detail.free)) free of \(Formatters.size(detail.total))")
+                                    .font(.system(size: 10.5)).foregroundStyle(Theme.secondary).lineLimit(1)
+                            } else {
+                                Capsule().fill(Theme.strongFill).frame(height: 5)
+                                Text(detail == nil ? "Loading capacity…" : "Capacity unavailable")
+                                    .font(.system(size: 10.5)).foregroundStyle(Theme.tertiary)
+                            }
+                        }
+                        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
+                        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.stroke).allowsHitTesting(false))
+                        .contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                }
+            }
+        }
+        .task(id: drives.map(\.path)) {
+            let urls = drives
+            let result = await Task.detached(priority: .utility) {
+                var result: [String: DriveDetails] = [:]
+                for url in urls {
+                    let rv = try? url.resourceValues(forKeys: [.volumeNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey, .volumeIsInternalKey])
+                    result[url.path] = DriveDetails(name: rv?.volumeName ?? url.displayName,
+                        total: Int64(rv?.volumeTotalCapacity ?? 0), free: Int64(rv?.volumeAvailableCapacity ?? 0), internalDrive: rv?.volumeIsInternal ?? false)
+                }
+                return result
+            }.value
+            guard !Task.isCancelled else { return }
+            details = result
+        }
+    }
+}
+
+private struct HomeWorkspacesSection: View {
+    @EnvironmentObject var store: AppStore
+    @EnvironmentObject var window: WindowState
+    let hasWallpaper: Bool
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Text("Workspaces").font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(hasWallpaper ? .white.opacity(0.85) : Theme.secondary)
+                Spacer()
+                Button { window.showNewWorkspace = true } label: {
+                    Label("New Workspace", systemImage: "plus").font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(hasWallpaper ? .white : Theme.accent)
+                }.buttonStyle(.plain)
+            }
+            if store.workspaces.isEmpty {
+                Text("Create a workspace to keep related files, notes and webpages together.")
+                    .font(.system(size: 11)).foregroundStyle(hasWallpaper ? .white.opacity(0.75) : Theme.secondary)
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 205), spacing: 10)], spacing: 10) {
+                    ForEach(store.sidebarOrder("workspaces", ids: store.workspaces.map { $0.id.uuidString }), id: \.self) { id in
+                        if let workspace = store.workspaces.first(where: { $0.id.uuidString == id }) {
+                            Button { window.selection = .workspace(workspace.id) } label: {
+                                HStack(spacing: 12) {
+                                    GlassFolderIcon(color: WorkspaceCover.color(workspace.cover), width: 48)
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(workspace.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(1)
+                                        Text("\(workspace.paths.count + workspace.content.count) items")
+                                            .font(.system(size: 11)).foregroundStyle(Theme.secondary)
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(12).frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
+                                .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
+                                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.stroke).allowsHitTesting(false))
+                                .contentShape(Rectangle())
+                            }.buttonStyle(.plain)
+                            .dropDestination(for: URL.self) { urls, _ in urls.map { store.addWorkspaceURL($0, to: workspace.id) }.contains(true) }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

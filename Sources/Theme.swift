@@ -585,6 +585,7 @@ struct StatusPill: View {
 struct PanelCard<Content: View>: View {
     var padding: CGFloat = 16
     var minHeight: CGFloat? = nil
+    var matchHeight = false
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -592,7 +593,7 @@ struct PanelCard<Content: View>: View {
             content
         }
         .padding(padding)
-        .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: minHeight, maxHeight: matchHeight ? .infinity : nil, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: Theme.cardRadius).fill(Theme.card))
         .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Theme.stroke))
     }

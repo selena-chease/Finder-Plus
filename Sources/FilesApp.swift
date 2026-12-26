@@ -8,7 +8,7 @@ struct FilesApp: App {
     @StateObject private var folderStats = FolderStats()
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: "main") {
             RootView()
                 .environmentObject(store)
                 .environmentObject(folderStats)
@@ -80,11 +80,12 @@ struct RootView: View {
             window.attach(store: store)
             ShelfController.shared.attach(store: store)
             IPhoneManager.shared.start()
-            if store.openLastFolderOnLaunch, let last = store.lastFolder, FileManager.default.fileExists(atPath: last) {
+            if store.openLastFolderOnLaunch, !window.isBrowsingFolder, let last = store.lastFolder, FileManager.default.fileExists(atPath: last) {
                 window.openFolder(URL(fileURLWithPath: last))
             }
             refreshSidebarHints()
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in store.flushState() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             // Finder may have changed a file's tags while this app was inactive.
             switch window.selection {
@@ -522,9 +523,12 @@ struct GoToFolderSheet: View {
 struct FilesCommands: Commands {
     @FocusedObject private var window: WindowState?
     @FocusedObject private var store: AppStore?
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
-        CommandGroup(after: .newItem) {
+        CommandGroup(replacing: .newItem) {
+            Button("New Window") { openWindow(id: "main") }
+                .keyboardShortcut("n")
             Button("New Tab") { window?.newTab() }
                 .keyboardShortcut("t")
             Button("New Folder…") {
@@ -533,11 +537,14 @@ struct FilesCommands: Commands {
             .keyboardShortcut("n", modifiers: [.command, .shift])
             Button("New Workspace…") { window?.showNewWorkspace = true }
                 .keyboardShortcut("n", modifiers: [.command, .option])
-        }
-        CommandGroup(replacing: .windowArrangement) {
+            Divider()
             Button("Close Tab") { window?.closeActiveTab() }
                 .keyboardShortcut("w")
                 .disabled(window?.activeTab == nil || window?.activeTab?.pinned == true)
+            Button("Next Tab") { window?.cycleTab(by: 1) }
+                .keyboardShortcut(.tab, modifiers: [.control])
+            Button("Previous Tab") { window?.cycleTab(by: -1) }
+                .keyboardShortcut(.tab, modifiers: [.control, .shift])
             Button("Close Window") { NSApp.keyWindow?.performClose(nil) }
                 .keyboardShortcut("w", modifiers: [.command, .shift])
         }

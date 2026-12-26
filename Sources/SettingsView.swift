@@ -154,6 +154,8 @@ struct SettingsView: View {
                     shortcutRow("⇧⌘.", "Toggle hidden files")
                     shortcutRow("⌘1 / ⌘2 / ⌘4 / ⌘3", "Icons / List / Columns / Gallery view")
                     shortcutRow("⌘T / ⌘W", "New tab / Close tab")
+                    shortcutRow("⌃Tab / ⌃⇧Tab", "Next / Previous tab")
+                    shortcutRow("⇧⌘W", "Close window")
                     shortcutRow("⌃1–⌃9", "Switch workspace")
                     shortcutRow("⌥⇧⌘T", "Open folder in Terminal")
                     shortcutRow("⌥⇧⌘E", "Open folder in Editor")

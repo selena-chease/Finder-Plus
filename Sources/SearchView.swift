@@ -261,7 +261,7 @@ struct UniversalSearchField: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Bool
 
-    private var expanded: Bool { focused || window.showSearch }
+    private var expanded: Bool { focused }
 
     var body: some View {
         HStack(spacing: compact ? 7 : 10) {
@@ -305,13 +305,10 @@ struct UniversalSearchField: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help("Close search (Esc)")
+                .help("Close search")
                 .transition(.opacity)
             } else {
-                Text("⌘K")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(Theme.tertiary)
-                    .padding(.horizontal, 4)
+                Color.clear.frame(width: 24, height: 24).accessibilityHidden(true)
             }
         }
         .padding(.horizontal, compact ? 9 : 14)
@@ -323,6 +320,7 @@ struct UniversalSearchField: View {
                 .strokeBorder(expanded ? Theme.accent.opacity(0.75) : Theme.stroke, lineWidth: expanded ? 1.5 : 1)
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: expanded)
         }
+        .background(SearchOutsideClickMonitor(active: focused) { focused = false })
         .onChange(of: window.searchTerm) { _, value in
             if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { window.showSearch = true }
         }
@@ -407,7 +405,6 @@ struct InlineSearchView: View {
             HStack {
                 Text("\(shown.count) results")
                 Spacer()
-                Text("↑↓ select   Return open   ⌥Return reveal   Esc close")
             }
             .font(.system(size: 11))
             .foregroundStyle(Theme.secondary)
@@ -697,5 +694,39 @@ struct SearchRowView: View {
         return Text(line[..<range.lowerBound]).foregroundStyle(Theme.secondary)
             + Text(line[range]).bold().foregroundStyle(Theme.text)
             + Text(line[range.upperBound...]).foregroundStyle(Theme.secondary)
+    }
+}
+
+// Observe clicks in this window without consuming them or installing a global
+// event monitor. A click outside the exact search field releases its focus.
+private struct SearchOutsideClickMonitor: NSViewRepresentable {
+    let active: Bool
+    let dismissFocus: () -> Void
+    final class Coordinator {
+        var monitor: Any?
+        var active = false
+        var dismissFocus: (() -> Void)?
+    }
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        let coordinator = context.coordinator
+        coordinator.monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak view, weak coordinator] event in
+            guard let view, let coordinator, coordinator.active, let window = view.window,
+                  event.window === window,
+                  !view.bounds.contains(view.convert(event.locationInWindow, from: nil)) else { return event }
+            // Return the click unchanged; the clicked control still receives it.
+            coordinator.dismissFocus?()
+            return event
+        }
+        return view
+    }
+    func updateNSView(_ nsView: NSView, context: Context) {
+        context.coordinator.active = active
+        context.coordinator.dismissFocus = dismissFocus
+    }
+    static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) {
+        if let monitor = coordinator.monitor { NSEvent.removeMonitor(monitor) }
+        coordinator.monitor = nil
     }
 }

@@ -30,6 +30,7 @@ swiftc \
     -framework NetFS \
     -framework PDFKit \
     -framework QuickLook \
+    -framework QuickLookUI \
     -framework QuickLookThumbnailing \
     -framework AVFoundation \
     -framework AVKit \

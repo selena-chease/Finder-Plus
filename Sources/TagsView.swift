@@ -119,8 +119,10 @@ final class FinderTagCatalog: NSObject, ObservableObject {
     }
 
     func refreshPreferences() {
-        let prefs = UserDefaults.standard.persistentDomain(forName: "com.apple.finder") ?? [:]
         let home = FileManager.default.homeDirectoryForCurrentUser
+        let finderURL = home.appendingPathComponent("Library/Preferences/com.apple.finder.plist")
+        let filePrefs = (try? Data(contentsOf: finderURL)).flatMap { try? PropertyListSerialization.propertyList(from: $0, options: [], format: nil) as? [String: Any] } ?? [:]
+        let prefs = filePrefs.merging(UserDefaults.standard.persistentDomain(forName: "com.apple.finder") ?? [:]) { _, current in current }
         let syncedURL = home.appendingPathComponent("Library/SyncedPreferences/com.apple.finder.plist")
         let synced: [String: Any] = (try? Data(contentsOf: syncedURL))
             .flatMap { try? PropertyListSerialization.propertyList(from: $0, options: [], format: nil) as? [String: Any] } ?? [:]
@@ -206,7 +208,7 @@ final class FinderTagCatalog: NSObject, ObservableObject {
             for name in item.tags {
                 knownSources[name, default: []].insert(url)
                 let index = item.tagColorIndices[name]
-                if let index, observedColors[name] != index {
+                if let index, observedColors[name] != index, index != 0 || observedColors[name] == nil {
                     observedColors[name] = index
                     changed = true
                 }
@@ -521,5 +523,23 @@ struct AddFinderTagSheet: View {
                 error = "Tagged \(successes.count) of \(targets.count) items. Check file permissions and retry."
             }
         }
+    }
+}
+
+// Match the native per-file color indices; uncolored tags show an outline so
+// they are not confused with Finder's actual gray tag.
+struct NativeTagDots: View {
+    let item: FileItem
+    var size: CGFloat = 7
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(Array(item.tags.prefix(4)), id: \.self) { tag in
+                if let color = FinderTag.color(for: tag, indices: item.tagColorIndices) {
+                    Circle().fill(color).frame(width: size, height: size)
+                } else {
+                    Circle().strokeBorder(Theme.tertiary, lineWidth: 1).frame(width: size, height: size)
+                }
+            }
+        }.help(item.tags.joined(separator: ", "))
     }
 }

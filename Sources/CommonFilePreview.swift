@@ -1,0 +1,176 @@
+import SwiftUI
+import AppKit
+import PDFKit
+import AVKit
+import QuickLookUI
+import ImageIO
+import UniformTypeIdentifiers
+import CoreServices
+
+// One bounded, cancellable preview loader shared by the inspector and Peek.
+struct FilePreviewPayload {
+    enum Content {
+        case image(NSImage), pdf(PDFDocument), text(String), media, folder([URL], Int), quickLook, unavailable
+    }
+    let content: Content
+    var dimensions: String?
+    var pageCount: Int?
+    var whereFrom: String?
+    var created: Date?
+
+    static let maximumTextBytes = 512 * 1024
+    static let maximumImageDimension = 2400
+
+    static func load(_ url: URL) async -> FilePreviewPayload {
+        await Task.detached(priority: .userInitiated) { read(url) }.value
+    }
+
+    static func read(_ url: URL) -> FilePreviewPayload {
+        var payload = FilePreviewPayload(content: .unavailable)
+        guard FileManager.default.fileExists(atPath: url.path) else { return payload }
+        let ext = url.pathExtension.lowercased()
+        let type = UTType(filenameExtension: ext)
+        let rv = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .creationDateKey])
+        if rv?.isDirectory == true && rv?.isPackage != true {
+            let children = (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])) ?? []
+            let ordered = children.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+            payload = FilePreviewPayload(content: .folder(Array(ordered.prefix(80)), children.count))
+        } else if ext == "pdf", let doc = PDFDocument(url: url) {
+            payload = FilePreviewPayload(content: .pdf(doc), pageCount: doc.pageCount)
+        } else if ["png", "jpg", "jpeg", "heic", "heif", "gif", "webp", "tif", "tiff", "bmp", "ico", "avif", "dng", "raw", "cr2", "nef", "arw"].contains(ext) || type?.conforms(to: .image) == true,
+                  let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                  let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: maximumImageDimension,
+                    kCGImageSourceShouldCacheImmediately: true
+                  ] as CFDictionary) {
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+            let width = properties?[kCGImagePropertyPixelWidth] as? Int ?? thumbnail.width
+            let height = properties?[kCGImagePropertyPixelHeight] as? Int ?? thumbnail.height
+            payload = FilePreviewPayload(content: .image(NSImage(cgImage: thumbnail, size: .zero)), dimensions: "\(width) × \(height)")
+        } else if ["mp4", "mov", "m4v", "mpeg", "mpg", "avi", "mkv", "webm", "mp3", "m4a", "aac", "wav", "aiff", "flac", "ogg", "caf"].contains(ext) || type?.conforms(to: .movie) == true || type?.conforms(to: .audio) == true {
+            payload = FilePreviewPayload(content: .media)
+        } else if type?.conforms(to: .plainText) == true || type?.conforms(to: .sourceCode) == true ||
+                    ["md", "markdown", "csv", "tsv", "json", "xml", "yaml", "yml", "toml", "ini", "conf", "log", "html", "css", "sh", "sql", "txt", "text"].contains(ext),
+                  let text = boundedText(url) {
+            payload = FilePreviewPayload(content: .text(text))
+        } else {
+            // Office/iWork, RTF, SVG, archives, fonts, and other system-supported
+            // formats use the real macOS Quick Look renderer instead of a generic icon.
+            payload = FilePreviewPayload(content: .quickLook)
+        }
+        payload.created = rv?.creationDate
+        if let item = MDItemCreate(nil, url.path as CFString),
+           let from = MDItemCopyAttribute(item, kMDItemWhereFroms) as? [String], let first = from.first {
+            payload.whereFrom = URL(string: first)?.host ?? first
+        }
+        return payload
+    }
+
+    static func boundedText(_ url: URL) -> String? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        guard let bytes = try? handle.read(upToCount: maximumTextBytes + 1) else { return nil }
+        let truncated = bytes.count > maximumTextBytes
+        let data = Data(bytes.prefix(maximumTextBytes))
+        let text: String
+        if data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF]) {
+            guard let decoded = String(data: Data(data.prefix(data.count - data.count % 2)), encoding: .utf16) else { return nil }
+            text = decoded
+        } else {
+            // A capped read can end in the middle of a Unicode scalar.
+            guard !data.contains(0) else { return nil }
+            text = String(decoding: data, as: UTF8.self)
+        }
+        return text + (truncated ? "\n\n… Preview limited to the first 512 KB." : "")
+    }
+}
+
+struct CommonFilePreview: View {
+    let url: URL
+    let payload: FilePreviewPayload?
+    var compact = false
+
+    var body: some View {
+        Group {
+            if let payload {
+                switch payload.content {
+                case .image(let image):
+                    Image(nsImage: image).resizable().aspectRatio(contentMode: .fit)
+                        .padding(compact ? 4 : 12)
+                case .pdf(let document):
+                    PDFKitView(document: document).background(Theme.subtleFill)
+                case .media:
+                    MediaFilePreview(url: url, compact: compact).id(url)
+                case .text(let text):
+                    if ["md", "markdown"].contains(url.pathExtension.lowercased()) {
+                        MarkdownRenderedView(text: text, baseURL: url.deletingLastPathComponent())
+                    } else {
+                        ScrollView {
+                            Text(text).font(.system(size: compact ? 10.5 : 12, design: .monospaced))
+                                .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(10)
+                        }
+                    }
+                case .folder(let children, let count):
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Label("\(count) items", systemImage: "folder.fill")
+                                .font(.headline).foregroundStyle(Theme.secondary)
+                            ForEach(children, id: \.path) { child in
+                                HStack(spacing: 8) {
+                                    Image(nsImage: NSWorkspace.shared.icon(forFile: child.path)).resizable()
+                                        .aspectRatio(contentMode: .fit).frame(width: 26, height: 26)
+                                    Text(child.lastPathComponent).lineLimit(1)
+                                    Spacer()
+                                }
+                            }
+                            if count > children.count { Text("And \(count - children.count) more…").foregroundStyle(Theme.secondary) }
+                        }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                case .quickLook:
+                    NativeQuickLookPreview(url: url, compact: compact).id(url)
+                case .unavailable:
+                    ContentUnavailableView("Preview unavailable", systemImage: "doc.questionmark", description: Text("The item could not be opened."))
+                }
+            } else {
+                ProgressView().controlSize(.regular).frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.subtleFill)
+    }
+}
+
+private struct MediaFilePreview: View {
+    let url: URL
+    let compact: Bool
+    @State private var player: AVPlayer?
+    var body: some View {
+        Group {
+            if let player { VideoPlayer(player: player) }
+            else { ProgressView() }
+        }
+        .task(id: url) { player = AVPlayer(url: url) }
+        .onDisappear { player?.pause(); player = nil }
+    }
+}
+
+struct NativeQuickLookPreview: NSViewRepresentable {
+    let url: URL
+    let compact: Bool
+    func makeNSView(context: Context) -> NSView {
+        guard let preview = QLPreviewView(frame: .zero, style: compact ? .compact : .normal) else { return NSView() }
+        preview.shouldCloseWithWindow = false
+        preview.autostarts = false
+        preview.previewItem = url as NSURL
+        return preview
+    }
+    func updateNSView(_ nsView: NSView, context: Context) {
+        guard let preview = nsView as? QLPreviewView else { return }
+        if preview.previewItem?.previewItemURL != url { preview.previewItem = url as NSURL }
+    }
+    static func dismantleNSView(_ nsView: NSView, coordinator: ()) {
+        (nsView as? QLPreviewView)?.close()
+    }
+}

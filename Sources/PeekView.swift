@@ -9,11 +9,10 @@ struct PeekView: View {
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
     @State private var showInfo = true
-    @State private var pdf: PDFDocument?
-    @State private var image: NSImage?
-    @State private var text: String?
-    @State private var whereFrom: String?
-    @State private var created: Date?
+    @State private var payload: FilePreviewPayload?
+    @State private var loadedURL: URL?
+    private var currentPayload: FilePreviewPayload? { loadedURL == url ? payload : nil }
+    @FocusState private var focused: Bool
 
     private var state: PeekState? { window.peekState }
     private var url: URL? { state?.url }
@@ -28,7 +27,8 @@ struct PeekView: View {
                     header(state: state, url: url)
                     Divider().overlay(Theme.stroke)
                     HStack(spacing: 0) {
-                        preview(url: url)
+                        CommonFilePreview(url: url, payload: currentPayload)
+                            .id(url)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                         if showInfo {
                             Divider().overlay(Theme.stroke)
@@ -49,11 +49,18 @@ struct PeekView: View {
             }
         }
         .focusable()
+        .focused($focused)
         .focusEffectDisabled()
-        .onKeyPress(.escape) { window.peekState = nil; return .handled }
-        .onKeyPress(.space) { window.peekState = nil; return .handled }
-        .onKeyPress(.leftArrow) { step(-1); return .handled }
-        .onKeyPress(.rightArrow) { step(1); return .handled }
+        .task { await Task.yield(); focused = true }
+        .background(PeekKeyMonitor(onKey: { code in
+            switch code {
+            case 53, 49: window.peekState = nil; return true
+            case 123: step(-1); return true
+            case 124: step(1); return true
+            default: return false
+            }
+        }))
+        .onExitCommand { window.peekState = nil }
     }
 
     private func header(state: PeekState, url: URL) -> some View {
@@ -147,47 +154,10 @@ struct PeekView: View {
         .padding(.vertical, 10)
     }
 
-    @ViewBuilder
-    private func preview(url: URL) -> some View {
-        let ext = url.pathExtension.lowercased()
-        if let pdf {
-            PDFKitView(document: pdf)
-                .background(Theme.subtleFill)
-        } else if ["mp4", "mov", "m4v", "mpg", "mpeg"].contains(ext) {
-            VideoPlayer(player: AVPlayer(url: url))
-        } else if let image {
-            ScrollView([.horizontal, .vertical]) {
-                Image(nsImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .padding(16)
-            }
-        } else if ["md", "markdown"].contains(ext), let text {
-            MarkdownRenderedView(text: text, baseURL: url.deletingLastPathComponent())
-        } else if let text {
-            ScrollView {
-                Text(text)
-                    .font(.system(size: 11.5, design: .monospaced))
-                    .foregroundStyle(Theme.text)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(14)
-            }
-        } else {
-            VStack(spacing: 10) {
-                Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
-                    .resizable().frame(width: 96, height: 96)
-                Text("No preview available")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.secondary)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-
     private func infoPanel(url: URL) -> some View {
-        let rv = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .typeIdentifierKey])
-        let kind = rv?.typeIdentifier.flatMap { UTType($0)?.localizedDescription } ?? url.pathExtension.uppercased()
+        let rv = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .isDirectoryKey])
+        let type = (try? url.resourceValues(forKeys: [.typeIdentifierKey]))?.typeIdentifier
+        let kind = rv?.isDirectory == true ? "Folder" : (type.flatMap { UTType($0)?.localizedDescription } ?? url.pathExtension.uppercased())
         return ScrollView {
             VStack(alignment: .leading, spacing: 9) {
                 Text("Info")
@@ -195,7 +165,7 @@ struct PeekView: View {
                     .foregroundStyle(Theme.text)
                 infoRow("Kind", kind)
                 infoRow("Size", Formatters.size(Int64(rv?.fileSize ?? 0)))
-                if let pdf {
+                if let payload = currentPayload, case .pdf(let pdf) = payload.content {
                     infoRow("Pages", "\(pdf.pageCount)")
                     if let title = pdf.documentAttributes?[PDFDocumentAttribute.titleAttribute] as? String, !title.isEmpty {
                         infoRow("Title", title)
@@ -207,20 +177,18 @@ struct PeekView: View {
                         infoRow("Made with", creator)
                     }
                 }
-                if let image {
-                    infoRow("Dimensions", "\(Int(image.size.width)) × \(Int(image.size.height))")
-                }
-                if let whereFrom {
+                if let dimensions = currentPayload?.dimensions { infoRow("Dimensions", dimensions) }
+                if let whereFrom = currentPayload?.whereFrom {
                     infoRow("Where from", whereFrom)
                 }
-                if let created {
+                if let created = currentPayload?.created {
                     infoRow("Created", Formatters.date.string(from: created))
                 }
                 if let modified = rv?.contentModificationDate {
                     infoRow("Modified", RelativeDate.string(modified))
                 }
                 infoRow("Where", url.deletingLastPathComponent().breadcrumb)
-                let tags = (try? url.resourceValues(forKeys: [.tagNamesKey]))?.tagNames ?? []
+                let tags = FinderTag.names(on: url)
                 if !tags.isEmpty {
                     HStack(spacing: 4) {
                         Text("Tags")
@@ -281,9 +249,7 @@ struct PeekView: View {
             .buttonStyle(.plain)
             .disabled(state.index >= state.urls.count - 1)
             Spacer()
-            Text("← → to move · Space or Esc to close")
-                .font(.system(size: 10.5))
-                .foregroundStyle(Theme.tertiary)
+
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
@@ -305,28 +271,14 @@ struct PeekView: View {
     }
 
     private func load(_ url: URL) async {
-        pdf = nil
-        image = nil
-        text = nil
-        whereFrom = nil
-        created = nil
-        let ext = url.pathExtension.lowercased()
-        if ext == "pdf" {
-            pdf = PDFDocument(url: url)
-        } else if ["png", "jpg", "jpeg", "gif", "heic", "tiff", "bmp", "webp"].contains(ext) {
-            image = NSImage(contentsOf: url)
-        } else if ["md", "markdown", "txt", "text", "log", "json", "xml", "yml", "yaml", "swift", "py", "js", "ts", "sh", "c", "h", "m", "csv", "toml", "ini", "conf", "html", "css"].contains(ext) {
-            text = await Task.detached(priority: .userInitiated) {
-                try? String(contentsOf: url, encoding: .utf8)
-            }.value
-        }
-        created = (try? url.resourceValues(forKeys: [.creationDateKey]))?.creationDate
-        if let item = MDItemCreate(nil, url.path as CFString),
-           let from = MDItemCopyAttribute(item, kMDItemWhereFroms) as? [String],
-           let first = from.first {
-            whereFrom = URL(string: first)?.host ?? first
-        }
+        payload = nil
+        loadedURL = nil
+        let loaded = await FilePreviewPayload.load(url)
+        guard !Task.isCancelled, self.url == url else { return }
+        payload = loaded
+        loadedURL = url
     }
+
 }
 
 struct PDFKitView: NSViewRepresentable {
@@ -346,5 +298,32 @@ struct PDFKitView: NSViewRepresentable {
         if nsView.document !== document {
             nsView.document = document
         }
+    }
+}
+
+// A local monitor catches Peek controls even when a native PDF or Quick Look
+// subview owns first responder. It is scoped to this window and removed on close.
+private struct PeekKeyMonitor: NSViewRepresentable {
+    let onKey: (UInt16) -> Bool
+    final class Coordinator {
+        var monitor: Any?
+        var onKey: ((UInt16) -> Bool)?
+    }
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        let coordinator = context.coordinator
+        coordinator.onKey = onKey
+        coordinator.monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak view, weak coordinator] event in
+            guard let view, let window = view.window, event.window === window,
+                  event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty else { return event }
+            return coordinator?.onKey?(event.keyCode) == true ? nil : event
+        }
+        return view
+    }
+    func updateNSView(_ view: NSView, context: Context) { context.coordinator.onKey = onKey }
+    static func dismantleNSView(_ view: NSView, coordinator: Coordinator) {
+        if let monitor = coordinator.monitor { NSEvent.removeMonitor(monitor) }
+        coordinator.monitor = nil
     }
 }

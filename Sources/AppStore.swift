@@ -95,6 +95,7 @@ struct PersistedState: Codable {
     var appearance: String?
     var themeAccent: UInt32?
     var customLocationPaths: [String]?
+    var sidebarGroupOrders: [String: [String]]?
     var tagSeedPaths: [String]?
     var tabBarPosition: String?
     var restoreTabs: Bool?
@@ -136,6 +137,7 @@ final class AppStore: ObservableObject {
     @Published var appearance = "dark" { didSet { save() } }
     @Published var themeAccent: UInt32 = Theme.defaultAccent { didSet { Theme.setAccent(themeAccent); save() } }
     @Published var customLocationPaths: [String] = [] { didSet { save() } }
+    @Published var sidebarGroupOrders: [String: [String]] = [:] { didSet { save() } }
     @Published var tagSeedPaths: [String] = [] { didSet { save() } }
     @Published var tabBarPosition = "top" { didSet { save() } }
     @Published var restoreTabs = true { didSet { save() } }
@@ -221,6 +223,7 @@ final class AppStore: ObservableObject {
             appearance = state.appearance ?? "dark"
             themeAccent = (state.themeAccent ?? Theme.defaultAccent) & 0xFFFFFF
             customLocationPaths = state.customLocationPaths ?? []
+            sidebarGroupOrders = state.sidebarGroupOrders ?? [:]
             tagSeedPaths = state.tagSeedPaths ?? []
             tabBarPosition = state.tabBarPosition == "side" ? "side" : "top"
             restoreTabs = state.restoreTabs ?? true
@@ -285,7 +288,9 @@ final class AppStore: ObservableObject {
         }
     }
 
-    private func save() {
+    func flushState() { save(immediately: true) }
+
+    private func save(immediately: Bool = false) {
         guard !isLoading else { return }
         var state = PersistedState()
         state.folderBookmarks = folderBookmarks
@@ -303,6 +308,7 @@ final class AppStore: ObservableObject {
         state.appearance = appearance
         state.themeAccent = themeAccent
         state.customLocationPaths = customLocationPaths
+        state.sidebarGroupOrders = sidebarGroupOrders
         state.tagSeedPaths = tagSeedPaths
         state.tabBarPosition = tabBarPosition
         state.restoreTabs = restoreTabs
@@ -333,7 +339,8 @@ final class AppStore: ObservableObject {
             }
         }
         saveWorkItem = work
-        saveQueue.asyncAfter(deadline: .now() + 0.2, execute: work)
+        if immediately { saveQueue.sync { work.perform() } }
+        else { saveQueue.asyncAfter(deadline: .now() + 0.2, execute: work) }
     }
 
     func addRecent(_ url: URL) {
@@ -441,6 +448,16 @@ final class AppStore: ObservableObject {
         let item = order.remove(at: idx)
         order.insert(item, at: dest)
         sidebarFavoriteOrder = order
+    }
+
+    func sidebarOrder(_ group: String, ids: [String]) -> [String] {
+        SidebarOrdering.apply(saved: sidebarGroupOrders[group] ?? [], current: ids)
+    }
+
+    func reorderSidebar(_ group: String, ids: [String], source: String, target: String) {
+        let current = sidebarOrder(group, ids: ids)
+        let next = SidebarOrdering.move(current, source: source, target: target)
+        if next != current { sidebarGroupOrders[group] = next }
     }
 
     func addLocation(_ url: URL) {
@@ -578,5 +595,22 @@ struct FolderNote {
             return "\(title.prefix(24)) · \(doneCount) of \(todos.count)"
         }
         return String(title.prefix(28))
+    }
+}
+
+// Resolve saved ordering against live rows: disconnected/removed entries never
+// appear as phantom rows, and newly discovered entries are appended.
+enum SidebarOrdering {
+    static func apply(saved: [String], current: [String]) -> [String] {
+        let available = Set(current)
+        var seen = Set<String>()
+        return (saved + current).filter { available.contains($0) && seen.insert($0).inserted }
+    }
+    static func move(_ order: [String], source: String, target: String) -> [String] {
+        guard source != target, let from = order.firstIndex(of: source), let to = order.firstIndex(of: target) else { return order }
+        var result = order
+        result.remove(at: from)
+        result.insert(source, at: to)
+        return result
     }
 }

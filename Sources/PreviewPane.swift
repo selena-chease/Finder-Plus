@@ -39,11 +39,7 @@ struct PreviewContent: View {
     let item: FileItem
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
-    @State private var image: NSImage?
-    @State private var text: String?
-    @State private var pdf: PDFDocument?
-    @State private var folderCount: Int?
-    @State private var whereFrom: String?
+    @State private var payload: FilePreviewPayload?
 
     var body: some View {
         ScrollView {
@@ -74,26 +70,16 @@ struct PreviewContent: View {
                 Divider().overlay(Theme.stroke)
 
                 Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
-                    if item.isBrowsable {
-                        if let count = folderCount {
-                            row("Items", "\(count)")
-                        }
-                    } else {
-                        row("Size", Formatters.size(item.size))
-                    }
+                    row("Size", Formatters.size(item.size))
                     if let modified = item.modified {
                         row("Modified", RelativeDate.string(modified))
                     }
                     if let created = item.created {
                         row("Created", Formatters.date.string(from: created))
                     }
-                    if let image {
-                        row("Dimensions", "\(Int(image.size.width)) × \(Int(image.size.height))")
-                    }
-                    if let pdf {
-                        row("Pages", "\(pdf.pageCount)")
-                    }
-                    if let whereFrom {
+                    if let dimensions = payload?.dimensions { row("Dimensions", dimensions) }
+                    if let pageCount = payload?.pageCount { row("Pages", "\(pageCount)") }
+                    if let whereFrom = payload?.whereFrom {
                         row("Where from", whereFrom)
                     }
                     row("Where", item.url.deletingLastPathComponent().breadcrumb)
@@ -127,85 +113,20 @@ struct PreviewContent: View {
         }
     }
 
-    @ViewBuilder
     private var preview: some View {
-        if let image {
-            Image(nsImage: image)
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(maxWidth: .infinity, maxHeight: 220)
-                .background(Theme.card)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.stroke))
-        } else if let pdf, let page = pdf.page(at: 0) {
-            let thumb = page.thumbnail(of: CGSize(width: 440, height: 280), for: .cropBox)
-            Image(nsImage: thumb)
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(maxWidth: .infinity, maxHeight: 220)
-                .background(Color.white)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.stroke))
-        } else if ["md", "markdown"].contains(item.ext), let text {
-            MarkdownRenderedView(text: text, baseURL: item.url.deletingLastPathComponent())
-                .frame(maxWidth: .infinity, maxHeight: 260, alignment: .topLeading)
-                .background(RoundedRectangle(cornerRadius: 10).fill(Theme.card))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.stroke))
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-        } else if let text {
-            ScrollView {
-                Text(text.prefix(4000))
-                    .font(.system(size: 10.5, design: .monospaced))
-                    .foregroundStyle(Theme.text)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(10)
-            }
-            .frame(maxHeight: 220)
-            .background(RoundedRectangle(cornerRadius: 10).fill(Theme.card))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.stroke))
-        } else if item.isBrowsable {
-            GlassFolderIcon(color: Theme.accent, width: 112)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-        } else {
-            ZStack {
-                RoundedRectangle(cornerRadius: 10).fill(Theme.card)
-                FileThumbnail(url: item.url, size: 110, corner: 8)
-            }
-            .frame(height: 150)
-            .frame(maxWidth: .infinity)
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.stroke))
-        }
+        CommonFilePreview(url: item.url, payload: payload, compact: true)
+            .frame(height: 232)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.stroke).allowsHitTesting(false))
     }
 
     private func load() async {
-        image = nil
-        text = nil
-        pdf = nil
-        folderCount = nil
-        whereFrom = nil
-        let url = item.url
-        if item.isBrowsable {
-            folderCount = (try? FileManager.default.contentsOfDirectory(atPath: url.path))?.count
-            return
-        }
-        let ext = item.ext
-        if ["png", "jpg", "jpeg", "gif", "heic", "tiff", "bmp", "webp"].contains(ext) {
-            image = NSImage(contentsOf: url)
-        } else if ext == "pdf" {
-            pdf = PDFDocument(url: url)
-        } else if ["md", "markdown", "txt", "text", "log", "json", "xml", "yml", "yaml", "swift", "py", "js", "ts", "sh", "c", "h", "m", "csv", "toml", "ini", "conf"].contains(ext) {
-            text = await Task.detached(priority: .userInitiated) {
-                try? String(contentsOf: url, encoding: .utf8)
-            }.value
-        }
-        if let md = MDItemCreate(nil, url.path as CFString),
-           let from = MDItemCopyAttribute(md, kMDItemWhereFroms) as? [String],
-           let first = from.first {
-            whereFrom = URL(string: first)?.host ?? first
-        }
+        payload = nil
+        let loaded = await FilePreviewPayload.load(item.url)
+        guard !Task.isCancelled else { return }
+        payload = loaded
     }
+
 }
 
 // MARK: - Mode B: Folder at a glance (2-level tree)
