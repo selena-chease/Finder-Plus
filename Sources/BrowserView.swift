@@ -139,7 +139,7 @@ struct AppHeaderBar: View {
             return name
         case .markdown(let url):
             return url.displayName
-        case .folder, .location, .network:
+        case .folder, .location, .network, .none:
             return browser.title
         }
     }
