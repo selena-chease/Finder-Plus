@@ -235,9 +235,12 @@ final class BrowserModel: ObservableObject {
         loadToken = token
         let url = directory
         let hidden = showHidden
-        isLoading = true
+        // The spinner only shows over an empty pane; a refresh of a listed
+        // folder must not publish a change and redraw it twice for nothing.
+        if rawItems.isEmpty, !isLoading { isLoading = true }
         scan?.cancel()
-        preparation?.cancel()
+        // A sort already under way is left alone: `resort` replaces it if the
+        // listing turns out to have changed.
         let task = Task.detached(priority: .userInitiated) {
             DirectoryLoader.load(url, showHidden: hidden)
         }
@@ -245,9 +248,20 @@ final class BrowserModel: ObservableObject {
         let loaded = await task.value
         guard token == loadToken else { return }
         scan = nil
-        rawItems = loaded
-        await resort().value
-        guard token == loadToken else { return }
+        // Coming back to the app and most folder events change nothing here.
+        // Publishing an identical listing would still redraw every item.
+        // With a filter or sort still under way, `resort` finishes the job.
+        let previous = rawItems
+        var unchanged = false
+        if preparation == nil, !previous.isEmpty, previous.count == loaded.count {
+            unchanged = await Task.detached(priority: .userInitiated) { previous == loaded }.value
+            guard token == loadToken else { return }
+        }
+        if !unchanged {
+            rawItems = loaded
+            await resort().value
+            guard token == loadToken else { return }
+        }
         // Items that left the folder (trashed, moved, renamed) must not stay
         // selected, or the next action would target paths that no longer exist.
         if !selection.isEmpty {
@@ -255,7 +269,8 @@ final class BrowserModel: ObservableObject {
             let kept = selection.filter { present.contains($0) }
             if kept.count != selection.count { selection = kept }
         }
-        isLoading = false
+        if isLoading { isLoading = false }
+        if unchanged { return }
         await FinderTagCatalog.shared.register(loaded) { self.loadToken == token }
     }
 
