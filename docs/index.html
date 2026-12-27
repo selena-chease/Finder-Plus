@@ -11,318 +11,483 @@
 <meta property="og:url" content="https://selena-chease.github.io/Finder-Plus/">
 <meta property="og:image" content="https://selena-chease.github.io/Finder-Plus/assets/home.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080a">
 <link rel="icon" type="image/png" href="assets/app-icon.png">
 <style>
 :root{
-  --bg:#f6f6f9;--surface:#fff;--text:#18181d;--muted:#5b5b66;--line:rgba(0,0,0,.09);
-  --accent:#5b47d6;--button:#5b47d6;--glow:rgba(124,106,242,.22);--shadow:0 24px 60px rgba(20,16,60,.18);
-}
-@media (prefers-color-scheme:dark){
-  :root{--bg:#141417;--surface:#202026;--text:#f2f2f5;--muted:#a4a4ae;--line:rgba(255,255,255,.09);
-    --accent:#a99cff;--button:#6a57e0;--glow:rgba(124,106,242,.30);--shadow:0 30px 70px rgba(0,0,0,.55)}
+  --bg:#08080a;--raised:#101014;--text:#f4f4f6;--muted:#9b9ba6;--faint:#8b8b96;
+  --line:rgba(255,255,255,.1);--accent:#a597ff;
+  --display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-body{font:17px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
-a{color:var(--accent)}
+html{scroll-behavior:smooth;background:var(--bg)}
+body{font:17px/1.55 var(--display);color:var(--text);-webkit-font-smoothing:antialiased;overflow-x:clip}
+a{color:inherit;text-underline-offset:3px}
 img{display:block;max-width:100%;height:auto}
-.wrap{width:min(1120px,100% - 40px);margin-inline:auto}
-h1,h2,h3{line-height:1.15;letter-spacing:-.02em;text-wrap:balance}
-h2{font-size:clamp(28px,4vw,40px);margin-bottom:14px}
-h3{font-size:20px;margin-bottom:8px}
-section{padding:80px 0;scroll-margin-top:64px}
-.lead{color:var(--muted);font-size:19px;max-width:660px}
-.center{text-align:center}.center .lead{margin-inline:auto}
-kbd{font:600 .82em ui-monospace,"SF Mono",Menlo,monospace;padding:1px 6px;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;background:var(--surface);white-space:nowrap}
-code{font:.9em ui-monospace,"SF Mono",Menlo,monospace;overflow-wrap:anywhere}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.wrap{width:min(1320px,100% - clamp(40px,8vw,112px));margin-inline:auto}
+h1,h2,h3{font-weight:600;line-height:1.05;text-wrap:balance}
+h1{font-size:clamp(46px,7.6vw,112px);letter-spacing:-.045em;line-height:.98}
+h2{font-size:clamp(34px,4.8vw,68px);letter-spacing:-.035em}
+h3{font-size:clamp(22px,2vw,28px);letter-spacing:-.02em;line-height:1.15}
+p{text-wrap:pretty}
+.muted{color:var(--muted)}
+.big{font-size:clamp(18px,1.6vw,22px);color:var(--muted);line-height:1.5;max-width:36em}
+kbd{font:500 .82em var(--mono);padding:2px 6px;border:1px solid var(--line);border-radius:5px;color:var(--text);white-space:nowrap}
+code{font:.9em var(--mono);overflow-wrap:anywhere}
+.shot{width:100%;border-radius:clamp(6px,1vw,14px);box-shadow:0 50px 100px -30px rgba(0,0,0,.85),0 0 0 1px var(--line)}
 
-header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
-nav{display:flex;align-items:center;gap:22px;height:60px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--text);text-decoration:none;margin-right:auto;white-space:nowrap}
-nav a:not(.brand):not(.btn){color:var(--muted);text-decoration:none;font-size:15px}
-nav a:not(.btn):hover{color:var(--text)}
-@media (max-width:720px){nav a.hide{display:none}}
+header{position:fixed;inset:0 0 auto;z-index:20;border-bottom:1px solid transparent;transition:background .3s,border-color .3s}
+header.solid{background:rgba(8,8,10,.8);border-color:var(--line);backdrop-filter:saturate(1.6) blur(20px);-webkit-backdrop-filter:saturate(1.6) blur(20px)}
+nav{display:flex;align-items:center;gap:32px;height:64px;font-size:14px}
+nav a{text-decoration:none;color:var(--muted);transition:color .2s}
+nav a:hover{color:var(--text)}
+nav .brand{display:flex;align-items:center;gap:10px;margin-right:auto;color:var(--text);font-weight:600;font-size:15px;white-space:nowrap}
+nav .get{color:var(--bg);background:var(--text);padding:6px 14px;border-radius:6px;font-weight:600}
+nav .get:hover{color:var(--bg);background:#d9d9e0}
+@media (max-width:720px){nav .hide{display:none}nav{gap:20px}}
 
-.btn{display:inline-block;padding:12px 24px;border-radius:999px;font-weight:600;text-decoration:none;border:1px solid var(--line);color:var(--text);background:var(--surface)}
-.btn.primary{background:var(--button);border-color:var(--button);color:#fff}
-.btn:hover{filter:brightness(1.08)}
-.btn.small{padding:6px 16px;font-size:14px}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:13px 22px;border-radius:8px;font-weight:600;font-size:15px;text-decoration:none;background:var(--text);color:var(--bg);border:1px solid var(--text);transition:background .2s}
+.btn:hover{background:#d9d9e0}
+.btn.ghost{background:transparent;color:var(--text);border-color:rgba(255,255,255,.22)}
+.btn.ghost:hover{background:rgba(255,255,255,.07)}
 
-.hero{padding:72px 0 40px;text-align:center;background:radial-gradient(900px 480px at 50% 0,var(--glow),transparent 70%)}
-.hero .icon{margin:0 auto 18px}
-h1{font-size:clamp(38px,7vw,68px);max-width:860px;margin:0 auto 20px}
-.actions{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin:30px 0 14px}
-.meta{font-size:14px;color:var(--muted)}
-.shot{border-radius:12px;box-shadow:var(--shadow)}
-.hero .shot{margin:52px auto 14px;width:min(100%,1040px)}
-figcaption{font-size:13px;color:var(--muted);text-align:center;margin-top:10px}
+/* Hero: the light behind the window is the app's own screenshot, blurred */
+.hero{position:relative;padding-top:clamp(130px,19vh,210px);isolation:isolate}
+.ambient{position:absolute;z-index:-1;left:0;right:0;bottom:-8%;height:80%;background:url(assets/home.png) center/cover;filter:blur(110px) saturate(1.8);opacity:.42;-webkit-mask-image:radial-gradient(closest-side,#000 30%,transparent);mask-image:radial-gradient(closest-side,#000 30%,transparent)}
+.intro{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:40px;align-items:end}
+.intro .actions{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0 18px}
+.meta{font:12px var(--mono);color:var(--faint)}
+@media (max-width:900px){.intro{grid-template-columns:1fr;gap:24px}}
+.stage3d{perspective:2000px;margin-top:clamp(48px,7vw,96px)}
+.stage3d .shot{transform:rotateX(var(--tilt,0deg));transform-origin:50% 100%}
+.note{font:12px var(--mono);color:var(--faint);margin-top:18px;text-align:right}
 
-.row{display:grid;grid-template-columns:2fr 3fr;gap:48px;align-items:center;padding:44px 0}
-.row:nth-of-type(even) .copy{order:2}
-.row ul,.card ul{list-style:none;margin-top:16px}
-.row li{padding-left:24px;position:relative;margin-bottom:8px;color:var(--muted)}
-.row li::before{content:"";position:absolute;left:4px;top:.68em;width:7px;height:7px;border-radius:50%;background:var(--accent)}
-.row p{color:var(--muted)}
-.row .shot+.shot{margin-top:20px}
-@media (max-width:880px){.row{grid-template-columns:1fr;gap:24px}.row:nth-of-type(even) .copy{order:0}}
+section{scroll-margin-top:64px}
+.chapter{padding:clamp(100px,14vw,200px) 0}
+.head{max-width:900px}
+.head .big{margin-top:22px}
 
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px;margin-top:40px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
-.card div{padding:22px}
-.card p{color:var(--muted);font-size:15px}
-.card img{border-bottom:1px solid var(--line)}
+/* Scrolling tour: text moves, the window stays */
+.tour{margin-top:clamp(56px,8vw,96px)}
+.step{padding:48px 0;border-top:1px solid var(--line)}
+.step h3{margin-bottom:14px}
+.step p{color:var(--muted)}
+.step ul{list-style:none;margin-top:24px;font-size:15px}
+.step li{padding:10px 0;border-top:1px solid var(--line);color:#c9c9d1}
+.step .shot{margin-top:32px}
+.pin{display:none}
+@media (min-width:1000px){
+  .js .tour{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:clamp(40px,5vw,80px);align-items:start}
+  .js .step{min-height:82vh;display:flex;flex-direction:column;justify-content:center;border:0;padding:0;opacity:.28;transition:opacity .4s}
+  .js .step.on,.js .step:focus-within{opacity:1}
+  .js .step .shot{display:none}
+  .js .pin{display:block;position:sticky;top:0;height:100vh}
+  .js .pin img{position:absolute;top:50%;left:0;translate:0 -50%;scale:.97;opacity:0;transition:opacity .5s,scale .7s cubic-bezier(.2,.7,.2,1)}
+  .js .pin img.on{opacity:1;scale:1}
+}
 
-.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:28px;margin-top:40px}
-.facts div{border-top:2px solid var(--accent);padding-top:16px}
-.facts p{color:var(--muted);font-size:15px}
+/* Space Lens */
+.lens{background:linear-gradient(180deg,var(--bg),#160b42 18%,#160b42 78%,var(--bg));text-align:center}
+.lens .head{margin-inline:auto}.lens .big{margin-inline:auto}
+.seg{display:inline-flex;margin:40px 0 32px;padding:3px;border:1px solid var(--line);border-radius:9px;background:rgba(0,0,0,.3)}
+.seg button{font:600 14px var(--display);color:var(--muted);background:none;border:0;border-radius:6px;padding:7px 18px;cursor:pointer}
+.seg button[aria-selected="true"]{background:rgba(255,255,255,.14);color:var(--text)}
+.lens .shot{max-width:1120px;margin-inline:auto}
+.lens [role="tabpanel"]+[role="tabpanel"]{margin-top:24px}
 
-.table{overflow-x:auto;margin-top:32px}
-table{border-collapse:collapse;width:100%;font-size:15px}
-td,th{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line)}
-th{color:var(--muted);font-weight:600}
+/* Tool index */
+.index{display:grid;gap:clamp(32px,5vw,72px);margin-top:64px}
+.list{display:flex;flex-direction:column}
+.list button{font:inherit;text-align:left;color:var(--faint);background:none;border:0;border-top:1px solid var(--line);padding:18px 0;cursor:pointer;transition:color .2s}
+.list button b{display:block;font-size:20px;font-weight:600;letter-spacing:-.015em}
+.list button span{display:none;font-size:15px;color:var(--muted);margin-top:6px}
+.list button:hover{color:var(--text)}
+.list button[aria-selected="true"]{color:var(--text);border-top-color:var(--text)}
+.list button[aria-selected="true"] span{display:block}
+.list{display:none}.js .list{display:flex}
+.views figure+figure{margin-top:40px}
+.views figcaption{color:var(--muted);font-size:15px;margin-top:14px}
+.js .views figcaption{display:none}
+.js .views figure+figure{margin-top:0}
+@media (min-width:1000px){.js .index{grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:start}}
 
-.install{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px;margin-top:36px}
-.install .card div{padding:28px}
-.install ol{padding-left:20px;margin:14px 0 20px;color:var(--muted);font-size:15px}
-pre{background:#0d0d10;color:#f2f2f5;border-radius:10px;padding:16px;overflow-x:auto;font:14px/1.7 ui-monospace,"SF Mono",Menlo,monospace;margin:14px 0}
+.specs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));column-gap:56px;margin-top:clamp(80px,10vw,140px)}
+.specs div{border-top:1px solid var(--line);padding:24px 0 36px}
+.specs dt{font-weight:600;margin-bottom:6px}
+.specs dd{color:var(--muted);font-size:15px}
 
-details{border-bottom:1px solid var(--line);padding:16px 0}
-summary{cursor:pointer;font-weight:600}
-details p{color:var(--muted);margin-top:10px}
-.faq{max-width:760px;margin-inline:auto}
+/* Rows: privacy, shortcuts, questions */
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:clamp(40px,6vw,96px);align-items:start}
+@media (max-width:900px){.split{grid-template-columns:1fr}}
+.rows>div{border-top:1px solid var(--line);padding:28px 0}
+.rows h3{font-size:20px;margin-bottom:8px}
+.rows p{color:var(--muted);font-size:16px;max-width:38em}
+.keys{width:100%;border-collapse:collapse;font-size:16px}
+.keys td{border-top:1px solid var(--line);padding:16px 0;vertical-align:top}
+.keys td:first-child{width:11em;white-space:nowrap}
+.keys td+td{color:var(--muted)}
 
-footer{border-top:1px solid var(--line);padding:40px 0 56px;font-size:14px;color:var(--muted);text-align:center}
-footer p{margin-bottom:8px}
+.install{background:var(--raised);border-block:1px solid var(--line)}
+.ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:clamp(40px,6vw,96px);margin-top:64px}
+.ways h3{margin-bottom:12px}
+.ways p,.ways ol{color:var(--muted);font-size:16px}
+.ways ol{padding-left:20px;margin:20px 0 28px}
+.ways li{margin-bottom:8px}
+.term{margin:24px 0;border:1px solid var(--line);border-radius:10px;background:#050506;overflow:hidden}
+.term div{display:flex;justify-content:space-between;align-items:center;padding:8px 8px 8px 16px;border-bottom:1px solid var(--line);font:12px var(--mono);color:var(--faint)}
+.term button{display:none;font:600 12px var(--display);color:var(--text);background:rgba(255,255,255,.08);border:0;border-radius:5px;padding:5px 12px;cursor:pointer}
+.js .term button{display:block}
+.term pre{padding:18px 16px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.9 var(--mono)}
+
+.faq details{border-top:1px solid var(--line)}
+.faq summary{display:flex;justify-content:space-between;gap:24px;list-style:none;cursor:pointer;padding:24px 0;font-size:19px;font-weight:600}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";font:400 22px/1 var(--mono);color:var(--faint)}
+.faq details[open] summary::after{content:"−"}
+.faq details p{color:var(--muted);padding:0 0 28px;max-width:40em}
+
+.close{text-align:center}
+.close img{margin:0 auto 28px}
+.close .btn{margin-top:36px}
+footer{border-top:1px solid var(--line);padding:40px 0 64px;font-size:13px;color:var(--faint)}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:20px}
+footer p{max-width:44em}
+footer ul{display:flex;flex-wrap:wrap;gap:24px;list-style:none}
+footer a{text-decoration:none;color:var(--muted)}
+footer a:hover{color:var(--text)}
+
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 </style>
 </head>
 <body>
 
 <header>
   <nav class="wrap" aria-label="Main">
-    <a class="brand" href="#top"><img src="assets/app-icon.png" alt="" width="30" height="30">Finder Plus</a>
-    <a class="hide" href="#features">Features</a>
+    <a class="brand" href="#top"><img src="assets/app-icon.png" alt="" width="26" height="26">Finder Plus</a>
+    <a class="hide" href="#tour">Tour</a>
+    <a class="hide" href="#space-lens">Space Lens</a>
+    <a class="hide" href="#tools">Tools</a>
     <a class="hide" href="#privacy">Privacy</a>
-    <a class="hide" href="#faq">FAQ</a>
     <a href="https://github.com/selena-chease/Finder-Plus">GitHub</a>
-    <a class="btn primary small" href="#install">Get it</a>
+    <a class="get" href="#install">Get it</a>
   </nav>
 </header>
 
 <main id="top">
 
 <div class="hero">
+  <div class="ambient" aria-hidden="true"></div>
   <div class="wrap">
-    <img class="icon" src="assets/app-icon.png" alt="Finder Plus app icon" width="112" height="112">
-    <h1>Your files, with room to work.</h1>
-    <p class="lead" style="margin-inline:auto">Finder Plus is a native macOS file manager with tabs, up to four panes, disk cleanup, batch tools and folder sync, in one window.</p>
-    <div class="actions">
-      <a class="btn primary" href="#install">Get Finder Plus</a>
-      <a class="btn" href="#features">See what it does</a>
+    <div class="intro">
+      <h1>A bigger window into your Mac.</h1>
+      <div>
+        <p class="big">Finder Plus is a native file manager with tabs, up to four panes, disk cleanup, batch tools and folder sync.</p>
+        <div class="actions">
+          <a class="btn" href="#install">Get Finder Plus</a>
+          <a class="btn ghost" href="#tour">Take the tour</a>
+        </div>
+        <p class="meta">Version 1.3 · macOS 14+ · SwiftUI</p>
+      </div>
     </div>
-    <p class="meta">Version 1.3 · macOS 14 or later · Built with SwiftUI</p>
-    <figure>
+    <div class="stage3d">
       <img class="shot" src="assets/home.png" width="1920" height="1216" alt="Finder Plus Home: a large search field, widgets for date, weather, disk space, clocks, sync and Mac status, and a list of recent files">
-      <figcaption>Interface images on this page are illustrations with sample data.</figcaption>
-    </figure>
+    </div>
+    <p class="note">Interface images are illustrations with sample data.</p>
   </div>
 </div>
 
-<section id="features">
+<section id="tour" class="chapter">
   <div class="wrap">
-    <div class="center">
-      <h2>Familiar like Finder. Built for more.</h2>
-      <p class="lead">Browse the way you already do, then reach for the tools when you need them.</p>
+    <div class="head">
+      <h2>Familiar like Finder. Built to get more done.</h2>
+      <p class="big">Browse the way you already do. The tools are in the same window when you need them.</p>
     </div>
-
-    <div class="row">
-      <div class="copy">
-        <h3>Tabs, views and an inspector</h3>
-        <p>See what a folder holds and what takes up its space without opening anything.</p>
-        <ul>
-          <li>Pin, rename, color and reorder tabs; they return on next launch</li>
-          <li>Icons, List, Gallery and Column views, grouped by kind, date or tags</li>
-          <li>Peek with <kbd>Space</kbd>, Quick Look with <kbd>⌘Y</kbd></li>
-          <li>Jump to any path with <kbd>⌘L</kbd>, complete with <kbd>Tab</kbd></li>
-        </ul>
-      </div>
-      <img class="shot" loading="lazy" src="assets/browser.png" width="1920" height="1216" alt="Downloads folder with tabs, folders grouped by kind and a space inspector">
-    </div>
-
-    <div class="row">
-      <div class="copy">
-        <h3>Two, three or four panes</h3>
-        <p>Move files between folders without juggling windows.</p>
-        <ul>
-          <li>Split with <kbd>⌘D</kbd>, swap panes with <kbd>⌘U</kbd></li>
-          <li>Copy with <kbd>F5</kbd>, move with <kbd>F6</kbd>, or drag across</li>
-          <li>Name conflicts ask first: Keep Both, Replace or Skip</li>
-          <li>Save the folder layouts you use often</li>
-        </ul>
-      </div>
-      <img class="shot" loading="lazy" src="assets/dual-pane.png" width="1920" height="1216" alt="Two folders side by side in dual-pane layout">
-    </div>
-
-    <div class="row">
-      <div class="copy">
-        <h3>Space Lens</h3>
-        <p>A map of your disk where bigger means bigger.</p>
-        <ul>
-          <li>Glass bubbles sized by folder and file size</li>
-          <li>Or a multi-level sunburst chart to see nesting at once</li>
-          <li>Drill in, tick what you don't need, review, then move it to Trash</li>
-        </ul>
-      </div>
+    <div class="tour">
       <div>
+        <article class="step">
+          <h3>Know what a folder holds</h3>
+          <p>Contents and size at a glance, without opening anything.</p>
+          <ul>
+            <li>Tabs you can pin, rename, color and reorder</li>
+            <li>Icons, List, Gallery and Column views</li>
+            <li>Peek with <kbd>Space</kbd>, Quick Look with <kbd>⌘Y</kbd></li>
+          </ul>
+          <img class="shot" loading="lazy" src="assets/browser.png" width="1920" height="1216" alt="Downloads folder with tabs, folders grouped by kind and a space inspector">
+        </article>
+        <article class="step">
+          <h3>Two, three or four panes</h3>
+          <p>Move files between folders without juggling windows.</p>
+          <ul>
+            <li>Split with <kbd>⌘D</kbd>, swap panes with <kbd>⌘U</kbd></li>
+            <li>Copy with <kbd>F5</kbd>, move with <kbd>F6</kbd>, or drag across</li>
+            <li>Name conflicts ask first: Keep Both, Replace or Skip</li>
+          </ul>
+          <img class="shot" loading="lazy" src="assets/dual-pane.png" width="1920" height="1216" alt="Two folders side by side in dual-pane layout">
+        </article>
+        <article class="step">
+          <h3>Handle files in batches</h3>
+          <p>A whole photo shoot or a stack of scans in one go, on your Mac.</p>
+          <ul>
+            <li>Rename with a live preview and one Undo for the batch</li>
+            <li>Convert HEIC, RAW, TIFF or WebP to JPG, PNG or HEIC</li>
+            <li>Shrink photos and PDF images to fit upload limits</li>
+          </ul>
+          <img class="shot" loading="lazy" src="assets/file-tools.png" width="1920" height="1216" alt="Batch file tools with a live preview">
+        </article>
+        <article class="step">
+          <h3>Reclaim space with care</h3>
+          <p>Smart Clean sorts suggestions into what is safe to clear and what is your call.</p>
+          <ul>
+            <li>Developer caches, installers, big files, old downloads</li>
+            <li>Duplicates matched by full SHA-256 hash, reviewed by you</li>
+            <li>Items go to Trash with Undo. Emptying the Trash is permanent, and the app says so first</li>
+          </ul>
+          <img class="shot" loading="lazy" src="assets/smart-clean.png" width="1920" height="1216" alt="Smart Clean with a storage bar and cleanup suggestion cards">
+        </article>
+        <article class="step">
+          <h3>Sync folders in one click</h3>
+          <p>Saved one-way syncs, powered by the <code>rsync</code> built into macOS.</p>
+          <ul>
+            <li>Skip patterns and keep-newer protection</li>
+            <li>Run from Tools or straight from Home</li>
+            <li>Nothing is deleted from the target; changed files replace older copies without Undo</li>
+          </ul>
+          <img class="shot" loading="lazy" src="assets/sync.png" width="1920" height="1216" alt="Saved folder synchronizations">
+        </article>
+      </div>
+      <div class="pin" aria-hidden="true"></div>
+    </div>
+  </div>
+</section>
+
+<section id="space-lens" class="chapter lens">
+  <div class="wrap">
+    <div class="head">
+      <h2>See where the gigabytes went.</h2>
+      <p class="big">Space Lens maps your disk by size. Drill in, tick what you don't need, review, then move it to Trash.</p>
+    </div>
+    <div data-tabs>
+      <div class="seg" role="tablist" aria-label="Space Lens view" hidden>
+        <button role="tab" id="t-bubbles" aria-controls="p-bubbles">Bubbles</button>
+        <button role="tab" id="t-sunburst" aria-controls="p-sunburst">Sunburst</button>
+      </div>
+      <div role="tabpanel" id="p-bubbles" aria-labelledby="t-bubbles">
         <img class="shot" loading="lazy" src="assets/space-lens.png" width="1920" height="1216" alt="Space Lens showing files as bubbles sized by how much space they use">
+      </div>
+      <div role="tabpanel" id="p-sunburst" aria-labelledby="t-sunburst">
         <img class="shot" loading="lazy" src="assets/space-lens-sunburst.png" width="1920" height="1216" alt="Space Lens sunburst chart of nested folders">
       </div>
     </div>
-
-    <div class="row">
-      <div class="copy">
-        <h3>Smart Clean</h3>
-        <p>Suggestions across nine categories, split into what is safe to clear and what is your call.</p>
-        <ul>
-          <li>Developer caches, redundant installers, big files and old downloads</li>
-          <li>Duplicates matched by full SHA-256 hash and reviewed by you</li>
-          <li>Items go to Trash with Undo. Emptying the Trash itself is permanent, and the app warns you first</li>
-        </ul>
-      </div>
-      <img class="shot" loading="lazy" src="assets/smart-clean.png" width="1920" height="1216" alt="Smart Clean with a storage bar and cleanup suggestion cards">
-    </div>
-
-    <div class="row">
-      <div class="copy">
-        <h3>Batch tools that stay on your Mac</h3>
-        <p>Handle a whole shoot or a stack of scans in one go.</p>
-        <ul>
-          <li>Batch rename with live preview and one Undo for the batch</li>
-          <li>Convert HEIC, RAW, TIFF or WebP to JPG, PNG or HEIC</li>
-          <li>Shrink photos and images inside PDFs to fit upload limits</li>
-        </ul>
-      </div>
-      <img class="shot" loading="lazy" src="assets/file-tools.png" width="1920" height="1216" alt="Batch file tools with a live preview">
-    </div>
   </div>
 </section>
 
-<section aria-labelledby="more">
+<section id="tools" class="chapter">
   <div class="wrap">
-    <div class="center">
-      <h2 id="more">And the rest of the toolbox</h2>
-      <p class="lead">The jobs that usually need a second app.</p>
+    <div class="head">
+      <h2>The jobs that usually need a second app.</h2>
     </div>
-    <div class="grid">
-      <article class="card"><img loading="lazy" src="assets/sync.png" width="1920" height="1216" alt="Saved folder synchronizations">
-        <div><h3>One-click sync</h3><p>Saved one-way folder syncs using <code>rsync</code>, with skip patterns and keep-newer protection. Nothing is deleted from the target; changed files replace older copies without Undo.</p></div></article>
-      <article class="card"><img loading="lazy" src="assets/memories.png" width="1920" height="1216" alt="Memories timeline for a trip with a cover banner">
-        <div><h3>Memories</h3><p>Turn trips and events into month-grouped timelines with notes and slideshows. Your originals stay where they are.</p></div></article>
-      <article class="card"><img loading="lazy" src="assets/all-tags.png" width="1920" height="1216" alt="Grid of all Finder tags">
-        <div><h3>All your tags</h3><p>Browse every native Finder tag in one searchable grid and choose which ones appear in the sidebar.</p></div></article>
-      <article class="card"><img loading="lazy" src="assets/packages.png" width="1920" height="1216" alt="List of installed developer packages">
-        <div><h3>Installed packages</h3><p>Homebrew, npm, pip, Cargo and Go in one list, with cleanup commands you copy and run yourself.</p></div></article>
-      <article class="card"><img loading="lazy" src="assets/ai-agents.png" width="1920" height="1216" alt="AI agent token usage chart and local servers">
-        <div><h3>AI agents</h3><p>Local token usage for Claude Code and Codex, running localhost servers, and your agent-configured projects.</p></div></article>
-      <article class="card"><img loading="lazy" src="assets/settings.png" width="1800" height="1280" alt="Finder Plus settings window">
-        <div><h3>Make it yours</h3><p>Light or dark, your accent color, glass or classic folders, five app icons and 10 languages (a few screens are still English only).</p></div></article>
+    <div class="index" data-tabs>
+      <div class="list" role="tablist" aria-label="More tools" aria-orientation="vertical">
+        <button role="tab" id="t-mem" aria-controls="p-mem"><b>Memories</b><span>Trips and events as month-grouped timelines. Originals stay where they are.</span></button>
+        <button role="tab" id="t-tags" aria-controls="p-tags"><b>All Tags</b><span>Every native Finder tag in one searchable grid.</span></button>
+        <button role="tab" id="t-pkg" aria-controls="p-pkg"><b>Installed packages</b><span>Homebrew, npm, pip, Cargo and Go, with cleanup commands you run yourself.</span></button>
+        <button role="tab" id="t-ai" aria-controls="p-ai"><b>AI agents</b><span>Local token usage for Claude Code and Codex, and your localhost servers.</span></button>
+        <button role="tab" id="t-set" aria-controls="p-set"><b>Settings</b><span>Appearance, accent color, folder style, app icons and 10 languages. A few screens are English only.</span></button>
+      </div>
+      <div class="views">
+        <figure role="tabpanel" id="p-mem" aria-labelledby="t-mem"><img class="shot" loading="lazy" src="assets/memories.png" width="1920" height="1216" alt="Memories timeline for a trip with a cover banner"><figcaption>Memories: trips and events as timelines.</figcaption></figure>
+        <figure role="tabpanel" id="p-tags" aria-labelledby="t-tags"><img class="shot" loading="lazy" src="assets/all-tags.png" width="1920" height="1216" alt="Grid of all Finder tags"><figcaption>All Tags: every Finder tag in one grid.</figcaption></figure>
+        <figure role="tabpanel" id="p-pkg" aria-labelledby="t-pkg"><img class="shot" loading="lazy" src="assets/packages.png" width="1920" height="1216" alt="List of installed developer packages"><figcaption>Installed packages: Homebrew, npm, pip, Cargo and Go.</figcaption></figure>
+        <figure role="tabpanel" id="p-ai" aria-labelledby="t-ai"><img class="shot" loading="lazy" src="assets/ai-agents.png" width="1920" height="1216" alt="AI agent token usage chart and local servers"><figcaption>AI agents: token usage and local servers.</figcaption></figure>
+        <figure role="tabpanel" id="p-set" aria-labelledby="t-set"><img class="shot" loading="lazy" src="assets/settings.png" width="1800" height="1280" alt="Finder Plus settings window"><figcaption>Settings: appearance and 10 languages (a few screens are English only).</figcaption></figure>
+      </div>
     </div>
-    <div class="facts">
-      <div><h3>Home dashboard</h3><p>Search with <kbd>⌘K</kbd>, arrange 18 widgets and pick a backdrop or your own picture.</p></div>
-      <div><h3>Drop Shelf</h3><p>Press <kbd>⌥Space</kbd> for a drawer that holds files or drops them into pinned folders.</p></div>
-      <div><h3>Workspaces</h3><p>Gather files, folders, notes and web pages for a project on one page.</p></div>
-      <div><h3>iPhone import</h3><p>Browse photos and videos over USB and see which are not on your Mac yet.</p></div>
-      <div><h3>Network drives</h3><p>Discover and mount SMB or NAS shares, with passwords kept in Keychain. Beta.</p></div>
-      <div><h3>Markdown</h3><p>Read and edit <code>.md</code> files with preview, split view, checklists and an outline.</p></div>
-    </div>
+
+    <dl class="specs">
+      <div><dt>Home</dt><dd>Search with <kbd>⌘K</kbd>, arrange 18 widgets and choose a backdrop or your own picture.</dd></div>
+      <div><dt>Drop Shelf</dt><dd>Press <kbd>⌥Space</kbd> for a drawer that holds files or drops them into pinned folders.</dd></div>
+      <div><dt>Workspaces</dt><dd>Files, folders, notes and web pages for a project on one page.</dd></div>
+      <div><dt>iPhone import</dt><dd>Browse photos and videos over USB and see which are not on your Mac yet.</dd></div>
+      <div><dt>Network drives</dt><dd>Discover and mount SMB or NAS shares, with passwords kept in Keychain. Beta.</dd></div>
+      <div><dt>Markdown</dt><dd>Read and edit <code>.md</code> files with split view, checklists and an outline.</dd></div>
+    </dl>
   </div>
 </section>
 
-<section id="privacy">
-  <div class="wrap">
-    <div class="center">
-      <h2>Local by design</h2>
-      <p class="lead">No account to create and no telemetry. Your files are handled on your Mac.</p>
+<section id="privacy" class="chapter" style="padding-top:0">
+  <div class="wrap split">
+    <div>
+      <h2>Your files stay on your Mac.</h2>
+      <p class="big" style="margin-top:22px">No account to create and no telemetry.</p>
     </div>
-    <div class="facts">
-      <div><h3>Encrypted archives</h3><p>Password-protect files and folders as AES-256-GCM <code>.finderlock</code> archives. There is no password reset, so back up your recovery record.</p></div>
-      <div><h3>Private Vault</h3><p>Keep notes, logins, IDs and documents in an encrypted collection that locks on sleep and inactivity.</p></div>
+    <div class="rows">
+      <div><h3>Encrypted archives</h3><p>Protect files and folders as AES-256-GCM <code>.finderlock</code> archives. There is no password reset, so back up your recovery record.</p></div>
+      <div><h3>Private Vault</h3><p>Notes, logins, IDs and documents in an encrypted collection that locks on sleep and inactivity.</p></div>
       <div><h3>Asks before it scans</h3><p>Cleanup, package and network scans start when you open them, not at launch.</p></div>
       <div><h3>When it goes online</h3><p>For things like network shares and web pages you add. The Weather widget, on by default, asks Open-Meteo for the forecast; remove it from Home to stop that.</p></div>
     </div>
   </div>
 </section>
 
-<section aria-labelledby="keys">
-  <div class="wrap faq">
-    <h2 id="keys" class="center">Shortcuts worth knowing</h2>
-    <div class="table">
-      <table>
-        <thead><tr><th scope="col">Shortcut</th><th scope="col">Action</th></tr></thead>
-        <tbody>
-          <tr><td><kbd>⌘K</kbd></td><td>Search this folder or your Mac</td></tr>
-          <tr><td><kbd>⌘1</kbd> – <kbd>⌘4</kbd></td><td>Icons, List, Gallery, Columns</td></tr>
-          <tr><td><kbd>⌘D</kbd></td><td>Side-by-side panes</td></tr>
-          <tr><td><kbd>Return</kbd></td><td>Rename the selected items</td></tr>
-          <tr><td><kbd>⌥⌘K</kbd></td><td>Smart Clean</td></tr>
-          <tr><td><kbd>⌥⌘T</kbd></td><td>Smart Downloads: tidy loose files into folders</td></tr>
-          <tr><td><kbd>⌥⇧⌘T</kbd></td><td>Open in Terminal</td></tr>
-          <tr><td><kbd>⇧⌘.</kbd></td><td>Show hidden files</td></tr>
-        </tbody>
-      </table>
-    </div>
+<section aria-labelledby="keys" class="chapter" style="padding-top:0">
+  <div class="wrap split">
+    <h2 id="keys">Hands on the keyboard.</h2>
+    <table class="keys">
+      <tbody>
+        <tr><td><kbd>⌘K</kbd></td><td>Search this folder or your Mac</td></tr>
+        <tr><td><kbd>⌘L</kbd></td><td>Jump to a path</td></tr>
+        <tr><td><kbd>⌘1</kbd> – <kbd>⌘4</kbd></td><td>Icons, List, Gallery, Columns</td></tr>
+        <tr><td><kbd>⌘D</kbd></td><td>Side-by-side panes</td></tr>
+        <tr><td><kbd>Return</kbd></td><td>Rename the selected items</td></tr>
+        <tr><td><kbd>⌥⌘K</kbd></td><td>Smart Clean</td></tr>
+        <tr><td><kbd>⌥⌘T</kbd></td><td>Tidy loose downloads into folders</td></tr>
+        <tr><td><kbd>⌥⇧⌘T</kbd></td><td>Open in Terminal</td></tr>
+        <tr><td><kbd>⇧⌘.</kbd></td><td>Show hidden files</td></tr>
+      </tbody>
+    </table>
   </div>
 </section>
 
-<section id="install">
+<section id="install" class="chapter install">
   <div class="wrap">
-    <div class="center">
-      <h2>Get Finder Plus</h2>
-      <p class="lead">Build the current version yourself, or download an earlier packaged release.</p>
+    <div class="head">
+      <h2>Get Finder Plus.</h2>
+      <p class="big">Build the current version yourself, or download an earlier packaged release.</p>
     </div>
-    <div class="install">
-      <article class="card"><div>
-        <h3>Build from source (1.3)</h3>
+    <div class="ways">
+      <div>
+        <h3>Build 1.3 from source</h3>
         <p>You need macOS 14+ and the Xcode Command Line Tools. No Xcode project required.</p>
-        <pre><code>git clone https://github.com/selena-chease/Finder-Plus.git
+        <div class="term">
+          <div><span>Terminal</span><button type="button" id="copy" aria-live="polite">Copy</button></div>
+          <pre><code id="cmd">git clone https://github.com/selena-chease/Finder-Plus.git
 cd Finder-Plus
 ./build.sh
 open "Finder Plus.app"</code></pre>
+        </div>
         <p>Missing the tools? Run <code>xcode-select --install</code> first.</p>
-      </div></article>
-      <article class="card"><div>
+      </div>
+      <div>
         <h3>Download a release</h3>
-        <p>Packaged builds can be older than the source, so some features on this page may be missing.</p>
+        <p>Packaged builds can be older than the source, so some features shown here may be missing.</p>
         <ol>
           <li>Download <code>Finder.Plus.app.zip</code> from the latest release.</li>
           <li>Unzip it and move Finder Plus to Applications.</li>
           <li>If macOS blocks it, go to System Settings → Privacy &amp; Security and choose <strong>Open Anyway</strong>. Only do this if you trust the download.</li>
         </ol>
-        <a class="btn primary" href="https://github.com/selena-chease/Finder-Plus/releases/latest">Latest release</a>
-      </div></article>
+        <a class="btn" href="https://github.com/selena-chease/Finder-Plus/releases/latest">Latest release on GitHub</a>
+      </div>
     </div>
   </div>
 </section>
 
-<section id="faq">
-  <div class="wrap faq">
-    <h2 class="center">Questions</h2>
-    <details><summary>Does it replace Finder?</summary><p>It runs alongside Finder. Finder stays as it is. Copy and paste of files currently works inside Finder Plus, not between it and Finder.</p></details>
-    <details><summary>Can I undo everything?</summary><p>No. Many actions, including moves, copies, batch rename and cleanup to Trash, can be undone, but only the most recent one. Single renames, new folders, compressing, extracting, sync and emptying the Trash are not undoable.</p></details>
-    <details><summary>Why does macOS ask for folder access?</summary><p>macOS protects some folders and prompts when an app opens them. For broad browsing you can optionally grant Full Disk Access in System Settings, then relaunch the app.</p></details>
-    <details><summary>Is the app signed by Apple?</summary><p>Builds from <code>build.sh</code> are signed locally (ad-hoc) with the hardened runtime. They are not notarized by Apple, and the app is not sandboxed so it can work with your folders.</p></details>
-    <details><summary>Where are my settings kept?</summary><p>In <code>~/Library/Application Support/Finder Plus/</code>.</p></details>
+<section id="faq" class="chapter">
+  <div class="wrap split">
+    <h2>Questions.</h2>
+    <div class="faq">
+      <details><summary>Does it replace Finder?</summary><p>It runs alongside Finder. Finder stays as it is. Copy and paste of files currently works inside Finder Plus, not between it and Finder.</p></details>
+      <details><summary>Can I undo everything?</summary><p>No. Many actions, including moves, copies, batch rename and cleanup to Trash, can be undone, but only the most recent one. Single renames, new folders, compressing, extracting, sync and emptying the Trash are not undoable.</p></details>
+      <details><summary>Why does macOS ask for folder access?</summary><p>macOS protects some folders and prompts when an app opens them. For broad browsing you can optionally grant Full Disk Access in System Settings, then relaunch the app.</p></details>
+      <details><summary>Is the app signed by Apple?</summary><p>Builds from <code>build.sh</code> are signed locally (ad-hoc) with the hardened runtime. They are not notarized by Apple, and the app is not sandboxed so it can work with your folders.</p></details>
+      <details><summary>Where are my settings kept?</summary><p>In <code>~/Library/Application Support/Finder Plus/</code>.</p></details>
+    </div>
   </div>
 </section>
+
+<div class="chapter close" style="padding-top:0">
+  <div class="wrap">
+    <img src="assets/app-icon.png" alt="" width="96" height="96">
+    <h2>Give your files some room.</h2>
+    <a class="btn" href="#install">Get Finder Plus</a>
+  </div>
+</div>
 
 </main>
 
 <footer>
   <div class="wrap">
-    <p><a href="https://github.com/selena-chease/Finder-Plus">Source on GitHub</a> · <a href="https://github.com/selena-chease/Finder-Plus/issues">Report a problem</a> · <a href="https://github.com/selena-chease/Finder-Plus/blob/main/ROADMAP.md">Roadmap</a> · <a href="https://buymeacoffee.com/waikiki.com">Buy Me a Coffee</a></p>
     <p>Finder Plus is an independent project, not affiliated with or endorsed by Apple. Mac, macOS, Finder and iPhone are trademarks of Apple Inc.</p>
+    <ul>
+      <li><a href="https://github.com/selena-chease/Finder-Plus">GitHub</a></li>
+      <li><a href="https://github.com/selena-chease/Finder-Plus/issues">Report a problem</a></li>
+      <li><a href="https://github.com/selena-chease/Finder-Plus/blob/main/ROADMAP.md">Roadmap</a></li>
+      <li><a href="https://buymeacoffee.com/waikiki.com">Buy Me a Coffee</a></li>
+    </ul>
   </div>
 </footer>
+
+<script>
+(() => {
+  document.documentElement.classList.add('js');
+  const $$ = (s, root = document) => [...root.querySelectorAll(s)];
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+  // Header turns solid once scrolled; the hero window settles flat.
+  const header = document.querySelector('header'), stage = document.querySelector('.stage3d');
+  const onScroll = () => {
+    header.classList.toggle('solid', scrollY > 20);
+    const left = Math.max(0, Math.min(1, stage.getBoundingClientRect().top / innerHeight));
+    stage.style.setProperty('--tilt', still.matches ? '0deg' : (left * 14).toFixed(2) + 'deg');
+  };
+  addEventListener('scroll', onScroll, { passive: true });
+  addEventListener('resize', onScroll);
+  onScroll();
+
+  // Tour: copy each step's image into the pinned window and follow the scroll.
+  const steps = $$('.step'), pin = document.querySelector('.pin');
+  const frames = steps.map(step => {
+    const img = step.querySelector('img').cloneNode();
+    img.alt = '';
+    pin.append(img);
+    return img;
+  });
+  const show = i => steps.forEach((step, n) => {
+    step.classList.toggle('on', n === i);
+    frames[n].classList.toggle('on', n === i);
+  });
+  show(0);
+  const watch = new IntersectionObserver(
+    entries => entries.forEach(e => e.isIntersecting && show(steps.indexOf(e.target))),
+    { rootMargin: '-50% 0px -50% 0px' });
+  steps.forEach(step => watch.observe(step));
+
+  // Tabs, with arrow-key support.
+  $$('[data-tabs]').forEach(group => {
+    const tabs = $$('[role="tab"]', group);
+    const select = i => tabs.forEach((tab, n) => {
+      tab.setAttribute('aria-selected', n === i);
+      tab.tabIndex = n === i ? 0 : -1;
+      document.getElementById(tab.getAttribute('aria-controls')).hidden = n !== i;
+    });
+    tabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => select(i));
+      tab.addEventListener('keydown', e => {
+        const move = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (!move) return;
+        e.preventDefault();
+        const next = (i + move + tabs.length) % tabs.length;
+        select(next);
+        tabs[next].focus();
+      });
+    });
+    group.querySelector('[role="tablist"]').hidden = false;
+    select(0);
+  });
+
+  const copy = document.getElementById('copy');
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(document.getElementById('cmd').textContent);
+      copy.textContent = 'Copied';
+    } catch {
+      copy.textContent = 'Select and copy';
+    }
+    setTimeout(() => copy.textContent = 'Copy', 2000);
+  });
+})();
+</script>
 </body>
 </html>
