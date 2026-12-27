@@ -882,3 +882,11 @@
 "SIDEBAR" = "边栏";
 "Drop Shelf in sidebar" = "边栏中的 暂存架";
 "Show an area at the top of the sidebar that holds files you drop on it" = "在边栏顶部显示一个区域，用于暂存拖放到其中的文件";
+"Calendar" = "日历";
+"Countdown" = "倒计时";
+"To-Do" = "待办事项";
+"Local Servers" = "本地服务器";
+"Next" = "下一个";
+"Click to choose a date to count down to." = "点按以选择倒计时日期。";
+"Start a line with “- [ ]” in the Quick Note or a folder note to see it here." = "在快速备忘录或文件夹备注中以“- [ ]”开头写一行，即可在此处显示。";
+"No servers are running from your folders." = "没有从你的文件夹运行的服务器。";

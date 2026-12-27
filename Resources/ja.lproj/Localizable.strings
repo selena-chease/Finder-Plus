@@ -882,3 +882,11 @@
 "SIDEBAR" = "サイドバー";
 "Drop Shelf in sidebar" = "サイドバーのドロップシェルフ";
 "Show an area at the top of the sidebar that holds files you drop on it" = "ドロップしたファイルを一時的に置いておく領域をサイドバーの上部に表示します";
+"Calendar" = "カレンダー";
+"Countdown" = "カウントダウン";
+"To-Do" = "やること";
+"Local Servers" = "ローカルサーバー";
+"Next" = "次へ";
+"Click to choose a date to count down to." = "クリックしてカウントダウンする日付を選択します。";
+"Start a line with “- [ ]” in the Quick Note or a folder note to see it here." = "クイックメモまたはフォルダのメモで行頭に「- [ ]」と書くと、ここに表示されます。";
+"No servers are running from your folders." = "フォルダから実行中のサーバーはありません。";

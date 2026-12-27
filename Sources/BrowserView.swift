@@ -975,24 +975,7 @@ struct FolderNoteEditor: View {
     }
 
     private func toggleTodo(_ index: Int) {
-        var lines = text.components(separatedBy: "\n")
-        var todoIndex = 0
-        for i in lines.indices {
-            let t = lines[i].trimmingCharacters(in: .whitespaces)
-            if t.hasPrefix("- [ ]") || t.hasPrefix("- [x]") || t.hasPrefix("- [X]") {
-                if todoIndex == index {
-                    if t.hasPrefix("- [ ]") {
-                        lines[i] = lines[i].replacingOccurrences(of: "- [ ]", with: "- [x]")
-                    } else {
-                        lines[i] = lines[i].replacingOccurrences(of: "- [x]", with: "- [ ]")
-                            .replacingOccurrences(of: "- [X]", with: "- [ ]")
-                    }
-                    break
-                }
-                todoIndex += 1
-            }
-        }
-        text = lines.joined(separator: "\n")
+        text = FolderNote(text: text).toggling(index)
         store.setNote(text, for: directory)
     }
 }
@@ -1481,7 +1464,6 @@ struct CardGridView: View {
     let commitRename: () -> Void
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
-    @EnvironmentObject var folderStats: FolderStats
 
     private var columns: [GridItem] {
         [GridItem(.adaptive(minimum: store.iconGridMin), spacing: 14)]
@@ -1593,11 +1575,10 @@ struct CardGridView: View {
 
     @ViewBuilder
     private func folderCell(_ item: FileItem) -> some View {
-        FolderCard(
+        MeasuredFolderCard(
             item: item,
             selected: browser.selection.contains(item.url),
             width: store.iconPx,
-            stat: folderStats.stats[item.url],
             renaming: renamingURL == item.url,
             renameText: $renameText,
             commitRename: commitRename,
@@ -1610,8 +1591,6 @@ struct CardGridView: View {
                 window.showPreview = true
             }
         )
-        // Keyed on the item, so a changed modification date measures it again.
-        .task(id: item) { folderStats.request(item.url, automatic: true, modified: item.modified) }
         .onTapGesture(count: 2) { window.open([item.url], in: browser) }
         .onTapGesture { select(item) }
         .draggable(item.url)
@@ -1638,6 +1617,42 @@ struct CardGridView: View {
         .onTapGesture { select(item) }
         .draggable(item.url)
         .contextMenu { ItemContextMenu(urls: [item.url], browser: browser) }
+    }
+}
+
+/// A folder card with its measured size. Only this view watches the size
+/// cache, so a new result redraws the cards on screen and not the whole grid.
+private struct MeasuredFolderCard: View {
+    let item: FileItem
+    let selected: Bool
+    let width: CGFloat
+    let renaming: Bool
+    @Binding var renameText: String
+    let commitRename: () -> Void
+    let cancelRename: () -> Void
+    let showInfo: () -> Void
+    @EnvironmentObject var folderStats: FolderStats
+
+    var body: some View {
+        FolderCard(item: item, selected: selected, width: width, stat: folderStats.stats[item.url],
+                   renaming: renaming, renameText: $renameText, commitRename: commitRename,
+                   cancelRename: cancelRename, showInfo: showInfo)
+            // Keyed on the item, so a changed modification date measures it again.
+            .task(id: item) { folderStats.request(item.url, automatic: true, modified: item.modified) }
+    }
+}
+
+/// The item count of a folder in list view, watching the size cache on its own.
+private struct FolderItemCount: View {
+    let url: URL
+    @EnvironmentObject var folderStats: FolderStats
+    @EnvironmentObject var store: AppStore
+
+    var body: some View {
+        Text(folderStats.stats[url].map { "\($0.count) \(store.t("browser.items"))" } ?? "—")
+            .font(.system(size: 11.5))
+            .foregroundStyle(Theme.secondary)
+            .task(id: url) { folderStats.request(url, automatic: true) }
     }
 }
 
@@ -1838,7 +1853,6 @@ struct FileCard: View {
 struct FileListView: View {
     @ObservedObject var browser: BrowserModel
     @EnvironmentObject var window: WindowState
-    @EnvironmentObject var folderStats: FolderStats
     @EnvironmentObject var store: AppStore
     @Environment(\.colorScheme) private var colorScheme
 
@@ -1868,10 +1882,7 @@ struct FileListView: View {
             .width(min: 120, ideal: 150)
             TableColumn(store.t("browser.size")) { item in
                 if item.isBrowsable {
-                    Text(folderStats.stats[item.url].map { "\($0.count) \(store.t("browser.items"))" } ?? "—")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Theme.secondary)
-                        .task(id: item.url) { folderStats.request(item.url, automatic: true) }
+                    FolderItemCount(url: item.url)
                 } else {
                     Text(Formatters.size(item.size))
                         .font(.system(size: 11.5))

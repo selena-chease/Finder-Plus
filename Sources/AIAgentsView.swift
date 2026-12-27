@@ -127,6 +127,17 @@ enum AgentScanner {
         return (buckets, claudeSum, codexSum)
     }
 
+    /// Reads lsof's field output: a "p<pid>" line, then "n<path>" for its folder.
+    static func workingFolders(_ output: String) -> [Int32: String] {
+        var folders: [Int32: String] = [:]
+        var pid: Int32?
+        for line in output.split(separator: "\n") {
+            if line.hasPrefix("p") { pid = Int32(line.dropFirst()) }
+            else if line.hasPrefix("n/"), let pid { folders[pid] = String(line.dropFirst()) }
+        }
+        return folders
+    }
+
     static func servers() -> [LocalServer] {
         guard let out = Shell.run("/usr/sbin/lsof", ["-iTCP", "-sTCP:LISTEN", "-P", "-n"]) else { return [] }
         var seen: Set<String> = []
@@ -138,17 +149,18 @@ enum AgentScanner {
             guard let colon = name.lastIndex(of: ":") else { continue }
             let port = String(name[name.index(after: colon)...])
             let address = String(name[name.startIndex..<colon])
-            var server = LocalServer(pid: pid, command: cols[0], port: port, address: address)
+            let server = LocalServer(pid: pid, command: cols[0], port: port, address: address)
             if !seen.contains(server.id) {
                 seen.insert(server.id)
-                if let cwdOut = Shell.run("/usr/sbin/lsof", ["-p", String(pid), "-d", "cwd", "-Fn"]) {
-                    if let nLine = cwdOut.split(separator: "\n").first(where: { $0.hasPrefix("n/") }) {
-                        server.cwd = String(nLine.dropFirst())
-                    }
-                }
                 result.append(server)
             }
         }
+        guard !result.isEmpty else { return [] }
+        // Without -a, lsof would list the folders of every process instead.
+        // It fails if one process has ended, but still lists the others.
+        let pids = Set(result.map(\.pid)).map(String.init).joined(separator: ",")
+        let folders = workingFolders(Shell.run("/usr/sbin/lsof", ["-a", "-p", pids, "-d", "cwd", "-Fn"], requireSuccess: false) ?? "")
+        for index in result.indices { result[index].cwd = folders[result[index].pid] ?? "" }
         return result.sorted { ($0.port as NSString).integerValue < ($1.port as NSString).integerValue }
     }
 

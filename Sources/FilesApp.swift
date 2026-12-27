@@ -4,8 +4,10 @@ import QuickLook
 
 @main
 struct FilesApp: App {
-    @StateObject private var store = AppStore()
-    @StateObject private var folderStats = FolderStats()
+    // Held, not observed: a change in either must redraw the views that read
+    // it, not the whole scene graph of every window.
+    @State private var store = AppStore()
+    @State private var folderStats = FolderStats()
 
     var body: some Scene {
         WindowGroup(id: "main") {
@@ -17,10 +19,18 @@ struct FilesApp: App {
         .windowStyle(.hiddenTitleBar)
         .commands { FilesCommands() }
         Settings {
-            SettingsView()
+            SettingsScene()
                 .environmentObject(store)
-                .environment(\.locale, store.locale)
         }
+    }
+}
+
+/// Reads the language itself, so the app root does not have to observe the store.
+private struct SettingsScene: View {
+    @EnvironmentObject var store: AppStore
+
+    var body: some View {
+        SettingsView().environment(\.locale, store.locale)
     }
 }
 

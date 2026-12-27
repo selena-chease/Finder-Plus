@@ -882,3 +882,11 @@
 "SIDEBAR" = "PASEK BOCZNY";
 "Drop Shelf in sidebar" = "Podręczna półka na pasku bocznym";
 "Show an area at the top of the sidebar that holds files you drop on it" = "Pokazuje u góry paska bocznego obszar przechowujący upuszczone pliki";
+"Calendar" = "Kalendarz";
+"Countdown" = "Odliczanie";
+"To-Do" = "Do zrobienia";
+"Local Servers" = "Serwery lokalne";
+"Next" = "Następny";
+"Click to choose a date to count down to." = "Kliknij, aby wybrać datę odliczania.";
+"Start a line with “- [ ]” in the Quick Note or a folder note to see it here." = "Zacznij wiersz od „- [ ]” w szybkiej notatce lub notatce folderu, aby zobaczyć go tutaj.";
+"No servers are running from your folders." = "Żaden serwer nie działa z Twoich folderów.";

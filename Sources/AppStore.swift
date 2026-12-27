@@ -153,6 +153,7 @@ struct PersistedState: Codable {
     var activeTabIndex: Int?
     var enabledWidgets: [String]?
     var homeNote: String?
+    var countdown: Countdown?
     var stickers: [Sticker]?
     var editorApp: String?
     var terminalApp: String?
@@ -225,6 +226,8 @@ final class AppStore: ObservableObject {
     @Published var enabledWidgets = HomeWidgets.defaults { didSet { save() } }
     /// The text of the Quick Note widget.
     @Published var homeNote = "" { didSet { save() } }
+    /// The day the Countdown widget counts to.
+    @Published var countdown: Countdown? { didSet { save() } }
     @Published var stickers: [Sticker] = [] { didSet { save() } }
     @Published var editorApp: String? { didSet { save() } }
     @Published var terminalApp: String? { didSet { ScriptRunner.preferredTerminal = terminalApp; save() } }
@@ -335,6 +338,7 @@ final class AppStore: ObservableObject {
             activeTabIndex = state.activeTabIndex
             enabledWidgets = state.enabledWidgets ?? HomeWidgets.defaults
             homeNote = state.homeNote ?? ""
+            countdown = state.countdown
             stickers = state.stickers ?? []
             editorApp = state.editorApp
             terminalApp = state.terminalApp
@@ -432,6 +436,7 @@ final class AppStore: ObservableObject {
         state.activeTabIndex = activeTabIndex
         state.enabledWidgets = enabledWidgets
         state.homeNote = homeNote
+        state.countdown = countdown
         state.stickers = stickers
         state.editorApp = editorApp
         state.terminalApp = terminalApp
@@ -704,12 +709,19 @@ final class AppStore: ObservableObject {
     static let terminalCandidates = ["Terminal", "iTerm", "Warp", "Ghostty"]
     static let editorCandidates = ["Visual Studio Code", "Cursor", "Zed", "Xcode", "Sublime Text", "Nova", "BBEdit"]
 
+    /// Settings and the toolbar ask on every redraw; the answer is kept for a
+    /// while instead of querying Launch Services and the disk each time.
+    private var installedAppsCache: [[String]: (found: [String], at: Date)] = [:]
+
     func installedApps(named names: [String]) -> [String] {
-        names.filter { name in
+        if let hit = installedAppsCache[names], Date().timeIntervalSince(hit.at) < 30 { return hit.found }
+        let found = names.filter { name in
             NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID(for: name)) != nil
                 || FileManager.default.fileExists(atPath: "/Applications/\(name).app")
                 || FileManager.default.fileExists(atPath: "/System/Applications/Utilities/\(name).app")
         }
+        installedAppsCache[names] = (found, Date())
+        return found
     }
 
     func bundleID(for name: String) -> String {
@@ -760,6 +772,22 @@ struct FolderNote {
     }
 
     var doneCount: Int { todos.filter(\.done).count }
+
+    /// The text with the to-do at `index` in `todos` ticked or unticked.
+    func toggling(_ index: Int) -> String {
+        var lines = text.components(separatedBy: "\n")
+        var todoIndex = 0
+        for i in lines.indices {
+            let t = lines[i].trimmingCharacters(in: .whitespaces)
+            guard t.hasPrefix("- [ ]") || t.hasPrefix("- [x]") || t.hasPrefix("- [X]") else { continue }
+            if todoIndex == index, let box = lines[i].range(of: String(t.prefix(5))) {
+                lines[i].replaceSubrange(box, with: t.hasPrefix("- [ ]") ? "- [x]" : "- [ ]")
+                break
+            }
+            todoIndex += 1
+        }
+        return lines.joined(separator: "\n")
+    }
 
     var chipText: String {
         let firstLine = text.components(separatedBy: "\n")

@@ -240,7 +240,23 @@ extension URL {
             ?? URL.friendlySpecialName(for: lastPathComponent, parent: deletingLastPathComponent().lastPathComponent)
     }
 
+    /// Remembered per language and path: views ask for it on every redraw, and
+    /// `FileManager.displayName` reads the disk each time.
     var displayName: String {
+        let key = (L10n.active + "|" + path) as NSString
+        if let known = URL.displayNames.object(forKey: key) { return known as String }
+        let name = uncachedDisplayName
+        URL.displayNames.setObject(name as NSString, forKey: key)
+        return name
+    }
+
+    private static let displayNames: NSCache<NSString, NSString> = {
+        let cache = NSCache<NSString, NSString>()
+        cache.countLimit = 20_000
+        return cache
+    }()
+
+    private var uncachedDisplayName: String {
         if let locationName { return locationName }
         let fmName = FileManager.default.displayName(atPath: path)
         if let friendly = URL.friendlySpecialName(for: fmName, parent: deletingLastPathComponent().lastPathComponent) {

@@ -17,11 +17,32 @@ final class FolderStats: ObservableObject {
     private var latestModified: [URL: Date] = [:]
     private var computedFor: [URL: Date] = [:]
     private let maxConcurrent = 2
+    /// Results wait here briefly, so a folder full of folders redraws a few
+    /// times instead of once per measured folder.
+    private var finished: [URL: Stat] = [:]
+    private var publishing: Task<Void, Never>?
 
     // A folder card may be visible before the user has granted access to
     // its contents. Do not inspect sensitive roots or recursively traverse
     // their ancestors just to render a card.
-    nonisolated static func allowsAutomaticPreview(_ url: URL, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Bool {
+    nonisolated(unsafe) private static let policy: NSCache<NSString, NSNumber> = {
+        let cache = NSCache<NSString, NSNumber>()
+        cache.countLimit = 4000
+        return cache
+    }()
+    nonisolated private static let userHome = FileManager.default.homeDirectoryForCurrentUser
+
+    /// The answer for the user's own home folder, remembered: folder cards ask
+    /// on every redraw, and working it out touches the disk.
+    nonisolated static func allowsAutomaticPreview(_ url: URL) -> Bool {
+        let key = url.path as NSString
+        if let known = policy.object(forKey: key) { return known.boolValue }
+        let allowed = allowsAutomaticPreview(url, home: userHome)
+        policy.setObject(NSNumber(value: allowed), forKey: key)
+        return allowed
+    }
+
+    nonisolated static func allowsAutomaticPreview(_ url: URL, home: URL) -> Bool {
         let path = url.standardizedFileURL.path
         let homePath = home.standardizedFileURL.path
         let privateRoots = ["Desktop", "Documents", "Downloads", "Library"].map { home.appendingPathComponent($0).path }
@@ -39,7 +60,7 @@ final class FolderStats: ObservableObject {
         guard !automatic || Self.allowsAutomaticPreview(url) else { return }
         let changed = modified != nil && computedFor[url] != nil && computedFor[url] != modified
         if let modified { latestModified[url] = modified }
-        guard changed || (stats[url] == nil && !queuedSet.contains(url)) else { return }
+        guard changed || (stats[url] == nil && finished[url] == nil && !queuedSet.contains(url)) else { return }
         enqueue(url)
     }
 
@@ -65,7 +86,7 @@ final class FolderStats: ObservableObject {
                     Self.compute(url)
                 }.value
                 activeCount -= 1
-                stats[url] = stat
+                publish(stat, for: url)
                 computedFor[url] = modified
                 if stale.remove(url) != nil {
                     queued.append(url)
@@ -74,6 +95,19 @@ final class FolderStats: ObservableObject {
                 }
                 drain()
             }
+        }
+    }
+
+    private func publish(_ stat: Stat, for url: URL) {
+        finished[url] = stat
+        guard publishing == nil else { return }
+        publishing = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            guard let self else { return }
+            self.publishing = nil
+            let batch = self.finished
+            self.finished = [:]
+            self.stats.merge(batch) { _, new in new }
         }
     }
 
