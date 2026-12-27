@@ -252,17 +252,7 @@ struct ShelfWidget: View {
                         .strokeBorder(Theme.stroke, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
             } else {
                 FlowLayout(spacing: 8) {
-                    ForEach(shelf.holding.prefix(limit), id: \.self) { url in
-                        FileThumbnail(url: url, size: 38, corner: 6)
-                            .help(url.labelName)
-                            .accessibilityLabel(url.labelName)
-                            .draggable(url)
-                            .contextMenu {
-                                Button("Open") { NSWorkspace.shared.openInBackground(url) }
-                                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
-                                Button("Remove") { shelf.holding.removeAll { $0 == url } }
-                            }
-                    }
+                    ForEach(shelf.holding.prefix(limit), id: \.self) { ShelfTile(url: $0, size: 38) }
                 }
                 HStack {
                     if shelf.holding.count > limit {

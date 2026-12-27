@@ -72,7 +72,7 @@ final class ShelfController: NSObject, ObservableObject {
     }
 
     func hold(_ urls: [URL]) {
-        holding.append(contentsOf: urls.filter { !holding.contains($0) })
+        holding.append(contentsOf: urls.filter { $0.isFileURL && !holding.contains($0) })
     }
 
     func dropOnPinned(_ urls: [URL], folder: URL, copy: Bool) {
@@ -117,6 +117,77 @@ final class ShelfController: NSObject, ObservableObject {
                 status = error.localizedDescription
             }
         }
+    }
+}
+
+/// A held file: drag it out to use it.
+struct ShelfTile: View {
+    let url: URL
+    let size: CGFloat
+
+    var body: some View {
+        FileThumbnail(url: url, size: size, corner: 6)
+            .help(url.labelName)
+            .accessibilityLabel(url.labelName)
+            .draggable(url)
+            .contextMenu {
+                Button("Open") { NSWorkspace.shared.openInBackground(url) }
+                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+                Button("Remove") { ShelfController.shared.holding.removeAll { $0 == url } }
+            }
+    }
+}
+
+/// The held files at the top of the sidebar, shared with the notch shelf.
+struct SidebarShelf: View {
+    @ObservedObject private var shelf = ShelfController.shared
+    @State private var targeted = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Button { shelf.toggle() } label: {
+                    Label("Drop Shelf", systemImage: "tray.and.arrow.down")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.secondary)
+                        .lineLimit(1)
+                        .contentShape(Rectangle())
+                }
+                .help("⌥Space")
+                Spacer(minLength: 0)
+                if !shelf.holding.isEmpty {
+                    Button("Clear") { shelf.holding = [] }
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(Theme.accent)
+                }
+            }
+            .buttonStyle(.plain)
+            if shelf.holding.isEmpty {
+                Text("Drop files here")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.tertiary)
+                    .frame(maxWidth: .infinity, minHeight: 34)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(shelf.holding, id: \.self) { ShelfTile(url: $0, size: 34) }
+                    }
+                }
+                .frame(height: 34)
+            }
+        }
+        .padding(9)
+        .background(RoundedRectangle(cornerRadius: 9).fill(targeted ? Theme.accentSoft : Theme.subtleFill))
+        .overlay(RoundedRectangle(cornerRadius: 9)
+            .strokeBorder(targeted ? Theme.accent : Theme.stroke, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+        .contentShape(Rectangle())
+        .dropDestination(for: URL.self) { urls, _ in
+            shelf.hold(urls)
+            return urls.contains(where: \.isFileURL)
+        } isTargeted: { targeted = $0 }
+        .padding(.horizontal, 10)
+        .padding(.top, 8)
+        .padding(.bottom, 2)
     }
 }
 

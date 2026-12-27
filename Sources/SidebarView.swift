@@ -27,6 +27,8 @@ struct SidebarView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // Above the list, so it stays in reach while the sidebar is scrolled.
+            if store.showSidebarShelf { SidebarShelf() }
             // Navigation is identity-driven, not AppKit List row-position selection.
             // Reordering a row cannot cause a different location to open.
             List {

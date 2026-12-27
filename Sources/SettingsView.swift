@@ -347,6 +347,10 @@ struct SettingsView: View {
                 }
             }
 
+            SettingsCard(title: "SIDEBAR") {
+                settingsToggle("Drop Shelf in sidebar", subtitle: L("Show an area at the top of the sidebar that holds files you drop on it"), isOn: $store.showSidebarShelf)
+            }
+
             SettingsCard(title: "TABS") {
                 settingsRow(store.t("settings.tabBarPosition"), subtitle: "Show open tabs in the top bar or inside the sidebar") {
                     Picker("", selection: $store.tabBarPosition) {

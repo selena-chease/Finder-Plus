@@ -880,3 +880,6 @@
 "AI Usage" = "AI 用量";
 "Click to write a note…" = "点按以撰写备忘录…";
 "Memory %@ / %@" = "内存：%@ / %@";
+"SIDEBAR" = "边栏";
+"Drop Shelf in sidebar" = "边栏中的 暂存架";
+"Show an area at the top of the sidebar that holds files you drop on it" = "在边栏顶部显示一个区域，用于暂存拖放到其中的文件";

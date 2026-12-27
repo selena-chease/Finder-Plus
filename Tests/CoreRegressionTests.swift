@@ -853,11 +853,15 @@ struct FinderPlusRegressions {
 
         let store = AppStore()
         let previous = (store.homeNote, store.enabledWidgets)
+        precondition(store.showSidebarShelf, "The sidebar shelf is on by default")
+        store.showSidebarShelf = false
         store.homeNote = "Buy milk\n– é"
         store.enabledWidgets = ["note", "today"]
         store.flushState()
         let reopened = AppStore()
         precondition(reopened.homeNote == "Buy milk\n– é" && reopened.enabledWidgets == ["note", "today"])
+        precondition(!reopened.showSidebarShelf)
+        store.showSidebarShelf = true
         // A store saved before the note existed still opens.
         var old = try JSONSerialization.jsonObject(with: JSONEncoder().encode(PersistedState())) as! [String: Any]
         old["homeNote"] = nil
@@ -872,8 +876,8 @@ struct FinderPlusRegressions {
         let shelf = ShelfController.shared
         let file = URL(fileURLWithPath: "/tmp/a")
         shelf.hold([file])
-        shelf.hold([file, URL(fileURLWithPath: "/tmp/b")])
-        precondition(shelf.holding.count == 2, "A file is held once")
+        shelf.hold([file, URL(fileURLWithPath: "/tmp/b"), URL(string: "https://example.com")!])
+        precondition(shelf.holding.count == 2, "A file is held once and webpages are not held")
         shelf.holding = []
         precondition(AgentScanner.formatTokens(999) == "999" && AgentScanner.formatTokens(1_500_000) == "1.5M")
         print("PASS: Home widget list, note persistence, Mac status and shelf holding")

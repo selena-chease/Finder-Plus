@@ -148,6 +148,7 @@ struct PersistedState: Codable {
     var showPreviewByDefault: Bool?
     var nativeQuickPreview: Bool?
     var showItemCards: Bool?
+    var showSidebarShelf: Bool?
     var persistedTabs: [PersistedTab]?
     var activeTabIndex: Int?
     var enabledWidgets: [String]?
@@ -217,6 +218,8 @@ final class AppStore: ObservableObject {
     @Published var nativeQuickPreview = false { didSet { save() } }
     /// The card (background and border) drawn around each file and folder in icon view.
     @Published var showItemCards = true { didSet { save() } }
+    /// The Drop Shelf area at the top of the sidebar.
+    @Published var showSidebarShelf = true { didSet { save() } }
     @Published var persistedTabs: [PersistedTab] = [] { didSet { save() } }
     @Published var activeTabIndex: Int? { didSet { save() } }
     @Published var enabledWidgets = HomeWidgets.defaults { didSet { save() } }
@@ -327,6 +330,7 @@ final class AppStore: ObservableObject {
             showPreviewByDefault = state.showPreviewByDefault ?? false
             nativeQuickPreview = state.nativeQuickPreview ?? false
             showItemCards = state.showItemCards ?? true
+            showSidebarShelf = state.showSidebarShelf ?? true
             persistedTabs = state.persistedTabs ?? []
             activeTabIndex = state.activeTabIndex
             enabledWidgets = state.enabledWidgets ?? HomeWidgets.defaults
@@ -423,6 +427,7 @@ final class AppStore: ObservableObject {
         state.showPreviewByDefault = showPreviewByDefault
         state.nativeQuickPreview = nativeQuickPreview
         state.showItemCards = showItemCards
+        state.showSidebarShelf = showSidebarShelf
         state.persistedTabs = persistedTabs
         state.activeTabIndex = activeTabIndex
         state.enabledWidgets = enabledWidgets

@@ -880,3 +880,6 @@
 "AI Usage" = "Użycie AI";
 "Click to write a note…" = "Kliknij, aby napisać notatkę…";
 "Memory %@ / %@" = "Pamięć: %@ / %@";
+"SIDEBAR" = "PASEK BOCZNY";
+"Drop Shelf in sidebar" = "Podręczna półka na pasku bocznym";
+"Show an area at the top of the sidebar that holds files you drop on it" = "Pokazuje u góry paska bocznego obszar przechowujący upuszczone pliki";

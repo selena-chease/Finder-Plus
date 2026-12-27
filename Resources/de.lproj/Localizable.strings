@@ -880,3 +880,6 @@
 "AI Usage" = "KI-Nutzung";
 "Click to write a note…" = "Klicken, um eine Notiz zu schreiben …";
 "Memory %@ / %@" = "Speicher: %@ / %@";
+"SIDEBAR" = "SEITENLEISTE";
+"Drop Shelf in sidebar" = "Ablagefach in der Seitenleiste";
+"Show an area at the top of the sidebar that holds files you drop on it" = "Bereich oben in der Seitenleiste, der dort abgelegte Dateien bereithält";

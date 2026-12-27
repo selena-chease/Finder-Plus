@@ -880,3 +880,6 @@
 "AI Usage" = "Utilizzo IA";
 "Click to write a note…" = "Fai clic per scrivere una nota…";
 "Memory %@ / %@" = "Memoria: %@ / %@";
+"SIDEBAR" = "BARRA LATERALE";
+"Drop Shelf in sidebar" = "Ripiano file nella barra laterale";
+"Show an area at the top of the sidebar that holds files you drop on it" = "Mostra in cima alla barra laterale un’area che conserva i file rilasciati";

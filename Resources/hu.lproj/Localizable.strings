@@ -880,3 +880,6 @@
 "AI Usage" = "MI-használat";
 "Click to write a note…" = "Kattintson jegyzet írásához…";
 "Memory %@ / %@" = "Memória: %@ / %@";
+"SIDEBAR" = "OLDALSÁV";
+"Drop Shelf in sidebar" = "Ejtőpolc az oldalsávon";
+"Show an area at the top of the sidebar that holds files you drop on it" = "Terület az oldalsáv tetején, amely megőrzi a ráejtett fájlokat";
