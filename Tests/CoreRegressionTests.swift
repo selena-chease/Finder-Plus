@@ -159,31 +159,18 @@ struct FinderPlusRegressions {
         precondition(FinderTag.colorIndices(on: tagged) == ["Project A": 6, "Project B": 3])
         precondition(FinderTag.names(on: tagged) == ["Project A", "Project B"])
         await FinderTagCatalog.shared.registerURLs([tagged])
-        precondition(FinderTagCatalog.shared.tags.first(where: { $0.name == "Project A" })?.colorIndex == 6)
+        // The colour Finder stored with the tag stays on the file but is never shown.
+        precondition(FinderTagCatalog.shared.tags.contains { $0.name == "Project A" && $0.colorIndex == nil })
+        precondition(FinderTag.color(for: "Project A") == nil)
         precondition(FinderTagCatalog.shared.registeredURLs(for: "Project B").contains(tagged.standardizedFileURL))
-        // Verify the visible color mapping, not just the stored metadata indices.
-        let samples = [2: 0x00FF57, 3: 0xF374FF, 4: 0x00A8FF, 5: 0xFFF803, 6: 0xFF5A54]
-        for (index, rgb) in samples {
-            let color = FinderTag.nativeColor(index: index)!
-            let bytes = [color.redComponent, color.greenComponent, color.blueComponent].map { Int(($0 * 255).rounded()) }
-            precondition(bytes.reduce(0) { $0 * 256 + $1 } == rgb)
-        }
-        for index in [1, 7] {
-            precondition(FinderTag.nativeColor(index: index) == NSWorkspace.shared.fileLabelColors[index])
-        }
         let records = ["FinderTags": [["n": "Recolored", "l": 4], ["n": "Cleared", "l": 0]]]
         let bytes = try PropertyListSerialization.data(fromPropertyList: records, format: .binary, options: 0)
         let tags = FinderTagPreferences.definitions(["values": ["FinderTagDict": ["value": bytes]]])
-        precondition(tags.map(\.colorIndex) == [4, 0])
-        precondition(FinderTag.resolvedIndex(configured: 4, file: 6, fallback: 2) == 4)
-        precondition(FinderTag.resolvedIndex(configured: 0, file: 6, fallback: 2) == 0)
-        precondition(FinderTag.resolvedIndex(configured: nil, file: 6, fallback: 2) == 6)
-        precondition(FinderTag.nativeColor(index: 0) == nil)
+        precondition(tags.map(\.name) == ["Recolored", "Cleared"])
         precondition(FinderTag.decode("Unknown color").colorIndex == nil)
         precondition(FinderTag.decode("No Color\n0").colorIndex == 0)
-        precondition(FinderTag.pickerIndices == [0, 6, 7, 5, 2, 4, 3, 1])
         precondition(FinderTag.colorIndices(on: tagged)["Project A"] == 6)
-        print("PASS: grouping by actual Finder tags, multiple tags, native colors and untagged group")
+        print("PASS: grouping by actual Finder tags, multiple tags, Finder colors kept on file but not shown, untagged group")
 
         let secondFolder = dir.appendingPathComponent("second", isDirectory: true)
         let thirdFolder = dir.appendingPathComponent("third", isDirectory: true)
@@ -219,6 +206,28 @@ struct FinderPlusRegressions {
         window.closeActiveTab()
         precondition(window.tabs.isEmpty && window.activeTabID == nil && window.selection == .home)
         window.newTab(directory: dir)
+
+        // Duplicating copies folders, panes and view options, next to the original.
+        let original = window.activeTabID!
+        window.setPaneLayout(.dualHorizontal)
+        window.browser(at: 1).navigate(to: secondFolder)
+        window.browser(at: 0).viewMode = .list
+        window.newTab(directory: thirdFolder)
+        let last = window.activeTabID!
+        window.duplicateTab(original)
+        let copy = window.activeTabID!
+        precondition(window.orderedTabs.map(\.id) == [original, copy, last])
+        precondition(window.paneLayout == .dualHorizontal && window.browser(at: 0).viewMode == .list)
+        precondition(window.browser(at: 0).directory.path == dir.path && window.browser(at: 1).directory.path == secondFolder.path)
+        window.togglePin(last)
+        window.duplicateTab(last)
+        let unpinnedCopy = window.activeTabID!
+        precondition(window.orderedTabs.map(\.id) == [last, unpinnedCopy, original, copy] && !window.activeTab!.pinned)
+        window.togglePin(last)
+        [copy, unpinnedCopy, last].forEach(window.closeTab)
+        precondition(window.tabs.map(\.id) == [original])
+        window.browser(at: 0).viewMode = .icons
+        window.setPaneLayout(.single)
 
         // Every tab owns its own layout, secondary browser models, focus and paths.
         let layoutTab = window.activeTabID!

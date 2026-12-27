@@ -7,6 +7,7 @@ struct AllTagsView: View {
     @ObservedObject private var catalog = FinderTagCatalog.shared
     @State private var filter = ""
     @State private var showAddTag = false
+    @State private var tagRequest: TagRequest?
 
     private var tags: [FinderTagDefinition] {
         let query = filter.trimmingCharacters(in: .whitespaces)
@@ -49,6 +50,7 @@ struct AllTagsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.windowBG)
+        .modifier(TagRequestHandler(request: $tagRequest))
         .sheet(isPresented: $showAddTag) {
             AddFinderTagSheet(initialURLs: []).environmentObject(store).environmentObject(window)
         }
@@ -60,7 +62,7 @@ struct AllTagsView: View {
             Button { window.selection = .tag(tag.name) } label: {
                 HStack(spacing: 10) {
                     Group {
-                        if let color = FinderTag.color(index: tag.colorIndex) { Circle().fill(color) }
+                        if let color = FinderTag.color(for: tag.name) { Circle().fill(color) }
                         else { Circle().strokeBorder(Theme.tertiary, lineWidth: 1.5) }
                     }
                     .frame(width: 16, height: 16)
@@ -78,15 +80,19 @@ struct AllTagsView: View {
                     .frame(width: 26, height: 26).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(hidden ? "Show in Sidebar" : "Remove from Sidebar")
+            .help(hidden ? "Show in Sidebar" : "Hide")
         }
         .padding(.horizontal, 14).padding(.vertical, 11)
         .fileOSCard()
         .contextMenu {
             Button("Show Files") { window.selection = .tag(tag.name) }
-            Button(hidden ? "Show in Sidebar" : "Remove from Sidebar") {
+            Divider()
+            TagMenuItems(name: tag.name, request: $tagRequest)
+            Button(hidden ? "Show in Sidebar" : "Hide") {
                 if hidden { store.showSidebarItem("tags", tag.name) } else { store.hideSidebarItem("tags", tag.name) }
             }
+            Divider()
+            Button("Delete…", role: .destructive) { tagRequest = .delete(tag.name) }
         }
     }
 }

@@ -193,7 +193,7 @@ struct PeekView: View {
                             Text(tag)
                                 .font(.system(size: 10))
                                 .padding(.horizontal, 6).padding(.vertical, 2)
-                                .background(Capsule().fill((FinderTag.color(for: tag, indices: facts?.tagColors ?? [:]) ?? Theme.tertiary).opacity(0.25)))
+                                .background(Capsule().fill((FinderTag.color(for: tag) ?? Theme.tertiary).opacity(0.25)))
                                 .foregroundStyle(Theme.text)
                         }
                     }

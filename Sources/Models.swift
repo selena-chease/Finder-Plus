@@ -13,12 +13,14 @@ struct FileItem: Identifiable, Hashable {
     let kind: String
     let tags: [String]
     var tagColorIndices: [String: Int] = [:]
+    /// When the item was put into its folder.
+    var added: Date? = nil
 
     var id: URL { url }
 
     func with(tags: [String], colors: [String: Int]) -> FileItem {
         FileItem(url: url, name: name, isDirectory: isDirectory, isPackage: isPackage, isHidden: isHidden,
-                 size: size, modified: modified, created: created, kind: kind, tags: tags, tagColorIndices: colors)
+                 size: size, modified: modified, created: created, kind: kind, tags: tags, tagColorIndices: colors, added: added)
     }
     var isBrowsable: Bool { isDirectory && !isPackage }
     var ext: String { url.pathExtension.lowercased() }
@@ -26,12 +28,13 @@ struct FileItem: Identifiable, Hashable {
 }
 
 enum ViewMode: String, CaseIterable, Identifiable {
-    case icons, list, columns, gallery
+    case icons, list, tree, columns, gallery
     var id: String { rawValue }
     var label: String {
         switch self {
         case .icons: return "Icons"
         case .list: return "List"
+        case .tree: return "Tree"
         case .columns: return "Columns"
         case .gallery: return "Gallery"
         }
@@ -40,6 +43,7 @@ enum ViewMode: String, CaseIterable, Identifiable {
         switch self {
         case .icons: return "square.grid.2x2"
         case .list: return "list.bullet"
+        case .tree: return "list.bullet.indent"
         case .columns: return "rectangle.split.3x1"
         case .gallery: return "rectangle.split.1x2"
         }
@@ -47,15 +51,32 @@ enum ViewMode: String, CaseIterable, Identifiable {
 }
 
 enum SortKey: String, CaseIterable, Identifiable {
-    case name, kind, date, size
+    /// `date` is the modification date.
+    case name, kind, date, created, added, size, ext, tags
     var id: String { rawValue }
-    var label: String { rawValue.capitalized }
+    var label: String {
+        switch self {
+        case .name: return "Name"
+        case .kind: return "Kind"
+        case .date: return "Date Modified"
+        case .created: return "Date Created"
+        case .added: return "Date Added"
+        case .size: return "Size"
+        case .ext: return "Extension"
+        case .tags: return "Tags"
+        }
+    }
 }
 
 enum Grouping: String, CaseIterable, Identifiable {
     case none = "None"
+    case name = "Name"
     case kind = "Kind"
-    case date = "Date"
+    case modified = "Date Modified"
+    case date = "Date Created"
+    case added = "Date Added"
+    case size = "Size"
+    case ext = "Extension"
     case tags = "Tags"
     var id: String { rawValue }
 }
@@ -78,7 +99,7 @@ enum KindNames {
 enum DirectoryLoader {
     static let keys: Set<URLResourceKey> = [
         .isDirectoryKey, .isPackageKey, .fileSizeKey, .totalFileAllocatedSizeKey,
-        .contentModificationDateKey, .creationDateKey, .isHiddenKey,
+        .contentModificationDateKey, .creationDateKey, .addedToDirectoryDateKey, .isHiddenKey,
         .typeIdentifierKey,
     ]
 
@@ -147,7 +168,8 @@ enum DirectoryLoader {
                 tags: tagNames,
                 tagColorIndices: Dictionary(nativeTags.compactMap { tag in
                     tag.colorIndex.map { (tag.name, $0) }
-                }, uniquingKeysWith: { first, _ in first })
+                }, uniquingKeysWith: { first, _ in first }),
+                added: rv.addedToDirectoryDate
             )
         }
     }
@@ -155,22 +177,22 @@ enum DirectoryLoader {
     static func sort(_ items: [FileItem], by key: SortKey, ascending: Bool) -> [FileItem] {
         let sorted = items.sorted { a, b in
             if a.isBrowsable != b.isBrowsable { return a.isBrowsable }
-            let result: ComparisonResult
+            var result = ComparisonResult.orderedSame
             switch key {
-            case .name:
-                result = a.name.localizedStandardCompare(b.name)
-            case .kind:
-                result = a.kind.localizedStandardCompare(b.kind)
-                if result == .orderedSame { return a.name.localizedStandardCompare(b.name) == .orderedAscending }
-            case .date:
-                let da = a.modified ?? .distantPast
-                let db = b.modified ?? .distantPast
-                result = da.compare(db)
-                if result == .orderedSame { return a.name.localizedStandardCompare(b.name) == .orderedAscending }
+            case .name: break
+            case .kind: result = a.kind.localizedStandardCompare(b.kind)
+            case .date: result = (a.modified ?? .distantPast).compare(b.modified ?? .distantPast)
+            case .created: result = (a.created ?? .distantPast).compare(b.created ?? .distantPast)
+            case .added: result = (a.added ?? .distantPast).compare(b.added ?? .distantPast)
             case .size:
-                if a.size == b.size { return a.name.localizedStandardCompare(b.name) == .orderedAscending }
-                result = a.size < b.size ? .orderedAscending : .orderedDescending
+                if a.size != b.size { result = a.size < b.size ? .orderedAscending : .orderedDescending }
+            case .ext: result = a.ext.localizedStandardCompare(b.ext)
+            case .tags:
+                // Items without tags come after the tagged ones.
+                if a.tags.isEmpty != b.tags.isEmpty { return b.tags.isEmpty }
+                result = a.tags.joined(separator: ", ").localizedStandardCompare(b.tags.joined(separator: ", "))
             }
+            if result == .orderedSame { result = a.name.localizedStandardCompare(b.name) }
             return result == .orderedAscending
         }
         return ascending ? sorted : sorted.reversed()

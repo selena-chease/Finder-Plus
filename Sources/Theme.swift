@@ -49,6 +49,11 @@ enum Theme {
     static let subtleFill = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.06)
     static let strongFill = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.09, darkAlpha: 0.10)
 
+    // Finder-style tabs: the capsule behind all tabs, the selected tab and its rim.
+    static let tabTrack = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.07, darkAlpha: 0.09)
+    static let tabSelected = dynamic(light: 0xFFFFFF, dark: 0xFFFFFF, darkAlpha: 0.07)
+    static let tabRim = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.10, darkAlpha: 0.28)
+
     // Slightly stronger zebra striping while retaining the browser's base
     // surface and the native selection highlight.
     static func listRowBackground(alternate: Bool, dark: Bool) -> NSColor {

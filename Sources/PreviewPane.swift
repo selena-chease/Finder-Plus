@@ -83,7 +83,7 @@ struct PreviewContent: View {
                 if !item.tags.isEmpty {
                     HStack(spacing: 4) {
                         ForEach(item.tags, id: \.self) { tag in
-                            StatusPill(text: tag, color: FinderTag.color(for: tag, indices: item.tagColorIndices) ?? Theme.tertiary)
+                            StatusPill(text: tag, color: FinderTag.color(for: tag) ?? Theme.tertiary)
                         }
                     }
                 }
