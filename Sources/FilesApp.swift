@@ -100,7 +100,6 @@ struct RootView: View {
             switch sheet {
             case .newFolder(let parent): NewFolderSheet(parent: parent)
             case .rename(let item): RenameSheet(item: item)
-            case .markdown(let url): MarkdownEditorSheet(url: url)
             case .protect(let urls): ProtectionActionSheet(urls: urls, action: .protect)
             case .unlock(let urls): ProtectionActionSheet(urls: urls, action: .unlock)
             }
@@ -176,7 +175,6 @@ struct RootView: View {
 struct DetailView: View {
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
@@ -189,10 +187,6 @@ struct DetailView: View {
                     HomeView()
                 case .bookmarks:
                     FileBookmarksView()
-                case .webBookmarks:
-                    WebBookmarksView(favouritesOnly: false)
-                case .webBookmarksFavourites:
-                    WebBookmarksView(favouritesOnly: true)
                 case .smartDownloads:
                     SmartDownloadsView(targetFolder: window.tidyTargetURL ?? store.downloadsURL)
                         .id((window.tidyTargetURL ?? store.downloadsURL).path)

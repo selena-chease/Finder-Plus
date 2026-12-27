@@ -1,8 +1,6 @@
 import SwiftUI
 import AppKit
 import PDFKit
-import AVKit
-import CoreServices
 import UniformTypeIdentifiers
 
 struct PeekView: View {

@@ -5,8 +5,6 @@ import AppKit
 enum SidebarItem: Hashable {
     case home
     case bookmarks
-    case webBookmarks
-    case webBookmarksFavourites
     case smartDownloads
     case smartClean
     case packages
@@ -131,7 +129,6 @@ final class TabModel: ObservableObject, Identifiable {
 enum BrowserSheet: Identifiable {
     case newFolder(URL)
     case rename(FileItem)
-    case markdown(URL)
     case protect([URL])
     case unlock([URL])
 
@@ -139,7 +136,6 @@ enum BrowserSheet: Identifiable {
         switch self {
         case .newFolder(let url): return "newFolder-\(url.path)"
         case .rename(let item): return "rename-\(item.url.path)"
-        case .markdown(let url): return "markdown-\(url.path)"
         case .protect(let urls): return "protect-" + urls.map(\.path).joined(separator: "|")
         case .unlock(let urls): return "unlock-" + urls.map(\.path).joined(separator: "|")
         }
@@ -214,7 +210,6 @@ final class WindowState: ObservableObject {
     /// The status message whose operation `undoJournal` can undo; the toast
     /// offers Undo only for that message.
     @Published var undoableMessage: String?
-    @Published var draggedTabID: UUID?
     @Published var searchTerm = ""
     @Published var searchScope: SearchScope = .all
     @Published var searchFocusRequest = UUID()
@@ -239,7 +234,6 @@ final class WindowState: ObservableObject {
             persistTabs()
         }
     }
-    var extraPanes: [BrowserModel] { activeTab?.extraPanes ?? [] }
     weak var store: AppStore?
     private var clipboard: (urls: [URL], cut: Bool)?
     private var restored = false
@@ -257,13 +251,6 @@ final class WindowState: ObservableObject {
         get { paneLayout != .single }
         set { setPaneLayout(newValue ? .dualHorizontal : .single) }
     }
-
-    var focusedSecondary: Bool {
-        get { focusedPaneIndex > 0 }
-        set { focusedPaneIndex = newValue ? 1 : 0 }
-    }
-
-    var secondary: BrowserModel { browser(at: 1) }
 
     var activeTab: TabModel? {
         tabs.first { $0.id == activeTabID } ?? tabs.first

@@ -1,7 +1,6 @@
 import SwiftUI
 import AppKit
 import PDFKit
-import CoreServices
 
 struct PreviewPane: View {
     @ObservedObject var browser: BrowserModel
@@ -10,8 +9,6 @@ struct PreviewPane: View {
         // Selection changes belong to BrowserModel, not WindowState.
         browser.selectedItems.first
     }
-    @EnvironmentObject var window: WindowState
-    @EnvironmentObject var store: AppStore
 
     var body: some View {
         Group {
@@ -38,7 +35,6 @@ struct PreviewPane: View {
 struct PreviewContent: View {
     let item: FileItem
     @EnvironmentObject var window: WindowState
-    @EnvironmentObject var store: AppStore
     @State private var payload: FilePreviewPayload?
 
     var body: some View {

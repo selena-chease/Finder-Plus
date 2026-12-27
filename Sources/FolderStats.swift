@@ -43,12 +43,6 @@ final class FolderStats: ObservableObject {
         enqueue(url)
     }
 
-    /// Measures the folder again. The current figures stay visible meanwhile.
-    func invalidate(_ url: URL) {
-        guard stats[url] != nil || queuedSet.contains(url) else { return }
-        enqueue(url)
-    }
-
     private func enqueue(_ url: URL) {
         if queuedSet.contains(url) {
             // Already waiting or being measured: that result may predate the

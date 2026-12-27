@@ -251,14 +251,6 @@ final class BrowserModel: ObservableObject {
         }
     }
 
-    func reveal(_ url: URL) {
-        let parent = url.deletingLastPathComponent()
-        if parent.standardizedFileURL != directory.standardizedFileURL {
-            navigate(to: parent)
-        }
-        selection = [url]
-    }
-
     // MARK: - Live refresh (always opens fd off the main thread to avoid TCC/I/O freezes)
 
     private func startWatching() {

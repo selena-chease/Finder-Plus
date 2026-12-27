@@ -1,6 +1,8 @@
 # Unused, legacy and placeholder code
 
-Audit of commit `1652312` on 27 December 2026. No source files were changed.
+Audit of commit `1652312` on 27 December 2026. Line numbers refer to that commit.
+
+> **Update, 27 December 2026:** everything in sections 1 and 2 has been removed, including the Web Bookmarks screen. The old bookmark data and its migration were kept. Sections 3 and 4 are still open.
 
 ## Summary
 
@@ -112,11 +114,11 @@ Network connection is labelled "Beta" in the app, but it does mount servers.
 
 ## Suggested order
 
-1. Correct the README's Undo claim, and replace or label the screenshots.
-2. Delete everything in section 2 and the Markdown sheet.
-3. Decide on Web Bookmarks, then delete the screen or move title and cover fetching to Workspaces.
-4. Read the version from the app bundle.
-5. Set a minimum supported version for the migrations.
+- [x] Delete the unused code in section 2 and the Markdown sheet.
+- [x] Delete the Web Bookmarks screen.
+- [ ] Correct the README's Undo claim, and replace or label the screenshots.
+- [ ] Read the version from the app bundle.
+- [ ] Set a minimum supported version for the migrations.
 
 ## How this was checked
 

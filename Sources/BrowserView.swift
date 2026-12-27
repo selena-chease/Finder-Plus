@@ -165,8 +165,6 @@ struct AppHeaderBar: View {
         switch window.selection {
         case .home: return store.t("sidebar.home")
         case .bookmarks: return store.t("sidebar.bookmarks")
-        case .webBookmarks: return store.t("sidebar.allBookmarks")
-        case .webBookmarksFavourites: return store.t("sidebar.favourites")
         case .smartDownloads: return "Smart Downloads"
         case .smartClean: return store.t("sidebar.freeUpSpace")
         case .packages: return store.t("sidebar.installed")
@@ -565,7 +563,6 @@ struct TabChip: View {
             }
             .buttonStyle(.plain)
             .onDrag {
-                window.draggedTabID = tab.id
                 return NSItemProvider(object: tab.id.uuidString as NSString)
             }
             if tab.pinned {
@@ -701,7 +698,6 @@ struct PathBarView: View {
     @ObservedObject var browser: BrowserModel
     var compact = false
     @EnvironmentObject var store: AppStore
-    @EnvironmentObject var window: WindowState
     @State private var showNote = false
 
     var body: some View {

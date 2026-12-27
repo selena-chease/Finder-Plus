@@ -492,15 +492,7 @@ struct MarkdownPageView: View {
     }
 }
 
-struct MarkdownEditorSheet: View {
-    let url: URL
-    @Environment(\.dismiss) private var dismiss
 
-    var body: some View {
-        MarkdownPageView(url: url, onBack: { dismiss() })
-            .frame(width: 900, height: 620)
-    }
-}
 
 private struct MarkdownImageView: View {
     let src: String

@@ -246,12 +246,6 @@ final class AppStore: ObservableObject {
         return base
     }()
 
-    var bookmarkCoversDir: URL {
-        let dir = supportDir.appendingPathComponent("bookmark-covers", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir
-    }
-
     var stickersDir: URL {
         let dir = supportDir.appendingPathComponent("stickers", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -536,16 +530,6 @@ final class AppStore: ObservableObject {
             ordered.append(url)
         }
         return ordered
-    }
-
-    func moveFavorite(_ path: String, by offset: Int) {
-        var order = favoriteFolders.map(\.path)
-        guard let idx = order.firstIndex(of: path) else { return }
-        let dest = max(0, min(order.count - 1, idx + offset))
-        guard dest != idx else { return }
-        let item = order.remove(at: idx)
-        order.insert(item, at: dest)
-        sidebarFavoriteOrder = order
     }
 
     func sidebarOrder(_ group: String, ids: [String]) -> [String] {

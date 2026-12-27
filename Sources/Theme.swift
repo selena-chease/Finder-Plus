@@ -51,14 +51,8 @@ enum Theme {
 
     static let defaultAccent: UInt32 = 0x7C6AF2
     static var accent: Color { Color(hex: AccentPalette.shared.hex) }
-    static var accentDeep: Color {
-        let hex = AccentPalette.shared.hex
-        return Color(red: Double((hex >> 16) & 255) / 255 * 0.79,
-                     green: Double((hex >> 8) & 255) / 255 * 0.79,
-                     blue: Double(hex & 255) / 255 * 0.79)
-    }
+
     static var accentSoft: Color { accent.opacity(0.20) }
-    static var selection: Color { accentDeep }
     static func setAccent(_ hex: UInt32) { AccentPalette.shared.hex = hex & 0xFFFFFF }
     static let green = Color(hex: 0x30D158)
     static let yellow = Color(hex: 0xFFD60A)
