@@ -67,6 +67,7 @@ enum L10n {
         if let dict = tables[code], let val = dict[key] {
             return val
         }
+        if let val = FileToolStrings.translation(key, code: code) { return val }
         if let english = tables["en"]?[key] { return english }
         // Text written in English in the code is looked up in the bundled
         // Localizable.strings of the chosen language, and shown as is if absent.

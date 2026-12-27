@@ -1099,6 +1099,10 @@ struct BrowserPane: View {
             return .handled
         }
         .onKeyPress(.return) {
+            if isFocused, browser.selection.count > 1, renamingURL == nil {
+                window.batchRename(Array(browser.selection))
+                return .handled
+            }
             guard isFocused, browser.selection.count == 1, let url = browser.selection.first,
                   let item = browser.items.first(where: { $0.url == url }) else { return .ignored }
             // Edit the on-disk name: the display name can hide the extension.
@@ -1908,6 +1912,8 @@ struct ItemContextMenu: View {
                 }
             }
         }
+        // Like Share, these act on the whole selection when it was right-clicked.
+        FileToolMenuItems(urls: shareURLs, window: window, store: store)
         Button("Compress") { window.compress(urls: urls) }
         Divider()
         Button("Show in Finder") {

@@ -55,6 +55,8 @@ struct FileJournalEntry: Sendable {
         case copied
         /// `from` was sent to Trash and now lives at `to`.
         case trashed
+        /// `from` stepped aside to `to` during a batch rename.
+        case staged
     }
 
     let from: URL
@@ -66,7 +68,7 @@ extension Array where Element == FileJournalEntry {
     /// Number of items the user acted on. Files displaced by Replace are
     /// journaled for Undo but are not counted alongside moves and copies.
     var itemCount: Int {
-        let transferred = filter { $0.kind != .trashed }.count
+        let transferred = filter { $0.kind == .moved || $0.kind == .copied }.count
         return transferred == 0 ? count : transferred
     }
 }

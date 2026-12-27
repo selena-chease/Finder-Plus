@@ -49,7 +49,8 @@ Every item should keep the promises the app already makes:
 
 ## 1.4: Power tools
 
-- [ ] **Batch rename** (M). Find and replace, numbering, dates, letter case and regular expressions, with live preview, conflict checks and one-step Undo.
+- [x] **Batch rename** (M). Numbering or find and replace, with live preview, conflict checks and one-step Undo.
+- [ ] **More batch rename rules** (S). Dates in names, letter case and regular expressions.
 - [ ] **Transfer queue** (L). Pause, resume, retry and per-file errors. **Gap:** simultaneous transfers share one progress banner and overwrite each other's status.
 - [ ] **Per-file conflict choices** (M). Compare size, date and preview, then decide one by one or apply to all.
 - [ ] **Search filters and saved searches** (M). Combine kind, date, size, tag and location, then pin the search to the sidebar as a smart folder.

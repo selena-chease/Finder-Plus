@@ -29,6 +29,7 @@ swiftc \
     -framework Carbon \
     -framework NetFS \
     -framework PDFKit \
+    -framework Quartz \
     -framework QuickLook \
     -framework QuickLookUI \
     -framework QuickLookThumbnailing \

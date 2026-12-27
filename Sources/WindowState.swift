@@ -132,6 +132,9 @@ enum BrowserSheet: Identifiable {
     case rename(FileItem)
     case protect([URL])
     case unlock([URL])
+    case batchRename([URL])
+    case convertImages([URL])
+    case reduceFileSize([URL])
 
     var id: String {
         switch self {
@@ -139,6 +142,9 @@ enum BrowserSheet: Identifiable {
         case .rename(let item): return "rename-\(item.url.path)"
         case .protect(let urls): return "protect-" + urls.map(\.path).joined(separator: "|")
         case .unlock(let urls): return "unlock-" + urls.map(\.path).joined(separator: "|")
+        case .batchRename(let urls): return "batchRename-" + urls.map(\.path).joined(separator: "|")
+        case .convertImages(let urls): return "convertImages-" + urls.map(\.path).joined(separator: "|")
+        case .reduceFileSize(let urls): return "reduceFileSize-" + urls.map(\.path).joined(separator: "|")
         }
     }
 }

@@ -1,0 +1,69 @@
+import Foundation
+
+/// Translations for batch rename, image conversion and size reduction, looked
+/// up by their English text.
+enum FileToolStrings {
+    private static let languages = ["hu", "de", "es", "fr", "it", "pt", "pl", "ja", "zh"]
+
+    static func translation(_ english: String, code: String) -> String? {
+        guard let row = table[english], let index = languages.firstIndex(of: code), row.indices.contains(index) else { return nil }
+        return row[index]
+    }
+
+    static var isComplete: Bool { table.values.allSatisfy { $0.count == languages.count } }
+
+    // hu, de, es, fr, it, pt, pl, ja, zh
+    private static let table: [String: [String]] = [
+        "Rename %d Items…": ["%d elem átnevezése…", "%d Objekte umbenennen…", "Renombrar %d ítems…", "Renommer %d éléments…", "Rinomina %d elementi…", "Renomear %d itens…", "Zmień nazwy (%d)…", "%d項目の名前を変更…", "重命名 %d 个项目…"],
+        "Convert Images…": ["Képek konvertálása…", "Bilder konvertieren…", "Convertir imágenes…", "Convertir des images…", "Converti immagini…", "Converter imagens…", "Konwertuj obrazy…", "画像を変換…", "转换图片…"],
+        "Reduce File Size…": ["Fájlméret csökkentése…", "Dateigröße reduzieren…", "Reducir tamaño de archivo…", "Réduire la taille du fichier…", "Riduci dimensioni file…", "Reduzir tamanho do ficheiro…", "Zmniejsz rozmiar pliku…", "ファイルサイズを縮小…", "减小文件大小…"],
+        "Name and number": ["Név és sorszám", "Name und Nummer", "Nombre y número", "Nom et numéro", "Nome e numero", "Nome e número", "Nazwa i numer", "名前と番号", "名称和编号"],
+        "Find and replace": ["Keresés és csere", "Suchen und ersetzen", "Buscar y reemplazar", "Rechercher et remplacer", "Trova e sostituisci", "Localizar e substituir", "Znajdź i zamień", "検索と置換", "查找和替换"],
+        "Start at": ["Kezdőszám", "Beginnen bei", "Empezar en", "Commencer à", "Inizia da", "Começar em", "Zacznij od", "開始番号", "起始编号"],
+        "Digits": ["Számjegyek", "Ziffern", "Dígitos", "Chiffres", "Cifre", "Dígitos", "Cyfry", "桁数", "位数"],
+        "Order": ["Sorrend", "Reihenfolge", "Orden", "Ordre", "Ordine", "Ordem", "Kolejność", "順序", "顺序"],
+        "As shown": ["Ahogy látható", "Wie angezeigt", "Como se muestra", "Tel qu’affiché", "Come mostrato", "Como apresentado", "Jak wyświetlono", "表示順", "按显示顺序"],
+        "Date taken": ["Készítés dátuma", "Aufnahmedatum", "Fecha de captura", "Date de prise de vue", "Data di scatto", "Data de captura", "Data wykonania", "撮影日", "拍摄日期"],
+        "Find": ["Keresett szöveg", "Suchen", "Buscar", "Rechercher", "Trova", "Localizar", "Znajdź", "検索", "查找"],
+        "Replace with": ["Csere erre", "Ersetzen durch", "Reemplazar por", "Remplacer par", "Sostituisci con", "Substituir por", "Zamień na", "置換後", "替换为"],
+        "Files with the same name, such as the photo and video of a Live Photo, share a number.": [
+            "Az azonos nevű fájlok (például egy Live Photo képe és videója) közös sorszámot kapnak.",
+            "Dateien mit gleichem Namen, etwa Foto und Video eines Live Photos, erhalten dieselbe Nummer.",
+            "Los archivos con el mismo nombre, como la foto y el vídeo de una Live Photo, comparten número.",
+            "Les fichiers de même nom, comme la photo et la vidéo d’une Live Photo, partagent un numéro.",
+            "I file con lo stesso nome, come foto e video di una Live Photo, condividono il numero.",
+            "Os ficheiros com o mesmo nome, como a fotografia e o vídeo de uma Live Photo, partilham o número.",
+            "Pliki o tej samej nazwie, np. zdjęcie i wideo Live Photo, otrzymują ten sam numer.",
+            "Live Photosの写真とビデオなど、同じ名前のファイルは同じ番号になります。",
+            "同名文件（例如实况照片的照片和视频）使用相同编号。"],
+        "Invalid name": ["Érvénytelen név", "Ungültiger Name", "Nombre no válido", "Nom non valide", "Nome non valido", "Nome inválido", "Nieprawidłowa nazwa", "無効な名前", "名称无效"],
+        "Duplicate name": ["Ismétlődő név", "Doppelter Name", "Nombre duplicado", "Nom en double", "Nome duplicato", "Nome duplicado", "Powtórzona nazwa", "名前が重複", "名称重复"],
+        "Already exists": ["Már létezik", "Bereits vorhanden", "Ya existe", "Existe déjà", "Esiste già", "Já existe", "Już istnieje", "すでに存在します", "已存在"],
+        "Rename": ["Átnevezés", "Umbenennen", "Renombrar", "Renommer", "Rinomina", "Renomear", "Zmień nazwy", "名前を変更", "重命名"],
+        "Cancel": ["Mégsem", "Abbrechen", "Cancelar", "Annuler", "Annulla", "Cancelar", "Anuluj", "キャンセル", "取消"],
+        "Renamed items: %d": ["Átnevezett elemek: %d", "Umbenannte Objekte: %d", "Ítems renombrados: %d", "Éléments renommés : %d", "Elementi rinominati: %d", "Itens renomeados: %d", "Zmienione nazwy: %d", "名前を変更した項目：%d", "已重命名项目：%d"],
+        "Selected files: %d": ["Kijelölt fájlok: %d", "Ausgewählte Dateien: %d", "Archivos seleccionados: %d", "Fichiers sélectionnés : %d", "File selezionati: %d", "Ficheiros selecionados: %d", "Wybrane pliki: %d", "選択したファイル：%d", "已选文件：%d"],
+        "Format": ["Formátum", "Format", "Formato", "Format", "Formato", "Formato", "Format", "フォーマット", "格式"],
+        "JPG opens on practically every phone and computer.": ["A JPG gyakorlatilag minden telefonon és számítógépen megnyílik.", "JPG lässt sich auf praktisch jedem Telefon und Computer öffnen.", "JPG se abre en prácticamente cualquier teléfono y ordenador.", "Le JPG s’ouvre sur pratiquement tous les téléphones et ordinateurs.", "JPG si apre praticamente su ogni telefono e computer.", "O JPG abre em praticamente todos os telemóveis e computadores.", "JPG otwiera się na praktycznie każdym telefonie i komputerze.", "JPGはほぼすべてのスマートフォンとコンピュータで開けます。", "JPG 几乎可以在所有手机和电脑上打开。"],
+        "PNG keeps every detail and transparency, but photos become much larger.": ["A PNG minden részletet és az átlátszóságot is megőrzi, de a fotók jóval nagyobbak lesznek.", "PNG erhält alle Details und Transparenz, Fotos werden aber deutlich größer.", "PNG conserva todos los detalles y la transparencia, pero las fotos ocupan mucho más.", "Le PNG conserve tous les détails et la transparence, mais les photos sont bien plus lourdes.", "PNG conserva ogni dettaglio e la trasparenza, ma le foto diventano molto più grandi.", "O PNG mantém todos os detalhes e a transparência, mas as fotografias ficam muito maiores.", "PNG zachowuje wszystkie szczegóły i przezroczystość, ale zdjęcia są znacznie większe.", "PNGは細部と透明度を保持しますが、写真のサイズは大幅に大きくなります。", "PNG 保留所有细节和透明度，但照片会大很多。"],
+        "HEIC files are small, but many non-Apple devices can’t open them.": ["A HEIC kis méretű, de sok nem Apple eszköz nem tudja megnyitni.", "HEIC-Dateien sind klein, lassen sich aber auf vielen Nicht-Apple-Geräten nicht öffnen.", "HEIC ocupa poco, pero muchos dispositivos que no son Apple no lo abren.", "Le HEIC est léger, mais de nombreux appareils non Apple ne peuvent pas l’ouvrir.", "HEIC occupa poco spazio, ma molti dispositivi non Apple non lo aprono.", "O HEIC é pequeno, mas muitos dispositivos que não são Apple não o abrem.", "Pliki HEIC są małe, ale wiele urządzeń innych niż Apple ich nie otwiera.", "HEICは小さいですが、Apple製以外の多くのデバイスでは開けません。", "HEIC 文件较小，但许多非 Apple 设备无法打开。"],
+        "Convert": ["Konvertálás", "Konvertieren", "Convertir", "Convertir", "Converti", "Converter", "Konwertuj", "変換", "转换"],
+        "Move originals to Trash": ["Eredetik áthelyezése a Kukába", "Originale in den Papierkorb legen", "Mover los originales a la Papelera", "Placer les originaux dans la corbeille", "Sposta gli originali nel Cestino", "Mover os originais para o Lixo", "Przenieś oryginały do Kosza", "元のファイルをゴミ箱に入れる", "将原文件移到废纸篓"],
+        "New files are saved next to the originals.": ["Az új fájlok az eredetik mellé kerülnek.", "Neue Dateien werden neben den Originalen gesichert.", "Los archivos nuevos se guardan junto a los originales.", "Les nouveaux fichiers sont enregistrés à côté des originaux.", "I nuovi file vengono salvati accanto agli originali.", "Os novos ficheiros são guardados junto aos originais.", "Nowe pliki są zapisywane obok oryginałów.", "新しいファイルは元のファイルと同じ場所に保存されます。", "新文件保存在原文件旁边。"],
+        "Largest size per picture": ["Képenkénti legnagyobb méret", "Maximale Größe pro Bild", "Tamaño máximo por imagen", "Taille maximale par image", "Dimensione massima per immagine", "Tamanho máximo por imagem", "Maksymalny rozmiar obrazu", "画像ごとの最大サイズ", "每张图片的最大大小"],
+        "PDFs have no size limit here: only the pictures inside them are reduced.": ["PDF-nél ez a korlát nem érvényes: csak a benne lévő képek lesznek kisebbek.", "Für PDFs gilt dieses Limit nicht: Nur die enthaltenen Bilder werden verkleinert.", "Este límite no se aplica a los PDF: solo se reducen sus imágenes.", "Cette limite ne s’applique pas aux PDF : seules leurs images sont réduites.", "Questo limite non vale per i PDF: vengono ridotte solo le immagini contenute.", "Este limite não se aplica aos PDF: só as imagens são reduzidas.", "Ten limit nie dotyczy plików PDF: zmniejszane są tylko zawarte w nich obrazy.", "PDFにはこの上限は適用されず、中の画像だけが縮小されます。", "此限制不适用于 PDF：仅缩小其中的图片。"],
+        "Reduce": ["Csökkentés", "Reduzieren", "Reducir", "Réduire", "Riduci", "Reduzir", "Zmniejsz", "縮小", "减小"],
+        "compressed": ["tömörített", "komprimiert", "comprimido", "compressé", "compresso", "comprimido", "skompresowany", "圧縮", "已压缩"],
+        "Converting": ["Konvertálás", "Konvertieren", "Convirtiendo", "Conversion", "Conversione", "A converter", "Konwertowanie", "変換中", "正在转换"],
+        "Reducing file size": ["Fájlméret csökkentése", "Dateigröße wird reduziert", "Reduciendo tamaño", "Réduction de la taille", "Riduzione dimensioni", "A reduzir o tamanho", "Zmniejszanie rozmiaru", "サイズを縮小中", "正在减小文件大小"],
+        "Converted files: %d": ["Konvertált fájlok: %d", "Konvertierte Dateien: %d", "Archivos convertidos: %d", "Fichiers convertis : %d", "File convertiti: %d", "Ficheiros convertidos: %d", "Skonwertowane pliki: %d", "変換したファイル：%d", "已转换文件：%d"],
+        "Reduced files: %d": ["Csökkentett fájlok: %d", "Reduzierte Dateien: %d", "Archivos reducidos: %d", "Fichiers réduits : %d", "File ridotti: %d", "Ficheiros reduzidos: %d", "Zmniejszone pliki: %d", "縮小したファイル：%d", "已减小文件：%d"],
+        "no change needed: %d": ["nem kellett módosítani: %d", "keine Änderung nötig: %d", "sin cambios necesarios: %d", "aucun changement nécessaire : %d", "nessuna modifica necessaria: %d", "sem alterações necessárias: %d", "bez potrzeby zmian: %d", "変更不要：%d", "无需更改：%d"],
+        "Cancelled": ["Megszakítva", "Abgebrochen", "Cancelado", "Annulé", "Annullato", "Cancelado", "Anulowano", "キャンセルしました", "已取消"],
+        "Some files could not be processed:": ["Néhány fájlt nem sikerült feldolgozni:", "Einige Dateien konnten nicht verarbeitet werden:", "No se pudieron procesar algunos archivos:", "Certains fichiers n’ont pas pu être traités :", "Impossibile elaborare alcuni file:", "Não foi possível processar alguns ficheiros:", "Nie udało się przetworzyć niektórych plików:", "一部のファイルを処理できませんでした：", "部分文件无法处理："],
+        "The file can’t be read.": ["A fájl nem olvasható.", "Die Datei kann nicht gelesen werden.", "No se puede leer el archivo.", "Le fichier est illisible.", "Impossibile leggere il file.", "Não é possível ler o ficheiro.", "Nie można odczytać pliku.", "ファイルを読み込めません。", "无法读取文件。"],
+        "The file can’t be saved in this format.": ["A fájl nem menthető ebben a formátumban.", "Die Datei kann nicht in diesem Format gesichert werden.", "No se puede guardar el archivo en este formato.", "Impossible d’enregistrer le fichier dans ce format.", "Impossibile salvare il file in questo formato.", "Não é possível guardar o ficheiro neste formato.", "Nie można zapisać pliku w tym formacie.", "このフォーマットでは保存できません。", "无法以此格式保存文件。"],
+        "The picture can’t be made that small.": ["A kép nem csökkenthető ekkorára.", "Das Bild lässt sich nicht so stark verkleinern.", "La imagen no se puede reducir tanto.", "L’image ne peut pas être réduite à ce point.", "L’immagine non può essere ridotta così tanto.", "Não é possível reduzir tanto a imagem.", "Obrazu nie można aż tak zmniejszyć.", "画像をそこまで小さくできません。", "图片无法减小到该大小。"],
+        "Password-protected PDFs can’t be reduced.": ["A jelszóval védett PDF nem csökkenthető.", "Passwortgeschützte PDFs können nicht reduziert werden.", "Los PDF protegidos con contraseña no se pueden reducir.", "Les PDF protégés par mot de passe ne peuvent pas être réduits.", "I PDF protetti da password non possono essere ridotti.", "Não é possível reduzir PDF protegidos por palavra-passe.", "Nie można zmniejszyć plików PDF chronionych hasłem.", "パスワード保護されたPDFは縮小できません。", "无法减小受密码保护的 PDF。"],
+    ]
+}

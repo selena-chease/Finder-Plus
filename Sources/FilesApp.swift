@@ -105,6 +105,9 @@ struct RootView: View {
             case .rename(let item): RenameSheet(item: item)
             case .protect(let urls): ProtectionActionSheet(urls: urls, action: .protect)
             case .unlock(let urls): ProtectionActionSheet(urls: urls, action: .unlock)
+            case .batchRename(let urls): BatchRenameSheet(urls: urls)
+            case .convertImages(let urls): ConvertImagesSheet(urls: urls)
+            case .reduceFileSize(let urls): ReduceFileSizeSheet(urls: urls)
             }
         }
         .overlay(alignment: .bottom) {
@@ -594,6 +597,10 @@ struct FilesCommands: Commands {
                 if let window, let item = window.focusedBrowser.selectedItems.first {
                     window.sheet = .rename(item)
                 }
+            }
+            .disabled((window?.focusedBrowser.selection.count ?? 0) > 1)
+            if let window, let store {
+                FileToolMenuItems(urls: Array(window.focusedBrowser.selection), window: window, store: store)
             }
             Divider()
             Button("Copy") { window?.copySelection() }
