@@ -826,7 +826,6 @@
 "in all" = "总计";
 "smb://server.local/share" = "smb://server.local/share";
 "tokens in the last %lld day%@" = "过去 %lld 天%@的令牌数";
-"v1.2 · macOS" = "v1.2 · macOS";
 "“%@” already exists" = "“%@”已存在";
 "“%@” and its stored items will be removed. Original files are unchanged." = "“%@”及其存储的项目将被移除。原始文件不会更改。";
 "“%@” can only be recovered from a backup." = "“%@”只能从备份中恢复。";

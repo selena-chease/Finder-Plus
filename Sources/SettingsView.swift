@@ -68,6 +68,7 @@ struct SettingsView: View {
         }
         .frame(width: 800, height: 560)
         .background(Theme.windowBG)
+        .background(HiddenWindowTitle())
         .tint(Theme.accent)
         .preferredColorScheme(store.colorScheme)
     }
@@ -126,7 +127,7 @@ struct SettingsView: View {
 
             Spacer()
 
-            Text("v1.2 · macOS")
+            Text(verbatim: "v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") · macOS")
                 .font(.system(size: 10))
                 .foregroundStyle(Theme.tertiary)
                 .padding(.horizontal, 12)
@@ -164,6 +165,8 @@ struct SettingsView: View {
             .padding(24)
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
+        // Keep scrolled content out of the transparent title bar.
+        .clipped()
         .background(Theme.windowBG)
     }
 
@@ -266,7 +269,6 @@ struct SettingsView: View {
                     .labelsHidden()
                     .pickerStyle(.segmented)
                     .fixedSize()
-                    .frame(minWidth: 210, alignment: .trailing)
                 }
 
                 Divider().overlay(Theme.hairline)
@@ -304,7 +306,6 @@ struct SettingsView: View {
                     .labelsHidden()
                     .pickerStyle(.segmented)
                     .fixedSize()
-                    .frame(minWidth: 210, alignment: .trailing)
                     .accessibilityLabel(L("Folder icons"))
                 }
 
@@ -312,7 +313,6 @@ struct SettingsView: View {
 
                 settingsRow(store.t("settings.iconDensity"), subtitle: L("Seven sizes for files and folders in icon view")) {
                     IconSizeSlider(width: 170)
-                        .frame(minWidth: 210, alignment: .trailing)
                 }
 
                 Divider().overlay(Theme.hairline)
@@ -360,7 +360,6 @@ struct SettingsView: View {
                     .labelsHidden()
                     .pickerStyle(.segmented)
                     .fixedSize()
-                    .frame(minWidth: 210, alignment: .trailing)
                 }
             }
         }
@@ -478,6 +477,20 @@ struct SettingsView: View {
     }
 }
 
+/// The sidebar already names the window. A long translated title would otherwise
+/// run past the sidebar and over the page heading.
+private struct HiddenWindowTitle: NSViewRepresentable {
+    final class Probe: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            window?.titleVisibility = .hidden
+        }
+    }
+
+    func makeNSView(context: Context) -> Probe { Probe() }
+    func updateNSView(_ view: Probe, context: Context) { view.window?.titleVisibility = .hidden }
+}
+
 private struct SettingsCard<Content: View>: View {
     let title: String
     @ViewBuilder let content: Content
@@ -530,13 +543,18 @@ private struct AppIconSettingsTab: View {
                                     .frame(width: 58, height: 58)
                             }
                             Text(L10n.ui(variant.title))
+                                .multilineTextAlignment(.center)
                                 .font(.system(size: 10.5, weight: selected ? .bold : .medium))
                                 .foregroundStyle(Theme.text)
-                                .lineLimit(1)
+                                // A single long word shrinks; wrapping would split it.
+                                .lineLimit(L10n.ui(variant.title).contains(" ") ? 2 : 1)
+                                .minimumScaleFactor(0.75)
+                                .frame(height: 28)
                             Text(L10n.ui(variant.subtitle))
+                                .multilineTextAlignment(.center)
                                 .font(.system(size: 9))
                                 .foregroundStyle(Theme.tertiary)
-                                .lineLimit(1)
+                                .lineLimit(2, reservesSpace: true)
                         }
                         .padding(.vertical, 8)
                         .padding(.horizontal, 4)
