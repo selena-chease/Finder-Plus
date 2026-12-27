@@ -158,6 +158,19 @@ final class FinderTagCatalog: NSObject, ObservableObject {
     }
 
     func refreshPreferences() {
+        preferencesTask?.cancel()
+        preferencesTask = Task { [weak self] in
+            let (prefs, synced) = await Task.detached(priority: .userInitiated) { Self.readPreferences() }.value
+            guard let self, !Task.isCancelled else { return }
+            let (ordered, config) = self.applyFinderPreferences(prefs, synced)
+            let tags = await Task.detached(priority: .utility) { FinderTagPreferences.synchronizedTags() }.value
+            guard !Task.isCancelled else { return }
+            self.synchronizedTags = tags
+            self.applyPreferences(ordered, config)
+        }
+    }
+
+    nonisolated private static func readPreferences() -> (finder: [String: Any], synced: [String: Any]) {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let finderURL = home.appendingPathComponent("Library/Preferences/com.apple.finder.plist")
         let filePrefs = (try? Data(contentsOf: finderURL)).flatMap { try? PropertyListSerialization.propertyList(from: $0, options: [], format: nil) as? [String: Any] } ?? [:]
@@ -165,7 +178,10 @@ final class FinderTagCatalog: NSObject, ObservableObject {
         let syncedURL = home.appendingPathComponent("Library/SyncedPreferences/com.apple.finder.plist")
         let synced: [String: Any] = (try? Data(contentsOf: syncedURL))
             .flatMap { try? PropertyListSerialization.propertyList(from: $0, options: [], format: nil) as? [String: Any] } ?? [:]
+        return (prefs, synced)
+    }
 
+    private func applyFinderPreferences(_ prefs: [String: Any], _ synced: [String: Any]) -> ([String], [String: Int]) {
         var config: [String: Int] = [:]
         let favorites = (prefs["FavoriteTagNames"] as? [String] ?? []).map(FinderTag.decode)
         var ordered = favorites.map(\.name).filter { !$0.isEmpty }
@@ -191,13 +207,7 @@ final class FinderTagCatalog: NSObject, ObservableObject {
         defaultColors = Dictionary(labels.enumerated().filter { (1...7).contains($0.offset) }
             .map { ($0.element, $0.offset) }, uniquingKeysWith: { first, _ in first })
         applyPreferences(ordered, config)
-        preferencesTask?.cancel()
-        preferencesTask = Task { [weak self] in
-            let tags = await Task.detached(priority: .utility) { FinderTagPreferences.synchronizedTags() }.value
-            guard let self, !Task.isCancelled else { return }
-            self.synchronizedTags = tags
-            self.applyPreferences(ordered, config)
-        }
+        return (ordered, config)
     }
 
     private func applyPreferences(_ names: [String], _ colors: [String: Int]) {
@@ -236,7 +246,7 @@ final class FinderTagCatalog: NSObject, ObservableObject {
     // Also register real tags from opened folders, including those outside
     // Spotlight's indexed locations.
     func registeredURLs(for name: String) -> [URL] {
-        Array(knownSources[name, default: []]).filter { FileManager.default.fileExists(atPath: $0.path) }
+        Array(knownSources[name, default: []])
     }
 
     func registerURLs(_ urls: [URL]) async {
@@ -361,6 +371,7 @@ final class TagQueryModel: NSObject, ObservableObject {
     @Published var isSearching = false
     private var query: NSMetadataQuery?
     private var currentTag = ""
+    private var sorting: Task<Void, Never>?
 
     func start(tag: String) {
         stop()
@@ -406,6 +417,7 @@ final class TagQueryModel: NSObject, ObservableObject {
             if q.isStarted && !q.isStopped { q.stop() }
         }
         query = nil
+        sorting?.cancel()
         isSearching = false
         results = []
     }
@@ -421,7 +433,15 @@ final class TagQueryModel: NSObject, ObservableObject {
             }
         }
         q.enableUpdates()
-        results = Array(Set(urls + FinderTagCatalog.shared.registeredURLs(for: currentTag))).sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+        let found = Set(urls + FinderTagCatalog.shared.registeredURLs(for: currentTag))
+        sorting?.cancel()
+        sorting = Task { [weak self] in
+            let sorted = await Task.detached(priority: .userInitiated) {
+                found.map { ($0, $0.displayName) }
+                    .sorted { $0.1.localizedStandardCompare($1.1) == .orderedAscending }.map(\.0)
+            }.value
+            if !Task.isCancelled { self?.results = sorted }
+        }
         if note.name == .NSMetadataQueryDidFinishGathering { isSearching = false }
     }
 }
@@ -559,7 +579,9 @@ struct TagResultsView: View {
         .background(Theme.windowBG)
         .task(id: model.results) {
             let urls = model.results
-            let built = await Task.detached(priority: .userInitiated) { urls.map(TagResultItem.build(from:)) }.value
+            let built = await Task.detached(priority: .userInitiated) {
+                urls.filter { FileManager.default.fileExists(atPath: $0.path) }.map(TagResultItem.build(from:))
+             }.value
             if !Task.isCancelled { builtItems = built }
         }
         .task(id: tagName) {
@@ -657,7 +679,7 @@ struct TagResultsView: View {
                     let isSelected = selectedURL == item.url
                     VStack(spacing: 8) {
                         if item.isBrowsable {
-                            GlassFolderIcon(color: FinderTag.color(for: tagName, indices: item.tagColors) ?? tagColor, width: 76)
+                            FolderIcon(url: item.url, color: FinderTag.color(for: tagName, indices: item.tagColors) ?? tagColor, width: 76)
                                 .frame(height: 68)
                         } else {
                             FileThumbnail(url: item.url, size: 68, corner: 9)
@@ -702,7 +724,7 @@ struct TagResultsView: View {
                     let isSelected = selectedURL == item.url
                     HStack(spacing: 10) {
                         if item.isBrowsable {
-                            GlassFolderIcon(color: FinderTag.color(for: tagName, indices: item.tagColors) ?? tagColor, width: 28)
+                            FolderIcon(url: item.url, color: FinderTag.color(for: tagName, indices: item.tagColors) ?? tagColor, width: 28)
                         } else {
                             FileThumbnail(url: item.url, size: 28, corner: 5)
                         }
@@ -800,7 +822,7 @@ struct TagResultsView: View {
                         let isSelected = current?.url == item.url
                         VStack(spacing: 5) {
                             if item.isBrowsable {
-                                GlassFolderIcon(color: FinderTag.color(for: tagName, indices: item.tagColors) ?? tagColor, width: 58)
+                                FolderIcon(url: item.url, color: FinderTag.color(for: tagName, indices: item.tagColors) ?? tagColor, width: 58)
                                     .frame(width: 64, height: 50)
                             } else {
                                 FileThumbnail(url: item.url, size: 54, corner: 7)

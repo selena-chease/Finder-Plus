@@ -64,7 +64,7 @@ struct MemoriesView: View {
     private var paths: [String] { collection?.paths ?? [] }
     private var visible: [MemoryItem] { filter.map { kind in items.filter { $0.kind == kind } } ?? items }
     private var coverURL: URL? {
-        if let path = collection?.coverPath, FileManager.default.fileExists(atPath: path) { return URL(fileURLWithPath: path) }
+        if let path = collection?.coverPath { return URL(fileURLWithPath: path) }
         return items.first { $0.kind == .photo }?.url
     }
 
@@ -143,7 +143,11 @@ struct MemoriesView: View {
         }
         .task(id: coverURL) {
             guard let url = coverURL else { cover = nil; return }
-            let image = await ThumbnailCache.shared.load(url, size: 1100)
+            var image = await ThumbnailCache.shared.load(url, size: 1100)
+            // The chosen cover may have been moved or deleted.
+            if image == nil, let first = items.first(where: { $0.kind == .photo })?.url, first != url {
+                image = await ThumbnailCache.shared.load(first, size: 1100)
+            }
             if !Task.isCancelled { cover = image }
         }
     }

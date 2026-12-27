@@ -132,9 +132,8 @@ private struct SyncFolderLabel: View {
 
     var body: some View {
         HStack(spacing: 9) {
-            Image(systemName: "folder.fill")
-                .font(.system(size: 15))
-                .foregroundStyle(path.isEmpty ? Theme.tertiary : Theme.accent)
+            FolderGlyph(url: path.isEmpty ? nil : URL(fileURLWithPath: path), size: 15,
+                        color: path.isEmpty ? Theme.tertiary : Theme.accent)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
                     .font(.system(size: 9, weight: .bold))

@@ -197,6 +197,23 @@ extension URL {
         return fmName
     }
 
+    private static let labelNames: NSCache<NSURL, NSString> = {
+        let cache = NSCache<NSURL, NSString>()
+        cache.countLimit = 2000
+        return cache
+    }()
+
+    /// `displayName` for text drawn on screen. It asks the disk once at most and
+    /// never a mounted drive, which may have stopped responding.
+    var labelName: String {
+        if let known = URL.labelNames.object(forKey: self as NSURL) { return known as String }
+        let name = path.hasPrefix("/Volumes/")
+            ? URL.friendlySpecialName(for: lastPathComponent, parent: deletingLastPathComponent().lastPathComponent) ?? lastPathComponent
+            : displayName
+        URL.labelNames.setObject(name as NSString, forKey: self as NSURL)
+        return name
+    }
+
     private static let knownCloudContainerNames: [String: String] = [
         "com~apple~CloudDocs": "iCloud Drive",
         "com~apple~Pages": "Pages",

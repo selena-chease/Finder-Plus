@@ -69,7 +69,7 @@ struct PeekView: View {
         HStack(spacing: 10) {
             AsyncFileIcon(url: url).frame(width: 26, height: 26)
             VStack(alignment: .leading, spacing: 1) {
-                Text(url.displayName)
+                Text(url.labelName)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
@@ -80,7 +80,7 @@ struct PeekView: View {
             Spacer()
             Button(ProtectedArchive.isProtected(url) ? "Unlock" : "Open") {
                 if ProtectedArchive.isProtected(url) { window.peekState = nil; window.unlock([url]) }
-                else { NSWorkspace.shared.open(url); store.addRecent(url) }
+                else { NSWorkspace.shared.openInBackground(url); store.addRecent(url) }
             }
             .buttonStyle(.plain)
             .font(.system(size: 11.5, weight: .semibold))
@@ -99,7 +99,7 @@ struct PeekView: View {
             .fixedSize()
             .font(.system(size: 11.5))
 
-            FileShareToolbarButton(urls: [url], title: store.t("browser.share"))
+            FileShareToolbarButton(urls: FileShareTargets.files([url]), title: store.t("browser.share"))
 
             Menu("Add to Workspace") {
                 ForEach(store.workspaces) { ws in

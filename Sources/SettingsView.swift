@@ -37,7 +37,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     func title(using store: AppStore) -> String {
         switch self {
         case .general: return store.t("settings.general")
-        case .appearance: return "\(store.t("settings.appearance")) & \(store.t("settings.appIcon"))"
+        case .appearance: return store.t("settings.appearance")
         case .windowTabs: return store.t("settings.windowTabs")
         case .protection: return "Protection"
         case .shortcuts: return store.t("settings.shortcuts")
@@ -226,7 +226,7 @@ struct SettingsView: View {
                 settingsRow(store.t("settings.fullDiskAccess"), subtitle: "Optional — one grant for protected files and folders") {
                     FileOSPillButton(title: store.t("settings.openSystemSettings"), symbol: "lock.open") {
                         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
-                            NSWorkspace.shared.open(url)
+                            NSWorkspace.shared.openInBackground(url)
                         }
                     }
                 }
@@ -285,6 +285,20 @@ struct SettingsView: View {
                         ), supportsOpacity: false)
                         .labelsHidden()
                     }
+                }
+
+                Divider().overlay(Theme.hairline)
+
+                settingsRow(L("Folder icons"), subtitle: L("How folders look throughout the app")) {
+                    Picker("", selection: $store.folderIconStyle) {
+                        Text(L("Liquid Glass")).tag(FolderIconStyle.glass)
+                        Text(L("Traditional Finder")).tag(FolderIconStyle.finder)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                    .frame(minWidth: 210, alignment: .trailing)
+                    .accessibilityLabel(L("Folder icons"))
                 }
 
                 Divider().overlay(Theme.hairline)
@@ -379,7 +393,7 @@ struct SettingsView: View {
     private func linkRow(_ title: String, subtitle: String, url: String) -> some View {
         settingsRow(title, subtitle: subtitle) {
             FileOSPillButton(title: store.t("sidebar.open"), symbol: "arrow.up.right") {
-                if let url = URL(string: url) { NSWorkspace.shared.open(url) }
+                if let url = URL(string: url) { NSWorkspace.shared.openInBackground(url) }
             }
             .help(url)
             .accessibilityLabel("\(store.t("sidebar.open")): \(title)")

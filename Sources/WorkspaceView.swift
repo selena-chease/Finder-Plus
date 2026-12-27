@@ -109,7 +109,7 @@ struct WorkspaceView: View {
 
                         VStack(alignment: .leading, spacing: 18) {
                             HStack(alignment: .bottom) {
-                                GlassFolderIcon(color: accent, symbol: "square.stack.3d.up.fill", width: 64)
+                                FolderIcon(color: accent, symbol: "square.stack.3d.up.fill", width: 64)
                                     .offset(y: -26)
                                 Spacer()
                             }
@@ -201,7 +201,7 @@ struct WorkspaceView: View {
 
                             if ws.paths.isEmpty && ws.content.isEmpty {
                                 VStack(spacing: 10) {
-                                    GlassFolderIcon(color: accent, symbol: "plus", width: 72)
+                                    FolderIcon(color: accent, symbol: "plus", width: 72)
                                     Text("Nothing in this workspace yet")
                                         .font(.system(size: 15, weight: .semibold))
                                         .foregroundStyle(Theme.text)
@@ -407,7 +407,7 @@ struct WorkspaceView: View {
     private func openResource(_ resource: WorkspaceResource) {
         if resource.kind == .note { draftResource = resource }
         else if let url = URL(string: resource.value), ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
-            NSWorkspace.shared.open(url)
+            NSWorkspace.shared.openInBackground(url)
         } else {
             window.errorMessage = L("This webpage has an invalid URL.")
         }
@@ -416,7 +416,7 @@ struct WorkspaceView: View {
     private func workspaceFolderCard(_ item: FileItem, accent: Color, wsID: UUID) -> some View {
         let stat = folderStats.stats[item.url]
         return HStack(spacing: 12) {
-            GlassFolderIcon(color: accent, symbol: stat?.symbol ?? "folder.fill", width: 46)
+            FolderIcon(url: item.url, color: accent, symbol: stat?.symbol ?? "folder.fill", width: 46)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
                     .font(.system(size: 13, weight: .semibold))

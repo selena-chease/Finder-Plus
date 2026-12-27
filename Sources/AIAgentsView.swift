@@ -357,7 +357,7 @@ struct AIAgentsView: View {
                                         Spacer()
                                         Button {
                                             if let url = URL(string: "http://localhost:\(srv.port)") {
-                                                NSWorkspace.shared.open(url)
+                                                NSWorkspace.shared.openInBackground(url)
                                             }
                                         } label: {
                                             Image(systemName: "arrow.up.right.square")
@@ -399,8 +399,7 @@ struct AIAgentsView: View {
                         ForEach(projects) { project in
                             VStack(alignment: .leading, spacing: 8) {
                                 HStack {
-                                    Image(systemName: "folder.fill")
-                                        .foregroundStyle(Theme.accent)
+                                    FolderGlyph(url: URL(fileURLWithPath: project.path), size: 13)
                                     Text(project.name)
                                         .font(.system(size: 13.5, weight: .bold))
                                         .foregroundStyle(Theme.text)
@@ -527,7 +526,7 @@ struct AgentProjectSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Image(systemName: "folder.fill").foregroundStyle(Theme.accent).font(.system(size: 18))
+                FolderGlyph(url: URL(fileURLWithPath: project.path), size: 18)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(project.name).font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.text)
                     Text(project.path).font(.system(size: 11)).foregroundStyle(Theme.secondary).lineLimit(1)

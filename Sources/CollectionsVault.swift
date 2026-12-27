@@ -90,6 +90,8 @@ final class VaultSession: ObservableObject {
     private var monitor: Any?
     let collection: FileCollection
     private var revision: SHA256.Digest?
+    private var saved = [VaultEntry]()
+    private var writing: Task<SHA256.Digest, Error>?
     init(collection: FileCollection) { self.collection = collection }
 
     func unlock(_ password: String) {
@@ -98,6 +100,8 @@ final class VaultSession: ObservableObject {
         let token = generation
         Task { [self] in
             do {
+                _ = await writing?.result
+                writing = nil
                 let item = collection
                 let (secret, items, digest) = try await Task.detached {
                     let key = item.encrypted ? try VaultDisk.key(ProtectionKeyStore.standard.unlock(password: password)) : nil
@@ -111,6 +115,7 @@ final class VaultSession: ObservableObject {
                 revision = digest
                 key = secret
                 entries = items
+                saved = items
                 unlocked = true
                 guard collection.encrypted else { busy = false; return }
                 activity = Date()
@@ -133,6 +138,7 @@ final class VaultSession: ObservableObject {
         clearClipboard()
         key = nil
         entries = []
+        saved = []
         unlocked = false
         busy = false
         error = nil
@@ -152,23 +158,52 @@ final class VaultSession: ObservableObject {
         if let clipboardChange, NSPasteboard.general.changeCount == clipboardChange { NSPasteboard.general.clearContents() }
         clipboardChange = nil
     }
-    func commit(_ items: [VaultEntry]) throws {
+    /// Encrypts and writes the collection off the main thread: it can hold 64 MiB.
+    /// The edit shows at once. Writes run in order, each on top of the one before,
+    /// and a failed one brings back what is on disk.
+    func commit(_ items: [VaultEntry]) async throws {
         guard unlocked else { throw ProtectionError.noMaster }
-        let url = collection.url
-        let data = try collection.encode(items, key: key)
-        let fm = FileManager.default
-        try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
-                               attributes: [.posixPermissions: 0o700])
-        if let revision {
-            guard fm.fileExists(atPath: url.path),
-                  SHA256.hash(data: try VaultDisk.read(url, max: VaultDisk.limit + 128)) == revision else {
-                throw ProtectionError.io(L("This collection changed elsewhere. Reopen it before editing."))
+        let token = generation
+        let collection = collection, key = key, known = revision, earlier = writing
+        let write = Task.detached(priority: .userInitiated) { () throws -> SHA256.Digest in
+            var revision = known
+            if let earlier, let digest = try? await earlier.value { revision = digest }
+            let url = collection.url
+            let data = try collection.encode(items, key: key)
+            let fm = FileManager.default
+            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
+                                   attributes: [.posixPermissions: 0o700])
+            if let revision {
+                guard fm.fileExists(atPath: url.path),
+                      SHA256.hash(data: try VaultDisk.read(url, max: VaultDisk.limit + 128)) == revision else {
+                    throw ProtectionError.io(L("This collection changed elsewhere. Reopen it before editing."))
+                }
             }
+            try ProtectionKeyStore.secureWrite(data, to: url, replace: revision != nil)
+            return SHA256.hash(data: data)
         }
-        try ProtectionKeyStore.secureWrite(data, to: url, replace: revision != nil)
-        revision = SHA256.hash(data: data)
+        writing = write
         entries = items
+        do {
+            let digest = try await write.value
+            // Locked meanwhile: the file is saved, but nothing stays in memory.
+            guard token == generation else { return }
+            revision = digest
+            saved = items
+        } catch {
+            if token == generation, writing == write { entries = saved }
+            throw error
+        }
     }
+
+    /// Lets a save that is under way finish before the app quits.
+    func finishWriting() {
+        guard let writing else { return }
+        let done = DispatchSemaphore(value: 0)
+        Task.detached { _ = await writing.result; done.signal() }
+        _ = done.wait(timeout: .now() + 10)
+    }
+
     func add(_ urls: [URL]) {
         guard unlocked, !busy else { return }
         busy = true
@@ -185,7 +220,7 @@ final class VaultSession: ObservableObject {
                     remaining -= bytes.count
                     added.append(VaultEntry(kind: .file, title: url.lastPathComponent, attachment: bytes, filename: url.lastPathComponent))
                 }
-                try commit(entries + added)
+                try await commit(entries + added)
             } catch { if token == generation { self.error = error.localizedDescription } }
         }
     }
@@ -194,20 +229,30 @@ final class VaultSession: ObservableObject {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = collection.encrypted ? "Collection.fpvault" : "Collection.fpcollection"
         guard panel.runModal() == .OK, let url = panel.url, unlocked else { return }
-        do {
-            try ProtectionKeyStore.secureWrite(collection.encode(entries, key: key), to: url,
-                                               replace: FileManager.default.fileExists(atPath: url.path))
-        } catch { self.error = error.localizedDescription }
+        let collection = collection, entries = entries, key = key
+        Task {
+            do {
+                try await Task.detached {
+                    try ProtectionKeyStore.secureWrite(collection.encode(entries, key: key), to: url,
+                                                       replace: FileManager.default.fileExists(atPath: url.path))
+                }.value
+            } catch { self.error = error.localizedDescription }
+        }
     }
     func restore() {
         guard unlocked else { return }
         let panel = NSOpenPanel()
         guard panel.runModal() == .OK, let url = panel.url, unlocked else { return }
-        do {
-            let restored = try collection.decode(VaultDisk.read(url, max: VaultDisk.limit + 128), key: key)
+        let collection = collection, key = key
+        Task {
+          do {
+            let restored = try await Task.detached {
+                try collection.decode(VaultDisk.read(url, max: VaultDisk.limit + 128), key: key)
+            }.value
             var seen = Set(entries.map(\.id))
-            try commit(entries + restored.filter { seen.insert($0.id).inserted })
-        } catch { self.error = collection.encrypted ? "Choose an encrypted backup made with this master key." : "Choose an unencrypted .fpcollection backup." }
+            try await commit(entries + restored.filter { seen.insert($0.id).inserted })
+          } catch { self.error = collection.encrypted ? "Choose an encrypted backup made with this master key." : "Choose an unencrypted .fpcollection backup." }
+        }
     }
 }
 
@@ -267,7 +312,7 @@ struct CollectionsVaultView: View {
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification)) { _ in lock() }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.screensDidSleepNotification)) { _ in lock() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didHideNotification)) { _ in lock() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in lock() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in vault.finishWriting(); lock() }
         .onReceive(DistributedNotificationCenter.default().publisher(for: Notification.Name("com.apple.screenIsLocked"))) { _ in lock() }
         .onAppear { if !collection.encrypted { vault.unlock("") } }
         .onDisappear { password = ""; vault.lock() }
@@ -407,7 +452,7 @@ private struct VaultLibrary: View {
                 var entries = vault.entries
                 if let i = entries.firstIndex(where: { $0.id == updated.id }) { entries[i] = updated }
                 else { entries.append(updated) }
-                try vault.commit(entries)
+                try await vault.commit(entries)
                 query = ""; filter = "All"; folder = ""; selected = updated.id; reveal = false
             }
         }
@@ -473,7 +518,7 @@ private struct VaultLibrary: View {
         }
     }
     private func save(_ items: [VaultEntry]) {
-        do { try vault.commit(items) } catch { vault.error = error.localizedDescription }
+        Task { do { try await vault.commit(items) } catch { vault.error = error.localizedDescription } }
     }
     private func choose() {
         let panel = NSOpenPanel()
@@ -491,16 +536,31 @@ private struct VaultLibrary: View {
 private struct VaultAttachment: View {
     let data: Data
     let name: String
+    private enum Content { case pdf(PDFDocument), image(NSImage), text(String), other }
+    // Decoded once, off the main thread.
+    @State private var content: Content?
+
     var body: some View {
         VStack(alignment: .leading) {
             Label(name, systemImage: "paperclip").lineLimit(1)
-            if name.lowercased().hasSuffix(".pdf"), let doc = PDFDocument(data: data) {
-                PDFKitView(document: doc).frame(height: 350)
-            } else if let image = NSImage(data: data) {
-                Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 420)
-            } else if data.count < 512 * 1024, let text = String(data: data, encoding: .utf8) {
-                Text(text).font(.system(.body, design: .monospaced))
-            } else { Text("Export a copy to open this format.").foregroundStyle(Theme.secondary) }
+            switch content {
+            case .pdf(let doc): PDFKitView(document: doc).frame(height: 350)
+            case .image(let image): Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 420)
+            case .text(let text): PlainTextPreview(text: text, fontSize: 13).frame(height: 350)
+            case .other: Text("Export a copy to open this format.").foregroundStyle(Theme.secondary)
+            case nil: ProgressView().controlSize(.small)
+            }
+        }
+        .task(id: data) {
+            content = nil
+            let data = data, name = name
+            let decoded = await Task.detached(priority: .userInitiated) { () -> Content in
+                if name.lowercased().hasSuffix(".pdf"), let doc = PDFDocument(data: data) { return .pdf(doc) }
+                if let image = NSImage(data: data) { return .image(image) }
+                if data.count < 512 * 1024, let text = String(data: data, encoding: .utf8) { return .text(PlainTextPreview.wrapped(text)) }
+                return .other
+            }.value
+            if !Task.isCancelled { content = decoded }
         }
     }
 }
@@ -508,7 +568,8 @@ private struct VaultAttachment: View {
 private struct VaultEditor: View {
     @State var item: VaultEntry
     let encrypted: Bool
-    let save: (VaultEntry) throws -> Void
+    let save: (VaultEntry) async throws -> Void
+    @State private var saving = false
     @State private var error: String?
     @Environment(\.dismiss) private var dismiss
     var body: some View {
@@ -530,8 +591,14 @@ private struct VaultEditor: View {
                 Button(item.attachment == nil ? "Attach File…" : "Replace Attachment…") {
                     let panel = NSOpenPanel()
                     if panel.runModal() == .OK, let url = panel.url {
-                        do { item.attachment = try VaultDisk.read(url); item.filename = url.lastPathComponent }
-                        catch { self.error = error.localizedDescription }
+                        saving = true
+                        Task {
+                            do {
+                                item.attachment = try await Task.detached { try VaultDisk.read(url) }.value
+                                item.filename = url.lastPathComponent
+                            } catch { self.error = error.localizedDescription }
+                            saving = false
+                        }
                     }
                 }
                 if let name = item.filename { Text(name).font(.caption) }
@@ -542,8 +609,12 @@ private struct VaultEditor: View {
                 Spacer()
                 Button("Cancel") { dismiss() }
                 Button("Save") {
-                    do { try save(item); dismiss() } catch { self.error = error.localizedDescription }
-                }.disabled(item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty).keyboardShortcut(.defaultAction)
+                    saving = true
+                    Task {
+                        do { try await save(item); dismiss() } catch { self.error = error.localizedDescription }
+                        saving = false
+                    }
+                }.disabled(saving || item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty).keyboardShortcut(.defaultAction)
             }
         }.padding(24).frame(width: 460)
     }

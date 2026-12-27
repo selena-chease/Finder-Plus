@@ -12,6 +12,8 @@ struct SpaceEntry: Identifiable, Hashable {
     let itemCount: Int
     /// Not measured on purpose (e.g. Photos libraries, to avoid a Photos permission prompt).
     let skipped: Bool
+    /// The largest things inside, a few levels deep, for the sunburst chart.
+    var children: [SpaceEntry] = []
 
     var id: String { url.path }
 }
@@ -48,20 +50,60 @@ enum SpaceScanner {
             let measured = measure(url)
             let browsable = rv?.isPackage != true
             return SpaceEntry(url: url, name: name, size: measured.size, isDirectory: browsable,
-                              itemCount: measured.count, skipped: false)
+                              itemCount: measured.count, skipped: false,
+                              children: browsable ? measured.children : [])
         }
         let size = Int64(rv?.totalFileAllocatedSize ?? rv?.fileSize ?? 0)
         return SpaceEntry(url: url, name: name, size: size, isDirectory: false, itemCount: 1, skipped: false)
     }
 
+    /// How many levels below an entry are remembered for the sunburst chart.
+    static let detailLevels = 3
+    /// The most items kept per folder; smaller ones are too thin to draw.
+    private static let detailItems = 16
+
+    /// A folder being added up while the enumerator is inside it.
+    private final class Detail {
+        let url: URL
+        let isFolder: Bool
+        var size: Int64 = 0
+        var children: [Detail] = []
+
+        init(url: URL, isFolder: Bool) {
+            self.url = url
+            self.isFolder = isFolder
+        }
+
+        /// Earlier siblings are complete by now, so the small ones can go.
+        func append(_ child: Detail) {
+            if children.count >= SpaceScanner.detailItems * 4 { trim() }
+            children.append(child)
+        }
+
+        func trim() {
+            children.sort { $0.size > $1.size }
+            children.removeLast(max(0, children.count - SpaceScanner.detailItems))
+        }
+
+        var entries: [SpaceEntry] {
+            trim()
+            return children.filter { $0.size > 0 }.map {
+                SpaceEntry(url: $0.url, name: $0.url.displayName, size: $0.size, isDirectory: $0.isFolder,
+                           itemCount: 0, skipped: false, children: $0.entries)
+            }
+        }
+    }
+
     /// Recursive allocated size. Honours task cancellation and never opens Photos libraries.
-    static func measure(_ dir: URL) -> (size: Int64, count: Int) {
+    static func measure(_ dir: URL) -> (size: Int64, count: Int, children: [SpaceEntry]) {
         let keys: [URLResourceKey] = [
             .totalFileAllocatedSizeKey, .fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey,
         ]
         guard let enumerator = FileManager.default.enumerator(
             at: dir, includingPropertiesForKeys: keys, options: [], errorHandler: { _, _ in true }
-        ) else { return (0, 0) }
+        ) else { return (0, 0, []) }
+        // The folders the enumerator is currently inside, outermost first.
+        var open = [Detail(url: dir, isFolder: true)]
         var total: Int64 = 0
         var count = 0
         var seen = 0
@@ -74,12 +116,26 @@ enum SpaceScanner {
             }
             guard let rv = try? next.resourceValues(forKeys: Set(keys)) else { continue }
             if rv.isSymbolicLink == true { continue }
+            let level = enumerator.level
+            if open.count > level { open.removeLast(open.count - level) }
             if rv.isRegularFile == true {
-                total += Int64(rv.totalFileAllocatedSize ?? rv.fileSize ?? 0)
+                let size = Int64(rv.totalFileAllocatedSize ?? rv.fileSize ?? 0)
+                total += size
                 count += 1
+                for folder in open { folder.size += size }
+                if level == open.count, level <= detailLevels, let parent = open.last, parent.isFolder {
+                    let file = Detail(url: next, isFolder: false)
+                    file.size = size
+                    parent.append(file)
+                }
+            } else if level == open.count, level <= detailLevels, let parent = open.last, parent.isFolder {
+                let isPackage = (try? next.resourceValues(forKeys: [.isPackageKey]))?.isPackage == true
+                let folder = Detail(url: next, isFolder: !isPackage)
+                parent.append(folder)
+                open.append(folder)
             }
         }
-        return (total, count)
+        return (total, count, open[0].entries)
     }
 }
 
@@ -171,12 +227,14 @@ final class SpaceLensModel: ObservableObject {
     }
 
     private func refreshVolume() {
-        let keys: Set<URLResourceKey> = [.volumeNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]
-        let rv = try? current.resourceValues(forKeys: keys)
-        volumeName = rv?.volumeName ?? URL.startupDiskName
-        volumeTotal = Int64(rv?.volumeTotalCapacity ?? 0)
-        let free = rv?.volumeAvailableCapacityForImportantUsage ?? 0
-        volumeUsed = max(0, volumeTotal - free)
+        let folder = current
+        Task { [weak self] in
+            let disk = await DiskSpace.read(folder)
+            guard let self, self.current == folder else { return }
+            self.volumeName = disk?.name ?? URL.startupDiskName
+            self.volumeTotal = disk?.total ?? 0
+            self.volumeUsed = max(0, self.volumeTotal - (disk?.free ?? 0))
+        }
     }
 
     private func scan(_ dir: URL, force: Bool = false) {
@@ -195,7 +253,7 @@ final class SpaceLensModel: ObservableObject {
         task = Task { [weak self] in
             let urls = await Task.detached(priority: .userInitiated) { SpaceScanner.children(of: dir) }.value
             guard !Task.isCancelled else { return }
-            await self?.setTotal(urls.count)
+            self?.setTotal(urls.count)
             var collected: [SpaceEntry] = []
             var lastPublish = Date.distantPast
             await withTaskGroup(of: SpaceEntry.self) { group in
@@ -212,12 +270,12 @@ final class SpaceLensModel: ObservableObject {
                     }
                     if Date().timeIntervalSince(lastPublish) > 0.25 {
                         lastPublish = Date()
-                        await self?.publish(collected, done: false, dir: dir, count: collected.count)
+                        self?.publish(collected, done: false, dir: dir, count: collected.count)
                     }
                 }
             }
             guard !Task.isCancelled else { return }
-            await self?.publish(collected, done: true, dir: dir, count: collected.count)
+            self?.publish(collected, done: true, dir: dir, count: collected.count)
         }
     }
 
@@ -370,7 +428,7 @@ enum BubbleLayout {
 
 // MARK: - Helpers
 
-private func spaceSizeText(_ bytes: Int64) -> String {
+func spaceSizeText(_ bytes: Int64) -> String {
     bytes <= 0 ? "0 KB" : Formatters.bytes.string(fromByteCount: bytes)
 }
 
@@ -443,14 +501,11 @@ struct SpaceBubbleView: View {
     @ViewBuilder private var icon: some View {
         if let entry = item.entry {
             if entry.isDirectory {
-                Image(systemName: "folder.fill")
-                    .font(.system(size: iconSize * 0.92))
-                    .foregroundStyle(lensFolderTint)
+                FolderGlyph(url: entry.url, size: iconSize * 0.92, color: lensFolderTint)
             } else if diameter > 120 {
                 FileThumbnail(url: entry.url, size: iconSize, corner: 7)
             } else {
-                Image(nsImage: NSWorkspace.shared.icon(forFile: entry.url.path))
-                    .resizable()
+                AsyncFileIcon(url: entry.url)
                     .frame(width: iconSize, height: iconSize)
             }
         }
@@ -473,26 +528,10 @@ struct SpaceBubbleField: View {
                             .position(placement.centers[index])
                     }
                 }
-                overlayState(isEmpty: items.isEmpty)
+                if items.isEmpty { SpaceEmptyState(scanning: model.isScanning) }
             }
             .frame(width: geo.size.width, height: geo.size.height)
             .animation(.spring(response: 0.55, dampingFraction: 0.82), value: items.map(\.id))
-        }
-    }
-
-    @ViewBuilder
-    private func overlayState(isEmpty: Bool) -> some View {
-        if isEmpty {
-            VStack(spacing: 10) {
-                if model.isScanning {
-                    ProgressView().controlSize(.regular)
-                    Text("Scanning…").font(.system(size: 14, weight: .medium))
-                } else {
-                    Image(systemName: "tray").font(.system(size: 34, weight: .light))
-                    Text("Nothing to show here").font(.system(size: 14, weight: .medium))
-                }
-            }
-            .foregroundStyle(.white.opacity(0.75))
         }
     }
 
@@ -500,31 +539,61 @@ struct SpaceBubbleField: View {
         let selected = item.entry.map { model.selection.contains($0.id) } ?? false
         return SpaceBubbleView(item: item, diameter: diameter, selected: selected)
             .onTapGesture { tap(item) }
-            .contextMenu { menu(for: item) }
+            .contextMenu {
+                if let entry = item.entry { SpaceEntryMenu(entry: entry, isListed: true, model: model, onReview: onReview) }
+            }
     }
 
     private func tap(_ item: BubbleItem) {
         guard let entry = item.entry else { return }
         if entry.isDirectory { model.open(entry.url) } else { model.toggle(entry) }
     }
+}
 
-    @ViewBuilder
-    private func menu(for item: BubbleItem) -> some View {
-        if let entry = item.entry {
-            Button(model.selection.contains(entry.id) ? "Deselect" : "Select") { model.toggle(entry) }
-            if entry.isDirectory {
-                Button("Explore in Space Lens") { model.open(entry.url) }
+struct SpaceEmptyState: View {
+    let scanning: Bool
+
+    var body: some View {
+        VStack(spacing: 10) {
+            if scanning {
+                ProgressView().controlSize(.regular)
+                Text("Scanning…").font(.system(size: 14, weight: .medium))
             } else {
-                Button("Open") { NSWorkspace.shared.open(entry.url) }
+                Image(systemName: "tray").font(.system(size: 34, weight: .light))
+                Text("Nothing to show here").font(.system(size: 14, weight: .medium))
             }
-            Button("Show in Finder Plus") { showInBrowser(entry) }
-            Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([entry.url]) }
+        }
+        .foregroundStyle(.white.opacity(0.75))
+    }
+}
+
+/// The menu of a bubble or a sunburst segment.
+struct SpaceEntryMenu: View {
+    let entry: SpaceEntry
+    /// Part of the folder's own list, so it can be selected and removed.
+    let isListed: Bool
+    let model: SpaceLensModel
+    let onReview: ([SpaceEntry]) -> Void
+    @EnvironmentObject var window: WindowState
+
+    var body: some View {
+        if isListed {
+            Button(model.selection.contains(entry.id) ? "Deselect" : "Select") { model.toggle(entry) }
+        }
+        if entry.isDirectory {
+            Button("Explore in Space Lens") { model.open(entry.url) }
+        } else {
+            Button("Open") { NSWorkspace.shared.openInBackground(entry.url) }
+        }
+        Button("Show in Finder Plus") { showInBrowser() }
+        Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([entry.url]) }
+        if isListed {
             Divider()
             Button("Move to Trash…") { onReview([entry]) }
         }
     }
 
-    private func showInBrowser(_ entry: SpaceEntry) {
+    private func showInBrowser() {
         if entry.isDirectory {
             window.openFolder(entry.url)
         } else {
@@ -541,6 +610,7 @@ struct SpaceLensView: View {
     @EnvironmentObject var store: AppStore
     @StateObject private var model = SpaceLensModel(start: FileManager.default.homeDirectoryForCurrentUser)
     @State private var reviewTargets: [SpaceEntry]?
+    @AppStorage("spaceLensSunburst") private var sunburst = false
 
     var body: some View {
         ZStack {
@@ -627,9 +697,7 @@ struct SpaceLensView: View {
 
     private var folderHeader: some View {
         HStack(spacing: 10) {
-            Image(systemName: "folder.fill")
-                .font(.system(size: 30))
-                .foregroundStyle(lensFolderTint)
+            FolderGlyph(url: model.current, size: 30, color: lensFolderTint)
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.current.displayName)
                     .font(.system(size: 15, weight: .bold))
@@ -687,7 +755,10 @@ struct SpaceLensView: View {
     private var rightPanel: some View {
         VStack(spacing: 0) {
             topBar
-            SpaceBubbleField(model: model, onReview: { reviewTargets = $0 })
+            Group {
+                if sunburst { SpaceSunburstField(model: model, onReview: { reviewTargets = $0 }) }
+                else { SpaceBubbleField(model: model, onReview: { reviewTargets = $0 }) }
+            }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             bottomBar
         }
@@ -700,11 +771,32 @@ struct SpaceLensView: View {
             navButton("chevron.up", enabled: model.canGoUp) { model.goUp() }
             breadcrumbs
             Spacer(minLength: 8)
+            HStack(spacing: 2) {
+                chartButton("circle.grid.2x2.fill", title: "Bubbles", active: !sunburst) { sunburst = false }
+                chartButton("chart.pie.fill", title: "Sunburst chart", active: sunburst) { sunburst = true }
+            }
+            .padding(2)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.08)))
             locationMenu
             navButton("arrow.clockwise", enabled: true) { model.rescan() }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
+    }
+
+    private func chartButton(_ symbol: String, title: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(.white.opacity(active ? 1 : 0.55))
+                .frame(width: 28, height: 22)
+                .background(RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(active ? 0.22 : 0)))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(L10n.ui(title))
+        .accessibilityLabel(L10n.ui(title))
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 
     private func navButton(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
@@ -785,8 +877,7 @@ struct SpaceLensView: View {
     }
 
     private func mountedVolumes() -> [URL] {
-        let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: [.skipHiddenVolumes]) ?? []
-        return urls.filter { $0.path != "/" && $0.path.hasPrefix("/Volumes/") }
+        store.volumes.filter { $0.path != "/" && $0.path.hasPrefix("/Volumes/") }
     }
 
     private func chooseFolder() {
@@ -885,7 +976,7 @@ struct SpaceListRow: View {
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onTapGesture(count: 2) {
-            if !entry.isDirectory && !entry.skipped { NSWorkspace.shared.open(entry.url) } else { onTap() }
+            if !entry.isDirectory && !entry.skipped { NSWorkspace.shared.openInBackground(entry.url) } else { onTap() }
         }
         .onTapGesture(perform: onTap)
         .help(entry.skipped ? "Skipped to avoid a macOS Photos permission prompt" : entry.url.path)
@@ -893,9 +984,9 @@ struct SpaceListRow: View {
 
     @ViewBuilder private var icon: some View {
         if entry.isDirectory {
-            Image(systemName: "folder.fill").font(.system(size: 18)).foregroundStyle(lensFolderTint)
+            FolderGlyph(url: entry.url, size: 18, color: lensFolderTint)
         } else {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: entry.url.path)).resizable()
+            AsyncFileIcon(url: entry.url)
         }
     }
 }
@@ -918,8 +1009,8 @@ struct SpaceLensReviewSheet: View {
                 VStack(spacing: 2) {
                     ForEach(entries) { entry in
                         HStack(spacing: 8) {
-                            Image(nsImage: NSWorkspace.shared.icon(forFile: entry.url.path))
-                                .resizable().frame(width: 20, height: 20)
+                            AsyncFileIcon(url: entry.url)
+                                .frame(width: 20, height: 20)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(entry.name).font(.system(size: 12, weight: .medium)).lineLimit(1)
                                 Text(entry.url.deletingLastPathComponent().shortPath)

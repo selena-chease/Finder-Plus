@@ -52,6 +52,7 @@ struct FinderPlusRegressions {
         state.workspaces = [workspace]
         state.recentsCollapsed = true
         state.themeAccent = 0x22BB77
+        state.folderIconStyle = FolderIconStyle.finder.rawValue
         state.customLocationPaths = ["/tmp/example"]
         state.tagSeedPaths = ["/tmp/tagged"]
         state.sidebarGroupOrders = ["locations": ["B", "A"], "tags": ["Project B", "Project A"]]
@@ -60,6 +61,7 @@ struct FinderPlusRegressions {
         let roundTrip = try JSONDecoder().decode(PersistedState.self, from: JSONEncoder().encode(state))
         precondition(roundTrip.workspaces.first?.content.count == 2 && roundTrip.recentsCollapsed == true)
         precondition(roundTrip.folderBookmarks == state.folderBookmarks && roundTrip.recentPaths == state.recentPaths)
+        precondition(roundTrip.folderIconStyle == "finder" && PersistedState().folderIconStyle == nil)
         precondition(roundTrip.themeAccent == state.themeAccent && roundTrip.customLocationPaths == state.customLocationPaths)
         precondition(roundTrip.tagSeedPaths == state.tagSeedPaths && roundTrip.sidebarGroupOrders == state.sidebarGroupOrders)
         precondition(SidebarOrdering.apply(saved: ["B", "removed", "A", "B"], current: ["A", "B", "C"]) == ["B", "A", "C"])
@@ -198,7 +200,7 @@ struct FinderPlusRegressions {
         let layoutTab = window.activeTabID!
         window.setPaneLayout(.four)
         let secondaryPane = window.browser(at: 1)
-        window.open([secondFolder], in: secondaryPane)
+        await window.open([secondFolder], in: secondaryPane)?.value
         precondition(secondaryPane.directory.standardizedFileURL == secondFolder.standardizedFileURL)
         precondition(window.activeBrowser?.directory == dir && window.focusedPaneIndex == 1)
         window.browser(at: 3).navigate(to: thirdFolder)
@@ -403,7 +405,7 @@ struct FinderPlusRegressions {
         try Data(repeating: 65, count: FilePreviewPayload.maximumTextBytes + 100).write(to: textFile)
         let textPreview = await FilePreviewPayload.load(textFile)
         if case .text(let text) = textPreview.content {
-            precondition(text.contains("Preview limited") && text.utf8.count < FilePreviewPayload.maximumTextBytes + 100)
+            precondition(text.contains("Preview limited") && text.filter { $0 == "A" }.count == FilePreviewPayload.maximumTextBytes)
         } else { preconditionFailure("Text preview was not loaded") }
         let imageFile = dir.appendingPathComponent("sample.png")
         let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 12, pixelsHigh: 8, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
@@ -631,6 +633,11 @@ struct FinderPlusRegressions {
 
         try transferUndoRegressions(in: root)
         try syncRegressions(in: root)
+        try toolFolderRegressions(in: root)
+        try trashSearchRegressions(in: root)
+        try await collectionSaveRegressions(in: root)
+        try previewTextRegressions(in: root)
+        try sunburstRegressions(in: root)
 
         precondition(NetworkEndpoint("smb://user:secret@example.invalid/share") == nil)
         precondition(NetworkEndpoint("smb://user@example.invalid/share") == nil)
@@ -651,6 +658,151 @@ struct FinderPlusRegressions {
         precondition(MarkdownImageSource.isLocalPath("images/logo.png"))
         precondition(!MarkdownImageSource.isLocalPath("ftp://example.invalid/file"))
         print("PASS: Markdown classifies remote images and leaves local image paths available")
+    }
+
+    private static func toolFolderRegressions(in root: URL) throws {
+        let fm = FileManager.default
+        let pane = root.appendingPathComponent("tool folder")
+        let sub = pane.appendingPathComponent("sub"), deep = sub.appendingPathComponent("deep")
+        try fm.createDirectory(at: deep, withIntermediateDirectories: true)
+        let file = sub.appendingPathComponent("a.txt"), other = pane.appendingPathComponent("b.txt")
+        try Data().write(to: file)
+        try Data().write(to: other)
+        func path(_ selection: Set<URL>) -> String { WindowState.toolFolder(selection: selection, directory: pane) { $0.isBrowsableDirectory }.standardizedFileURL.path }
+        precondition(path([]) == pane.standardizedFileURL.path)
+        precondition(path([sub]) == sub.standardizedFileURL.path, "A selected folder is the one to open")
+        precondition(path([file]) == sub.standardizedFileURL.path, "Column view can select below the pane's folder")
+        precondition(path([file, deep]) == sub.standardizedFileURL.path)
+        precondition(path([file, other]) == pane.standardizedFileURL.path)
+        print("PASS: Open in Terminal follows the selected folder, deeper columns and mixed selections")
+    }
+
+    /// Saves run in the background: quick edits must all reach the disk, in order.
+    @MainActor private static func collectionSaveRegressions(in root: URL) async throws {
+        let collection = FileCollection(id: UUID(), name: "Queue", encrypted: false)
+        defer { try? FileManager.default.removeItem(at: collection.url) }
+        let session = VaultSession(collection: collection)
+        func unlock(_ session: VaultSession) async throws {
+            session.unlock("")
+            for _ in 0..<200 where !session.unlocked { try await Task.sleep(nanoseconds: 10_000_000) }
+            precondition(session.unlocked, session.error ?? "Collection did not open")
+        }
+        try await unlock(session)
+        var writes: [Task<Void, Error>] = []
+        for index in 1...5 {
+            writes.append(Task { try await session.commit(session.entries + [VaultEntry(kind: .file, title: "\(index)")]) })
+        }
+        for write in writes { try await write.value }
+        precondition(session.entries.map(\.title) == ["1", "2", "3", "4", "5"])
+        // Locking straight after an edit must not lose it.
+        let last = Task { try await session.commit(Array(session.entries.dropLast())) }
+        await Task.yield()
+        session.lock()
+        precondition(session.entries.isEmpty && !session.unlocked)
+        try await last.value
+        precondition(session.entries.isEmpty, "A finished save must not refill a locked collection")
+        try await unlock(session)
+        precondition(session.entries.map(\.title) == ["1", "2", "3", "4"])
+        // A change made elsewhere is refused, and the rejected edit is taken back.
+        let other = VaultSession(collection: collection)
+        try await unlock(other)
+        try await other.commit([])
+        var refused = false
+        do { try await session.commit([]) } catch { refused = true }
+        precondition(refused && session.entries.count == 4)
+        print("PASS: collection saves stay ordered, survive locking and refuse outside changes")
+    }
+
+    private static func previewTextRegressions(in root: URL) throws {
+        let minified = String(repeating: "x", count: 4500)
+        precondition(PlainTextPreview.wrapped(minified).split(separator: "\n").map(\.count) == [2000, 2000, 500])
+        let normal = "one\r\ntwo\n\n" + String(repeating: "y", count: 2000) + "\nend"
+        precondition(PlainTextPreview.wrapped(normal) == normal, "Ordinary text must not change")
+        let code = "```\n" + (0..<450).map { "line \($0)" }.joined(separator: "\n") + "\n```\ndone"
+        let blocks = MarkdownParser.parse(code)
+        precondition(blocks.count == 4 && Set(blocks.map(\.id)).count == 4)
+        let lines = blocks.flatMap { block -> [String] in
+            if case .code(let text) = block.kind { return text.components(separatedBy: "\n") }
+            return []
+        }
+        precondition(lines == (0..<450).map { "line \($0)" })
+        print("PASS: long preview lines are wrapped and long code listings are split without loss")
+    }
+
+    private static func trashSearchRegressions(in root: URL) throws {
+        let fm = FileManager.default
+        let trash = root.appendingPathComponent("home/.Trash")
+        try fm.createDirectory(at: trash.appendingPathComponent("Old project"), withIntermediateDirectories: true)
+        try Data().write(to: trash.appendingPathComponent("Old project/Budget.txt"))
+        try Data().write(to: trash.appendingPathComponent("photo.jpg"))
+        let folders = SearchModel.trashFolders(home: root.appendingPathComponent("home"))
+        precondition(folders.map(\.path) == [trash.path])
+        let all = SearchModel.scanTrash(folders, for: "", contents: false)!
+        precondition(Set(all.map(\.title)) == ["Old project", "photo.jpg"])
+        precondition(all.first { $0.title == "Old project" }?.kind == .folder && all.first { $0.title == "photo.jpg" }?.kind == .image)
+        precondition(SearchModel.scanTrash(folders, for: "budget", contents: false)?.map(\.title) == ["Budget.txt"])
+        try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: trash.path)
+        let blocked = SearchModel.scanTrash(folders, for: "", contents: false)
+        try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: trash.path)
+        precondition(blocked == nil, "An unreadable Trash must not look empty")
+        precondition(SearchModel.scanTrash([root.appendingPathComponent("no trash")], for: "", contents: false)?.isEmpty == true)
+        print("PASS: Trash search lists, matches inside folders and reports missing access")
+    }
+
+    private static func sunburstRegressions(in root: URL) throws {
+        let fm = FileManager.default
+        let top = root.appendingPathComponent("sunburst")
+        func write(_ path: String, _ kilobytes: Int) throws {
+            let url = top.appendingPathComponent(path)
+            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(repeating: 1, count: kilobytes * 1024).write(to: url)
+        }
+        try write("a/b/c/d/e/deep.bin", 400)
+        try write("a/b/near.bin", 200)
+        try write("a/last.bin", 200)
+        try write("a/Tool.app/Contents/Info.plist", 100)
+        for index in 0..<100 { try write("a/many/\(index).bin", 4) }
+
+        func checkSizes(_ entry: SpaceEntry) {
+            precondition(entry.children.reduce(0) { $0 + $1.size } <= entry.size, entry.name)
+            entry.children.forEach(checkSizes)
+        }
+        let entry = SpaceScanner.entry(for: top.appendingPathComponent("a"), atRoot: false)
+        checkSizes(entry)
+        precondition(entry.children.reduce(0) { $0 + $1.size } == entry.size && entry.itemCount == 104)
+        let b = entry.children.first { $0.name == "b" }!
+        precondition(b.children.map(\.name).sorted() == ["c", "near.bin"])
+        precondition(b.children.first { $0.name == "c" }?.children.first?.size == b.children.first { $0.name == "c" }?.size)
+        let app = entry.children.first { $0.url.lastPathComponent == "Tool.app" }!
+        precondition(app.children.isEmpty && !app.isDirectory && app.size > 0)
+        let many = entry.children.first { $0.name == "many" }!
+        precondition(many.children.count == 16 && many.size == 100 * many.children[0].size)
+
+        let half = SpaceEntry(url: top.appendingPathComponent("x"), name: "x", size: entry.size, isDirectory: true, itemCount: 0, skipped: false)
+        let tiny = SpaceEntry(url: top.appendingPathComponent("y"), name: "y", size: 1, isDirectory: false, itemCount: 1, skipped: false)
+        let segments = SunburstLayout.segments(from: [entry, half, tiny])
+        let first = segments.filter { $0.ring == 0 }
+        precondition(first.count == 3 && first.last?.entry == nil && abs(first[0].end - 0.5) < 0.001)
+        for segment in segments {
+            precondition(segment.end > segment.start && segment.end <= 1.000001 && segment.ring < SunburstLayout.rings)
+        }
+        // Children stay within their parent's angle and never overlap.
+        for ring in 1..<SunburstLayout.rings {
+            let sorted = segments.filter { $0.ring == ring }.sorted { $0.start < $1.start }
+            for (left, right) in zip(sorted, sorted.dropFirst()) { precondition(left.end <= right.start + 1e-9) }
+        }
+        let size = CGSize(width: 800, height: 600)
+        for segment in segments where segment.end - segment.start > 0.001 {
+            let band = SunburstLayout.radii(ring: segment.ring, outer: SunburstLayout.outerRadius(in: size))
+            let angle = (segment.start + segment.end) * .pi, radius = (band.inner + band.outer) / 2
+            let point = CGPoint(x: 400 + radius * sin(angle), y: 300 - radius * cos(angle))
+            precondition(SunburstLayout.hit(point, in: size, segments: segments) == .segment(segment.id))
+            precondition(SunburstLayout.path(segment, in: size).contains(point), "The drawn arc and the clicked arc must match")
+        }
+        precondition(SunburstLayout.hit(CGPoint(x: 400, y: 300), in: size, segments: segments) == .center)
+        precondition(SunburstLayout.hit(.zero, in: size, segments: segments) == .nothing)
+        precondition(SunburstLayout.segments(from: []).isEmpty)
+        print("PASS: sunburst sizes, packages, grouping, nesting and click targets")
     }
 
     private static func syncRegressions(in root: URL) throws {

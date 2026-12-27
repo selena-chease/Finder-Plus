@@ -10,6 +10,17 @@ import Observation
     static let shared = AccentPalette()
 }
 
+/// How folders are drawn. Observable, so every open window follows a change in
+/// Settings at once.
+enum FolderIconStyle: String, CaseIterable {
+    case glass, finder
+}
+
+@Observable final class FolderIconSettings {
+    var style: FolderIconStyle = .glass
+    static let shared = FolderIconSettings()
+}
+
 enum Theme {
     private static func dynamic(light: UInt32, dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
@@ -152,7 +163,118 @@ enum FileKindGroup: String, CaseIterable, Identifiable {
     }
 }
 
-// MARK: - Glass folder icon
+// MARK: - Folder icons
+
+/// The macOS folder icon. With a URL it is that folder's own icon, including
+/// the Downloads or Pictures emblem and custom icons set in Finder.
+struct FinderFolderImage: View {
+    var url: URL?
+    let size: CGFloat
+    @State private var loaded: (URL, NSImage)?
+
+    private static let generic = NSWorkspace.shared.icon(for: .folder)
+
+    private var image: NSImage {
+        guard let url else { return sized(Self.generic) }
+        if let loaded, loaded.0 == url { return sized(loaded.1) }
+        return sized(ThumbnailCache.shared.cachedIcon(for: url) ?? Self.generic)
+    }
+
+    // System icons report 32 points, and SwiftUI would scale that artwork up.
+    // The copy shares the artwork and leaves the cached icon unchanged.
+    private func sized(_ icon: NSImage) -> NSImage {
+        guard let copy = icon.copy() as? NSImage else { return icon }
+        copy.size = NSSize(width: size, height: size)
+        return copy
+    }
+
+    var body: some View {
+        Image(nsImage: image)
+            .resizable()
+            .aspectRatio(contentMode: .fit)
+            .frame(width: size, height: size)
+            .task(id: url) {
+                guard let url else { return }
+                let icon = await ThumbnailCache.shared.nativeIcon(for: url)
+                if !Task.isCancelled { loaded = (url, icon) }
+            }
+    }
+}
+
+/// A small folder in rows: a tinted symbol, or the macOS icon when chosen.
+struct FolderGlyph<Tint: ShapeStyle>: View {
+    let url: URL?
+    let size: CGFloat
+    let color: Tint
+
+    init(url: URL?, size: CGFloat, color: Tint) {
+        self.url = url
+        self.size = size
+        self.color = color
+    }
+
+    init(url: URL?, size: CGFloat) where Tint == Color {
+        self.init(url: url, size: size, color: Theme.accent)
+    }
+
+    var body: some View {
+        if FolderIconSettings.shared.style == .finder {
+            FinderFolderImage(url: url, size: size * 1.25)
+        } else {
+            Image(systemName: "folder.fill").font(.system(size: size)).foregroundStyle(color)
+        }
+    }
+}
+
+/// A folder in the style chosen in Settings. Pass `url` for a folder on disk;
+/// categories and workspaces have none and keep their symbol in both styles.
+struct FolderIcon: View {
+    var url: URL?
+    var color: Color = Theme.accent
+    var symbol: String = "folder.fill"
+    var countText: String?
+    var sizeText: String?
+    var infoAction: (() -> Void)?
+    var width: CGFloat = 150
+
+    var body: some View {
+        if FolderIconSettings.shared.style == .finder {
+            finderIcon
+        } else {
+            GlassFolderIcon(color: color, symbol: symbol, countText: countText,
+                            sizeText: sizeText, infoAction: infoAction, width: width)
+        }
+    }
+
+    // Same footprint as the glass folder, so layouts don't move.
+    private var finderIcon: some View {
+        FinderFolderImage(url: url, size: width)
+            .overlay {
+                if url == nil, symbol != "folder.fill" {
+                    Image(systemName: symbol)
+                        .font(.system(size: max(8, width * 0.2), weight: .semibold))
+                        .foregroundStyle(Color(hex: 0x1A6FA8).opacity(0.85))
+                        .offset(y: width * 0.06)
+                }
+            }
+            .frame(width: width, height: width * 0.72)
+            .overlay(alignment: .topTrailing) {
+                if width >= 56, let infoAction {
+                    Button(action: infoAction) {
+                        Image(systemName: "info.circle.fill")
+                            .font(.system(size: max(14, width * 0.09)))
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(.white, .black.opacity(0.45))
+                            .frame(width: 30, height: 30)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Show Folder Info")
+                    .accessibilityLabel("Show Folder Info")
+                }
+            }
+    }
+}
 
 struct GlassFolderIcon: View {
     var color: Color = Theme.accent
@@ -266,9 +388,15 @@ final class ThumbnailCache {
     private var pending: [NSString: Task<NSImage?, Never>] = [:]
     private var durations: [String: String] = [:]
 
+    /// The last thumbnail shown for a file, without asking the disk whether it
+    /// is still current; `load` finds that out.
+    private let latest = NSCache<NSString, NSImage>()
+
     func image(for url: URL, size: CGFloat) -> NSImage? {
-        cache.object(forKey: key(url, size))
+        latest.object(forKey: "\(url.path)|\(Int(size))" as NSString)
     }
+
+    func cachedIcon(for url: URL) -> NSImage? { icons.object(forKey: url as NSURL) }
 
     func nativeIcon(for url: URL) async -> NSImage {
         if let hit = icons.object(forKey: url as NSURL) { return hit }
@@ -280,8 +408,9 @@ final class ThumbnailCache {
     }
 
     func load(_ url: URL, size: CGFloat) async -> NSImage? {
-        let k = key(url, size)
-        if let hit = cache.object(forKey: k) { return hit }
+        let k = await Task.detached(priority: .userInitiated) { Self.key(url, size) }.value as NSString
+        let shown = "\(url.path)|\(Int(size))" as NSString
+        if let hit = cache.object(forKey: k) { latest.setObject(hit, forKey: shown); return hit }
         if let existing = pending[k] { return await existing.value }
         let scale = NSScreen.main?.backingScaleFactor ?? 2
         let request = QLThumbnailGenerator.Request(
@@ -300,7 +429,7 @@ final class ThumbnailCache {
         pending[k] = task
         let image = await task.value
         pending.removeValue(forKey: k)
-        if let image { cache.setObject(image, forKey: k) }
+        if let image { cache.setObject(image, forKey: k); latest.setObject(image, forKey: shown) }
         return image
     }
 
@@ -319,10 +448,10 @@ final class ThumbnailCache {
 
     // The modification time is part of the key, so a file overwritten in
     // place gets a fresh thumbnail instead of the cached one.
-    private func key(_ url: URL, _ size: CGFloat) -> NSString {
+    nonisolated private static func key(_ url: URL, _ size: CGFloat) -> String {
         var info = stat()
         let stamp = lstat(url.path, &info) == 0 ? info.st_mtimespec.tv_sec : 0
-        return "\(url.path)|\(Int(size))|\(stamp)" as NSString
+        return "\(url.path)|\(Int(size))|\(stamp)"
     }
 }
 
@@ -800,7 +929,7 @@ struct AsyncFileIcon: View {
 
     var body: some View {
         Group {
-            if let (source, icon) = loaded, source == url {
+            if let icon = loaded?.0 == url ? loaded?.1 : ThumbnailCache.shared.cachedIcon(for: url) {
                 Image(nsImage: icon).resizable()
             } else {
                 Image(systemName: "doc").resizable().foregroundStyle(.secondary)

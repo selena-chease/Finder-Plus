@@ -149,7 +149,7 @@ struct FolderGlanceView: View {
                 .lineLimit(2, reservesSpace: true)
 
             HStack(spacing: 12) {
-                GlassFolderIcon(color: folderStats.stats[folder.url]?.dominant.color ?? Theme.accent, width: 52)
+                FolderIcon(url: folder.url, color: folderStats.stats[folder.url]?.dominant.color ?? Theme.accent, width: 52)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(folder.name)
                         .font(.system(size: 15, weight: .bold))
@@ -195,9 +195,7 @@ struct FolderGlanceView: View {
                                             .font(.system(size: node.children.isEmpty ? 4 : 8, weight: .bold))
                                             .foregroundStyle(Theme.tertiary)
                                             .frame(width: 10)
-                                        Image(systemName: "folder.fill")
-                                            .font(.system(size: 12))
-                                            .foregroundStyle(Theme.accent)
+                                        FolderGlyph(url: node.url, size: 12)
                                         Text(node.name)
                                             .font(.system(size: 12, weight: .medium))
                                             .foregroundStyle(Theme.text)
@@ -218,9 +216,7 @@ struct FolderGlanceView: View {
                                             window.openFolder(child.url)
                                         } label: {
                                             HStack(spacing: 6) {
-                                                Image(systemName: "folder.fill")
-                                                    .font(.system(size: 10.5))
-                                                    .foregroundStyle(Theme.accent.opacity(0.8))
+                                                FolderGlyph(url: child.url, size: 10.5, color: Theme.accent.opacity(0.8))
                                                 Text(child.name)
                                                     .font(.system(size: 11.5))
                                                     .foregroundStyle(Theme.secondary)

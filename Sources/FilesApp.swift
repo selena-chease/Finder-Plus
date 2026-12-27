@@ -81,8 +81,12 @@ struct RootView: View {
             store.applyAppIcon()
             window.attach(store: store)
             ShelfController.shared.attach(store: store)
-            if store.openLastFolderOnLaunch, !window.isBrowsingFolder, let last = store.lastFolder, FileManager.default.fileExists(atPath: last) {
-                window.openFolder(URL(fileURLWithPath: last))
+            if store.openLastFolderOnLaunch, !window.isBrowsingFolder, let last = store.lastFolder {
+                Task {
+                    guard await Task.detached(operation: { FileManager.default.fileExists(atPath: last) }).value,
+                          !window.isBrowsingFolder else { return }
+                    window.openFolder(URL(fileURLWithPath: last))
+                }
             }
         }
         .onOpenURL { url in if ProtectedArchive.isProtected(url) { window.unlock([url]) } }
@@ -305,9 +309,7 @@ struct GoToFolderSheet: View {
                                 path = candidate
                             } label: {
                                 HStack {
-                                    Image(systemName: "folder.fill")
-                                        .font(.system(size: 11))
-                                        .foregroundStyle(Theme.accent)
+                                    FolderGlyph(url: URL(fileURLWithPath: (candidate as NSString).expandingTildeInPath), size: 11)
                                     Text(candidate)
                                         .font(.system(size: 12, design: .monospaced))
                                         .foregroundStyle(Theme.text)
@@ -333,9 +335,7 @@ struct GoToFolderSheet: View {
                                 dismiss()
                             } label: {
                                 HStack(spacing: 7) {
-                                    Image(systemName: "folder.fill")
-                                        .foregroundStyle(Theme.accent)
-                                        .font(.system(size: 12))
+                                    FolderGlyph(url: url, size: 12)
                                     VStack(alignment: .leading, spacing: 0) {
                                         Text(url.displayName)
                                             .font(.system(size: 12, weight: .medium))
@@ -388,17 +388,17 @@ struct GoToFolderSheet: View {
         let input = path.trimmingCharacters(in: .whitespacesAndNewlines)
         let expanded = (input as NSString).expandingTildeInPath
         let url = URL(fileURLWithPath: expanded, relativeTo: URL(fileURLWithPath: window.focusedBrowser.directory.path, isDirectory: true)).standardizedFileURL
-        if url.isBrowsableDirectory {
-            window.openFolder(url)
-            dismiss()
-            return
+        Task {
+            if await Task.detached(priority: .userInitiated, operation: { url.isBrowsableDirectory }).value {
+                window.openFolder(url)
+                dismiss()
+            } else if let first = nameMatches.first {
+                window.openFolder(first)
+                dismiss()
+            } else {
+                notFound = true
+            }
         }
-        if let first = nameMatches.first {
-            window.openFolder(first)
-            dismiss()
-            return
-        }
-        notFound = true
     }
 
     nonisolated static func pathCompletions(for raw: String) -> [String] {

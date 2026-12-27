@@ -30,7 +30,7 @@ enum MarkdownParser {
             if rawLine.trimmingCharacters(in: .whitespaces).hasPrefix("```") {
                 if !inCode { codeID = lineIdx }
                 if inCode {
-                    blocks.append(MDBlock(id: codeID, kind: .code(codeLines.joined(separator: "\n"))))
+                    appendCode(codeLines, id: codeID, to: &blocks)
                     codeLines = []
                 }
                 inCode.toggle()
@@ -89,9 +89,18 @@ enum MarkdownParser {
             blocks.append(MDBlock(id: lineIdx, kind: .paragraph(trimmed)))
         }
         if inCode && !codeLines.isEmpty {
-            blocks.append(MDBlock(id: codeID, kind: .code(codeLines.joined(separator: "\n"))))
+            appendCode(codeLines, id: codeID, to: &blocks)
         }
         return blocks
+    }
+
+    /// Very long listings are split up, so that only the visible part is laid out.
+    private static func appendCode(_ lines: [String], id: Int, to blocks: inout [MDBlock]) {
+        let limit = 200
+        for start in stride(from: 0, to: max(1, lines.count), by: limit) {
+            let part = lines[start..<min(lines.count, start + limit)]
+            blocks.append(MDBlock(id: id + start, kind: .code(part.joined(separator: "\n"))))
+        }
     }
 
     static func inline(_ text: String) -> AttributedString {
@@ -176,7 +185,15 @@ struct MarkdownRenderedView: View {
                 .padding(20)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .onChange(of: text, initial: true) { _, new in blocks = MarkdownParser.parse(new) }
+            .task(id: text) {
+                // Typing restarts this; the preview follows once it pauses.
+                if !blocks.isEmpty { try? await Task.sleep(nanoseconds: 120_000_000) }
+                guard !Task.isCancelled else { return }
+                let text = text
+                let parsed = await Task.detached(priority: .userInitiated) { MarkdownParser.parse(text) }.value
+                guard !Task.isCancelled else { return }
+                blocks = parsed
+            }
             // Links in a previewed document may only open web or mail targets,
             // never local files, apps or custom URL schemes.
             .environment(\.openURL, OpenURLAction { url in
@@ -286,13 +303,20 @@ struct MarkdownPageView: View {
     @State private var encoding = String.Encoding.utf8
     @State private var modifiedText = ""
 
-    private var headings: [(id: Int, level: Int, title: String)] {
-        MarkdownParser.parse(text).compactMap { block in
-            if case .heading(let level, let title) = block.kind {
-                return (block.id, level, title)
+    @State private var tooLarge = false
+    @State private var headings: [(id: Int, level: Int, title: String)] = []
+    /// The editor would take minutes to lay out anything much longer.
+    private static let maximumBytes = 8 * 1024 * 1024
+
+    private func updateHeadings() async {
+        let text = text
+        let found = await Task.detached(priority: .utility) {
+            MarkdownParser.parse(text).compactMap { block -> (id: Int, level: Int, title: String)? in
+                if case .heading(let level, let title) = block.kind { return (block.id, level, title) }
+                return nil
             }
-            return nil
-        }
+        }.value
+        if !Task.isCancelled { headings = found }
     }
 
     private func refreshModified() {
@@ -313,10 +337,10 @@ struct MarkdownPageView: View {
                 .help("Back")
 
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(url.displayName)
+                    Text(url.labelName)
                         .font(.system(size: 13.5, weight: .semibold))
                         .foregroundStyle(Theme.text)
-                    Text("\(url.deletingLastPathComponent().displayName) · changed \(modifiedText)")
+                    Text("\(url.deletingLastPathComponent().labelName) · changed \(modifiedText)")
                         .font(.system(size: 10.5))
                         .foregroundStyle(Theme.tertiary)
                 }
@@ -382,10 +406,7 @@ struct MarkdownPageView: View {
 
             HStack(spacing: 0) {
                 if mode == 1 || mode == 2 {
-                    TextEditor(text: $text)
-                        .font(.system(size: 13, design: .monospaced))
-                        .scrollContentBackground(.hidden)
-                        .padding(12)
+                    PlainTextEditor(text: $text, fontSize: 13)
                         .background(Theme.windowBG)
                         .onChange(of: text) { _, new in dirty = (new != originalText) }
                 }
@@ -427,35 +448,48 @@ struct MarkdownPageView: View {
                     }
                     .frame(width: 190)
                     .background(Theme.sidebarBG.opacity(0.5))
+                    .task(id: text) { await updateHeadings() }
                 }
             }
         }
         .background(Theme.windowBG)
         .overlay {
             if loadFailed {
-                Text("This file couldn’t be read as text, so it can’t be edited here.")
+                Text(tooLarge ? "This file is too large to edit here." : "This file couldn’t be read as text, so it can’t be edited here.")
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(Theme.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Theme.windowBG)
+            } else if !loaded {
+                // Covers the editor, so nothing can be typed that loading would replace.
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.windowBG)
             }
         }
-        .onAppear {
+        .task {
             // Load once: a re-appear must not discard unsaved edits.
             guard !loaded else { return }
-            loaded = true
-            var used = String.Encoding.utf8
-            if let content = (try? String(contentsOf: url, encoding: .utf8))
-                ?? (try? String(contentsOf: url, usedEncoding: &used)) {
-                encoding = used
+            let url = url
+            let limit = Self.maximumBytes
+            let result = await Task.detached(priority: .userInitiated) { () -> (text: String?, encoding: String.Encoding, tooLarge: Bool, modified: Date?) in
+                let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+                if (values?.fileSize ?? 0) > limit { return (nil, .utf8, true, values?.contentModificationDate) }
+                var used = String.Encoding.utf8
+                let content = (try? String(contentsOf: url, encoding: .utf8)) ?? (try? String(contentsOf: url, usedEncoding: &used))
+                return (content, used, false, values?.contentModificationDate)
+            }.value
+            guard !Task.isCancelled else { return }
+            if let content = result.text {
+                encoding = result.encoding
                 originalText = content
                 text = content
             } else {
                 // Never present an unreadable file as empty: saving would wipe it.
+                tooLarge = result.tooLarge
                 loadFailed = true
             }
             dirty = false
-            refreshModified()
+            loaded = true
+            modifiedText = RelativeDate.string(result.modified)
         }
         // Leaving the page (Back, another sidebar item, another file) keeps edits.
         .onDisappear { if dirty { save() } }
@@ -477,7 +511,7 @@ struct MarkdownPageView: View {
     }
 
     private func save() {
-        guard !loadFailed else { return }
+        guard loaded, !loadFailed else { return }
         do {
             // Keep the file's own encoding unless the text no longer fits it.
             let target = text.canBeConverted(to: encoding) ? encoding : .utf8
@@ -518,13 +552,15 @@ private struct MarkdownImageView: View {
 
     var body: some View {
         Group {
-            if let local = resolvedLocalURL, let img = ImageFileCache.image(atPath: local.path) {
-                Image(nsImage: img)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(maxWidth: maxWidth ?? .infinity, alignment: .leading)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.stroke))
+            if let local = resolvedLocalURL {
+                DiskImage(path: local.path) { img in
+                    Image(nsImage: img)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(maxWidth: maxWidth ?? .infinity, alignment: .leading)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.stroke))
+                } placeholder: { placeholder }
             } else if let remote = remoteURL, approvedRemoteURL == remote {
                 AsyncImage(url: remote) { phase in
                     switch phase {

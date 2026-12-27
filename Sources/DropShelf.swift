@@ -184,7 +184,7 @@ struct ShelfView: View {
 
     private func pinnedTarget(_ url: URL) -> some View {
         VStack(spacing: 5) {
-            GlassFolderIcon(color: Theme.accent, width: 48)
+            FolderIcon(url: url, color: Theme.accent, width: 48)
             Text(url.displayName)
                 .font(.system(size: 10.5, weight: .medium))
                 .foregroundStyle(.white)
@@ -251,7 +251,7 @@ struct ShelfView: View {
         }
         .draggable(url)
         .contextMenu {
-            Button("Open") { NSWorkspace.shared.open(url) }
+            Button("Open") { NSWorkspace.shared.openInBackground(url) }
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
             Button("Remove") { shelf.holding.removeAll { $0 == url } }
         }

@@ -26,7 +26,7 @@ struct GalleryView: View {
                         let isSelected = browser.selection.contains(item.url)
                         VStack(spacing: 5) {
                             if item.isBrowsable {
-                                GlassFolderIcon(color: Theme.accent, symbol: "folder.fill", width: 58)
+                                FolderIcon(url: item.url, color: Theme.accent, symbol: "folder.fill", width: 58)
                                     .frame(width: 64, height: 50)
                             } else {
                                 FileThumbnail(url: item.url, size: 54, corner: 7)

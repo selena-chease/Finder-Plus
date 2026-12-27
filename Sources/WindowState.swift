@@ -330,8 +330,12 @@ final class WindowState: ObservableObject {
         setPaneLayout(mode)
         for (idx, path) in layout.paths.enumerated() where idx < mode.paneCount {
             let url = URL(fileURLWithPath: path)
-            guard FileManager.default.fileExists(atPath: path) else { continue }
-            browser(at: idx).navigate(to: url)
+            let pane = browser(at: idx)
+            Task {
+                guard await Task.detached(operation: { FileManager.default.fileExists(atPath: path) }).value else { return }
+                pane.navigate(to: url)
+                persistLayout()
+            }
         }
         showBrowser()
         persistLayout()
@@ -582,11 +586,30 @@ final class WindowState: ObservableObject {
         sheet = .unlock(urls)
     }
 
-    func open(_ urls: [URL], in source: BrowserModel? = nil) {
+    private var openRequest = UUID()
+
+    /// Whether an item is a folder is usually known from the listing; if not, the
+    /// disk is asked in the background, since a network drive may take a while.
+    @discardableResult
+    func open(_ urls: [URL], in source: BrowserModel? = nil) -> Task<Void, Never>? {
         let locked = urls.filter(ProtectedArchive.isProtected)
-        if !locked.isEmpty { unlock(locked); return }
-        for url in urls {
-            if url.isBrowsableDirectory {
+        if !locked.isEmpty { unlock(locked); return nil }
+        let request = UUID()
+        openRequest = request
+        let listed = source ?? focusedBrowser
+        let known = urls.compactMap { url in listed.item(for: url).map { (url, $0.isBrowsable) } }
+        if known.count == urls.count { open(known, in: source); return nil }
+        return Task {
+            let checked = await Task.detached(priority: .userInitiated) { urls.map { ($0, $0.isBrowsableDirectory) } }.value
+            // Something else was opened in the meantime.
+            guard openRequest == request else { return }
+            open(checked, in: source)
+        }
+    }
+
+    private func open(_ items: [(url: URL, isFolder: Bool)], in source: BrowserModel?) {
+        for (url, isFolder) in items {
+            if isFolder {
                 if let source, let index = (0..<paneLayout.paneCount).first(where: { browser(at: $0) === source }),
                    isBrowsingFolder {
                     focusedPaneIndex = index
@@ -597,7 +620,7 @@ final class WindowState: ObservableObject {
             } else if url.pathExtension.lowercased() == "md" || url.pathExtension.lowercased() == "markdown" {
                 openMarkdown(url)
             } else {
-                NSWorkspace.shared.open(url)
+                NSWorkspace.shared.openInBackground(url)
                 store?.addRecent(url)
             }
         }
@@ -649,22 +672,53 @@ final class WindowState: ObservableObject {
         persistLayout()
     }
 
+    /// The folder Open in Terminal and Open in Editor act on: a single selected
+    /// folder, the folder holding the selection (in column view it can be deeper
+    /// than the pane's own folder), or the folder being shown.
+    nonisolated static func toolFolder(selection: Set<URL>, directory: URL, isFolder: (URL) -> Bool) -> URL {
+        if selection.count == 1, let url = selection.first, isFolder(url) { return url }
+        let parents = Set(selection.map { $0.deletingLastPathComponent().standardizedFileURL.path })
+        guard parents.count == 1, let parent = parents.first else { return directory }
+        return URL(fileURLWithPath: parent, isDirectory: true)
+    }
+
+    /// `toolFolder` for the active pane. A selection nobody can see doesn't count.
+    var currentToolFolder: URL {
+        let browser = focusedBrowser
+        return isBrowsingFolder && !showSearch ? browser.toolFolder : browser.directory
+    }
+
+    private func openFolder(_ dir: URL, with app: URL, named name: String) {
+        Task {
+            guard await Task.detached(operation: { FileManager.default.fileExists(atPath: dir.path) }).value else {
+                errorMessage = L("“\(dir.labelName)” no longer exists.")
+                return
+            }
+            do {
+                _ = try await NSWorkspace.shared.open([dir], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+            } catch {
+                let reason = error.localizedDescription
+                errorMessage = L("Couldn’t open “\(dir.labelName)” in \(name): \(reason)")
+            }
+        }
+    }
+
     func openInTerminal(directory: URL? = nil) {
-        let dir = directory ?? focusedBrowser.directory
+        let dir = directory ?? currentToolFolder
         let name = store?.terminalApp ?? "Terminal"
         let app = store?.appURL(named: name) ?? URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app")
-        NSWorkspace.shared.open([dir], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+        openFolder(dir, with: app, named: name)
     }
 
     func openInEditor(directory: URL? = nil) {
-        let dir = directory ?? focusedBrowser.directory
+        let dir = directory ?? currentToolFolder
         let installed = store?.installedApps(named: AppStore.editorCandidates) ?? []
         let name = store?.editorApp ?? installed.first ?? "Xcode"
         guard let app = store?.appURL(named: name) else {
             statusMessage = L("No editor found. Pick one in Settings › General.")
             return
         }
-        NSWorkspace.shared.open([dir], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+        openFolder(dir, with: app, named: name)
     }
 
     // MARK: - File operations
@@ -768,23 +822,30 @@ final class WindowState: ObservableObject {
     }
 
     func drop(_ urls: [URL], onto destination: URL, copy: Bool = false) {
-        let dir = destination.isBrowsableDirectory ? destination : destination.deletingLastPathComponent()
-        let sources = urls.filter { $0.deletingLastPathComponent().standardizedFileURL != dir.standardizedFileURL }
-        guard !sources.isEmpty else { return }
-        transfer(sources, to: dir, copy: copy)
+        Task {
+            let (dir, sources) = await Task.detached(priority: .userInitiated) { () -> (URL, [URL]) in
+                let dir = destination.isBrowsableDirectory ? destination : destination.deletingLastPathComponent()
+                let target = dir.standardizedFileURL
+                return (dir, urls.filter { $0.deletingLastPathComponent().standardizedFileURL != target })
+            }.value
+            guard !sources.isEmpty else { return }
+            transfer(sources, to: dir, copy: copy)
+        }
     }
 
     func transfer(_ urls: [URL], to destination: URL, copy: Bool, resolution: ConflictResolution? = nil) {
-        if resolution == nil {
-            let conflicts = FileOps.detectConflicts(urls: urls, destination: destination)
-            if !conflicts.isEmpty {
-                pendingConflict = FileConflictPrompt(urls: urls, conflicts: conflicts, destination: destination, copy: copy)
-                return
+        guard let chosen = resolution else {
+            Task {
+                let conflicts = await Task.detached(priority: .userInitiated) {
+                    FileOps.detectConflicts(urls: urls, destination: destination)
+                }.value
+                if conflicts.isEmpty { transfer(urls, to: destination, copy: copy, resolution: .keepBoth) }
+                else { pendingConflict = FileConflictPrompt(urls: urls, conflicts: conflicts, destination: destination, copy: copy) }
             }
+            return
         }
-        let chosen = resolution ?? .keepBoth
         let cancelFlag = CancellationFlag()
-        let label = copy ? "Copying to \(destination.displayName)" : "Moving to \(destination.displayName)"
+        let label = copy ? "Copying to \(destination.labelName)" : "Moving to \(destination.labelName)"
         transferProgress = TransferProgress(label: label, current: 0, total: urls.count, fileName: "", cancelFlag: cancelFlag)
 
         let throttle = ProgressThrottle()

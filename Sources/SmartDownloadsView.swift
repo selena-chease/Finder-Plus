@@ -114,7 +114,7 @@ struct SmartDownloadsView: View {
                             let col = DownloadClassifier.color(for: entry.name)
                             let active = categoryFilter == entry.name
                             VStack(spacing: 6) {
-                                GlassFolderIcon(
+                                FolderIcon(
                                     color: col,
                                     countText: "\(entry.count) file\(L10n.s(entry.count))",
                                     sizeText: ByteCountFormatter.string(fromByteCount: entry.size, countStyle: .file),
@@ -123,6 +123,12 @@ struct SmartDownloadsView: View {
                                 Text(entry.name)
                                     .font(.system(size: 12, weight: .semibold))
                                     .foregroundStyle(Theme.text)
+                                // The glass folder shows these on its front.
+                                if FolderIconSettings.shared.style == .finder {
+                                    Text("\(entry.count) file\(L10n.s(entry.count)) · \(ByteCountFormatter.string(fromByteCount: entry.size, countStyle: .file))")
+                                        .font(.system(size: 10.5))
+                                        .foregroundStyle(Theme.secondary)
+                                }
                             }
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)

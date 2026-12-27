@@ -60,7 +60,7 @@ struct FilePreviewPayload {
         } else if type?.conforms(to: .plainText) == true || type?.conforms(to: .sourceCode) == true ||
                     ["md", "markdown", "csv", "tsv", "json", "xml", "yaml", "yml", "toml", "ini", "conf", "log", "html", "css", "sh", "sql", "txt", "text"].contains(ext),
                   let text = boundedText(url) {
-            payload = FilePreviewPayload(content: .text(text))
+            payload = FilePreviewPayload(content: .text(["md", "markdown"].contains(ext) ? text : PlainTextPreview.wrapped(text)))
         } else {
             // Office/iWork, RTF, SVG, archives, fonts, and other system-supported
             // formats use the real macOS Quick Look renderer instead of a generic icon.
@@ -113,10 +113,7 @@ struct CommonFilePreview: View {
                     if ["md", "markdown"].contains(url.pathExtension.lowercased()) {
                         MarkdownRenderedView(text: text, baseURL: url.deletingLastPathComponent())
                     } else {
-                        ScrollView {
-                            Text(text).font(.system(size: compact ? 10.5 : 12, design: .monospaced))
-                                .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(10)
-                        }
+                        PlainTextPreview(text: text, fontSize: compact ? 10.5 : 12)
                     }
                 case .folder(let children, let count):
                     ScrollView {

@@ -30,6 +30,20 @@ struct SidebarView: View {
             // Navigation is identity-driven, not AppKit List row-position selection.
             // Reordering a row cannot cause a different location to open.
             List {
+                if store.tabBarPosition == "side" && !window.tabs.isEmpty {
+                    Section {
+                        ForEach(window.orderedTabs) { tab in
+                            SidebarTabRow(tab: tab)
+                                .modifier(reorderRow(group: tabGroup(tab), id: tab.id.uuidString, order: tabIDs(pinned: tab.pinned)))
+                        }
+                    } header: {
+                        if let first = window.orderedTabs.first {
+                            Text("Tabs")
+                                .modifier(leadingDrop(group: tabGroup(first), order: tabIDs(pinned: first.pinned)))
+                        }
+                    }
+                }
+
                 Section {
                     nav(.home) { SidebarLabel(store.t("sidebar.home"), symbol: "house") }
                 }
@@ -156,20 +170,6 @@ struct SidebarView: View {
                         .modifier(leadingDrop(group: "tools", order: toolIDs))
                         .contextMenu { restoreMenu("tools") }
                 }
-
-                if store.tabBarPosition == "side" && !window.tabs.isEmpty {
-                    Section {
-                        ForEach(window.orderedTabs) { tab in
-                            SidebarTabRow(tab: tab)
-                                .modifier(reorderRow(group: tabGroup(tab), id: tab.id.uuidString, order: tabIDs(pinned: tab.pinned)))
-                        }
-                    } header: {
-                        if let first = window.orderedTabs.first {
-                            Text("Tabs")
-                                .modifier(leadingDrop(group: tabGroup(first), order: tabIDs(pinned: first.pinned)))
-                        }
-                    }
-                }
             }
             .listStyle(.sidebar)
             .scrollContentBackground(.hidden)
@@ -262,11 +262,7 @@ struct SidebarView: View {
         .task {
             tagCatalog.start()
             await tagCatalog.registerURLs(store.tagSeedPaths.map { URL(fileURLWithPath: $0) })
-            let root = URL(fileURLWithPath: "/")
-            if let rv = try? root.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]) {
-                diskTotal = Int64(rv.volumeTotalCapacity ?? 0)
-                diskFree = rv.volumeAvailableCapacityForImportantUsage ?? 0
-            }
+            if let disk = await DiskSpace.read() { diskTotal = disk.total; diskFree = disk.free }
         }
     }
 
@@ -501,11 +497,13 @@ struct SidebarView: View {
     }
 
     private func openFavorite(_ url: URL, folder: Bool) {
-        guard FileManager.default.fileExists(atPath: url.path) else {
-            window.errorMessage = L("“\(url.lastPathComponent)” is no longer available.")
-            return
+        Task {
+            guard await Task.detached(operation: { FileManager.default.fileExists(atPath: url.path) }).value else {
+                window.errorMessage = L("“\(url.lastPathComponent)” is no longer available.")
+                return
+            }
+            if folder { handleSelection(.folder(url.path)) } else { window.open([url]) }
         }
-        if folder { handleSelection(.folder(url.path)) } else { window.open([url]) }
     }
 
     @ViewBuilder private func networkRow(_ id: String, order: [String]) -> some View {
@@ -584,7 +582,7 @@ struct SidebarView: View {
             window.selection = .trash
         case .network(let id):
             guard let server = store.networkServers.first(where: { $0.id == id }) else { return }
-            if let mount = server.mountPath, FileManager.default.fileExists(atPath: mount) {
+            if let mount = server.mountPath, store.isMounted(mount) {
                 window.openFolder(URL(fileURLWithPath: mount))
                 window.selection = .network(id)
             } else { connectTarget = server }
@@ -752,10 +750,7 @@ struct NetworkServerRow: View {
     @State private var shares: [URL] = []
 
     private var mounted: Bool {
-        if let mount = server.mountPath {
-            return FileManager.default.fileExists(atPath: mount)
-        }
-        return false
+        server.mountPath.map(store.isMounted) ?? false
     }
 
     var body: some View {
@@ -763,7 +758,7 @@ struct NetworkServerRow: View {
             DisclosureGroup {
                 ForEach(shares, id: \.path) { share in
                     SidebarNavigationButton(item: .folder(share.path), action: { window.openFolder(share) },
-                                            label: SidebarLabel(share.displayName, symbol: "folder"))
+                                            label: SidebarLabel(share.labelName, symbol: "folder"))
                 }
             } label: {
                 HStack(spacing: 6) {

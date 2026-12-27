@@ -133,6 +133,7 @@ struct PersistedState: Codable {
     var iconDensity: String?
     var appearance: String?
     var themeAccent: UInt32?
+    var folderIconStyle: String?
     var customLocationPaths: [String]?
     var sidebarGroupOrders: [String: [String]]?
     var tagSeedPaths: [String]?
@@ -195,6 +196,9 @@ final class AppStore: ObservableObject {
     @Published var iconDensity = "medium" { didSet { save() } }
     @Published var appearance = "dark" { didSet { save() } }
     @Published var themeAccent: UInt32 = Theme.defaultAccent { didSet { Theme.setAccent(themeAccent); save() } }
+    @Published var folderIconStyle = FolderIconStyle.glass {
+        didSet { FolderIconSettings.shared.style = folderIconStyle; save() }
+    }
     @Published var customLocationPaths: [String] = [] { didSet { save() } }
     @Published var sidebarGroupOrders: [String: [String]] = [:] { didSet { save() } }
     @Published var tagSeedPaths: [String] = [] { didSet { save() } }
@@ -235,6 +239,8 @@ final class AppStore: ObservableObject {
     @Published var freeableHint: Int64?
     @Published var packageCountHint: Int?
     @Published private(set) var cachedVolumes: [URL] = []
+    /// The standard user folders, listed under Locations.
+    @Published private(set) var userFolders: [URL] = AppStore.standardFolders
     @Published private(set) var cachedICloudDrive: URL?
     @Published var appIconImage: NSImage = AppIconVariant.finderPlus.image(size: 256)
 
@@ -290,6 +296,7 @@ final class AppStore: ObservableObject {
             iconDensity = state.iconDensity ?? "medium"
             appearance = state.appearance ?? "dark"
             themeAccent = (state.themeAccent ?? Theme.defaultAccent) & 0xFFFFFF
+            folderIconStyle = state.folderIconStyle.flatMap(FolderIconStyle.init) ?? .glass
             customLocationPaths = state.customLocationPaths ?? []
             sidebarGroupOrders = state.sidebarGroupOrders ?? [:]
             // Desktop, Documents, Downloads and Pictures moved from Favorites to
@@ -364,8 +371,10 @@ final class AppStore: ObservableObject {
             let cloudURL = FileManager.default.homeDirectoryForCurrentUser
                 .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs")
             let cloud = FileManager.default.fileExists(atPath: cloudURL.path) ? cloudURL : nil
+            let folders = Self.standardFolders.filter { FileManager.default.fileExists(atPath: $0.path) }
             await MainActor.run {
                 self.cachedVolumes = vols
+                if self.userFolders != folders { self.userFolders = folders }
                 self.cachedICloudDrive = cloud
             }
         }
@@ -391,6 +400,7 @@ final class AppStore: ObservableObject {
         state.iconDensity = iconDensity
         state.appearance = appearance
         state.themeAccent = themeAccent
+        state.folderIconStyle = folderIconStyle.rawValue
         state.customLocationPaths = customLocationPaths
         state.sidebarGroupOrders = sidebarGroupOrders
         state.tagSeedPaths = tagSeedPaths
@@ -557,13 +567,15 @@ final class AppStore: ObservableObject {
         return added
     }
 
-    /// The standard user folders, listed under Locations.
-    var userFolders: [URL] {
-        let fm = FileManager.default
-        let home = fm.homeDirectoryForCurrentUser
-        return ["Desktop", "Documents", "Downloads", "Pictures"]
-            .map { home.appendingPathComponent($0) }
-            .filter { fm.fileExists(atPath: $0.path) }
+    private nonisolated static var standardFolders: [URL] {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        return ["Desktop", "Documents", "Downloads", "Pictures"].map { home.appendingPathComponent($0) }
+    }
+
+    /// Whether a path is on a drive that is mounted now, from what macOS last
+    /// reported. Asking the drive itself can hang when its server is gone.
+    func isMounted(_ path: String) -> Bool {
+        cachedVolumes.contains { $0.path != "/" && (path == $0.path || path.hasPrefix($0.path + "/")) }
     }
 
     // MARK: Sidebar rows the user removed or renamed

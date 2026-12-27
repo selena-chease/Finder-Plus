@@ -3,7 +3,7 @@ import AppKit
 import PDFKit
 
 enum SearchScope: String, CaseIterable, Hashable {
-    case currentFolder, all, addedThisWeek, largeFiles, screenshots, pdfs, images, videos
+    case currentFolder, all, addedThisWeek, largeFiles, screenshots, pdfs, images, videos, trashed
 
     var title: String {
         switch self {
@@ -15,6 +15,7 @@ enum SearchScope: String, CaseIterable, Hashable {
         case .pdfs: return "PDFs"
         case .images: return "Images"
         case .videos: return "Videos"
+        case .trashed: return "Trashed"
         }
     }
 
@@ -61,6 +62,8 @@ struct SearchResult: Identifiable, Hashable {
 final class SearchModel: NSObject, ObservableObject {
     @Published var results: [SearchResult] = []
     @Published var isSearching = false
+    /// Reading the Trash needs Full Disk Access.
+    @Published private(set) var trashUnreadable = false
     @Published var counts: [SearchResult.Kind: Int] = [:]
     private var query: NSMetadataQuery?
     private var observers: [NSObjectProtocol] = []
@@ -71,8 +74,9 @@ final class SearchModel: NSObject, ObservableObject {
     private var generation = UUID()
     private var gatheringFinished = false
 
-    func search(_ text: String, includeContents: Bool, workspaces: [Workspace], bookmarks: [FolderBookmark], scope: SearchScope, currentFolder: URL? = nil) {
+    func search(_ text: String, includeContents: Bool, workspaces: [Workspace], bookmarks: [FolderBookmark], scope: SearchScope, currentFolder: URL? = nil, volumes: [URL] = []) {
         stop()
+        trashUnreadable = false
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         term = trimmed
         self.includeContents = includeContents
@@ -92,86 +96,29 @@ final class SearchModel: NSObject, ObservableObject {
             worker = Task {
                 // A detached task doesn't inherit cancellation: forward it, so a
                 // superseded scan stops instead of walking the tree to the end.
-                let scan = Task.detached(priority: .userInitiated) { () -> [SearchResult] in
-                    let fm = FileManager.default
-                    let keys: [URLResourceKey] = [.isDirectoryKey, .isPackageKey, .contentModificationDateKey]
-                    let rootStd = folder.standardizedFileURL.path
-                    var matches: [SearchResult] = []
-                    var visited = 0
-                    let maxVisited = 50_000
-                    let maxMatches = 300
-                    let textExts: Set<String> = [
-                        "txt", "md", "markdown", "swift", "py", "js", "ts", "json", "xml",
-                        "yml", "yaml", "sh", "c", "h", "m", "csv", "log", "toml", "html", "css",
-                    ]
-
-                    func makeResult(_ url: URL, rv: URLResourceValues?) -> SearchResult {
-                        let isDir = rv?.isDirectory == true && rv?.isPackage != true
-                        let kind: SearchResult.Kind
-                        if isDir { kind = .folder }
-                        else {
-                            switch FileKindGroup.of(FileItem(url: url, name: url.lastPathComponent, isDirectory: false,
-                                isPackage: false, isHidden: false, size: 0, modified: nil, created: nil, kind: "", tags: [])) {
-                            case .images: kind = .image
-                            case .videos: kind = .video
-                            case .music: kind = .music
-                            default: kind = .document
-                            }
-                        }
-                        return SearchResult(
-                            id: url.path,
-                            kind: kind,
-                            url: url,
-                            title: url.displayName,
-                            subtitle: url.deletingLastPathComponent().shortPath,
-                            modified: rv?.contentModificationDate
-                        )
-                    }
-
-                    if let enumerator = fm.enumerator(
-                        at: folder,
-                        includingPropertiesForKeys: keys,
-                        options: [.skipsPackageDescendants, .skipsHiddenFiles]
-                    ) {
-                        for case let url as URL in enumerator {
-                            if Task.isCancelled || visited >= maxVisited || matches.count >= maxMatches { break }
-                            visited += 1
-                            if url.pathExtension.lowercased() == "photoslibrary" {
-                                enumerator.skipDescendants()
-                                continue
-                            }
-                            let std = url.standardizedFileURL
-                            let rv = try? std.resourceValues(forKeys: Set(keys))
-                            let nameMatched = std.displayName.localizedCaseInsensitiveContains(needle)
-                                || std.lastPathComponent.localizedCaseInsensitiveContains(needle)
-                            var contentMatched = false
-                            if !nameMatched && searchContents && rv?.isDirectory != true && textExts.contains(std.pathExtension.lowercased()) {
-                                if let handle = try? FileHandle(forReadingFrom: std) {
-                                    defer { try? handle.close() }
-                                    if let data = try? handle.read(upToCount: 100_000),
-                                       let text = String(data: data, encoding: .utf8),
-                                       text.localizedCaseInsensitiveContains(needle) {
-                                        contentMatched = true
-                                    }
-                                }
-                            }
-                            if nameMatched || contentMatched {
-                                matches.append(makeResult(std, rv: rv))
-                            }
-                        }
-                    }
-
-                    return matches.sorted { a, b in
-                        let aDirect = a.url?.deletingLastPathComponent().standardizedFileURL.path == rootStd
-                        let bDirect = b.url?.deletingLastPathComponent().standardizedFileURL.path == rootStd
-                        if aDirect != bDirect { return aDirect }
-                        if (a.kind == .folder) != (b.kind == .folder) { return a.kind == .folder }
-                        return a.title.localizedStandardCompare(b.title) == .orderedAscending
-                    }
+                let scan = Task.detached(priority: .userInitiated) {
+                    Self.scan(folder, for: needle, contents: searchContents)
                 }
                 let hits = await withTaskCancellationHandler { await scan.value } onCancel: { scan.cancel() }
                 guard !Task.isCancelled, token == generation else { return }
                 publish(hits)
+                isSearching = false
+            }
+            return
+        }
+
+        // Spotlight doesn't index the Trash, so read it directly.
+        if scope == .trashed {
+            let token = generation
+            isSearching = true
+            worker = Task {
+                let scan = Task.detached(priority: .userInitiated) {
+                    Self.scanTrash(Self.trashFolders(volumes: volumes), for: trimmed, contents: includeContents)
+                }
+                let hits = await withTaskCancellationHandler { await scan.value } onCancel: { scan.cancel() }
+                guard !Task.isCancelled, token == generation else { return }
+                publish(hits ?? [])
+                trashUnreadable = hits == nil
                 isSearching = false
             }
             return
@@ -223,7 +170,7 @@ final class SearchModel: NSObject, ObservableObject {
         }
         var scopePreds: [NSPredicate] = []
         switch effectiveScope {
-        case .currentFolder, .all:
+        case .currentFolder, .all, .trashed:
             break
         case .addedThisWeek:
             scopePreds.append(NSPredicate(format: "kMDItemFSContentChangeDate >= %@", Date().addingTimeInterval(-7 * 86400) as NSDate))
@@ -263,6 +210,118 @@ final class SearchModel: NSObject, ObservableObject {
         if !q.start() { stop() }
     }
 
+    nonisolated private static func makeResult(_ url: URL, rv: URLResourceValues?) -> SearchResult {
+        let isDir = rv?.isDirectory == true && rv?.isPackage != true
+        let kind: SearchResult.Kind
+        if isDir { kind = .folder }
+        else {
+            switch FileKindGroup.of(FileItem(url: url, name: url.lastPathComponent, isDirectory: false,
+                isPackage: false, isHidden: false, size: 0, modified: nil, created: nil, kind: "", tags: [])) {
+            case .images: kind = .image
+            case .videos: kind = .video
+            case .music: kind = .music
+            default: kind = .document
+            }
+        }
+        return SearchResult(
+            id: url.path,
+            kind: kind,
+            url: url,
+            title: url.displayName,
+            subtitle: url.deletingLastPathComponent().shortPath,
+            modified: rv?.contentModificationDate
+        )
+    }
+
+    /// Name and, on request, text matches anywhere below a folder.
+    nonisolated private static func scan(_ folder: URL, for needle: String, contents: Bool) -> [SearchResult] {
+        let fm = FileManager.default
+        let keys: [URLResourceKey] = [.isDirectoryKey, .isPackageKey, .contentModificationDateKey]
+        let rootStd = folder.standardizedFileURL.path
+        var matches: [SearchResult] = []
+        var visited = 0
+        let maxVisited = 50_000
+        let maxMatches = 300
+        let textExts: Set<String> = [
+            "txt", "md", "markdown", "swift", "py", "js", "ts", "json", "xml",
+            "yml", "yaml", "sh", "c", "h", "m", "csv", "log", "toml", "html", "css",
+        ]
+
+        if let enumerator = fm.enumerator(
+            at: folder,
+            includingPropertiesForKeys: keys,
+            options: [.skipsPackageDescendants, .skipsHiddenFiles]
+        ) {
+            for case let url as URL in enumerator {
+                if Task.isCancelled || visited >= maxVisited || matches.count >= maxMatches { break }
+                visited += 1
+                if url.pathExtension.lowercased() == "photoslibrary" {
+                    enumerator.skipDescendants()
+                    continue
+                }
+                let std = url.standardizedFileURL
+                let rv = try? std.resourceValues(forKeys: Set(keys))
+                let nameMatched = std.displayName.localizedCaseInsensitiveContains(needle)
+                    || std.lastPathComponent.localizedCaseInsensitiveContains(needle)
+                var contentMatched = false
+                if !nameMatched && contents && rv?.isDirectory != true && textExts.contains(std.pathExtension.lowercased()) {
+                    if let handle = try? FileHandle(forReadingFrom: std) {
+                        defer { try? handle.close() }
+                        if let data = try? handle.read(upToCount: 100_000),
+                           let text = String(data: data, encoding: .utf8),
+                           text.localizedCaseInsensitiveContains(needle) {
+                            contentMatched = true
+                        }
+                    }
+                }
+                if nameMatched || contentMatched {
+                    matches.append(makeResult(std, rv: rv))
+                }
+            }
+        }
+
+        return matches.sorted { a, b in
+            let aDirect = a.url?.deletingLastPathComponent().standardizedFileURL.path == rootStd
+            let bDirect = b.url?.deletingLastPathComponent().standardizedFileURL.path == rootStd
+            if aDirect != bDirect { return aDirect }
+            if (a.kind == .folder) != (b.kind == .folder) { return a.kind == .folder }
+            return a.title.localizedStandardCompare(b.title) == .orderedAscending
+        }
+    }
+
+    /// The Trash folders of the user's own disk, iCloud Drive and other drives.
+    nonisolated static func trashFolders(home: URL = FileManager.default.homeDirectoryForCurrentUser, volumes: [URL] = []) -> [URL] {
+        let others = [home.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/.Trash")]
+            + volumes.map { $0.appendingPathComponent(".Trashes/\(getuid())") }
+        return [home.appendingPathComponent(".Trash")] + others.filter { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
+    /// Everything in the Trash, or what matches inside it, newest first. Nil if
+    /// nothing was found and macOS doesn't let the app look into the Trash.
+    nonisolated static func scanTrash(_ folders: [URL], for needle: String, contents: Bool) -> [SearchResult]? {
+        var found: [SearchResult] = []
+        var blocked = false
+        for folder in folders {
+            guard let items = try? FileManager.default.contentsOfDirectory(at: folder,
+                includingPropertiesForKeys: [.addedToDirectoryDateKey], options: .skipsHiddenFiles) else {
+                blocked = blocked || FileManager.default.fileExists(atPath: folder.path)
+                continue
+            }
+            if needle.isEmpty {
+                found += items.map { url in
+                    let rv = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .contentModificationDateKey, .addedToDirectoryDateKey])
+                    var result = makeResult(url, rv: rv)
+                    result.modified = rv?.addedToDirectoryDate ?? result.modified
+                    return result
+                }
+            } else {
+                found += scan(folder, for: needle, contents: contents)
+            }
+        }
+        if blocked && found.isEmpty { return nil }
+        return found.sorted { ($0.modified ?? .distantPast) > ($1.modified ?? .distantPast) }
+    }
+
     func stop() {
         // Detach observers and invalidate identity before stopping: a queued
         // gathering callback must never touch a stopped or replaced query.
@@ -279,6 +338,7 @@ final class SearchModel: NSObject, ObservableObject {
 
     func prepareForSearch(pending: Bool) {
         stop()
+        trashUnreadable = false
         publish([])
         isSearching = pending
     }
@@ -512,7 +572,7 @@ struct InlineSearchView: View {
                 Spacer()
                 Picker("Scope", selection: $window.searchScope) {
                     ForEach(SearchScope.allCases, id: \.self) { scope in
-                        Text(scope == .images ? store.t("home.images") : scope == .videos ? store.t("home.videos") : scope.title(for: window.isBrowsingFolder ? window.focusedBrowser.title : nil)).tag(scope)
+                        Text(scope == .images ? store.t("home.images") : scope == .videos ? store.t("home.videos") : scope == .trashed ? store.t("Trashed") : scope.title(for: window.isBrowsingFolder ? window.focusedBrowser.title : nil)).tag(scope)
                     }
                 }
                 .labelsHidden()
@@ -573,7 +633,7 @@ struct InlineSearchView: View {
             let folderURL = current.folderPath.map { URL(fileURLWithPath: $0) }
             model.search(current.term, includeContents: current.includeContents,
                          workspaces: store.workspaces, bookmarks: store.folderBookmarks,
-                         scope: current.scope, currentFolder: folderURL)
+                         scope: current.scope, currentFolder: folderURL, volumes: store.volumes)
         }
         .onDisappear { model.stop() }
         .onChange(of: shown.map(\.id)) { _, ids in
@@ -616,6 +676,16 @@ struct InlineSearchView: View {
                         : (request.term.isEmpty && request.scope == .all ? "Type to search your Mac" : "No results"))
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(Theme.secondary)
+                if model.trashUnreadable {
+                    Text(store.t("macOS only lets Finder Plus read the Trash with Full Disk Access."))
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.secondary)
+                    FileOSPillButton(title: store.t("settings.openSystemSettings"), symbol: "lock.open") {
+                        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
+                            NSWorkspace.shared.openInBackground(url)
+                        }
+                    }
+                }
             }
             .frame(maxWidth: .infinity, minHeight: 200)
         } else {
@@ -683,6 +753,8 @@ struct InlineSearchView: View {
     }
 
     private func open(_ result: SearchResult) {
+        // macOS refuses to open documents that are in the Trash.
+        if request.scope == .trashed, result.kind != .folder { reveal(result); return }
         window.closeSearch()
         if let id = result.workspaceID { window.selection = .workspace(id) }
         else if let url = result.url, url.isFileURL { window.open([url]) }
@@ -696,7 +768,7 @@ struct SearchFolderCard: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            GlassFolderIcon(color: Theme.accent, width: 38)
+            FolderIcon(url: result.url, color: Theme.accent, width: 38)
             VStack(alignment: .leading, spacing: 2) {
                 Text(result.title)
                     .font(.system(size: 12.5, weight: .semibold))

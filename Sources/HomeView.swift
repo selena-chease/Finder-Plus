@@ -86,6 +86,7 @@ struct HomeView: View {
                                         quickChip(store.t("home.pdfs"), color: Theme.red, symbol: "doc.richtext.fill") { openSearch(term: "", scope: .pdfs) }
                                         quickChip(store.t("home.images"), color: Theme.accent, symbol: "photo") { openSearch(term: "", scope: .images) }
                                         quickChip(store.t("home.videos"), color: Theme.pink, symbol: "film") { openSearch(term: "", scope: .videos) }
+                                        quickChip(store.t("Trashed"), color: Theme.secondary, symbol: "trash.fill") { openSearch(term: "", scope: .trashed) }
                                     }
                                     .padding(.horizontal, 12)
                                     .padding(.bottom, 10)
@@ -237,11 +238,7 @@ struct HomeView: View {
         }
         .background(Theme.windowBG)
         .task {
-            let root = URL(fileURLWithPath: "/")
-            if let rv = try? root.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]) {
-                diskTotal = Int64(rv.volumeTotalCapacity ?? 0)
-                diskFree = rv.volumeAvailableCapacityForImportantUsage ?? 0
-            }
+            if let disk = await DiskSpace.read() { diskTotal = disk.total; diskFree = disk.free }
         }
         // Disabled widgets must not access their folders or trigger privacy prompts.
         .task(id: store.enabledWidgets) {
@@ -268,38 +265,11 @@ struct HomeView: View {
         switch store.homeWallpaperPath ?? "none" {
         case "none", "":
             Theme.windowBG.ignoresSafeArea()
-        case "aurora":
-            ZStack {
-                LinearGradient(
-                    colors: [Color(hex: 0x1A1B3A), Color(hex: 0x2B2560), Color(hex: 0x182A3D)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing
-                )
-                RadialGradient(colors: [Theme.accent.opacity(0.45), .clear], center: .topTrailing, startRadius: 40, endRadius: 520)
-                RadialGradient(colors: [Theme.teal.opacity(0.22), .clear], center: .bottomLeading, startRadius: 30, endRadius: 460)
-                Color.black.opacity(0.18)
-            }
-            .ignoresSafeArea()
-        case "meadow":
-            ZStack {
-                LinearGradient(
-                    colors: [Color(hex: 0x3A4E6C), Color(hex: 0x6F8291), Color(hex: 0x2E4735)],
-                    startPoint: .top, endPoint: .bottom
-                )
-                RadialGradient(colors: [Color(hex: 0xFFE8B5).opacity(0.28), .clear], center: .init(x: 0.72, y: 0.25), startRadius: 10, endRadius: 380)
-                Color.black.opacity(0.22)
-            }
-            .ignoresSafeArea()
-        case "midnight":
-            ZStack {
-                LinearGradient(
-                    colors: [Color(hex: 0x0F0F18), Color(hex: 0x1E1B3A), Color(hex: 0x11121A)],
-                    startPoint: .top, endPoint: .bottom
-                )
-                RadialGradient(colors: [Color(hex: 0x5B4FD0).opacity(0.35), .clear], center: .top, startRadius: 20, endRadius: 440)
-            }
-            .ignoresSafeArea()
+        case let name where HomeBackdrop(rawValue: name) != nil:
+            HomeBackdropView(backdrop: HomeBackdrop(rawValue: name) ?? .aurora)
+                .ignoresSafeArea()
         case let path:
-            if let img = ImageFileCache.image(atPath: path) {
+            DiskImage(path: path) { img in
                 ZStack {
                     Image(nsImage: img)
                         .resizable()
@@ -309,7 +279,7 @@ struct HomeView: View {
                     Color.black.opacity(0.32)
                 }
                 .ignoresSafeArea()
-            } else {
+            } placeholder: {
                 Theme.windowBG.ignoresSafeArea()
             }
         }
@@ -366,15 +336,15 @@ struct HomeView: View {
                                 let url = URL(fileURLWithPath: path)
                                 Button { window.open([url]) } label: {
                                     HStack(spacing: 10) {
-                                        Image(nsImage: NSWorkspace.shared.icon(forFile: path))
-                                            .resizable().aspectRatio(contentMode: .fit)
+                                        AsyncFileIcon(url: url)
+                                            .aspectRatio(contentMode: .fit)
                                             .frame(width: 34, height: 34)
                                         VStack(alignment: .leading, spacing: 3) {
-                                            Text(url.displayName)
+                                            Text(url.labelName)
                                                 .font(.system(size: 12, weight: .medium))
                                                 .foregroundStyle(Theme.text)
                                                 .lineLimit(1)
-                                            Text(url.deletingLastPathComponent().displayName)
+                                            Text(url.deletingLastPathComponent().labelName)
                                                 .font(.system(size: 10))
                                                 .foregroundStyle(Theme.secondary)
                                                 .lineLimit(1)
@@ -433,22 +403,10 @@ struct HomeView: View {
             Text(store.t("home.homeBackdrop"))
                 .font(.system(size: 12.5, weight: .semibold))
                 .foregroundStyle(Theme.text)
-            HStack(spacing: 8) {
-                ForEach([("none", "Clean", Theme.windowBG), ("aurora", "Aurora", Color(hex: 0x2B2560)), ("meadow", "Meadow", Color(hex: 0x3A4E6C)), ("midnight", "Midnight", Color(hex: 0x1E1B3A))], id: \.0) { id, label, col in
-                    Button {
-                        store.homeWallpaperPath = id
-                    } label: {
-                        VStack(spacing: 4) {
-                            RoundedRectangle(cornerRadius: 6)
-                                .fill(col)
-                                .frame(width: 52, height: 34)
-                                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(store.homeWallpaperPath == id ? Theme.accent : Theme.stroke, lineWidth: store.homeWallpaperPath == id ? 2 : 1))
-                            Text(label)
-                                .font(.system(size: 10))
-                                .foregroundStyle(Theme.secondary)
-                        }
-                    }
-                    .buttonStyle(.plain)
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(76), spacing: 8), count: 5), spacing: 10) {
+                backdropOption("none", title: "Clean") { Theme.windowBG }
+                ForEach(HomeBackdrop.allCases) { backdrop in
+                    backdropOption(backdrop.rawValue, title: backdrop.title) { HomeBackdropView(backdrop: backdrop) }
                 }
             }
             Divider().overlay(Theme.stroke)
@@ -464,7 +422,26 @@ struct HomeView: View {
             }
         }
         .padding(14)
-        .frame(width: 268)
+    }
+
+    private func backdropOption<Preview: View>(_ id: String, title: String, @ViewBuilder preview: () -> Preview) -> some View {
+        let selected = (store.homeWallpaperPath ?? "none") == id
+        return Button { store.homeWallpaperPath = id } label: {
+            VStack(spacing: 4) {
+                preview()
+                    .frame(width: 76, height: 48)
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(selected ? Theme.accent : Theme.stroke, lineWidth: selected ? 2 : 1))
+                Text(L10n.ui(title))
+                    .font(.system(size: 10))
+                    .foregroundStyle(Theme.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private var allWidgets: [(id: String, title: String)] {
@@ -511,9 +488,9 @@ struct HomeView: View {
     }
 
     private func openSystemApp(_ paths: [String]) {
-        for path in paths where FileManager.default.fileExists(atPath: path) {
-            NSWorkspace.shared.open(URL(fileURLWithPath: path))
-            return
+        Task {
+            let found = await Task.detached { paths.first { FileManager.default.fileExists(atPath: $0) } }.value
+            if let found { NSWorkspace.shared.openInBackground(URL(fileURLWithPath: found)) }
         }
     }
 
@@ -938,10 +915,8 @@ struct HomeView: View {
             if let url = firstURL {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
-                        Image(systemName: "folder.fill")
-                            .foregroundStyle(Theme.accent)
-                            .font(.system(size: 12))
-                        Text(url.displayName)
+                        FolderGlyph(url: url, size: 12)
+                        Text(url.labelName)
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(Theme.text)
                             .lineLimit(1)
@@ -1032,12 +1007,16 @@ struct StickerView: View {
 
     var body: some View {
         Group {
-            if let path = sticker.imagePath, let img = ImageFileCache.image(atPath: path) {
-                Image(nsImage: img)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(width: sticker.size, height: sticker.size)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+            if let path = sticker.imagePath {
+                DiskImage(path: path) { img in
+                    Image(nsImage: img)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: sticker.size, height: sticker.size)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                } placeholder: {
+                    Text(sticker.emoji).font(.system(size: sticker.size))
+                }
             } else {
                 Text(sticker.emoji)
                     .font(.system(size: sticker.size))
@@ -1258,7 +1237,7 @@ private struct HomeWorkspacesSection: View {
                         if let workspace = store.workspaces.first(where: { $0.id.uuidString == id }) {
                             Button { window.selection = .workspace(workspace.id) } label: {
                                 HStack(spacing: 12) {
-                                    GlassFolderIcon(color: WorkspaceCover.color(workspace.cover), width: 48)
+                                    FolderIcon(color: WorkspaceCover.color(workspace.cover), width: 48)
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(workspace.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(1)
                                         Text("\(workspace.paths.count + workspace.content.count) items")

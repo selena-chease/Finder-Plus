@@ -22,7 +22,7 @@ final class BrowserModel: ObservableObject {
     private var scan: Task<[FileItem], Never>?
     private var preparation: Task<Listing?, Never>?
     private var revision = UUID()
-    @Published var selection: Set<URL> = []
+    @Published var selection: Set<URL> = [] { didSet { shareCache = nil } }
     @Published var viewMode: ViewMode = .icons {
         didSet {
             if viewMode != .icons && grouping != .none {
@@ -78,7 +78,36 @@ final class BrowserModel: ObservableObject {
     var canGoForward: Bool { !forwardStack.isEmpty }
     var canGoUp: Bool { directory.path != "/" }
 
-    var selectedItems: [FileItem] { selection.isEmpty ? [] : items.filter { selection.contains($0.url) } }
+    /// The selected items, in the order they are listed.
+    var selectedItems: [FileItem] {
+        guard !selection.isEmpty else { return [] }
+        return selection.compactMap { listing.index[$0] }.sorted().map { items[$0] }
+    }
+
+    /// What is already known about a listed item, without asking the disk.
+    func item(for url: URL) -> FileItem? { listing.index[url].map { items[$0] } }
+
+    /// The folder last clicked in column view, which can be deeper than the listing.
+    var columnFolder: URL?
+
+    /// The folder Open in Terminal and Open in Editor act on.
+    var toolFolder: URL {
+        // Everything in one listing shares its parent, so a large selection
+        // needs no closer look.
+        if selection.count > 1, let first = selection.first, listing.index[first] != nil { return directory }
+        return WindowState.toolFolder(selection: selection, directory: directory) { url in
+            item(for: url)?.isBrowsable ?? (columnFolder == url)
+        }
+    }
+
+    /// The selection as files to share, worked out once per selection.
+    var shareTargets: [URL] {
+        if let shareCache { return shareCache }
+        let targets = FileShareTargets.files(Array(selection))
+        shareCache = targets
+        return targets
+    }
+    private var shareCache: [URL]?
 
     var folders: [FileItem] { listing.folders }
     var files: [FileItem] { listing.files }
@@ -88,6 +117,7 @@ final class BrowserModel: ObservableObject {
 
     private struct Listing {
         var items: [FileItem] = []
+        var index: [URL: Int] = [:]
         var folders: [FileItem] = []
         var files: [FileItem] = []
         var alternateRows: Set<URL> = []
@@ -239,7 +269,8 @@ final class BrowserModel: ObservableObject {
             guard !Task.isCancelled else { return nil }
             let files = sorted.filter { !$0.isBrowsable }
             let rows = Set(stride(from: 1, to: sorted.count, by: 2).map { sorted[$0].id })
-            return Listing(items: sorted, folders: sorted.filter(\.isBrowsable), files: files,
+            let index = Dictionary(sorted.enumerated().map { ($0.element.url, $0.offset) }, uniquingKeysWith: { first, _ in first })
+            return Listing(items: sorted, index: index, folders: sorted.filter(\.isBrowsable), files: files,
                            alternateRows: rows, kindGroups: Self.kinds(files),
                            dateGroups: Self.dates(sorted), tagGroups: Self.tags(sorted))
         }

@@ -461,12 +461,8 @@ struct SmartCleanView: View {
             if empty, rescanAfterUndo { rescanAfterUndo = false; scan() }
         }
         .task {
-            let root = URL(fileURLWithPath: "/")
-            if let rv = try? root.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]) {
-                diskTotal = Int64(rv.volumeTotalCapacity ?? 0)
-                diskFree = rv.volumeAvailableCapacityForImportantUsage ?? 0
-            }
             scan()
+            if let disk = await DiskSpace.read() { diskTotal = disk.total; diskFree = disk.free }
         }
     }
 
@@ -474,7 +470,7 @@ struct SmartCleanView: View {
         let isSelected = selected.contains(cat.id)
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
-                GlassFolderIcon(color: cat.color, symbol: cat.symbol, width: 52)
+                FolderIcon(color: cat.color, symbol: cat.symbol, width: 52)
                 Spacer()
                 Button {
                     if isSelected { selected.remove(cat.id) }
@@ -623,8 +619,8 @@ struct CleanInspectSheet: View {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(category.urls.prefix(150), id: \.path) { url in
                         HStack(spacing: 8) {
-                            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
-                                .resizable().frame(width: 16, height: 16)
+                            AsyncFileIcon(url: url)
+                                .frame(width: 16, height: 16)
                             Text(url.shortPath)
                                 .font(.system(size: 11.5))
                                 .foregroundStyle(Theme.text)
