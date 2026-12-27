@@ -7,6 +7,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case windowTabs
     case protection
     case shortcuts
+    case support
 
     var id: String { rawValue }
 
@@ -17,6 +18,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .windowTabs: return "macwindow"
         case .protection: return "lock.shield.fill"
         case .shortcuts: return "keyboard.fill"
+        case .support: return "heart.fill"
         }
     }
 
@@ -27,6 +29,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .windowTabs: return Theme.blue
         case .protection: return Theme.green
         case .shortcuts: return Theme.orange
+        case .support: return Theme.red
         }
     }
 
@@ -38,6 +41,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .windowTabs: return store.t("settings.windowTabs")
         case .protection: return "Protection"
         case .shortcuts: return store.t("settings.shortcuts")
+        case .support: return store.t("Support")
         }
     }
 }
@@ -153,6 +157,8 @@ struct SettingsView: View {
                     }
                 case .shortcuts:
                     shortcutsPane
+                case .support:
+                    supportPane
                 }
             }
             .padding(24)
@@ -357,6 +363,26 @@ struct SettingsView: View {
                 shortcutRow("⇧⌘K", store.t("settings.sc.connectServer"))
                 shortcutRow("⌥⇧⌘T / ⌥⇧⌘E", store.t("settings.sc.openInTerminalEditor"))
             }
+        }
+    }
+
+    private var supportPane: some View {
+        SettingsCard(title: "FINDER PLUS") {
+            linkRow("GitHub", subtitle: store.t("Source code, new versions and issue reports"),
+                    url: "https://github.com/selena-chease/Finder-Plus")
+            Divider().overlay(Theme.hairline)
+            linkRow("Buy Me a Coffee", subtitle: store.t("Support the development of Finder Plus"),
+                    url: "https://buymeacoffee.com/waikiki.com")
+        }
+    }
+
+    private func linkRow(_ title: String, subtitle: String, url: String) -> some View {
+        settingsRow(title, subtitle: subtitle) {
+            FileOSPillButton(title: store.t("sidebar.open"), symbol: "arrow.up.right") {
+                if let url = URL(string: url) { NSWorkspace.shared.open(url) }
+            }
+            .help(url)
+            .accessibilityLabel("\(store.t("sidebar.open")): \(title)")
         }
     }
 

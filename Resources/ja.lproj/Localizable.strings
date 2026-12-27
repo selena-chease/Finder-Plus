@@ -664,3 +664,6 @@
 "Open %@ in Terminal" = "%@をターミナルで開く";
 "Open %@ in Editor" = "%@をエディタで開く";
 "Refresh %@" = "%@を再読み込み";
+"Support" = "サポート";
+"Source code, new versions and issue reports" = "ソースコード、新しいバージョン、問題の報告";
+"Support the development of Finder Plus" = "Finder Plusの開発を支援";

@@ -664,3 +664,6 @@
 "Open %@ in Terminal" = "在终端中打开“%@”";
 "Open %@ in Editor" = "在编辑器中打开“%@”";
 "Refresh %@" = "刷新“%@”";
+"Support" = "支持";
+"Source code, new versions and issue reports" = "源代码、新版本和问题反馈";
+"Support the development of Finder Plus" = "支持 Finder Plus 的开发";
