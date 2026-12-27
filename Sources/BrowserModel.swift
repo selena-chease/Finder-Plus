@@ -245,9 +245,19 @@ final class BrowserModel: ObservableObject {
             DirectoryLoader.load(url, showHidden: hidden)
         }
         scan = task
-        let loaded = await task.value
+        var fresh = await task.value
         guard token == loadToken else { return }
         scan = nil
+        // Tags of privacy-guarded folders arrive separately (see below); until
+        // they are read again, the ones already known stay on screen.
+        let known = Dictionary(rawItems.filter { !$0.tags.isEmpty && $0.isBrowsable && DirectoryLoader.defersTags($0.url) }
+            .map { ($0.url, $0) }, uniquingKeysWith: { first, _ in first })
+        if !known.isEmpty {
+            fresh = fresh.map { item in
+                known[item.url].map { item.with(tags: $0.tags, colors: $0.tagColorIndices) } ?? item
+            }
+        }
+        let loaded = fresh
         // Coming back to the app and most folder events change nothing here.
         // Publishing an identical listing would still redraw every item.
         // With a filter or sort still under way, `resort` finishes the job.
@@ -270,8 +280,23 @@ final class BrowserModel: ObservableObject {
             if kept.count != selection.count { selection = kept }
         }
         if isLoading { isLoading = false }
-        if unchanged { return }
-        await FinderTagCatalog.shared.register(loaded) { self.loadToken == token }
+        if !unchanged {
+            await FinderTagCatalog.shared.register(loaded) { self.loadToken == token }
+        }
+        await readDeferredTags(of: loaded, token: token)
+    }
+
+    /// Tags of the privacy-guarded folders in this listing, filled in once the
+    /// system answers; the listing itself is already on screen.
+    private func readDeferredTags(of loaded: [FileItem], token: UUID) async {
+        let guarded = loaded.filter { $0.isBrowsable && DirectoryLoader.defersTags($0.url) }
+        guard !guarded.isEmpty, token == loadToken else { return }
+        let read = await Task.detached(priority: .utility) { guarded.map(DirectoryLoader.tags(for:)) }.value
+        let changed = zip(guarded, read).filter { $0.0 != $0.1 }.map(\.1)
+        guard token == loadToken, !changed.isEmpty else { return }
+        let byURL = Dictionary(changed.map { ($0.url, $0) }, uniquingKeysWith: { first, _ in first })
+        rawItems = rawItems.map { byURL[$0.url] ?? $0 }
+        await resort().value
     }
 
     // Publish one consistent snapshot, including the indexes used on every redraw.

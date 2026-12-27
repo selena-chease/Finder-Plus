@@ -1,0 +1,519 @@
+import Foundation
+import AppKit
+
+/// Everyday browsing: sorting, file kinds, folder listings, folder sizes,
+/// names, icon sizes, Markdown blocks and the translation files.
+@main
+struct FinderPlusBrowsingRegressions {
+    static func item(_ name: String, folder: Bool = false, package: Bool = false, size: Int64 = 0,
+                     modified: Date? = nil, kind: String = "") -> FileItem {
+        FileItem(url: URL(fileURLWithPath: "/tmp/sample/" + name), name: name, isDirectory: folder || package,
+                 isPackage: package, isHidden: name.hasPrefix("."), size: size, modified: modified,
+                 created: nil, kind: kind, tags: [])
+    }
+
+    static func scratch(_ label: String) throws -> URL {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("finder-plus-browsing-\(label)-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        // The real path (/private/var/…), as folder walks report it.
+        guard let real = realpath(dir.path, nil) else { return dir }
+        defer { free(real) }
+        return URL(fileURLWithPath: String(cString: real), isDirectory: true)
+    }
+
+    @MainActor static func main() async throws {
+        sorting()
+        kinds()
+        try downloadsPlan()
+        markdown()
+        names()
+        weather()
+        try memories()
+        try await listings()
+        try await folderSizes()
+        iconSizes()
+        try translations()
+    }
+
+    static func sorting() {
+        let day = { (n: Double) in Date(timeIntervalSince1970: n * 86_400) }
+        let items = [
+            item("file10.txt", size: 10, modified: day(3), kind: "Text"),
+            item("File2.txt", size: 300, modified: day(1), kind: "Text"),
+            item("archive.zip", size: 10, modified: nil, kind: "Archive"),
+            item("Zebra", folder: true, modified: day(2)),
+            item("alpha", folder: true, modified: day(5)),
+            item("Tool.app", package: true, size: 50, modified: day(4), kind: "Application"),
+        ]
+        func names(_ key: SortKey, ascending: Bool = true) -> [String] {
+            DirectoryLoader.sort(items, by: key, ascending: ascending).map(\.name)
+        }
+        // Folders lead; numbers inside names count as numbers; case is ignored.
+        precondition(names(.name) == ["alpha", "Zebra", "archive.zip", "File2.txt", "file10.txt", "Tool.app"])
+        // Equal kinds fall back to the name; an app is a file here, not a folder.
+        precondition(names(.kind) == ["alpha", "Zebra", "Tool.app", "archive.zip", "File2.txt", "file10.txt"])
+        // An item without a date is the oldest.
+        precondition(names(.date) == ["Zebra", "alpha", "archive.zip", "File2.txt", "file10.txt", "Tool.app"])
+        // Equal sizes fall back to the name.
+        precondition(names(.size) == ["alpha", "Zebra", "archive.zip", "file10.txt", "Tool.app", "File2.txt"])
+        // Descending is the exact reverse, and sorting never loses or repeats an item.
+        for key in SortKey.allCases {
+            precondition(names(key, ascending: false) == names(key).reversed())
+            precondition(Set(names(key)).count == items.count)
+        }
+        precondition(DirectoryLoader.sort([], by: .name, ascending: true).isEmpty)
+        print("PASS: sorting by name, kind, date and size, folders first, natural numbers, ties and reverse order")
+    }
+
+    static func kinds() {
+        let expected: [(String, FileKindGroup)] = [
+            ("photo.HEIC", .images), ("clip.MOV", .videos), ("song.flac", .music), ("paper.PDF", .pdfs),
+            ("bundle.tar", .archives), ("locked.finderlock", .archives), ("setup.dmg", .installers),
+            ("main.swift", .code), ("notes.md", .documents), ("data.csv", .documents),
+            ("mystery.xyz", .other), ("README", .other),
+        ]
+        for (name, group) in expected { precondition(FileKindGroup.of(item(name)) == group, name) }
+        precondition(FileKindGroup.of(item("Pictures.png", folder: true)) == .folders)
+        precondition(FileKindGroup.of(item("Tool.app", package: true)) == .other)
+        precondition(item("Tool.app", package: true).isBrowsable == false && item("Docs", folder: true).isBrowsable)
+        precondition(item("Photo.JPG").ext == "jpg")
+        precondition(Set(FileKindGroup.allCases.map(\.rawValue)).count == FileKindGroup.allCases.count)
+
+        precondition(Formatters.size(0) == "--")
+        precondition(Formatters.size(1_500_000) == Formatters.bytes.string(fromByteCount: 1_500_000))
+        precondition(Formatters.size(1) != "--" && !Formatters.size(5_000_000_000).isEmpty)
+        print("PASS: file kinds by extension in any letter case, folders, packages and size text")
+    }
+
+    static func downloadsPlan() throws {
+        let dir = try scratch("downloads")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fm = FileManager.default
+        for name in ["movie.mp4", "shot.PNG", "invoice.pdf", "pack.zip", "tool.dmg", "song.mp3", "sheet.xlsx",
+                     "run.py", "odd.bin", "half.crdownload", "half.part", ".hidden.pdf"] {
+            try Data("x".utf8).write(to: dir.appendingPathComponent(name))
+        }
+        try fm.createDirectory(at: dir.appendingPathComponent("Projects"), withIntermediateDirectories: false)
+        // A PDF of the same name already sits in the folder it would move to.
+        try fm.createDirectory(at: dir.appendingPathComponent("PDFs"), withIntermediateDirectories: false)
+        try Data("y".utf8).write(to: dir.appendingPathComponent("PDFs/invoice.pdf"))
+
+        let plan = DownloadClassifier.plan(for: dir)
+        let byName = Dictionary(uniqueKeysWithValues: plan.map { ($0.source.lastPathComponent, $0) })
+        precondition(byName.mapValues(\.category) == [
+            "movie.mp4": "Videos", "shot.PNG": "Images", "invoice.pdf": "PDFs", "pack.zip": "Archives",
+            "tool.dmg": "Installers", "song.mp3": "Audio", "sheet.xlsx": "Documents", "run.py": "Code", "odd.bin": "Other",
+        ], "folders, unfinished downloads and hidden files stay where they are")
+        for entry in plan {
+            precondition(entry.dest == dir.appendingPathComponent(entry.category).appendingPathComponent(entry.source.lastPathComponent))
+            precondition(entry.conflict == (entry.source.lastPathComponent == "invoice.pdf"))
+            precondition(entry.size > 0)
+        }
+        precondition(plan.map(\.category) == plan.map(\.category).sorted())
+        precondition(DownloadClassifier.plan(for: dir.appendingPathComponent("missing")).isEmpty)
+        print("PASS: Downloads tidy plan sorts by type, skips folders, hidden and unfinished files, and flags name clashes")
+    }
+
+    static func markdown() {
+        let text = [
+            "# Title",                 // 0
+            "",                        // 1
+            "Some *text* here.",       // 2
+            "####### Too deep",        // 3
+            "- one",                   // 4
+            "* two",                   // 5
+            "- [ ] open",              // 6
+            "- [X] done",              // 7
+            "3. third",                // 8
+            "> quoted",                // 9
+            "---",                     // 10
+            "```swift",                // 11
+            "let a = 1\r",             // 12
+            "# not a heading",         // 13
+            "```",                     // 14
+            "1.5 is a number",         // 15
+            "<p>",                     // 16
+            "```",                     // 17
+            "left open",               // 18
+        ].joined(separator: "\n")
+        let blocks = MarkdownParser.parse(text)
+        var seen: [String] = []
+        for block in blocks {
+            switch block.kind {
+            case .heading(let level, let title): seen.append("h\(level):\(title)@\(block.id)")
+            case .paragraph(let body): seen.append("p:\(body)@\(block.id)")
+            case .bullet(let body): seen.append("b:\(body)@\(block.id)")
+            case .checkbox(let line, let done, let body): seen.append("c\(done ? 1 : 0):\(body)#\(line)@\(block.id)")
+            case .numbered(let number, let body): seen.append("n\(number):\(body)@\(block.id)")
+            case .code(let body): seen.append("code:\(body)@\(block.id)")
+            case .quote(let body): seen.append("q:\(body)@\(block.id)")
+            case .image: seen.append("img@\(block.id)")
+            case .divider: seen.append("hr@\(block.id)")
+            }
+        }
+        precondition(seen == [
+            "h1:Title@0", "p:Some *text* here.@2", "h6:Too deep@3", "b:one@4", "b:two@5",
+            "c0:open#6@6", "c1:done#7@7", "n3:third@8", "q:quoted@9", "hr@10",
+            "code:let a = 1\n# not a heading@11", "p:1.5 is a number@15", "code:left open@17",
+        ], "\(seen)")
+        precondition(MarkdownParser.parse("").isEmpty && MarkdownParser.parse("\n \n\r\n").isEmpty)
+        let windows = MarkdownParser.parse("# One\r\n\r\nline\r\n")
+        precondition(windows.count == 2, "Windows line endings do not leave stray characters or blocks")
+        if case .heading(_, let title) = windows[0].kind { precondition(title == "One") } else { preconditionFailure() }
+        precondition(String(MarkdownParser.inline("a **b** c").characters) == "a b c")
+        precondition(Set(blocks.map(\.id)).count == blocks.count, "block ids stay unique for scrolling and jumps")
+        print("PASS: Markdown headings, lists, checkboxes, quotes, code fences, Windows line endings and stable block ids")
+    }
+
+    static func names() {
+        let previous = L10n.active
+        defer { L10n.setActive(language: previous) }
+        L10n.setActive(language: "en")
+        let home = FileManager.default.homeDirectoryForCurrentUser
+
+        precondition(URL.friendlySpecialName(for: "com~apple~Pages", parent: "Mobile Documents") == "Pages")
+        precondition(URL.friendlySpecialName(for: "iCloud~md~obsidian", parent: "Mobile Documents") == "Obsidian")
+        precondition(URL.friendlySpecialName(for: "com~example~my-notes_app", parent: "Mobile Documents") == "My notes app")
+        precondition(URL.friendlySpecialName(for: "OneDrive-Personal", parent: "CloudStorage") == "OneDrive")
+        precondition(URL.friendlySpecialName(for: "OneDrive-Contoso", parent: "CloudStorage") == "OneDrive – Contoso")
+        precondition(URL.friendlySpecialName(for: "Dropbox", parent: "CloudStorage") == "Dropbox")
+        precondition(URL.friendlySpecialName(for: "Dropbox", parent: "Documents") == nil)
+        precondition(URL.friendlySpecialName(for: "Holiday ~ 2024", parent: "Pictures") == nil, "the user's own names are left alone")
+        precondition(URL.friendlySpecialName(for: "Mobile Documents", parent: "Library")
+                     == URL.friendlySpecialName(for: "com~apple~CloudDocs", parent: "Mobile Documents"))
+        precondition(URL.friendlySpecialName(for: "Mobile Documents", parent: "Backups") == nil)
+
+        precondition(home.appendingPathComponent("Projects/app").shortPath == "~/Projects/app")
+        precondition(home.shortPath == "~" && URL(fileURLWithPath: "/usr/local").shortPath == "/usr/local")
+        precondition(home.breadcrumb == home.lastPathComponent)
+        precondition(home.appendingPathComponent("Projects/app").breadcrumb == "Projects › app")
+        precondition(URL(fileURLWithPath: "/").locationName == URL.startupDiskName && !URL.startupDiskName.isEmpty)
+        precondition(home.appendingPathComponent("Projects").locationName == nil)
+
+        let documents = home.appendingPathComponent("Documents").path
+        precondition(SystemFolderNames.name(forPath: documents, code: "en") == "Documents")
+        precondition(SystemFolderNames.name(forPath: home.appendingPathComponent("Projects").path, code: "en") == nil)
+        precondition(SystemFolderNames.isStandardName("Documents", forPath: documents))
+        precondition(SystemFolderNames.isStandardName("Dokumentumok", forPath: documents))
+        precondition(!SystemFolderNames.isStandardName("My papers", forPath: documents))
+        precondition(!SystemFolderNames.isStandardName("Documents", forPath: home.appendingPathComponent("Projects").path))
+        for language in AppLanguage.explicitLanguages {
+            let name = SystemFolderNames.name(forPath: documents, code: language.rawValue)
+            precondition(name?.isEmpty == false, language.rawValue)
+        }
+
+        // The remembered name follows a language change instead of sticking.
+        let downloads = home.appendingPathComponent("Downloads")
+        let english = downloads.displayName
+        precondition(english == "Downloads" && downloads.displayName == english)
+        L10n.setActive(language: "hu")
+        precondition(downloads.displayName == "Letöltések" && downloads.labelName == "Letöltések")
+        L10n.setActive(language: "en")
+        precondition(downloads.displayName == "Downloads")
+
+        precondition(L10n.s(1) == "" && L10n.s(0) == "s" && L10n.s(2) == "s")
+        L10n.setActive(language: "hu")
+        precondition(L10n.s(2) == "", "only languages that add an s get one")
+        L10n.setActive(language: "not-a-language")
+        precondition(AppLanguage.explicitLanguages.map(\.rawValue).contains(L10n.active))
+        precondition(L10n.t("no.such.key", language: "en") == "no.such.key")
+        for language in AppLanguage.explicitLanguages {
+            precondition(!L10n.t("sidebar.trash", language: language.rawValue).isEmpty)
+            precondition(L10n.t("sidebar.trash", language: language.rawValue) != "sidebar.trash", language.rawValue)
+        }
+        print("PASS: cloud and system folder names, short paths, breadcrumbs, remembered names across languages and plurals")
+    }
+
+    static func weather() {
+        func snapshot(_ code: Int, day: Bool = true) -> WeatherSnapshot {
+            WeatherSnapshot(temperature: 1, high: nil, low: nil, code: code, isDay: day)
+        }
+        precondition(snapshot(0).symbol == "sun.max.fill" && snapshot(0, day: false).symbol == "moon.stars.fill")
+        precondition(snapshot(2).symbol == "cloud.sun.fill" && snapshot(2, day: false).symbol == "cloud.moon.fill")
+        let expected: [(Int, String, String)] = [
+            (0, "sun.max.fill", "Clear Sky"), (3, "cloud.fill", "Overcast"), (48, "cloud.fog.fill", "Foggy"),
+            (55, "cloud.drizzle.fill", "Drizzle"), (65, "cloud.rain.fill", "Rain"), (82, "cloud.rain.fill", "Rain"),
+            (75, "cloud.snow.fill", "Snow"), (86, "cloud.snow.fill", "Snow"), (99, "cloud.bolt.rain.fill", "Thunderstorm"),
+            (1234, "cloud.sun.fill", "Cloudy"),
+        ]
+        for (code, symbol, condition) in expected {
+            precondition(snapshot(code).symbol == symbol && snapshot(code).condition == condition, "\(code)")
+        }
+        // Every code the service documents has a picture that exists on this Mac.
+        for code in [0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99] {
+            for day in [true, false] {
+                precondition(NSImage(systemSymbolName: snapshot(code, day: day).symbol, accessibilityDescription: nil) != nil, "\(code)")
+            }
+        }
+        precondition(Set(WeatherCity.presets.map(\.id)).count == WeatherCity.presets.count)
+        precondition(WeatherCity.presets.allSatisfy { abs($0.latitude) <= 90 && abs($0.longitude) <= 180 })
+        precondition(WeatherCity(name: "Atlantis", country: "", latitude: 0, longitude: 0).displayName == "Atlantis")
+        print("PASS: weather pictures and wording for every condition code, day and night, and city presets")
+    }
+
+    static func memories() throws {
+        let dir = try scratch("memories")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fm = FileManager.default
+        let trip = dir.appendingPathComponent("Trip")
+        try fm.createDirectory(at: trip.appendingPathComponent("Day 2"), withIntermediateDirectories: true)
+        let old = Date(timeIntervalSince1970: 1_500_000_000), mid = Date(timeIntervalSince1970: 1_600_000_000)
+        func make(_ url: URL, modified: Date? = nil) throws {
+            try Data("x".utf8).write(to: url)
+            if let modified { try fm.setAttributes([.modificationDate: modified], ofItemAtPath: url.path) }
+        }
+        try make(trip.appendingPathComponent("beach.JPG"), modified: old)
+        try make(trip.appendingPathComponent("Day 2/walk.mov"), modified: mid)
+        try make(trip.appendingPathComponent("ticket.pdf"))
+        try make(trip.appendingPathComponent(".DS_Store"))
+        let single = dir.appendingPathComponent("portrait.heic")
+        try make(single, modified: mid)
+
+        // The temporary folder is also reachable without its /private prefix.
+        let otherSpelling = trip.appendingPathComponent("beach.JPG").path.replacingOccurrences(of: "/private/var/", with: "/var/")
+        let loaded = MemoryItem.load([trip.path, single.path, trip.appendingPathComponent("beach.JPG").path, otherSpelling,
+                                      dir.appendingPathComponent("gone.jpg").path])
+        precondition(loaded.missing == 1)
+        let byName = Dictionary(uniqueKeysWithValues: loaded.items.map { ($0.url.lastPathComponent, $0) })
+        precondition(Set(byName.keys) == ["beach.JPG", "walk.mov", "ticket.pdf", "portrait.heic"], "hidden files are left out, nothing is listed twice")
+        precondition(byName["beach.JPG"]?.kind == .photo && byName["walk.mov"]?.kind == .video)
+        precondition(byName["ticket.pdf"]?.kind == .other && byName["portrait.heic"]?.kind == .photo)
+        precondition(byName["walk.mov"]?.source == trip.path && byName["portrait.heic"]?.source == single.path)
+        // A copied picture keeps the day it was taken as its modification date.
+        precondition(byName["beach.JPG"]?.date == old)
+        precondition(loaded.items.map(\.date) == loaded.items.map(\.date).sorted(by: >), "newest first")
+        precondition(MemoryItem.load([]).items.isEmpty && MemoryItem.load([]).missing == 0)
+        print("PASS: memories read files and nested folders once, newest first, with kinds, original dates and missing items counted")
+    }
+
+    @MainActor static func listings() async throws {
+        let dir = try scratch("listing")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fm = FileManager.default
+        try Data(count: 60_000).write(to: dir.appendingPathComponent("b.txt"))
+        try Data(count: 100).write(to: dir.appendingPathComponent("a.txt"))
+        try Data(count: 20_000).write(to: dir.appendingPathComponent("c.png"))
+        try Data(count: 5).write(to: dir.appendingPathComponent(".secret"))
+        try fm.createDirectory(at: dir.appendingPathComponent("Sub"), withIntermediateDirectories: false)
+
+        let loaded = DirectoryLoader.load(dir, showHidden: false)
+        precondition(Set(loaded.map(\.name)) == ["a.txt", "b.txt", "c.png", "Sub"])
+        precondition(Set(DirectoryLoader.load(dir, showHidden: true).map(\.name)).contains(".secret"))
+        let a = loaded.first { $0.name == "a.txt" }!
+        // Sizes are the space taken on disk, so only their order is certain.
+        precondition(a.size > 0 && a.size < loaded.first { $0.name == "c.png" }!.size && !a.isDirectory && a.modified != nil && !a.kind.isEmpty && a.tags.isEmpty)
+        precondition(loaded.first { $0.name == "Sub" }!.isBrowsable)
+        precondition(DirectoryLoader.load(dir.appendingPathComponent("missing"), showHidden: false).isEmpty)
+        precondition(DirectoryLoader.load(dir.appendingPathComponent("a.txt"), showHidden: false).isEmpty)
+
+        let browser = BrowserModel(directory: dir, autoLoad: false)
+        precondition(browser.items.isEmpty)
+        await browser.reload()
+        precondition(browser.items.map(\.name) == ["Sub", "a.txt", "b.txt", "c.png"] && !browser.isLoading)
+        precondition(browser.files.map(\.name) == ["a.txt", "b.txt", "c.png"])
+
+        browser.sortKey = .size
+        await browser.reload()
+        precondition(browser.items.map(\.name) == ["Sub", "a.txt", "c.png", "b.txt"])
+        browser.sortAscending = false
+        await browser.reload()
+        precondition(browser.items.map(\.name) == ["b.txt", "c.png", "a.txt", "Sub"])
+        browser.sortKey = .name
+        browser.sortAscending = true
+        browser.filter = "TXT"
+        await browser.reload()
+        precondition(browser.items.map(\.name) == ["a.txt", "b.txt"], "the filter ignores letter case")
+        browser.filter = ""
+        await browser.reload()
+        precondition(browser.items.count == 4)
+
+        // A refresh that finds the same files leaves the listing as it is.
+        let before = browser.items
+        await browser.reload()
+        await browser.reload()
+        precondition(browser.items == before && !browser.isLoading)
+
+        // Changes on disk show up, and a removed file does not stay selected.
+        browser.selection = [dir.appendingPathComponent("a.txt"), dir.appendingPathComponent("b.txt")]
+        try fm.removeItem(at: dir.appendingPathComponent("a.txt"))
+        try Data(count: 1).write(to: dir.appendingPathComponent("d.txt"))
+        await browser.reload()
+        precondition(browser.items.map(\.name) == ["Sub", "b.txt", "c.png", "d.txt"])
+        precondition(browser.selection == [dir.appendingPathComponent("b.txt")])
+        let sizeBefore = browser.items.first { $0.name == "b.txt" }!.size
+        try Data(count: 400_000).write(to: dir.appendingPathComponent("b.txt"))
+        await browser.reload()
+        precondition(browser.items.first { $0.name == "b.txt" }!.size > sizeBefore, "a changed file is not mistaken for an unchanged listing")
+
+        // The switch reloads by itself; nothing else has to ask.
+        func hiddenShown() -> Bool { browser.items.contains { $0.name == ".secret" } }
+        browser.showHidden = true
+        for _ in 0..<100 where !hiddenShown() { try? await Task.sleep(nanoseconds: 50_000_000) }
+        precondition(hiddenShown() && browser.items.count == 5)
+        browser.showHidden = false
+        for _ in 0..<100 where hiddenShown() { try? await Task.sleep(nanoseconds: 50_000_000) }
+        precondition(!hiddenShown() && browser.items.count == 4)
+
+        // Moving to another folder never shows the previous folder's files.
+        browser.directory = dir.appendingPathComponent("Sub")
+        precondition(browser.items.isEmpty)
+        await browser.reload()
+        precondition(browser.items.isEmpty && !browser.isLoading)
+
+        // Tags of folders macOS guards are read after the listing, not during it.
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        for name in ["Desktop", "Documents", "Downloads", "Pictures", "Movies", "Music", "Library"] {
+            precondition(DirectoryLoader.defersTags(home.appendingPathComponent(name)), name)
+        }
+        precondition(DirectoryLoader.defersTags(URL(fileURLWithPath: "/Volumes/Backup")))
+        precondition(!DirectoryLoader.defersTags(URL(fileURLWithPath: "/Volumes/Backup/Photos")))
+        precondition(!DirectoryLoader.defersTags(home.appendingPathComponent("Documents/Projects")))
+        precondition(!DirectoryLoader.defersTags(home.appendingPathComponent("Projects")) && !DirectoryLoader.defersTags(home))
+        let tagged = dir.appendingPathComponent("c.png")
+        try FinderTag.set(FinderTagDefinition(name: "Keep", colorIndex: 2), enabled: true, on: tagged)
+        let plain = item("c.png")
+        let withTags = DirectoryLoader.tags(for: FileItem(url: tagged, name: plain.name, isDirectory: false, isPackage: false,
+                                                          isHidden: false, size: 20, modified: nil, created: nil, kind: "Image", tags: ["Old"]))
+        precondition(withTags.tags == ["Keep"] && withTags.tagColorIndices == ["Keep": 2] && withTags.size == 20 && withTags.kind == "Image")
+        try FinderTag.set(FinderTagDefinition(name: "Keep", colorIndex: 2), enabled: false, on: tagged)
+        precondition(DirectoryLoader.tags(for: withTags).tags.isEmpty, "a tag removed in Finder does not linger")
+        print("PASS: folder listing, hidden files, sort and filter changes, unchanged refresh, disk changes, pruned selection and deferred tags")
+    }
+
+    @MainActor static func folderSizes() async throws {
+        let dir = try scratch("sizes")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fm = FileManager.default
+        var folders: [URL] = []
+        for index in 0..<6 {
+            let folder = dir.appendingPathComponent("folder-\(index)")
+            try fm.createDirectory(at: folder.appendingPathComponent("inner"), withIntermediateDirectories: true)
+            for file in 0..<index { try Data(count: 1000).write(to: folder.appendingPathComponent("photo-\(file).jpg")) }
+            try Data(count: 1000).write(to: folder.appendingPathComponent("inner/deep.txt"))
+            try Data(count: 1000).write(to: folder.appendingPathComponent(".hidden"))
+            folders.append(folder)
+        }
+        let stats = FolderStats()
+        func settle(_ done: @MainActor () -> Bool) async {
+            for _ in 0..<100 where !done() { try? await Task.sleep(nanoseconds: 50_000_000) }
+        }
+        for folder in folders { stats.request(folder) }
+        for folder in folders { stats.request(folder) }
+        precondition(stats.stats.isEmpty, "nothing is measured on the main thread")
+        await settle { stats.stats.count == folders.count }
+        precondition(stats.stats.count == folders.count)
+        for (index, folder) in folders.enumerated() {
+            let stat = stats.stats[folder]!
+            precondition(stat.count == index + 1, "visible items directly inside: \(stat.count)")
+            precondition(stat.size > 0 && !stat.symbol.isEmpty)
+            precondition(stat.dominant == (index == 0 ? .folders : .images))
+        }
+        precondition(stats.stats[folders[5]]!.size > stats.stats[folders[0]]!.size)
+
+        // Asking again changes nothing, unless the folder's date says it changed.
+        let first = Date(timeIntervalSince1970: 1_700_000_000)
+        stats.request(folders[1], modified: first)
+        try Data(count: 1000).write(to: folders[1].appendingPathComponent("new.jpg"))
+        stats.request(folders[1], modified: first)
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        precondition(stats.stats[folders[1]]!.count == 2)
+        stats.request(folders[1], modified: first.addingTimeInterval(60))
+        await settle { stats.stats[folders[1]]?.count == 3 }
+        precondition(stats.stats[folders[1]]!.count == 3, "a changed folder is measured again")
+
+        // Automatic requests leave guarded folders alone.
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let guarded = [home, home.appendingPathComponent("Documents"), home.appendingPathComponent("Library/Caches"),
+                       URL(fileURLWithPath: "/"), URL(fileURLWithPath: "/Volumes/Backup")]
+        for url in guarded {
+            precondition(!FolderStats.allowsAutomaticPreview(url) && !FolderStats.allowsAutomaticPreview(url), url.path)
+            stats.request(url, automatic: true)
+        }
+        precondition(FolderStats.allowsAutomaticPreview(folders[0]) && FolderStats.allowsAutomaticPreview(folders[0]))
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        precondition(guarded.allSatisfy { stats.stats[$0] == nil })
+        precondition(stats.stats.count == folders.count)
+        let missing = dir.appendingPathComponent("missing")
+        stats.request(missing)
+        await settle { stats.stats[missing] != nil }
+        precondition(stats.stats[missing]?.count == 0 && stats.stats[missing]?.size == 0)
+        print("PASS: folder sizes measured in the background, item counts, main file kind, re-measure on change and guarded folders skipped")
+    }
+
+    @MainActor static func iconSizes() {
+        let store = AppStore()
+        let previous = (store.iconDensity, store.showItemCards)
+        precondition(AppStore.iconSizeSteps.count == 7 && Set(AppStore.iconSizeSteps).count == 7)
+        var sizes: [CGFloat] = []
+        for step in AppStore.iconSizeSteps.indices {
+            store.iconSizeStep = step
+            precondition(store.iconSizeStep == step && store.iconDensity == AppStore.iconSizeSteps[step])
+            precondition(store.iconGridMin == store.iconPx + 24)
+            sizes.append(store.iconPx)
+        }
+        precondition(sizes == sizes.sorted() && Set(sizes).count == sizes.count, "each step is larger than the one before")
+        store.iconSizeStep = 99
+        precondition(store.iconSizeStep == 6)
+        store.iconSizeStep = -5
+        precondition(store.iconSizeStep == 0)
+        store.iconDensity = "something saved by an older version"
+        precondition(store.iconSizeStep == 3 && store.iconPx == sizes[3], "an unknown saved size reads as medium")
+
+        store.iconSizeStep = 5
+        store.showItemCards = false
+        store.flushState()
+        let reopened = AppStore()
+        precondition(reopened.iconSizeStep == 5 && !reopened.showItemCards)
+        store.iconDensity = previous.0
+        store.showItemCards = previous.1
+        store.flushState()
+
+        let terminals = store.installedApps(named: AppStore.terminalCandidates)
+        precondition(terminals.contains("Terminal") && terminals == store.installedApps(named: AppStore.terminalCandidates))
+        precondition(Set(terminals).isSubset(of: AppStore.terminalCandidates))
+        precondition(store.installedApps(named: ["No Such App 4f1c"]).isEmpty && store.installedApps(named: []).isEmpty)
+        print("PASS: seven icon sizes, limits, unknown saved value, saved icon size and item backgrounds, installed app lookup")
+    }
+
+    /// The translation files shipped in the app: the same texts in every
+    /// language, with the placeholders the code fills in left intact.
+    static func translations() throws {
+        guard let root = ProcessInfo.processInfo.environment["FINDER_PLUS_ROOT"] else {
+            preconditionFailure("FINDER_PLUS_ROOT must point at the project folder")
+        }
+        let languages = ["hu", "de", "es", "fr", "it", "pt", "pl", "ja", "zh-Hans"]
+        let placeholder = try NSRegularExpression(pattern: "%(?:\\d+\\$)?(?:\\.\\d+)?(l{0,2}[@dfs])")
+        func placeholders(_ text: String) -> [String] {
+            let range = NSRange(text.startIndex..., in: text)
+            return placeholder.matches(in: text, range: range).map { (text as NSString).substring(with: $0.range(at: 1)) }.sorted()
+        }
+        var tables: [String: [String: String]] = [:]
+        for language in languages {
+            let file = URL(fileURLWithPath: root).appendingPathComponent("Resources/\(language).lproj/Localizable.strings")
+            let data = try Data(contentsOf: file)
+            guard let table = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: String] else {
+                preconditionFailure("\(language): not a strings file")
+            }
+            tables[language] = table
+        }
+        let reference = Set(tables["hu"]!.keys)
+        precondition(reference.count > 100)
+        var problems: [String] = []
+        for language in languages {
+            let table = tables[language]!
+            let keys = Set(table.keys)
+            for key in reference.subtracting(keys).sorted() { problems.append("\(language): missing \"\(key)\"") }
+            for key in keys.subtracting(reference).sorted() { problems.append("\(language): only here \"\(key)\"") }
+            for (key, value) in table.sorted(by: { $0.key < $1.key }) {
+                if value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { problems.append("\(language): empty \"\(key)\"") }
+                if placeholders(key) != placeholders(value) { problems.append("\(language): placeholders differ in \"\(key)\" → \"\(value)\"") }
+            }
+        }
+        if !problems.isEmpty {
+            print(problems.joined(separator: "\n"))
+            preconditionFailure("\(problems.count) translation problems")
+        }
+        print("PASS: all nine translation files hold the same \(reference.count) texts, none empty, placeholders intact")
+    }
+}

@@ -15,6 +15,11 @@ struct FileItem: Identifiable, Hashable {
     var tagColorIndices: [String: Int] = [:]
 
     var id: URL { url }
+
+    func with(tags: [String], colors: [String: Int]) -> FileItem {
+        FileItem(url: url, name: name, isDirectory: isDirectory, isPackage: isPackage, isHidden: isHidden,
+                 size: size, modified: modified, created: created, kind: kind, tags: tags, tagColorIndices: colors)
+    }
     var isBrowsable: Bool { isDirectory && !isPackage }
     var ext: String { url.pathExtension.lowercased() }
     var group: FileKindGroup { FileKindGroup.of(self) }
@@ -77,6 +82,28 @@ enum DirectoryLoader {
         .typeIdentifierKey,
     ]
 
+    /// Folders macOS guards with a privacy prompt. Reading anything from them,
+    /// even their Finder tags, can wait for seconds on the system's decision.
+    private static let guardedFolders: Set<String> = {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        return Set(["Desktop", "Documents", "Downloads", "Pictures", "Movies", "Music", "Library"].map { home + "/" + $0 })
+    }()
+
+    /// Whether `load` leaves this item's tags for `tags(for:)` to read later.
+    static func defersTags(_ url: URL) -> Bool {
+        let path = url.path
+        return guardedFolders.contains(path) || (path.hasPrefix("/Volumes/") && path.split(separator: "/").count == 2)
+    }
+
+    /// The tags `load` skipped, read on their own so a slow answer for one
+    /// guarded folder does not hold up the listing it appears in.
+    static func tags(for item: FileItem) -> FileItem {
+        let native = FinderTag.definitions(on: item.url)
+        return item.with(tags: native.map(\.name),
+                         colors: Dictionary(native.compactMap { tag in tag.colorIndex.map { (tag.name, $0) } },
+                                            uniquingKeysWith: { first, _ in first }))
+    }
+
     static func load(_ url: URL, showHidden: Bool) -> [FileItem] {
         let fm = FileManager.default
         guard let urls = try? fm.contentsOfDirectory(
@@ -102,7 +129,7 @@ enum DirectoryLoader {
             // Read native tag metadata directly; Launch Services may be unavailable
             // or the URL tag-name cache may lag behind a Finder tag edit.
             // Skip .photoslibrary packages so macOS never prompts for Photos permission.
-            let isPhotosLibrary = u.pathExtension.lowercased() == "photoslibrary"
+            let isPhotosLibrary = u.pathExtension.lowercased() == "photoslibrary" || (isDir && defersTags(u))
             let nativeTags = isPhotosLibrary ? [] : FinderTag.definitions(on: u)
             let tagNames = isPhotosLibrary ? [] : (nativeTags.isEmpty
                 ? (try? u.resourceValues(forKeys: [.tagNamesKey]))?.tagNames ?? []

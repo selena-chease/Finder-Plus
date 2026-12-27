@@ -23,7 +23,8 @@ struct MemoryItem: Identifiable, Hashable {
         var seen = Set<String>()
         var missing = 0
         func add(_ url: URL, source: String) {
-            guard items.count < limit, seen.insert(url.path).inserted,
+            // The same file can be reached by two spellings of its path (a link on the way).
+            guard items.count < limit, seen.insert(url.resolvingSymlinksInPath().path).inserted,
                   let values = try? url.resourceValues(forKeys: Set(keys)) else { return }
             let ext = url.pathExtension.lowercased()
             let kind: Kind = photoTypes.contains(ext) ? .photo : videoTypes.contains(ext) ? .video : .other

@@ -58,6 +58,11 @@ final class FolderStats: ObservableObject {
     /// whose date has changed since its stats were computed is measured again.
     func request(_ url: URL, automatic: Bool = false, modified: Date? = nil) {
         guard !automatic || Self.allowsAutomaticPreview(url) else { return }
+        // A folder first measured without a date (list rows, the preview pane)
+        // takes the first date seen, so that later changes are still noticed.
+        if let modified, computedFor[url] == nil, stats[url] != nil || finished[url] != nil {
+            computedFor[url] = modified
+        }
         let changed = modified != nil && computedFor[url] != nil && computedFor[url] != modified
         if let modified { latestModified[url] = modified }
         guard changed || (stats[url] == nil && finished[url] == nil && !queuedSet.contains(url)) else { return }

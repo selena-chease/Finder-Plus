@@ -98,6 +98,10 @@ Run the core regression tests for workspace and theme persistence, sidebar order
 
 Run the batch rename, image conversion and file size tests with `./Scripts/test_file_tools.sh`.
 
+Run the everyday browsing tests (sorting, file kinds, folder listings and refreshes, folder sizes, location names, icon sizes, Markdown blocks, memories and the translation files) with `./Scripts/test_browsing.sh`.
+
+Run all of the above with `./Scripts/test_all.sh`.
+
 ## Password protection
 
 1. Open **Settings → Protection** and set a master password. A long, unique password is recommended. Back up the encrypted recovery record and keep that backup separately from the protected items. There is no password reset.
