@@ -209,12 +209,12 @@ struct WebBookmarksView: View {
 enum BookmarkMetadataFetcher {
     @MainActor
     static func fetch(for bookmark: WebBookmark, store: AppStore) {
-        guard let url = URL(string: bookmark.urlString) else { return }
+        guard let url = URL(string: bookmark.urlString), Self.isWeb(url) else { return }
         let id = bookmark.id
         let coversDir = store.bookmarkCoversDir
         Task.detached(priority: .utility) {
-            guard let (data, _) = try? await URLSession.shared.data(from: url),
-                  let html = String(data: data, encoding: .utf8) else { return }
+            guard let data = await Self.fetch(url, limit: 2_000_000) else { return }
+            let html = String(decoding: data, as: UTF8.self)
             var title: String?
             if let range = html.range(of: #"<title[^>]*>([^<]+)</title>"#, options: [.regularExpression, .caseInsensitive]) {
                 let raw = String(html[range])
@@ -227,14 +227,14 @@ enum BookmarkMetadataFetcher {
                 let imgStr = String(html[contentRange])
                     .replacingOccurrences(of: #"^content=["']"#, with: "", options: .regularExpression)
                     .replacingOccurrences(of: #"["']$"#, with: "", options: .regularExpression)
-                if let imgURL = URL(string: imgStr, relativeTo: url)?.absoluteURL,
-                   let (imgData, _) = try? await URLSession.shared.data(from: imgURL) {
+                // The image address comes from the remote page: web schemes only.
+                if let imgURL = URL(string: imgStr, relativeTo: url)?.absoluteURL, Self.isWeb(imgURL),
+                   let imgData = await Self.fetch(imgURL, limit: 8_000_000) {
                     let dest = coversDir.appendingPathComponent("\(id.uuidString).img")
-                    try? imgData.write(to: dest)
-                    coverPath = dest.path
+                    if (try? imgData.write(to: dest, options: .atomic)) != nil { coverPath = dest.path }
                 }
             }
-            let finalTitle = title
+            let finalTitle = title.map { String($0.prefix(300)) }
             let finalCover = coverPath
             await MainActor.run {
                 guard let idx = store.webBookmarks.firstIndex(where: { $0.id == id }) else { return }
@@ -246,6 +246,27 @@ enum BookmarkMetadataFetcher {
                 }
             }
         }
+    }
+
+    nonisolated private static func isWeb(_ url: URL) -> Bool {
+        ["http", "https"].contains(url.scheme?.lowercased() ?? "")
+    }
+
+    /// Downloads at most `limit` bytes; larger responses are abandoned rather
+    /// than buffered whole in memory.
+    nonisolated private static func fetch(_ url: URL, limit: Int) async -> Data? {
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 15
+        guard let (bytes, response) = try? await URLSession.shared.bytes(for: request) else { return nil }
+        if response.expectedContentLength > Int64(limit) { return nil }
+        var data = Data()
+        do {
+            for try await byte in bytes {
+                data.append(byte)
+                if data.count > limit { return nil }
+            }
+        } catch { return nil }
+        return data
     }
 }
 
@@ -273,7 +294,7 @@ struct BookmarkCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .topTrailing) {
-                if let path = bookmark.coverPath, let img = NSImage(contentsOfFile: path) {
+                if let path = bookmark.coverPath, let img = ImageFileCache.image(atPath: path) {
                     Image(nsImage: img)
                         .resizable()
                         .aspectRatio(contentMode: .fill)
@@ -350,7 +371,14 @@ struct BookmarkCard: View {
                 NSPasteboard.general.setString(bookmark.urlString, forType: .string)
             }
             Divider()
-            Button("Delete", role: .destructive) { store.webBookmarks.removeAll { $0.id == bookmark.id } }
+            Button("Delete", role: .destructive) {
+                // Only covers this app downloaded live in its covers folder.
+                if let cover = bookmark.coverPath,
+                   URL(fileURLWithPath: cover).deletingLastPathComponent().standardizedFileURL == store.bookmarkCoversDir.standardizedFileURL {
+                    try? FileManager.default.removeItem(atPath: cover)
+                }
+                store.webBookmarks.removeAll { $0.id == bookmark.id }
+            }
         }
     }
 
@@ -403,7 +431,14 @@ struct BookmarkRow: View {
             Button("Open in Browser") {
                 if let url = URL(string: bookmark.urlString) { NSWorkspace.shared.open(url) }
             }
-            Button("Delete", role: .destructive) { store.webBookmarks.removeAll { $0.id == bookmark.id } }
+            Button("Delete", role: .destructive) {
+                // Only covers this app downloaded live in its covers folder.
+                if let cover = bookmark.coverPath,
+                   URL(fileURLWithPath: cover).deletingLastPathComponent().standardizedFileURL == store.bookmarkCoversDir.standardizedFileURL {
+                    try? FileManager.default.removeItem(atPath: cover)
+                }
+                store.webBookmarks.removeAll { $0.id == bookmark.id }
+            }
         }
     }
 }

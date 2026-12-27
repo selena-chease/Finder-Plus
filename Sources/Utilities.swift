@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 
 struct GitInfo {
     let branch: String
@@ -6,7 +7,11 @@ struct GitInfo {
 }
 
 enum Shell {
-    static func run(_ launchPath: String, _ arguments: [String]) -> String? {
+    /// Runs a tool and returns its standard output. The process is terminated
+    /// after `timeout` seconds so a stuck tool can't block its caller forever.
+    /// With `requireSuccess` false, output is returned even on a non-zero exit.
+    static func run(_ launchPath: String, _ arguments: [String],
+                    timeout: TimeInterval = 120, requireSuccess: Bool = true) -> String? {
         guard FileManager.default.isExecutableFile(atPath: launchPath) else { return nil }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: launchPath)
@@ -14,10 +19,14 @@ enum Shell {
         let out = Pipe()
         process.standardOutput = out
         process.standardError = FileHandle.nullDevice
+        process.standardInput = FileHandle.nullDevice
         do { try process.run() } catch { return nil }
+        let watchdog = DispatchWorkItem { if process.isRunning { process.terminate() } }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + timeout, execute: watchdog)
         let data = out.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        guard process.terminationStatus == 0 else { return nil }
+        watchdog.cancel()
+        guard !requireSuccess || process.terminationStatus == 0 else { return nil }
         return String(data: data, encoding: .utf8)
     }
 }
@@ -55,5 +64,25 @@ enum GitStatus {
             let changes = status.split(separator: "\n").count
             return GitInfo(branch: branch, changes: changes)
         }.value
+    }
+}
+
+/// Decoded images for views that show a file from disk. A view body must not
+/// decode the file on every render; a changed file gets a new cache entry.
+enum ImageFileCache {
+    private static let cache: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.countLimit = 96
+        return cache
+    }()
+
+    static func image(atPath path: String) -> NSImage? {
+        var info = stat()
+        guard stat(path, &info) == 0 else { return nil }
+        let key = "\(path)|\(info.st_mtimespec.tv_sec)|\(info.st_size)" as NSString
+        if let hit = cache.object(forKey: key) { return hit }
+        guard let image = NSImage(contentsOfFile: path) else { return nil }
+        cache.setObject(image, forKey: key)
+        return image
     }
 }

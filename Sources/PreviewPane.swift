@@ -476,6 +476,7 @@ struct CurrentFolderInspector: View {
                 let stale = items.filter { !$0.isBrowsable && ($0.modified ?? .now) < cutoff }
                 return (total, sorted, installers, stale)
             }.value
+            guard !Task.isCancelled else { return }
             totalSize = computed.0
             breakdown = computed.1
             installedInstallers = computed.2

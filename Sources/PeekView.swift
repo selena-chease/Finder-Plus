@@ -11,6 +11,10 @@ struct PeekView: View {
     @State private var showInfo = true
     @State private var payload: FilePreviewPayload?
     @State private var loadedURL: URL?
+    // File facts for the header and info panel, read off the main thread once
+    // per previewed file rather than on every render.
+    @State private var facts: PeekFacts?
+    private var currentFacts: PeekFacts? { facts?.url == url ? facts : nil }
     private var currentPayload: FilePreviewPayload? { loadedURL == url ? payload : nil }
     @FocusState private var focused: Bool
 
@@ -87,7 +91,7 @@ struct PeekView: View {
             .background(Capsule().fill(Theme.accent))
 
             Menu("Open With") {
-                ForEach(NSWorkspace.shared.urlsForApplications(toOpen: url), id: \.path) { app in
+                ForEach(currentFacts?.apps ?? [], id: \.path) { app in
                     Button(app.deletingPathExtension().lastPathComponent) {
                         NSWorkspace.shared.open([url], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
                     }
@@ -149,16 +153,14 @@ struct PeekView: View {
     }
 
     private func infoPanel(url: URL) -> some View {
-        let rv = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .isDirectoryKey])
-        let type = (try? url.resourceValues(forKeys: [.typeIdentifierKey]))?.typeIdentifier
-        let kind = rv?.isDirectory == true ? "Folder" : (type.flatMap { UTType($0)?.localizedDescription } ?? url.pathExtension.uppercased())
+        let facts = currentFacts
         return ScrollView {
             VStack(alignment: .leading, spacing: 9) {
                 Text("Info")
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Theme.text)
-                infoRow("Kind", kind)
-                infoRow("Size", Formatters.size(Int64(rv?.fileSize ?? 0)))
+                infoRow("Kind", facts?.kind ?? url.pathExtension.uppercased())
+                infoRow("Size", Formatters.size(facts?.size ?? 0))
                 if let payload = currentPayload, case .pdf(let pdf) = payload.content {
                     infoRow("Pages", "\(pdf.pageCount)")
                     if let title = pdf.documentAttributes?[PDFDocumentAttribute.titleAttribute] as? String, !title.isEmpty {
@@ -178,11 +180,11 @@ struct PeekView: View {
                 if let created = currentPayload?.created {
                     infoRow("Created", Formatters.date.string(from: created))
                 }
-                if let modified = rv?.contentModificationDate {
+                if let modified = facts?.modified {
                     infoRow("Modified", RelativeDate.string(modified))
                 }
                 infoRow("Where", url.deletingLastPathComponent().breadcrumb)
-                let tags = FinderTag.names(on: url)
+                let tags = facts?.tags ?? []
                 if !tags.isEmpty {
                     HStack(spacing: 4) {
                         Text("Tags")
@@ -193,7 +195,7 @@ struct PeekView: View {
                             Text(tag)
                                 .font(.system(size: 10))
                                 .padding(.horizontal, 6).padding(.vertical, 2)
-                                .background(Capsule().fill((FinderTag.color(for: tag, on: url) ?? Theme.tertiary).opacity(0.25)))
+                                .background(Capsule().fill((FinderTag.color(for: tag, indices: facts?.tagColors ?? [:]) ?? Theme.tertiary).opacity(0.25)))
                                 .foregroundStyle(Theme.text)
                         }
                     }
@@ -250,9 +252,8 @@ struct PeekView: View {
     }
 
     private func subtitle(_ url: URL) -> String {
-        let rv = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
-        let size = Formatters.size(Int64(rv?.fileSize ?? 0))
-        let mod = RelativeDate.string(rv?.contentModificationDate)
+        let size = Formatters.size(currentFacts?.size ?? 0)
+        let mod = RelativeDate.string(currentFacts?.modified)
         return "\(url.pathExtension.uppercased()) · \(size) · \(mod)"
     }
 
@@ -267,12 +268,34 @@ struct PeekView: View {
     private func load(_ url: URL) async {
         payload = nil
         loadedURL = nil
+        let read = await Task.detached(priority: .userInitiated) { PeekFacts.read(url) }.value
+        guard !Task.isCancelled, self.url == url else { return }
+        facts = read
         let loaded = await FilePreviewPayload.load(url)
         guard !Task.isCancelled, self.url == url else { return }
         payload = loaded
         loadedURL = url
     }
 
+}
+
+struct PeekFacts {
+    let url: URL
+    let kind: String
+    let size: Int64
+    let modified: Date?
+    let tags: [String]
+    let tagColors: [String: Int]
+    let apps: [URL]
+
+    static func read(_ url: URL) -> PeekFacts {
+        let rv = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .isDirectoryKey, .typeIdentifierKey])
+        let kind = rv?.isDirectory == true ? "Folder"
+            : (rv?.typeIdentifier.flatMap { KindNames.description(for: $0) } ?? url.pathExtension.uppercased())
+        return PeekFacts(url: url, kind: kind, size: Int64(rv?.fileSize ?? 0), modified: rv?.contentModificationDate,
+                         tags: FinderTag.names(on: url), tagColors: FinderTag.colorIndices(on: url),
+                         apps: NSWorkspace.shared.urlsForApplications(toOpen: url))
+    }
 }
 
 struct PDFKitView: NSViewRepresentable {

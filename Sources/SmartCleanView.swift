@@ -86,8 +86,15 @@ enum CleanScanner {
         let installers = downloadItems.filter { item in
             guard ["dmg", "pkg", "mpkg"].contains(item.ext) else { return false }
             let stem = item.url.deletingPathExtension().lastPathComponent.lowercased()
-            let alreadyInstalled = installedAppNames.contains { stem.contains($0) && $0.count >= 3 }
-            return alreadyInstalled || (item.modified ?? .distantPast) < monthAgo
+            // Match the app name at the start of the file name and on a word
+            // boundary: "arc-1.2.dmg" is Arc's installer, "research.dmg" is not.
+            let alreadyInstalled = installedAppNames.contains { name in
+                guard name.count >= 3, stem.hasPrefix(name) else { return false }
+                let next = stem.dropFirst(name.count).first
+                return next.map { !$0.isLetter } ?? true
+            }
+            // An unknown date is not evidence that the file is old.
+            return alreadyInstalled || (item.modified.map { $0 < monthAgo } ?? false)
         }
         if !installers.isEmpty {
             categories.append(CleanCategory(
@@ -295,6 +302,9 @@ struct SmartCleanView: View {
     @State private var categories: [CleanCategory] = []
     @State private var selected: Set<String> = []
     @State private var scanning = false
+    // Only the newest scan may publish; cleaning invalidates scans in flight.
+    @State private var scanGeneration = 0
+    @State private var rescanAfterUndo = false
     @State private var showConfirm = false
     @State private var diskTotal: Int64 = 0
     @State private var diskFree: Int64 = 0
@@ -447,6 +457,9 @@ struct SmartCleanView: View {
         } message: {
             Text(hasPermanent ? "Emptying the Trash cannot be undone. Other items go to the Trash and can be restored." : "Items are moved to the Trash. You can undo afterwards.")
         }
+        .onChange(of: window.undoJournal.isEmpty) { _, empty in
+            if empty, rescanAfterUndo { rescanAfterUndo = false; scan() }
+        }
         .task {
             let root = URL(fileURLWithPath: "/")
             if let rv = try? root.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]) {
@@ -505,8 +518,11 @@ struct SmartCleanView: View {
 
     private func scan() {
         scanning = true
+        scanGeneration += 1
+        let generation = scanGeneration
         Task {
             let found = await Task.detached(priority: .userInitiated) { CleanScanner.scan() }.value
+            guard generation == scanGeneration else { return }
             categories = found
             selected = Set(found.filter(\.safe).map(\.id))
             store.freeableHint = found.filter(\.safe).reduce(Int64(0)) { $0 + $1.size }
@@ -516,8 +532,14 @@ struct SmartCleanView: View {
 
     private func clean() {
         let targets = categories.filter { selected.contains($0.id) }
+        // A scan still running would list the items about to be removed.
+        scanGeneration += 1
+        scanning = false
         window.perform {
-            var done: [(from: URL, to: URL)] = []
+            var done: [FileJournalEntry] = []
+            // An item can sit in two categories (an old installer that is also a
+            // big file): handle it once, or the second attempt fails the batch.
+            var handled = Set<URL>()
             var freed: Int64 = 0
             var skippedDuplicates = 0
             let deleting = Set(targets.flatMap(\.urls))
@@ -528,7 +550,7 @@ struct SmartCleanView: View {
                         if category.id == "duplicates" {
                             // Check each pair immediately before its move, so a
                             // long batch does not use earlier hash results.
-                            for url in category.urls {
+                            for url in category.urls where handled.insert(url).inserted {
                                 guard let keeper = category.duplicateKeepers[url],
                                       CleanScanner.revalidatedDuplicates([url: keeper], excluding: deleting) == [url] else {
                                     skippedDuplicates += 1
@@ -538,11 +560,11 @@ struct SmartCleanView: View {
                             }
                             if skippedDuplicates == 0 { freed += category.size }
                         } else {
-                            done.append(contentsOf: try FileOps.trash(category.urls))
+                            done.append(contentsOf: try FileOps.trash(category.urls.filter { handled.insert($0).inserted }))
                             freed += category.size
                         }
                     case .empty:
-                        for url in category.urls {
+                        for url in category.urls where handled.insert(url).inserted {
                             try FileManager.default.removeItem(at: url)
                         }
                         freed += category.size
@@ -576,8 +598,9 @@ struct SmartCleanView: View {
     }
 
     private func undo() {
+        // Undo runs asynchronously; the rescan follows once the journal empties.
+        rescanAfterUndo = true
         window.undoLast()
-        scan()
     }
 }
 

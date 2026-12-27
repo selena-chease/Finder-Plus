@@ -313,6 +313,19 @@ struct FinderPlusRegressions {
         window.peek(url: secondFolder, in: browser)
         precondition(window.peekState?.url?.resolvingSymlinksInPath().path == secondFolder.resolvingSymlinksInPath().path)
         precondition(PeekState(urls: [], index: 0).url == nil)
+        // Native Quick Look steps through the folder's items; a URL outside the
+        // listing previews alone. Without the native setting, Space opens Peek.
+        window.peekState = nil
+        window.quickLook(tagged, in: browser)
+        precondition(window.quickLookURL.map { window.quickLookItems.contains($0) } == true)
+        precondition(window.quickLookItems.count == browser.items.count)
+        let outside = URL(fileURLWithPath: "/private/var/empty/outside.txt")
+        window.quickLook(outside, in: browser)
+        precondition(window.quickLookURL == outside && window.quickLookItems == [outside])
+        window.quickLookURL = nil
+        window.quickPreview(url: tagged, in: browser)
+        precondition(window.peekState != nil && window.quickLookURL == nil)
+        precondition(AppStore.iconSizeSteps.count == 5)
         print("PASS: tab switching, tab order, background/active/last tab closing, pinned tabs, Peek navigation")
         // Reorder IDs independently of the active route: navigation must never
         // follow a row's old numeric position or open another folder.
@@ -430,6 +443,116 @@ struct FinderPlusRegressions {
         precondition(search.results.isEmpty && !search.isSearching)
         print("PASS: repeated Spotlight query replacement, Unicode input, file bookmark matches, cancellation")
     }
+    /// Uses a mock Trash folder so the tests never touch the real one.
+    static func transferUndoRegressions(in root: URL) throws {
+        let fm = FileManager.default
+        let base = root.appendingPathComponent("transfer-undo", isDirectory: true)
+        let bin = base.appendingPathComponent("bin", isDirectory: true)
+        try fm.createDirectory(at: bin, withIntermediateDirectories: true)
+        let toBin: (URL) throws -> URL = { url in
+            let dest = bin.appendingPathComponent(UUID().uuidString)
+            try fm.moveItem(at: url, to: dest)
+            return dest
+        }
+        func text(_ url: URL) -> String? { try? String(contentsOf: url, encoding: .utf8) }
+        func folders(_ name: String) throws -> (from: URL, to: URL) {
+            let from = base.appendingPathComponent(name + "-from", isDirectory: true)
+            let to = base.appendingPathComponent(name + "-to", isDirectory: true)
+            for dir in [from, to] { try fm.createDirectory(at: dir, withIntermediateDirectories: false) }
+            return (from, to)
+        }
+
+        for kind in [FileJournalEntry.Kind.moved, .copied] {
+            let run: ([URL], URL, CancellationFlag?, ((Int, Int, String) -> Void)?) throws -> [FileJournalEntry] = {
+                kind == .moved
+                    ? try FileOps.move($0, to: $1, resolution: .replace, cancelFlag: $2, moveToTrash: toBin, onProgress: $3)
+                    : try FileOps.copy($0, to: $1, resolution: .replace, cancelFlag: $2, moveToTrash: toBin, onProgress: $3)
+            }
+
+            // Replace: Undo returns both the transferred and the displaced file.
+            let replace = try folders("replace-\(kind)")
+            let a = replace.from.appendingPathComponent("a.txt"), b = replace.from.appendingPathComponent("b.txt")
+            let oldA = replace.to.appendingPathComponent("a.txt"), newB = replace.to.appendingPathComponent("b.txt")
+            try "new".write(to: a, atomically: true, encoding: .utf8)
+            try "b".write(to: b, atomically: true, encoding: .utf8)
+            try "old".write(to: oldA, atomically: true, encoding: .utf8)
+            let journal = try run([a, b], replace.to, nil, nil)
+            precondition(journal.count == 3 && journal.itemCount == 2)
+            precondition(text(oldA) == "new" && text(newB) == "b")
+            try FileOps.undo(journal, moveToTrash: toBin)
+            precondition(text(a) == "new" && text(b) == "b" && text(oldA) == "old" && !fm.fileExists(atPath: newB.path))
+
+            // Cancelled after one item: the error carries what already happened.
+            let cancel = try folders("cancel-\(kind)")
+            let first = cancel.from.appendingPathComponent("1"), second = cancel.from.appendingPathComponent("2")
+            try "1".write(to: first, atomically: true, encoding: .utf8)
+            try "2".write(to: second, atomically: true, encoding: .utf8)
+            let flag = CancellationFlag()
+            do {
+                _ = try run([first, second], cancel.to, flag, { _, _, _ in flag.cancel() })
+                preconditionFailure("Expected cancellation")
+            } catch let partial as TransferBatchError {
+                precondition(partial.isCancellation && partial.journal.itemCount == 1)
+                try FileOps.undo(partial.journal, moveToTrash: toBin)
+            }
+            precondition(text(first) == "1" && text(second) == "2")
+            let leftovers = try fm.contentsOfDirectory(atPath: cancel.to.path)
+            precondition(leftovers.isEmpty)
+
+            // The transfer itself fails: the displaced file returns immediately.
+            let fail = try folders("fail-\(kind)")
+            let missing = fail.from.appendingPathComponent("x"), kept = fail.to.appendingPathComponent("x")
+            try "kept".write(to: kept, atomically: true, encoding: .utf8)
+            var failed = false
+            do { _ = try run([missing], fail.to, nil, nil) } catch { failed = true }
+            precondition(failed && text(kept) == "kept")
+        }
+
+        // Replace never displaces the item being copied.
+        let same = try folders("same")
+        let own = same.from.appendingPathComponent("own.txt")
+        try "own".write(to: own, atomically: true, encoding: .utf8)
+        let copies = try FileOps.copy([own], to: same.from, resolution: .replace, moveToTrash: toBin)
+        precondition(text(own) == "own" && copies.count == 1 && copies[0].to != own && text(copies[0].to) == "own")
+
+        // Replace refuses to displace a folder containing the source, and a
+        // folder never goes into itself. Nothing may be touched either way.
+        let outer = base.appendingPathComponent("nest/foo", isDirectory: true)
+        let inner = outer.appendingPathComponent("foo", isDirectory: true)
+        try fm.createDirectory(at: inner, withIntermediateDirectories: true)
+        let nest = outer.deletingLastPathComponent()
+        for (source, target) in [(inner, nest), (outer, inner)] {
+            for move in [true, false] {
+                do {
+                    _ = move ? try FileOps.move([source], to: target, resolution: .replace, moveToTrash: toBin)
+                             : try FileOps.copy([source], to: target, resolution: .replace, moveToTrash: toBin)
+                    preconditionFailure("Expected containment error")
+                } catch FileOpsError.wouldReplaceSource { precondition(source == inner) }
+                catch FileOpsError.intoItself { precondition(source == outer) }
+                precondition(fm.fileExists(atPath: inner.path))
+            }
+        }
+
+        // Undo blocked by a new file at the original path keeps the remaining steps.
+        let blocked = try folders("blocked")
+        let p = blocked.from.appendingPathComponent("p"), q = blocked.from.appendingPathComponent("q")
+        try "p".write(to: p, atomically: true, encoding: .utf8)
+        try "q".write(to: q, atomically: true, encoding: .utf8)
+        let moved = try FileOps.move([p, q], to: blocked.to)
+        try "other".write(to: p, atomically: true, encoding: .utf8)
+        do {
+            try FileOps.undo(moved, moveToTrash: toBin)
+            preconditionFailure("Expected blocked Undo")
+        } catch let partial as UndoBatchError {
+            precondition(partial.undone.map(\.from) == [q] && partial.remaining.map(\.from) == [p])
+            precondition(text(p) == "other" && text(q) == "q")
+            try fm.removeItem(at: p)
+            try FileOps.undo(partial.remaining, moveToTrash: toBin)
+        }
+        precondition(text(p) == "p")
+        print("PASS: Undo after Replace, interrupted move/copy, containment checks, failed transfer rollback and blocked Undo retry")
+    }
+
     @MainActor static func securityRegressions() async throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent("finder-plus-security-" + UUID().uuidString)
@@ -505,6 +628,8 @@ struct FinderPlusRegressions {
         }
         precondition(fm.fileExists(atPath: original.path) && !fm.fileExists(atPath: trashed.path))
         print("PASS: partial Trash failure retains Undo for completed moves")
+
+        try transferUndoRegressions(in: root)
 
         precondition(NetworkEndpoint("smb://user:secret@example.invalid/share") == nil)
         precondition(NetworkEndpoint("smb://user@example.invalid/share") == nil)

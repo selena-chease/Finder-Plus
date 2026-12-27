@@ -323,8 +323,12 @@ final class ThumbnailCache {
         return text
     }
 
+    // The modification time is part of the key, so a file overwritten in
+    // place gets a fresh thumbnail instead of the cached one.
     private func key(_ url: URL, _ size: CGFloat) -> NSString {
-        "\(url.path)|\(Int(size))" as NSString
+        var info = stat()
+        let stamp = lstat(url.path, &info) == 0 ? info.st_mtimespec.tv_sec : 0
+        return "\(url.path)|\(Int(size))|\(stamp)" as NSString
     }
 }
 
@@ -754,25 +758,24 @@ struct DonutChart: View {
 }
 
 struct RelativeDate {
-    static func string(_ date: Date?) -> String {
-        guard let date else { return "—" }
-        let cal = Calendar.current
-        if cal.isDateInToday(date) {
-            let f = DateFormatter()
-            f.dateFormat = "HH:mm"
-            return "Today, \(f.string(from: date))"
-        }
-        if cal.isDateInYesterday(date) { return "Yesterday" }
-        let days = cal.dateComponents([.day], from: date, to: .now).day ?? 0
-        if days < 7 {
-            let f = DateFormatter()
-            f.dateFormat = "EEEE"
-            return f.string(from: date)
-        }
+    // Shared formatters: this runs once per visible row on every render.
+    private static let time: DateFormatter = { let f = DateFormatter(); f.dateFormat = "HH:mm"; return f }()
+    private static let weekday: DateFormatter = { let f = DateFormatter(); f.dateFormat = "EEEE"; return f }()
+    private static let medium: DateFormatter = {
         let f = DateFormatter()
         f.dateStyle = .medium
         f.timeStyle = .none
-        return f.string(from: date)
+        return f
+    }()
+
+    static func string(_ date: Date?) -> String {
+        guard let date else { return "—" }
+        let cal = Calendar.current
+        if cal.isDateInToday(date) { return "Today, \(time.string(from: date))" }
+        if cal.isDateInYesterday(date) { return "Yesterday" }
+        let days = cal.dateComponents([.day], from: date, to: .now).day ?? 0
+        if days < 7 { return weekday.string(from: date) }
+        return medium.string(from: date)
     }
 }
 

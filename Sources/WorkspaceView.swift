@@ -7,7 +7,7 @@ struct WorkspaceView: View {
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var folderStats: FolderStats
     @State private var activeTab: WorkspaceTab = .overview
-    private var density: String { store.iconDensity }
+    private var sizeStep: Int { store.iconSizeStep }
     @State private var draftResource: WorkspaceResource?
     @State private var filter = ""
     @State private var renameText = ""
@@ -30,10 +30,17 @@ struct WorkspaceView: View {
         store.workspaces.first { $0.id == workspaceID }
     }
 
+    // Read off the main thread when the workspace's paths change, not on
+    // every render: a path may sit on a slow or disconnected volume.
+    @State private var loadedItems: [FileItem] = []
+
     private var workspaceItems: [FileItem] {
-        guard let ws = workspace else { return [] }
+        loadedItems.filter { filter.isEmpty || $0.name.localizedCaseInsensitiveContains(filter) }
+    }
+
+    nonisolated private static func loadItems(_ paths: [String]) -> [FileItem] {
         let fm = FileManager.default
-        return ws.paths.compactMap { path -> FileItem? in
+        return paths.compactMap { path -> FileItem? in
             let url = URL(fileURLWithPath: path)
             guard fm.fileExists(atPath: path) else { return nil }
             let rv = try? url.resourceValues(forKeys: DirectoryLoader.keys)
@@ -49,7 +56,6 @@ struct WorkspaceView: View {
                 tagColorIndices: FinderTag.colorIndices(on: url)
             )
         }
-        .filter { filter.isEmpty || $0.name.localizedCaseInsensitiveContains(filter) }
     }
 
     var body: some View {
@@ -210,7 +216,7 @@ struct WorkspaceView: View {
                             } else {
                                 if (activeTab == .overview || activeTab == .folders) && !folders.isEmpty {
                                     SectionHeader(title: "Folders", count: folders.count)
-                                    LazyVGrid(columns: [GridItem(.adaptive(minimum: density == "small" ? 210 : density == "large" ? 310 : 250), spacing: 12)], spacing: 12) {
+                                    LazyVGrid(columns: [GridItem(.adaptive(minimum: [180, 210, 250, 310, 370][sizeStep]), spacing: 12)], spacing: 12) {
                                         ForEach(folders) { item in
                                             workspaceFolderCard(item, accent: accent, wsID: ws.id)
                                         }
@@ -219,7 +225,7 @@ struct WorkspaceView: View {
 
                                 if (activeTab == .overview || activeTab == .images) && !images.isEmpty {
                                     SectionHeader(title: "Images", count: images.count)
-                                    LazyVGrid(columns: [GridItem(.adaptive(minimum: density == "small" ? 170 : density == "large" ? 280 : 220), spacing: 12)], spacing: 12) {
+                                    LazyVGrid(columns: [GridItem(.adaptive(minimum: [140, 170, 220, 280, 340][sizeStep]), spacing: 12)], spacing: 12) {
                                         ForEach(images) { item in
                                             workspaceImageCard(item, wsID: ws.id)
                                         }
@@ -316,6 +322,11 @@ struct WorkspaceView: View {
                     store.workspaces[idx].note = noteText.trimmingCharacters(in: .whitespacesAndNewlines)
                 }
                 Button("Cancel", role: .cancel) {}
+            }
+            .task(id: ws.paths) {
+                let paths = ws.paths
+                let items = await Task.detached(priority: .userInitiated) { Self.loadItems(paths) }.value
+                if !Task.isCancelled { loadedItems = items }
             }
         } else {
             ContentUnavailableView("Workspace not found", systemImage: "questionmark.folder")

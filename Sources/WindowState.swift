@@ -160,6 +160,21 @@ struct FileConflictPrompt: Identifiable {
     let copy: Bool
 }
 
+/// Limits progress callbacks from a file loop to about ten per second.
+final class ProgressThrottle: @unchecked Sendable {
+    private let lock = NSLock()
+    private var last: CFAbsoluteTime = 0
+
+    func shouldEmit(final: Bool) -> Bool {
+        let now = CFAbsoluteTimeGetCurrent()
+        lock.lock()
+        defer { lock.unlock() }
+        guard final || now - last >= 0.1 else { return false }
+        last = now
+        return true
+    }
+}
+
 struct TransferProgress: Identifiable {
     let id = UUID()
     var label: String
@@ -190,10 +205,15 @@ final class WindowState: ObservableObject {
     @Published var showSaveLayout = false
     @Published var sheet: BrowserSheet?
     @Published var quickLookURL: URL?
+    /// Items the Quick Look panel can step through with the arrow keys.
+    @Published var quickLookItems: [URL] = []
     @Published var peekState: PeekState?
     @Published var errorMessage: String?
-    @Published var undoJournal: [(from: URL, to: URL)] = []
+    @Published var undoJournal: [FileJournalEntry] = []
     @Published var statusMessage: String?
+    /// The status message whose operation `undoJournal` can undo; the toast
+    /// offers Undo only for that message.
+    @Published var undoableMessage: String?
     @Published var draggedTabID: UUID?
     @Published var searchTerm = ""
     @Published var searchScope: SearchScope = .all
@@ -590,12 +610,28 @@ final class WindowState: ObservableObject {
     }
 
     func quickLookSelection() {
-        if let url = focusedBrowser.selection.first { quickLook(url) }
+        if let url = focusedBrowser.selection.first { quickLook(url, in: focusedBrowser) }
     }
 
-    func quickLook(_ url: URL) {
-        if ProtectedArchive.isProtected(url) { unlock([url]) }
-        else { quickLookURL = url }
+    /// Opens the native macOS Quick Look panel. With a browser, the panel can
+    /// step through that folder's other (unprotected) items.
+    func quickLook(_ url: URL, in browser: BrowserModel? = nil) {
+        if ProtectedArchive.isProtected(url) { unlock([url]); return }
+        var items = browser?.items.map(\.url).filter { !ProtectedArchive.isProtected($0) } ?? []
+        if let match = items.first(where: { $0 == url || $0.standardizedFileURL == url.standardizedFileURL }) {
+            quickLookItems = items
+            quickLookURL = match
+        } else {
+            items = [url]
+            quickLookItems = items
+            quickLookURL = url
+        }
+    }
+
+    /// Space bar preview, routed by the "Quick preview" setting.
+    func quickPreview(url: URL, in browser: BrowserModel) {
+        if store?.nativeQuickPreview == true { quickLook(url, in: browser) }
+        else { peek(url: url, in: browser) }
     }
 
     func peek(url: URL, in browser: BrowserModel) {
@@ -653,11 +689,11 @@ final class WindowState: ObservableObject {
         statusMessage = "Cut \(urls.count) item\(urls.count == 1 ? "" : "s")"
     }
 
-    func paste() {
+    func paste(into folder: URL? = nil) {
         guard let clip = clipboard else { return }
-        let dest = focusedBrowser.directory
-        transfer(clip.urls, to: dest, copy: !clip.cut)
-        if clip.cut { clipboard = nil }
+        // A cut clipboard is cleared by `transfer` once the move has happened,
+        // so cancelling a conflict prompt keeps it.
+        transfer(clip.urls, to: folder ?? focusedBrowser.directory, copy: !clip.cut)
     }
 
     func trashSelection() {
@@ -669,8 +705,11 @@ final class WindowState: ObservableObject {
         perform {
             do {
                 let journal = try FileOps.trash(urls)
-                if !journal.isEmpty { await MainActor.run { self.undoJournal = journal } }
-                return "Moved \(journal.count) item(s) to Trash"
+                let message = "Moved \(journal.count) item(s) to Trash"
+                if !journal.isEmpty {
+                    await MainActor.run { self.undoJournal = journal; self.undoableMessage = message }
+                }
+                return message
             } catch let partial as TrashBatchError {
                 if !partial.journal.isEmpty { await MainActor.run { self.undoJournal = partial.journal } }
                 throw partial
@@ -681,13 +720,21 @@ final class WindowState: ObservableObject {
     func undoLast() {
         let journal = undoJournal
         guard !journal.isEmpty else { return }
+        // Claim the journal first so a second Undo cannot replay the same steps.
+        undoJournal = []
+        undoableMessage = nil
         perform {
-            try FileOps.undo(journal)
-            await MainActor.run {
-                self.moveNotes(journal.map { (from: $0.to, to: $0.from) })
-                self.undoJournal = []
+            do {
+                try FileOps.undo(journal)
+            } catch let partial as UndoBatchError {
+                await MainActor.run {
+                    self.restoreNotes(partial.undone)
+                    if self.undoJournal.isEmpty { self.undoJournal = partial.remaining }
+                }
+                throw partial
             }
-            return "Undid last action (\(journal.count) item\(journal.count == 1 ? "" : "s"))"
+            await MainActor.run { self.restoreNotes(journal) }
+            return "Undid last action (\(journal.itemCount) item\(journal.itemCount == 1 ? "" : "s"))"
         }
     }
 
@@ -746,37 +793,64 @@ final class WindowState: ObservableObject {
         let label = copy ? "Copying to \(destination.displayName)" : "Moving to \(destination.displayName)"
         transferProgress = TransferProgress(label: label, current: 0, total: urls.count, fileName: "", cancelFlag: cancelFlag)
 
+        let throttle = ProgressThrottle()
         Task {
+            // Another transfer may have replaced the banner; only touch our own.
+            let finish = { if self.transferProgress?.cancelFlag === cancelFlag { self.transferProgress = nil } }
+            let record: @MainActor ([FileJournalEntry], String?) -> Void = { journal, message in
+                guard !journal.isEmpty else { return }
+                self.undoJournal = journal
+                self.undoableMessage = message
+                guard !copy else { return }
+                self.moveNotes(journal)
+                if let clip = self.clipboard, clip.cut, Set(clip.urls) == Set(urls) { self.clipboard = nil }
+            }
             do {
                 let message = try await Task.detached(priority: .userInitiated) { () -> String in
                     let onProgress: (Int, Int, String) -> Void = { current, total, name in
+                        guard throttle.shouldEmit(final: current == total) else { return }
                         Task { @MainActor in
-                            self.transferProgress?.current = current
-                            self.transferProgress?.total = total
-                            self.transferProgress?.fileName = name
+                            guard var progress = self.transferProgress, progress.cancelFlag === cancelFlag,
+                                  current >= progress.current else { return }
+                            progress.current = current
+                            progress.total = total
+                            progress.fileName = name
+                            self.transferProgress = progress
                         }
                     }
                     if copy {
-                        let copied = try FileOps.copy(urls, to: destination, resolution: chosen, cancelFlag: cancelFlag, onProgress: onProgress)
-                        return "Copied \(copied.count) item\(copied.count == 1 ? "" : "s") to \(destination.displayName)"
+                        let journal = try FileOps.copy(urls, to: destination, resolution: chosen, cancelFlag: cancelFlag, onProgress: onProgress)
+                        let message = "Copied \(journal.itemCount) item\(journal.itemCount == 1 ? "" : "s") to \(destination.displayName)"
+                        await record(journal, message)
+                        return message
                     } else {
                         let journal = try FileOps.move(urls, to: destination, resolution: chosen, cancelFlag: cancelFlag, onProgress: onProgress)
-                        await MainActor.run {
-                            self.undoJournal = journal
-                            self.moveNotes(journal)
-                        }
-                        return "Moved \(journal.count) item\(journal.count == 1 ? "" : "s") to \(destination.displayName)"
+                        let message = "Moved \(journal.itemCount) item\(journal.itemCount == 1 ? "" : "s") to \(destination.displayName)"
+                        await record(journal, message)
+                        return message
                     }
                 }.value
-                transferProgress = nil
+                finish()
                 statusMessage = message
                 await reloadAllPanes()
             } catch FileOpsError.cancelled {
-                transferProgress = nil
+                finish()
                 statusMessage = "Transfer cancelled"
                 await reloadAllPanes()
+            } catch let partial as TransferBatchError {
+                finish()
+                if partial.isCancellation {
+                    let count = partial.journal.itemCount
+                    let message = "Transfer cancelled after \(count) item\(count == 1 ? "" : "s")"
+                    record(partial.journal, message)
+                    statusMessage = message
+                } else {
+                    record(partial.journal, nil)
+                    errorMessage = partial.localizedDescription
+                }
+                await reloadAllPanes()
             } catch {
-                transferProgress = nil
+                finish()
                 errorMessage = error.localizedDescription
                 await reloadAllPanes()
             }
@@ -789,10 +863,18 @@ final class WindowState: ObservableObject {
         for browser in browsers { await browser.reload() }
     }
 
-    private func moveNotes(_ journal: [(from: URL, to: URL)]) {
+    private func moveNotes(_ journal: [FileJournalEntry]) {
         guard let store else { return }
         for entry in journal {
             store.moveNote(from: entry.from.path, to: entry.to.path)
+        }
+    }
+
+    /// Newest first, so a moved folder's note leaves before the replaced one returns.
+    private func restoreNotes(_ journal: [FileJournalEntry]) {
+        guard let store else { return }
+        for entry in journal.reversed() where entry.kind != .copied {
+            store.moveNote(from: entry.to.path, to: entry.from.path)
         }
     }
 

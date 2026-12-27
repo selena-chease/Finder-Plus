@@ -22,12 +22,15 @@ struct FilePreviewPayload {
     static let maximumImageDimension = 2400
 
     static func load(_ url: URL) async -> FilePreviewPayload {
-        await Task.detached(priority: .userInitiated) { read(url) }.value
+        // Forward cancellation so stepping quickly through files doesn't leave a
+        // queue of full decodes running for previews nobody will see.
+        let task = Task.detached(priority: .userInitiated) { read(url) }
+        return await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
     }
 
     static func read(_ url: URL) -> FilePreviewPayload {
         var payload = FilePreviewPayload(content: .unavailable)
-        guard FileManager.default.fileExists(atPath: url.path) else { return payload }
+        guard !Task.isCancelled, FileManager.default.fileExists(atPath: url.path) else { return payload }
         if ProtectedArchive.isProtected(url) { return FilePreviewPayload(content: .protectedItem) }
         let ext = url.pathExtension.lowercased()
         let type = UTType(filenameExtension: ext)

@@ -13,6 +13,9 @@ final class FolderStats: ObservableObject {
     private var queued: [URL] = []
     private var queuedSet: Set<URL> = []
     private var activeCount = 0
+    private var stale: Set<URL> = []
+    private var latestModified: [URL: Date] = [:]
+    private var computedFor: [URL: Date] = [:]
     private let maxConcurrent = 2
 
     // A folder card may be visible before the user has granted access to
@@ -30,29 +33,51 @@ final class FolderStats: ObservableObject {
         return true
     }
 
-    func request(_ url: URL, automatic: Bool = false) {
+    /// `modified` is the folder's modification date as last listed. A folder
+    /// whose date has changed since its stats were computed is measured again.
+    func request(_ url: URL, automatic: Bool = false, modified: Date? = nil) {
         guard !automatic || Self.allowsAutomaticPreview(url) else { return }
-        guard stats[url] == nil, !queuedSet.contains(url) else { return }
+        let changed = modified != nil && computedFor[url] != nil && computedFor[url] != modified
+        if let modified { latestModified[url] = modified }
+        guard changed || (stats[url] == nil && !queuedSet.contains(url)) else { return }
+        enqueue(url)
+    }
+
+    /// Measures the folder again. The current figures stay visible meanwhile.
+    func invalidate(_ url: URL) {
+        guard stats[url] != nil || queuedSet.contains(url) else { return }
+        enqueue(url)
+    }
+
+    private func enqueue(_ url: URL) {
+        if queuedSet.contains(url) {
+            // Already waiting or being measured: that result may predate the
+            // change, so measure once more when it finishes.
+            if !queued.contains(url) { stale.insert(url) }
+            return
+        }
         queuedSet.insert(url)
         queued.append(url)
         drain()
     }
 
-    func invalidate(_ url: URL) {
-        stats.removeValue(forKey: url)
-    }
-
     private func drain() {
         while activeCount < maxConcurrent, !queued.isEmpty {
             let url = queued.removeFirst()
+            let modified = latestModified[url]
             activeCount += 1
             Task {
                 let stat = await Task.detached(priority: .utility) {
                     Self.compute(url)
                 }.value
-                queuedSet.remove(url)
                 activeCount -= 1
                 stats[url] = stat
+                computedFor[url] = modified
+                if stale.remove(url) != nil {
+                    queued.append(url)
+                } else {
+                    queuedSet.remove(url)
+                }
                 drain()
             }
         }

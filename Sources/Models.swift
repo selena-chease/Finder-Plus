@@ -55,10 +55,26 @@ enum Grouping: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+/// Localized kind names per type identifier; a folder has few distinct types.
+enum KindNames {
+    private static let lock = NSLock()
+    private static var names: [String: String?] = [:]
+
+    static func description(for typeIdentifier: String) -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        if let known = names[typeIdentifier] { return known }
+        let resolved = UTType(typeIdentifier)?.localizedDescription
+        names[typeIdentifier] = resolved
+        return resolved
+    }
+}
+
 enum DirectoryLoader {
     static let keys: Set<URLResourceKey> = [
         .isDirectoryKey, .isPackageKey, .fileSizeKey, .totalFileAllocatedSizeKey,
         .contentModificationDateKey, .creationDateKey, .isHiddenKey,
+        .typeIdentifierKey,
     ]
 
     static func load(_ url: URL, showHidden: Bool) -> [FileItem] {
@@ -78,8 +94,7 @@ enum DirectoryLoader {
                 kind = "Password Protected Item"
             } else if isDir && !isPkg {
                 kind = "Folder"
-            } else if let tid = (try? u.resourceValues(forKeys: [.typeIdentifierKey]))?.typeIdentifier,
-                      let t = UTType(tid), let desc = t.localizedDescription {
+            } else if let tid = rv.typeIdentifier, let desc = KindNames.description(for: tid) {
                 kind = desc
             } else {
                 kind = u.pathExtension.isEmpty ? "Document" : u.pathExtension.uppercased()

@@ -298,7 +298,7 @@ struct HomeView: View {
             }
             .ignoresSafeArea()
         case let path:
-            if let img = NSImage(contentsOfFile: path) {
+            if let img = ImageFileCache.image(atPath: path) {
                 ZStack {
                     Image(nsImage: img)
                         .resizable()
@@ -597,7 +597,11 @@ struct HomeView: View {
         .contextMenu {
             Button(store.t("home.changeCity")) { showWeatherEditor = true }
             Button(store.t("home.refreshWeather")) {
-                Task { weather = await WeatherService.fetch(for: store.weatherCity) }
+                let city = store.weatherCity
+                Task {
+                    let fresh = await WeatherService.fetch(for: city)
+                    if store.weatherCity == city { weather = fresh }
+                }
             }
             Button(store.t("home.openWeatherApp")) {
                 openSystemApp(["/System/Applications/Weather.app", "/Applications/Weather.app"])
@@ -620,10 +624,14 @@ struct HomeView: View {
                 TextField("Search any city…", text: $weatherQuery)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12))
-                    .onChange(of: weatherQuery) { _, new in
-                        Task {
-                            weatherResults = await WeatherService.searchCities(new)
-                        }
+                    // Debounced and cancelled per keystroke, so an older, slower
+                    // response can't replace the results for the current text.
+                    .task(id: weatherQuery) {
+                        let query = weatherQuery
+                        try? await Task.sleep(nanoseconds: 250_000_000)
+                        guard !Task.isCancelled else { return }
+                        let results = await WeatherService.searchCities(query)
+                        if !Task.isCancelled { weatherResults = results }
                     }
             }
             .padding(.horizontal, 9)
@@ -869,10 +877,15 @@ struct HomeView: View {
         .frame(width: 248)
     }
 
+    // One formatter per time zone, reused every second instead of rebuilt.
+    private static var clockFormatters: [String: DateFormatter] = [:]
+
     private func clockText(_ date: Date, zone: TimeZone) -> String {
+        if let cached = Self.clockFormatters[zone.identifier] { return cached.string(from: date) }
         let f = DateFormatter()
         f.dateFormat = "h:mm a"
         f.timeZone = zone
+        Self.clockFormatters[zone.identifier] = f
         return f.string(from: date)
     }
 
@@ -1009,7 +1022,7 @@ struct StickerView: View {
 
     var body: some View {
         Group {
-            if let path = sticker.imagePath, let img = NSImage(contentsOfFile: path) {
+            if let path = sticker.imagePath, let img = ImageFileCache.image(atPath: path) {
                 Image(nsImage: img)
                     .resizable()
                     .aspectRatio(contentMode: .fit)

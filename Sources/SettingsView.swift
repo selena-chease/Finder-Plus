@@ -283,16 +283,9 @@ struct SettingsView: View {
 
                 Divider().overlay(Theme.hairline)
 
-                settingsRow(store.t("settings.iconDensity"), subtitle: "Card and thumbnail size in icon grid (⌘+ / ⌘−)") {
-                    Picker("", selection: $store.iconDensity) {
-                        Text(store.t("settings.small")).tag("small")
-                        Text(store.t("settings.medium")).tag("medium")
-                        Text(store.t("settings.large")).tag("large")
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.segmented)
-                    .fixedSize()
-                    .frame(minWidth: 210, alignment: .trailing)
+                settingsRow(store.t("settings.iconDensity"), subtitle: "Card and thumbnail size in icon grid") {
+                    IconSizeSlider(width: 170)
+                        .frame(minWidth: 210, alignment: .trailing)
                 }
             }
 
@@ -311,6 +304,16 @@ struct SettingsView: View {
                 settingsToggle(store.t("settings.restoreTabs"), subtitle: store.t("settings.restoreTabsSub"), isOn: $store.restoreTabs)
                 Divider().overlay(Theme.hairline)
                 settingsToggle(store.t("settings.showInspectorDefault"), subtitle: store.t("settings.showInspectorDefaultSub"), isOn: $store.showPreviewByDefault)
+                Divider().overlay(Theme.hairline)
+                settingsRow(store.t("settings.quickPreview"), subtitle: store.t("settings.quickPreviewSub")) {
+                    Picker("", selection: $store.nativeQuickPreview) {
+                        Text(store.t("settings.quickPreviewPeek")).tag(false)
+                        Text(store.t("settings.quickPreviewNative")).tag(true)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                }
             }
 
             SettingsCard(title: "TABS") {

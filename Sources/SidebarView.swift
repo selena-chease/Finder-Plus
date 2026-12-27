@@ -17,7 +17,9 @@ struct SidebarView: View {
 
     @State private var diskTotal: Int64 = 0
     @State private var diskFree: Int64 = 0
-    @State private var hostName = Host.current().localizedName ?? "Mac"
+    // Resolved once: the default of a @State is re-evaluated on every init.
+    private static let localHostName = Host.current().localizedName ?? "Mac"
+    @State private var hostName = SidebarView.localHostName
 
     var body: some View {
         VStack(spacing: 0) {
@@ -632,7 +634,13 @@ struct NetworkServerRow: View {
     private func disconnect(mount: String) {
         let url = URL(fileURLWithPath: mount)
         Task {
-            try? await FileManager.default.unmountVolume(at: url, options: [])
+            do {
+                try await FileManager.default.unmountVolume(at: url, options: [])
+            } catch {
+                // Still mounted (files in use): keep the link to the mount.
+                window.errorMessage = error.localizedDescription
+                return
+            }
             if let idx = store.networkServers.firstIndex(where: { $0.id == server.id }) {
                 store.networkServers[idx].mountPath = nil
             }

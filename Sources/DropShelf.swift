@@ -8,7 +8,7 @@ final class ShelfController: NSObject, ObservableObject {
 
     @Published var holding: [URL] = []
     @Published var status: String?
-    @Published var lastJournal: [(from: URL, to: URL)] = []
+    @Published var lastJournal: [FileJournalEntry] = []
 
     private var panel: NSPanel?
     private var hotKeyRef: EventHotKeyRef?
@@ -75,11 +75,11 @@ final class ShelfController: NSObject, ObservableObject {
         Task {
             do {
                 if copy {
-                    let copied = try await Task.detached(priority: .userInitiated) {
+                    let journal = try await Task.detached(priority: .userInitiated) {
                         try FileOps.copy(urls, to: folder)
                     }.value
-                    lastJournal = []
-                    status = "Copied \(copied.count) item\(copied.count == 1 ? "" : "s") to \(folder.displayName)"
+                    lastJournal = journal
+                    status = "Copied \(journal.count) item\(journal.count == 1 ? "" : "s") to \(folder.displayName)"
                 } else {
                     let journal = try await Task.detached(priority: .userInitiated) {
                         try FileOps.move(urls, to: folder)
@@ -88,6 +88,9 @@ final class ShelfController: NSObject, ObservableObject {
                     status = "Moved \(journal.count) item\(journal.count == 1 ? "" : "s") to \(folder.displayName)"
                 }
             } catch {
+                if let partial = error as? TransferBatchError, !partial.journal.isEmpty {
+                    lastJournal = partial.journal
+                }
                 status = error.localizedDescription
             }
         }
@@ -96,14 +99,17 @@ final class ShelfController: NSObject, ObservableObject {
     func undoLast() {
         let journal = lastJournal
         guard !journal.isEmpty else { return }
+        lastJournal = []
         Task {
             do {
                 try await Task.detached(priority: .userInitiated) {
                     try FileOps.undo(journal)
                 }.value
-                lastJournal = []
-                status = "Undid last move"
+                status = "Undid last action"
             } catch {
+                if let partial = error as? UndoBatchError, lastJournal.isEmpty {
+                    lastJournal = partial.remaining
+                }
                 status = error.localizedDescription
             }
         }

@@ -39,7 +39,9 @@ enum SpaceScanner {
         if rv?.isSymbolicLink == true {
             return SpaceEntry(url: url, name: name, size: 0, isDirectory: false, itemCount: 1, skipped: false)
         }
-        if isPhotosLibrary(url) || (atRoot && skippedRoots.contains(url.path)) {
+        // Mount points and system volumes are skipped at any depth: /System/Volumes
+        // holds the whole Data volume, which would be counted a second time.
+        if isPhotosLibrary(url) || skippedRoots.contains(url.path) {
             return SpaceEntry(url: url, name: name, size: 0, isDirectory: false, itemCount: 0, skipped: true)
         }
         if rv?.isDirectory == true {
@@ -66,7 +68,7 @@ enum SpaceScanner {
         while let next = enumerator.nextObject() as? URL {
             seen += 1
             if seen % 512 == 0, Task.isCancelled { break }
-            if isPhotosLibrary(next) {
+            if isPhotosLibrary(next) || skippedRoots.contains(next.path) {
                 enumerator.skipDescendants()
                 continue
             }

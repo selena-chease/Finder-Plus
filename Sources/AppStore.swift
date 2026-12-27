@@ -139,6 +139,7 @@ struct PersistedState: Codable {
     var tabBarPosition: String?
     var restoreTabs: Bool?
     var showPreviewByDefault: Bool?
+    var nativeQuickPreview: Bool?
     var persistedTabs: [PersistedTab]?
     var activeTabIndex: Int?
     var enabledWidgets: [String]?
@@ -197,6 +198,8 @@ final class AppStore: ObservableObject {
     @Published var tabBarPosition = "top" { didSet { save() } }
     @Published var restoreTabs = true { didSet { save() } }
     @Published var showPreviewByDefault = false { didSet { save() } }
+    /// Space bar preview: macOS Quick Look when true, the built-in Peek otherwise.
+    @Published var nativeQuickPreview = false { didSet { save() } }
     @Published var persistedTabs: [PersistedTab] = [] { didSet { save() } }
     @Published var activeTabIndex: Int? { didSet { save() } }
     @Published var enabledWidgets = ["today", "weather", "downloads", "disk", "clock", "photo", "pinned"] { didSet { save() } }
@@ -260,8 +263,15 @@ final class AppStore: ObservableObject {
 
     init() {
         isLoading = true
-        if let data = try? Data(contentsOf: saveURL),
-           var state = try? JSONDecoder().decode(PersistedState.self, from: data) {
+        let data = try? Data(contentsOf: saveURL)
+        let decoded = data.flatMap { try? JSONDecoder().decode(PersistedState.self, from: $0) }
+        if let data, decoded == nil, !data.isEmpty {
+            // The next save would replace an unreadable store with defaults.
+            // Keep a copy so bookmarks, workspaces and notes can be recovered.
+            let stamp = Int(Date().timeIntervalSince1970)
+            try? data.write(to: supportDir.appendingPathComponent("store.corrupt-\(stamp).json"), options: .atomic)
+        }
+        if var state = decoded {
             state.migrateLegacyPaneLayout()
             folderBookmarks = state.folderBookmarks
             collections = state.collections ?? [.original]
@@ -284,6 +294,7 @@ final class AppStore: ObservableObject {
             tabBarPosition = state.tabBarPosition == "side" ? "side" : "top"
             restoreTabs = state.restoreTabs ?? true
             showPreviewByDefault = state.showPreviewByDefault ?? false
+            nativeQuickPreview = state.nativeQuickPreview ?? false
             persistedTabs = state.persistedTabs ?? []
             activeTabIndex = state.activeTabIndex
             enabledWidgets = state.enabledWidgets ?? ["today", "weather", "downloads", "disk", "clock", "photo", "pinned"]
@@ -370,6 +381,7 @@ final class AppStore: ObservableObject {
         state.tabBarPosition = tabBarPosition
         state.restoreTabs = restoreTabs
         state.showPreviewByDefault = showPreviewByDefault
+        state.nativeQuickPreview = nativeQuickPreview
         state.persistedTabs = persistedTabs
         state.activeTabIndex = activeTabIndex
         state.enabledWidgets = enabledWidgets
@@ -459,18 +471,48 @@ final class AppStore: ObservableObject {
         }
     }
 
+    /// Follows a rename or move: updates every stored path that is the item
+    /// itself or lies inside it.
     func moveNote(from oldPath: String, to newPath: String) {
-        if let note = folderNotes.removeValue(forKey: oldPath) {
-            folderNotes[newPath] = note
+        guard oldPath != newPath, !oldPath.isEmpty else { return }
+        let prefix = oldPath.hasSuffix("/") ? oldPath : oldPath + "/"
+        func moved(_ path: String) -> String? {
+            if path == oldPath { return newPath }
+            if path.hasPrefix(prefix) { return newPath + "/" + path.dropFirst(prefix.count) }
+            return nil
         }
-        customLocationPaths = customLocationPaths.map { $0 == oldPath ? newPath : $0 }
-        tagSeedPaths = tagSeedPaths.map { $0 == oldPath ? newPath : $0 }
-        for index in folderBookmarks.indices where folderBookmarks[index].path == oldPath {
-            folderBookmarks[index].path = newPath
-            folderBookmarks[index].name = URL(fileURLWithPath: newPath).displayName
+        func rebase(_ paths: [String]) -> [String]? {
+            guard paths.contains(where: { moved($0) != nil }) else { return nil }
+            return paths.map { moved($0) ?? $0 }
         }
-        for index in workspaces.indices where workspaces[index].paths.contains(oldPath) {
-            workspaces[index].paths = workspaces[index].paths.map { $0 == oldPath ? newPath : $0 }
+        let noteKeys = folderNotes.keys.filter { moved($0) != nil }
+        if !noteKeys.isEmpty {
+            var notes = folderNotes
+            for key in noteKeys {
+                if let note = notes.removeValue(forKey: key), let target = moved(key) { notes[target] = note }
+            }
+            folderNotes = notes
+        }
+        if let paths = rebase(customLocationPaths) { customLocationPaths = paths }
+        if let paths = rebase(tagSeedPaths) { tagSeedPaths = paths }
+        if let paths = rebase(pinnedFolders) { pinnedFolders = paths }
+        if let paths = rebase(recentPaths) { recentPaths = paths }
+        if folderBookmarks.contains(where: { moved($0.path) != nil }) {
+            var bookmarks = folderBookmarks
+            for index in bookmarks.indices {
+                guard let target = moved(bookmarks[index].path) else { continue }
+                // Only a bookmark of the renamed item itself takes the new name.
+                if bookmarks[index].path == oldPath { bookmarks[index].name = URL(fileURLWithPath: target).displayName }
+                bookmarks[index].path = target
+            }
+            folderBookmarks = bookmarks
+        }
+        if workspaces.contains(where: { rebase($0.paths) != nil }) {
+            var updated = workspaces
+            for index in updated.indices {
+                if let paths = rebase(updated[index].paths) { updated[index].paths = paths }
+            }
+            workspaces = updated
         }
     }
 
@@ -538,21 +580,21 @@ final class AppStore: ObservableObject {
         return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")
     }
 
-    var iconGridMin: CGFloat {
-        switch iconDensity {
-        case "small": return 145
-        case "large": return 225
-        default: return 178
+    /// Icon size steps, smallest first. `iconDensity` stores one of these names.
+    static let iconSizeSteps = ["xsmall", "small", "medium", "large", "xlarge"]
+
+    /// Index into `iconSizeSteps` (0...4); unknown stored values read as medium.
+    var iconSizeStep: Int {
+        get { Self.iconSizeSteps.firstIndex(of: iconDensity) ?? 2 }
+        set {
+            let name = Self.iconSizeSteps[min(max(newValue, 0), Self.iconSizeSteps.count - 1)]
+            if name != iconDensity { iconDensity = name }
         }
     }
 
-    var iconPx: CGFloat {
-        switch iconDensity {
-        case "small": return 121
-        case "large": return 201
-        default: return 154
-        }
-    }
+    var iconGridMin: CGFloat { iconPx + 24 }
+
+    var iconPx: CGFloat { [95, 121, 154, 201, 250][iconSizeStep] }
 
     var colorScheme: ColorScheme? {
         switch appearance {

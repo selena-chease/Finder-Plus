@@ -111,7 +111,7 @@ struct RootView: View {
                 if let message = window.statusMessage {
                     HStack(spacing: 10) {
                         Text(message).font(.system(size: 12, weight: .medium))
-                        if !window.undoJournal.isEmpty {
+                        if !window.undoJournal.isEmpty, window.undoableMessage == message {
                             Button("Undo") { window.undoLast() }
                                 .buttonStyle(.plain)
                                 .foregroundStyle(Theme.accent)
@@ -162,7 +162,7 @@ struct RootView: View {
         } message: {
             Text(window.errorMessage ?? "")
         }
-        .quickLookPreview($window.quickLookURL)
+        .quickLookPreview($window.quickLookURL, in: window.quickLookItems)
     }
 
     private var errorPresented: Binding<Bool> {
@@ -271,7 +271,14 @@ struct GoToFolderSheet: View {
                     let input = new.trimmingCharacters(in: .whitespaces)
                     if input.hasPrefix("/") || input.hasPrefix("~") {
                         nameMatches = []
-                        completions = Self.pathCompletions(for: input)
+                        // Listing the folder can block on a slow or offline
+                        // volume, so it runs off the main thread.
+                        searchTask = Task {
+                            let found = await Task.detached(priority: .userInitiated) {
+                                Self.pathCompletions(for: input)
+                            }.value
+                            if !Task.isCancelled { completions = found }
+                        }
                         return
                     }
                     completions = []
@@ -391,7 +398,7 @@ struct GoToFolderSheet: View {
         notFound = true
     }
 
-    static func pathCompletions(for raw: String) -> [String] {
+    nonisolated static func pathCompletions(for raw: String) -> [String] {
         let expanded = (raw as NSString).expandingTildeInPath
         let fm = FileManager.default
         let isDirPrefix = expanded.hasSuffix("/")

@@ -343,7 +343,14 @@ enum ProtectedArchive {
         try pipe.fileHandleForWriting.close()
         process.waitUntilExit()
         guard process.terminationStatus == 0, expected == actual else { throw ProtectionError.invalidArchive }
-        let roots = try fm.contentsOfDirectory(at: temp, includingPropertiesForKeys: [.isSymbolicLinkKey], options: [])
+        // Volumes without native extended attributes get a "._name" companion
+        // file beside the item; it is not a second root.
+        let extracted = try fm.contentsOfDirectory(at: temp, includingPropertiesForKeys: [.isSymbolicLinkKey], options: [])
+        let names = Set(extracted.map(\.lastPathComponent))
+        let roots = extracted.filter { entry in
+            let name = entry.lastPathComponent
+            return !(name.hasPrefix("._") && names.contains(String(name.dropFirst(2))))
+        }
         guard roots.count == 1, let root = roots.first,
               (try root.resourceValues(forKeys: [.isSymbolicLinkKey])).isSymbolicLink != true else { throw ProtectionError.unsafeOutput }
         let output = availableURL(parent: destination, name: root.lastPathComponent)

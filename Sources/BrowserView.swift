@@ -397,6 +397,8 @@ struct BrowserTopBar: View {
     private func selectGroup(_ group: Grouping) {
         browser.grouping = group
         browser.kindFilter = nil
+        // Grouping can collapse the selected files out of sight.
+        browser.selection = []
         if group != .none { browser.viewMode = .icons }
     }
 
@@ -853,11 +855,16 @@ struct StatusBar: View {
             }
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
+
+            IconSizeSlider(width: 84, compact: true)
+                .disabled(browser.viewMode != .icons)
+                .opacity(browser.viewMode == .icons ? 1 : 0.4)
         }
         .font(.system(size: 11))
         .foregroundStyle(Theme.secondary)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 5)
+        .padding(.leading, 12)
+        .padding(.trailing, 8)
+        .padding(.vertical, 3)
         .background(Theme.sidebarBG.opacity(0.5))
         .task(id: browser.directory) {
             let dir = browser.directory
@@ -867,6 +874,42 @@ struct StatusBar: View {
                 return ByteCountFormatter.string(fromByteCount: free, countStyle: .file)
             }.value
         }
+    }
+}
+
+/// Five-step icon size slider shared by the status bar and Settings.
+struct IconSizeSlider: View {
+    @EnvironmentObject var store: AppStore
+    var width: CGFloat = 120
+    var compact = false
+
+    private var step: Binding<Double> {
+        Binding(get: { Double(store.iconSizeStep) },
+                set: { store.iconSizeStep = Int($0.rounded()) })
+    }
+
+    var body: some View {
+        HStack(spacing: compact ? 4 : 7) {
+            stepButton("square.grid.3x3", delta: -1, size: compact ? 9 : 11)
+            Slider(value: step, in: 0...Double(AppStore.iconSizeSteps.count - 1), step: 1)
+                .controlSize(compact ? .mini : .small)
+                .frame(width: width)
+                .labelsHidden()
+                .accessibilityLabel(store.t("settings.iconDensity"))
+            stepButton("square.grid.2x2", delta: 1, size: compact ? 11 : 13)
+        }
+        .fixedSize()
+        .help(store.t("settings.iconDensity"))
+    }
+
+    private func stepButton(_ symbol: String, delta: Int, size: CGFloat) -> some View {
+        Button { store.iconSizeStep += delta } label: {
+            Image(systemName: symbol)
+                .font(.system(size: size, weight: .medium))
+                .foregroundStyle(Theme.secondary)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -1054,14 +1097,19 @@ struct BrowserPane: View {
         .focusEffectDisabled()
         .onKeyPress(.space) {
             guard isFocused, window.peekState == nil, !window.showSearch, renamingURL == nil, let url = browser.selection.first else { return .ignored }
-            window.peek(url: url, in: browser)
+            window.quickPreview(url: url, in: browser)
             return .handled
         }
         .onKeyPress(.return) {
             guard isFocused, browser.selection.count == 1, let url = browser.selection.first,
                   let item = browser.items.first(where: { $0.url == url }) else { return .ignored }
-            renameText = item.name
-            renamingURL = url
+            // Edit the on-disk name: the display name can hide the extension.
+            if browser.viewMode == .icons {
+                renameText = url.lastPathComponent
+                renamingURL = url
+            } else {
+                window.sheet = .rename(item)
+            }
             return .handled
         }
         .onKeyPress(.escape) {
@@ -1097,7 +1145,7 @@ struct BrowserPane: View {
         guard let url = renamingURL else { return }
         let newName = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
         renamingURL = nil
-        guard !newName.isEmpty, newName != url.displayName else { return }
+        guard !newName.isEmpty, newName != url.lastPathComponent else { return }
         let oldPath = url.path
         window.perform {
             let newURL = try FileOps.rename(url, to: newName)
@@ -1201,11 +1249,30 @@ struct ColumnBrowserView: View {
         }
         .onAppear { resetChain() }
         .onChange(of: browser.directory) { _, _ in resetChain() }
+        // The first column follows the browser's own listing. Reload the deeper
+        // ones with it, so trashed, renamed or moved items don't linger.
+        .onChange(of: browser.items) { _, _ in reloadDeeperColumns() }
     }
 
     private func resetChain() {
         columnChain = [browser.directory]
         columnItems = [:]
+    }
+
+    private func reloadDeeperColumns() {
+        let hidden = browser.showHidden
+        // A folder that no longer exists ends the chain there.
+        if let gone = columnChain.dropFirst().firstIndex(where: { !FileManager.default.fileExists(atPath: $0.path) }) {
+            columnChain = Array(columnChain.prefix(gone))
+        }
+        for url in columnChain.dropFirst() {
+            Task {
+                let loaded = await Task.detached(priority: .userInitiated) {
+                    DirectoryLoader.sort(DirectoryLoader.load(url, showHidden: hidden), by: .name, ascending: true)
+                }.value
+                if columnChain.contains(url) { columnItems[url] = loaded }
+            }
+        }
     }
 
     private func select(_ item: FileItem, atColumn idx: Int) {
@@ -1214,10 +1281,11 @@ struct ColumnBrowserView: View {
         columnChain = Array(columnChain.prefix(idx + 1))
         if item.isBrowsable {
             let url = item.url
+            let hidden = browser.showHidden
             columnChain.append(url)
             Task {
                 let loaded = await Task.detached(priority: .userInitiated) {
-                    DirectoryLoader.sort(DirectoryLoader.load(url, showHidden: false), by: .name, ascending: true)
+                    DirectoryLoader.sort(DirectoryLoader.load(url, showHidden: hidden), by: .name, ascending: true)
                 }.value
                 columnItems[url] = loaded
             }
@@ -1348,6 +1416,7 @@ struct CardGridView: View {
             renaming: renamingURL == item.url,
             renameText: $renameText,
             commitRename: commitRename,
+            cancelRename: { renamingURL = nil },
             showInfo: {
                 if let index = (0..<window.paneLayout.paneCount).first(where: { window.browser(at: $0) === browser }) {
                     window.focusedPaneIndex = index
@@ -1356,14 +1425,14 @@ struct CardGridView: View {
                 window.showPreview = true
             }
         )
-        .task(id: item.url) { folderStats.request(item.url, automatic: true) }
+        // Keyed on the item, so a changed modification date measures it again.
+        .task(id: item) { folderStats.request(item.url, automatic: true, modified: item.modified) }
         .onTapGesture(count: 2) { window.open([item.url], in: browser) }
         .onTapGesture { select(item) }
         .draggable(item.url)
         .dropDestination(for: URL.self) { urls, _ in
             let copy = NSEvent.modifierFlags.contains(.option)
             window.drop(urls, onto: item.url, copy: copy)
-            folderStats.invalidate(item.url)
             return true
         }
         .contextMenu { ItemContextMenu(urls: [item.url], browser: browser) }
@@ -1377,7 +1446,8 @@ struct CardGridView: View {
             width: store.iconPx,
             renaming: renamingURL == item.url,
             renameText: $renameText,
-            commitRename: commitRename
+            commitRename: commitRename,
+            cancelRename: { renamingURL = nil }
         )
         .onTapGesture(count: 2) { window.open([item.url], in: browser) }
         .onTapGesture { select(item) }
@@ -1395,6 +1465,7 @@ struct FolderCard: View {
     var renaming: Bool = false
     @Binding var renameText: String
     var commitRename: () -> Void = {}
+    var cancelRename: () -> Void = {}
     var showInfo: () -> Void = {}
     @FocusState private var renameFocused: Bool
 
@@ -1422,7 +1493,7 @@ struct FolderCard: View {
                     .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.accent))
                     .focused($renameFocused)
                     .onSubmit(commitRename)
-                    .onExitCommand(perform: commitRename)
+                    .onExitCommand(perform: cancelRename)
                     .onAppear { renameFocused = true }
                     .frame(maxWidth: width + 20)
             } else {
@@ -1494,6 +1565,7 @@ struct FileCard: View {
     var renaming: Bool = false
     @Binding var renameText: String
     var commitRename: () -> Void = {}
+    var cancelRename: () -> Void = {}
     @State private var duration: String?
     @FocusState private var renameFocused: Bool
 
@@ -1544,7 +1616,7 @@ struct FileCard: View {
                     .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.accent))
                     .focused($renameFocused)
                     .onSubmit(commitRename)
-                    .onExitCommand(perform: commitRename)
+                    .onExitCommand(perform: cancelRename)
                     .onAppear { renameFocused = true }
                     .frame(maxWidth: width + 20)
             } else {
@@ -1738,7 +1810,7 @@ struct ItemContextMenu: View {
         Button("Peek") {
             if let url = urls.first { window.peek(url: url, in: browser ?? window.focusedBrowser) }
         }
-        Button("Quick Look") { if let url = urls.first { window.quickLook(url) } }
+        Button("Quick Look") { if let url = urls.first { window.quickLook(url, in: browser) } }
         FileShareMenuItem(urls: shareURLs, title: store.t("browser.share"))
         if urls.contains(where: ProtectedArchive.isProtected) {
             Button("Unlock Protected Items…") { window.unlock(urls.filter(ProtectedArchive.isProtected)) }
@@ -1749,7 +1821,7 @@ struct ItemContextMenu: View {
         Divider()
         Button("Copy") { window.copyToClipboard(urls: urls, cut: false) }
         Button("Cut") { window.copyToClipboard(urls: urls, cut: true) }
-        Button("Paste into Folder") { window.paste() }
+        Button("Paste into Folder") { window.paste(into: urls.first) }
             .disabled(urls.first?.isBrowsableDirectory != true)
         Button("Move to Trash") { window.trash(urls: urls) }
         Menu("Tags") {
@@ -1895,7 +1967,7 @@ struct RenameSheet: View {
             }
         }
         .padding(20)
-        .onAppear { name = item.name }
+        .onAppear { name = item.url.lastPathComponent }
     }
 
     private func rename() {

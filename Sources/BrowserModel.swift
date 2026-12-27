@@ -213,6 +213,13 @@ final class BrowserModel: ObservableObject {
         rawItems = loaded
         await resort().value
         guard token == loadToken else { return }
+        // Items that left the folder (trashed, moved, renamed) must not stay
+        // selected, or the next action would target paths that no longer exist.
+        if !selection.isEmpty {
+            let present = Set(loaded.map(\.url))
+            let kept = selection.filter { present.contains($0) }
+            if kept.count != selection.count { selection = kept }
+        }
         isLoading = false
         await FinderTagCatalog.shared.register(loaded) { self.loadToken == token }
     }

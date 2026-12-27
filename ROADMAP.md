@@ -29,9 +29,10 @@ Every item should keep the promises the app already makes:
 
 ### File operation safety
 
-- [ ] **Keep Undo after an interrupted move** (S). **Gap:** if a move is cancelled or fails partway, the items already moved are not recorded, so Undo cannot return them.
-- [ ] **Make Replace undoable** (S). **Gap:** the replaced file goes to Trash, but Undo does not put it back.
-- [ ] **Undo for copy, rename, new folder, compress and extract** (M). **Gap:** these are not recorded for Undo.
+- [x] **Keep Undo after an interrupted move** (S). Items already moved or copied stay undoable when a transfer is cancelled or fails partway.
+- [x] **Make Replace undoable** (S). Undo returns the replaced file from Trash.
+- [x] **Undo for copy** (S). Undo sends the new copies to Trash.
+- [ ] **Undo for rename, new folder, compress and extract** (M). **Gap:** these are not recorded for Undo.
 - [ ] **Multi-step Undo and Redo** (M). **Gap:** only the most recent recorded action is kept.
 - [ ] **Keep cut items until the move succeeds** (S). **Gap:** the clipboard is cleared as soon as Paste starts, even if the conflict prompt is then dismissed.
 - [ ] **Byte-level progress** (M). **Gap:** progress counts top-level items, so one large file or folder shows no movement and cannot be cancelled midway.
@@ -114,15 +115,13 @@ These need research or evidence of demand first.
 - Password recovery that bypasses the master password
 - Uploading file contents or names for analysis
 
-## Suggested first five
+## Suggested next three
 
-1. Keep Undo after an interrupted move
-2. Make Replace undoable
-3. Explain unreadable folders
-4. Shared clipboard with Finder
-5. Keyboard navigation
+1. Explain unreadable folders
+2. Shared clipboard with Finder
+3. Keyboard navigation
 
-The first two protect user data, and the other three remove the most visible differences from Finder.
+These remove the most visible differences from Finder.
 
 ## Keeping this current
 

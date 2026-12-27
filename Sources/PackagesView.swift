@@ -119,7 +119,7 @@ enum PackageScanner {
         }
 
         // npm global
-        if let npmJSON = Shell.run("/bin/zsh", ["-lc", "npm ls -g --depth=0 --json"]),
+        if let npmJSON = Shell.run("/bin/zsh", ["-lc", "npm ls -g --depth=0 --json"], requireSuccess: false),
            let data = npmJSON.data(using: .utf8),
            let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
            let deps = obj["dependencies"] as? [String: Any] {
@@ -454,6 +454,8 @@ struct PackagesView: View {
     }
 
     private func scan() {
+        // One scan at a time: overlapping scans finish in any order.
+        guard !scanning else { return }
         scanning = true
         Task {
             let result = await Task.detached(priority: .userInitiated) { PackageScanner.scan() }.value

@@ -446,8 +446,17 @@ struct AIAgentsView: View {
         ) {
             Button("Stop Process", role: .destructive) {
                 if let server = serverToStop {
-                    kill(server.pid, SIGTERM)
-                    scan()
+                    Task {
+                        // The list can be old: only signal the pid if it is still
+                        // the process listening on that port, never a reused pid.
+                        let stillListening = await Task.detached(priority: .userInitiated) {
+                            server.pid > 1 && Int(server.port) != nil && Shell.run("/usr/sbin/lsof",
+                                ["-a", "-p", String(server.pid), "-iTCP:\(server.port)", "-sTCP:LISTEN", "-P", "-n"],
+                                timeout: 10)?.contains(server.command) == true
+                        }.value
+                        if stillListening { kill(server.pid, SIGTERM) }
+                        scan()
+                    }
                 }
                 serverToStop = nil
             }
@@ -479,6 +488,8 @@ struct AIAgentsView: View {
         let days = range.days
         Task {
             let u = await Task.detached(priority: .userInitiated) { AgentScanner.usageBuckets(days: days) }.value
+            // A slower request for a range the user has left must not win.
+            guard days == range.days else { return }
             buckets = u.0
             claudeTotal = u.1
             codexTotal = u.2
@@ -496,9 +507,11 @@ struct AIAgentsView: View {
                 let proj = AgentScanner.projects(customPaths: custom, servers: srv)
                 return (u, srv, proj)
             }.value
-            buckets = gathered.0.0
-            claudeTotal = gathered.0.1
-            codexTotal = gathered.0.2
+            if days == range.days {
+                buckets = gathered.0.0
+                claudeTotal = gathered.0.1
+                codexTotal = gathered.0.2
+            }
             servers = gathered.1
             projects = gathered.2
             scanning = false

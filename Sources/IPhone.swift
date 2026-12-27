@@ -32,6 +32,9 @@ final class IPhoneManager: NSObject, ObservableObject, ICDeviceBrowserDelegate, 
     private var pendingDownloadIDs: [String: URL] = [:]
     private var downloadContinuation: CheckedContinuation<[(String, URL)], Never>?
     private var downloadedBuffer: [(String, URL)] = []
+    private var thumbnailBuffer: [String: NSImage] = [:]
+    private var thumbnailFlush: Task<Void, Never>?
+    private var catalogRebuild: Task<Void, Never>?
 
     func start() {
         guard !started else { return }
@@ -68,6 +71,7 @@ final class IPhoneManager: NSObject, ObservableObject, ICDeviceBrowserDelegate, 
                 self.mediaItems = []
                 self.thumbnails = [:]
                 self.isLoading = false
+                self.abandonDownloads()
             }
         }
     }
@@ -84,7 +88,10 @@ final class IPhoneManager: NSObject, ObservableObject, ICDeviceBrowserDelegate, 
     }
 
     nonisolated func device(_ device: ICDevice, didCloseSessionWithError error: Error?) {
-        Task { @MainActor in self.isLoading = false }
+        Task { @MainActor in
+            self.isLoading = false
+            self.abandonDownloads()
+        }
     }
 
     nonisolated func didRemove(_ device: ICDevice) {
@@ -94,6 +101,7 @@ final class IPhoneManager: NSObject, ObservableObject, ICDeviceBrowserDelegate, 
                 self.deviceName = nil
                 self.mediaItems = []
                 self.thumbnails = [:]
+                self.abandonDownloads()
             }
         }
     }
@@ -108,11 +116,33 @@ final class IPhoneManager: NSObject, ObservableObject, ICDeviceBrowserDelegate, 
     }
 
     nonisolated func cameraDevice(_ camera: ICCameraDevice, didAdd items: [ICCameraItem]) {
-        Task { @MainActor in self.rebuildCatalog() }
+        Task { @MainActor in self.scheduleCatalogRebuild() }
     }
 
     nonisolated func cameraDevice(_ camera: ICCameraDevice, didRemove items: [ICCameraItem]) {
-        Task { @MainActor in self.rebuildCatalog() }
+        Task { @MainActor in self.scheduleCatalogRebuild() }
+    }
+
+    /// The device reports its catalog in many small batches; rebuild and
+    /// re-sort the whole list once they settle, not once per batch.
+    private func scheduleCatalogRebuild() {
+        catalogRebuild?.cancel()
+        catalogRebuild = Task {
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            guard !Task.isCancelled else { return }
+            rebuildCatalog()
+        }
+    }
+
+    /// The device went away: outstanding downloads will never report back, so
+    /// finish the copy with what has arrived instead of waiting forever.
+    private func abandonDownloads() {
+        pendingDownloadIDs = [:]
+        guard let cont = downloadContinuation else { return }
+        let result = downloadedBuffer
+        downloadedBuffer = []
+        downloadContinuation = nil
+        cont.resume(returning: result)
     }
 
     nonisolated func cameraDevice(_ camera: ICCameraDevice, didRenameItems items: [ICCameraItem]) {}
@@ -122,7 +152,15 @@ final class IPhoneManager: NSObject, ObservableObject, ICDeviceBrowserDelegate, 
         let key = "\(name)|\(item.creationDate?.timeIntervalSince1970 ?? 0)"
         let nsImage = NSImage(cgImage: thumbnail, size: NSSize(width: thumbnail.width, height: thumbnail.height))
         Task { @MainActor in
-            self.thumbnails[key] = nsImage
+            // Publish thumbnails in batches: each publish re-renders the list.
+            self.thumbnailBuffer[key] = nsImage
+            guard self.thumbnailFlush == nil else { return }
+            self.thumbnailFlush = Task {
+                try? await Task.sleep(nanoseconds: 150_000_000)
+                self.thumbnails.merge(self.thumbnailBuffer) { _, new in new }
+                self.thumbnailBuffer = [:]
+                self.thumbnailFlush = nil
+            }
         }
     }
 
@@ -243,10 +281,15 @@ struct IPhoneView: View {
         }
     }
 
-    private var groupedByDay: [(label: String, items: [PhoneMediaItem])] {
-        let cal = Calendar.current
+    private static let dayFormatter: DateFormatter = {
         let df = DateFormatter()
         df.dateFormat = "EEEE d MMMM"
+        return df
+    }()
+
+    private var groupedByDay: [(label: String, items: [PhoneMediaItem])] {
+        let cal = Calendar.current
+        let df = Self.dayFormatter
         var buckets: [String: [PhoneMediaItem]] = [:]
         var order: [String] = []
         for item in filteredItems {
@@ -325,15 +368,16 @@ struct IPhoneView: View {
 
                 // Day-grouped media grid
                 ScrollView {
+                    let groups = groupedByDay
                     VStack(alignment: .leading, spacing: 18) {
-                        if groupedByDay.isEmpty && !manager.isLoading {
+                        if groups.isEmpty && !manager.isLoading {
                             Text("No items match this filter.")
                                 .font(.system(size: 12.5))
                                 .foregroundStyle(Theme.secondary)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 60)
                         }
-                        ForEach(groupedByDay, id: \.label) { group in
+                        ForEach(groups, id: \.label) { group in
                             SectionHeader(title: group.label, count: group.items.count)
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), spacing: 10)], spacing: 10) {
                                 ForEach(group.items) { item in
@@ -355,6 +399,9 @@ struct IPhoneView: View {
                     if !lastCopied.isEmpty {
                         Button("Undo last copy") {
                             window.trash(urls: lastCopied)
+                            // Forget the copies too, or the photos stay marked "On Mac".
+                            let removed = Set(lastCopied.map(\.path))
+                            store.phoneCopies = store.phoneCopies.filter { !removed.contains($0.value) }
                             lastCopied = []
                         }
                         .buttonStyle(.plain)

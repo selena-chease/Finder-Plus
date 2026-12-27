@@ -13,7 +13,9 @@ struct MDBlock: Identifiable {
         case image(src: String, alt: String, maxWidth: CGFloat?)
         case divider
     }
-    let id = UUID()
+    /// Source line index: stable across re-parses, so views keep their identity
+    /// and table-of-contents jumps find their heading.
+    let id: Int
     let kind: Kind
 }
 
@@ -22,55 +24,58 @@ enum MarkdownParser {
         var blocks: [MDBlock] = []
         var inCode = false
         var codeLines: [String] = []
+        var codeID = 0
         let lines = text.components(separatedBy: "\n")
         for (lineIdx, rawLine) in lines.enumerated() {
             if rawLine.trimmingCharacters(in: .whitespaces).hasPrefix("```") {
+                if !inCode { codeID = lineIdx }
                 if inCode {
-                    blocks.append(MDBlock(kind: .code(codeLines.joined(separator: "\n"))))
+                    blocks.append(MDBlock(id: codeID, kind: .code(codeLines.joined(separator: "\n"))))
                     codeLines = []
                 }
                 inCode.toggle()
                 continue
             }
             if inCode {
-                codeLines.append(rawLine)
+                codeLines.append(rawLine.hasSuffix("\r") ? String(rawLine.dropLast()) : rawLine)
                 continue
             }
-            let trimmed = rawLine.trimmingCharacters(in: .whitespaces)
+            // Also strips the "\r" that CRLF files leave on every line.
+            let trimmed = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
             if trimmed.isEmpty { continue }
             if trimmed == "<p align=\"center\">" || trimmed == "<p>" || trimmed == "</p>" { continue }
             if let img = parseImage(trimmed) {
-                blocks.append(MDBlock(kind: .image(src: img.src, alt: img.alt, maxWidth: img.maxWidth)))
+                blocks.append(MDBlock(id: lineIdx, kind: .image(src: img.src, alt: img.alt, maxWidth: img.maxWidth)))
                 continue
             }
             if let htmlHeading = parseHTMLHeading(trimmed) {
-                blocks.append(MDBlock(kind: .heading(htmlHeading.level, htmlHeading.title)))
+                blocks.append(MDBlock(id: lineIdx, kind: .heading(htmlHeading.level, htmlHeading.title)))
                 continue
             }
             if trimmed == "---" || trimmed == "***" {
-                blocks.append(MDBlock(kind: .divider))
+                blocks.append(MDBlock(id: lineIdx, kind: .divider))
                 continue
             }
             if trimmed.hasPrefix("#") {
                 let level = trimmed.prefix { $0 == "#" }.count
                 let title = trimmed.drop { $0 == "#" }.trimmingCharacters(in: .whitespaces)
-                blocks.append(MDBlock(kind: .heading(min(level, 6), title)))
+                blocks.append(MDBlock(id: lineIdx, kind: .heading(min(level, 6), title)))
                 continue
             }
             if trimmed.hasPrefix("- [x] ") || trimmed.hasPrefix("- [X] ") {
-                blocks.append(MDBlock(kind: .checkbox(lineIdx, true, String(trimmed.dropFirst(6)))))
+                blocks.append(MDBlock(id: lineIdx, kind: .checkbox(lineIdx, true, String(trimmed.dropFirst(6)))))
                 continue
             }
             if trimmed.hasPrefix("- [ ] ") {
-                blocks.append(MDBlock(kind: .checkbox(lineIdx, false, String(trimmed.dropFirst(6)))))
+                blocks.append(MDBlock(id: lineIdx, kind: .checkbox(lineIdx, false, String(trimmed.dropFirst(6)))))
                 continue
             }
             if trimmed.hasPrefix("- ") || trimmed.hasPrefix("* ") {
-                blocks.append(MDBlock(kind: .bullet(String(trimmed.dropFirst(2)))))
+                blocks.append(MDBlock(id: lineIdx, kind: .bullet(String(trimmed.dropFirst(2)))))
                 continue
             }
             if trimmed.hasPrefix("> ") {
-                blocks.append(MDBlock(kind: .quote(String(trimmed.dropFirst(2)))))
+                blocks.append(MDBlock(id: lineIdx, kind: .quote(String(trimmed.dropFirst(2)))))
                 continue
             }
             if let dot = trimmed.firstIndex(of: "."),
@@ -78,13 +83,13 @@ enum MarkdownParser {
                trimmed.index(after: dot) < trimmed.endIndex,
                trimmed[trimmed.index(after: dot)] == " " {
                 let rest = String(trimmed[trimmed.index(dot, offsetBy: 2)...])
-                blocks.append(MDBlock(kind: .numbered(num, rest)))
+                blocks.append(MDBlock(id: lineIdx, kind: .numbered(num, rest)))
                 continue
             }
-            blocks.append(MDBlock(kind: .paragraph(trimmed)))
+            blocks.append(MDBlock(id: lineIdx, kind: .paragraph(trimmed)))
         }
         if inCode && !codeLines.isEmpty {
-            blocks.append(MDBlock(kind: .code(codeLines.joined(separator: "\n"))))
+            blocks.append(MDBlock(id: codeID, kind: .code(codeLines.joined(separator: "\n"))))
         }
         return blocks
     }
@@ -153,15 +158,16 @@ enum MarkdownParser {
 struct MarkdownRenderedView: View {
     let text: String
     var baseURL: URL? = nil
-    var scrollToHeadingID: UUID?
+    var scrollToHeadingID: Int?
     var onToggleCheckbox: ((Int) -> Void)?
 
-    private var blocks: [MDBlock] { MarkdownParser.parse(text) }
+    // Parsed once per text change, not on every render.
+    @State private var blocks: [MDBlock] = []
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 9) {
+                LazyVStack(alignment: .leading, spacing: 9) {
                     ForEach(blocks) { block in
                         view(for: block)
                             .id(block.id)
@@ -170,6 +176,12 @@ struct MarkdownRenderedView: View {
                 .padding(20)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .onChange(of: text, initial: true) { _, new in blocks = MarkdownParser.parse(new) }
+            // Links in a previewed document may only open web or mail targets,
+            // never local files, apps or custom URL schemes.
+            .environment(\.openURL, OpenURLAction { url in
+                ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") ? .systemAction : .discarded
+            })
             .onChange(of: scrollToHeadingID) { _, id in
                 if let id {
                     withAnimation(.easeInOut(duration: 0.2)) {
@@ -268,9 +280,13 @@ struct MarkdownPageView: View {
     @State private var mode = 2 // 0 Preview, 1 Edit, 2 Split
     @State private var dirty = false
     @State private var showTOC = false
-    @State private var jumpID: UUID?
+    @State private var jumpID: Int?
+    @State private var loaded = false
+    @State private var loadFailed = false
+    @State private var encoding = String.Encoding.utf8
+    @State private var modifiedText = ""
 
-    private var headings: [(id: UUID, level: Int, title: String)] {
+    private var headings: [(id: Int, level: Int, title: String)] {
         MarkdownParser.parse(text).compactMap { block in
             if case .heading(let level, let title) = block.kind {
                 return (block.id, level, title)
@@ -279,8 +295,8 @@ struct MarkdownPageView: View {
         }
     }
 
-    private var modifiedText: String {
-        RelativeDate.string((try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate)
+    private func refreshModified() {
+        modifiedText = RelativeDate.string((try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate)
     }
 
     var body: some View {
@@ -322,6 +338,7 @@ struct MarkdownPageView: View {
                 }
 
                 Button("Save") { save() }
+                    .disabled(loadFailed)
                     .buttonStyle(.plain)
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(dirty ? Color.white : Theme.tertiary)
@@ -414,15 +431,38 @@ struct MarkdownPageView: View {
             }
         }
         .background(Theme.windowBG)
-        .onAppear {
-            let loaded = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
-            originalText = loaded
-            text = loaded
-            dirty = false
+        .overlay {
+            if loadFailed {
+                Text("This file couldn’t be read as text, so it can’t be edited here.")
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(Theme.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Theme.windowBG)
+            }
         }
+        .onAppear {
+            // Load once: a re-appear must not discard unsaved edits.
+            guard !loaded else { return }
+            loaded = true
+            var used = String.Encoding.utf8
+            if let content = (try? String(contentsOf: url, encoding: .utf8))
+                ?? (try? String(contentsOf: url, usedEncoding: &used)) {
+                encoding = used
+                originalText = content
+                text = content
+            } else {
+                // Never present an unreadable file as empty: saving would wipe it.
+                loadFailed = true
+            }
+            dirty = false
+            refreshModified()
+        }
+        // Leaving the page (Back, another sidebar item, another file) keeps edits.
+        .onDisappear { if dirty { save() } }
     }
 
     private func toggleCheckbox(atLine idx: Int) {
+        guard !loadFailed else { return }
         var lines = text.components(separatedBy: "\n")
         guard lines.indices.contains(idx) else { return }
         if lines[idx].contains("- [ ] ") {
@@ -437,10 +477,15 @@ struct MarkdownPageView: View {
     }
 
     private func save() {
+        guard !loadFailed else { return }
         do {
-            try text.write(to: url, atomically: true, encoding: .utf8)
+            // Keep the file's own encoding unless the text no longer fits it.
+            let target = text.canBeConverted(to: encoding) ? encoding : .utf8
+            try text.write(to: url, atomically: true, encoding: target)
+            encoding = target
             originalText = text
             dirty = false
+            refreshModified()
         } catch {
             NSSound.beep()
         }
@@ -481,7 +526,7 @@ private struct MarkdownImageView: View {
 
     var body: some View {
         Group {
-            if let local = resolvedLocalURL, let img = NSImage(contentsOf: local) {
+            if let local = resolvedLocalURL, let img = ImageFileCache.image(atPath: local.path) {
                 Image(nsImage: img)
                     .resizable()
                     .aspectRatio(contentMode: .fit)

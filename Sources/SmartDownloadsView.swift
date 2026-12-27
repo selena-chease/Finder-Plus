@@ -68,7 +68,7 @@ struct SmartDownloadsView: View {
     @EnvironmentObject var window: WindowState
     @State private var plans: [MovePlan] = []
     @State private var scanning = false
-    @State private var journal: [(from: URL, to: URL)] = []
+    @State private var journal: [FileJournalEntry] = []
     @State private var showConfirm = false
     @State private var categoryFilter: String?
 
@@ -152,11 +152,12 @@ struct SmartDownloadsView: View {
                         }
                     }
                 } else {
-                    VStack(spacing: 5) {
+                    // Lazy rows with cached icons: Downloads can hold thousands of files.
+                    LazyVStack(spacing: 5) {
                         ForEach(shown) { plan in
                             HStack(spacing: 10) {
-                                Image(nsImage: NSWorkspace.shared.icon(forFile: plan.source.path))
-                                    .resizable().frame(width: 22, height: 22)
+                                AsyncFileIcon(url: plan.source)
+                                    .frame(width: 22, height: 22)
                                 Text(plan.source.displayName)
                                     .font(.system(size: 12.5, weight: .medium))
                                     .foregroundStyle(Theme.text)
@@ -210,14 +211,24 @@ struct SmartDownloadsView: View {
     private func apply() {
         let ops = movable
         window.perform {
-            var done: [(from: URL, to: URL)] = []
-            for plan in ops {
-                try FileManager.default.createDirectory(
-                    at: plan.dest.deletingLastPathComponent(),
-                    withIntermediateDirectories: true
-                )
-                try FileManager.default.moveItem(at: plan.source, to: plan.dest)
-                done.append((plan.source, plan.dest))
+            var done: [FileJournalEntry] = []
+            do {
+                for plan in ops {
+                    try FileManager.default.createDirectory(
+                        at: plan.dest.deletingLastPathComponent(),
+                        withIntermediateDirectories: true
+                    )
+                    try FileManager.default.moveItem(at: plan.source, to: plan.dest)
+                    done.append(FileJournalEntry(from: plan.source, to: plan.dest))
+                }
+            } catch {
+                let completed = done
+                await MainActor.run {
+                    if !completed.isEmpty { journal = completed }
+                    let moved = Set(completed.map(\.from))
+                    plans.removeAll { moved.contains($0.source) }
+                }
+                throw TransferBatchError(journal: completed, cause: error)
             }
             await MainActor.run {
                 journal = done
@@ -230,7 +241,12 @@ struct SmartDownloadsView: View {
     private func undo() {
         let entries = journal
         window.perform {
-            try FileOps.undo(entries)
+            do {
+                try FileOps.undo(entries)
+            } catch let partial as UndoBatchError {
+                await MainActor.run { journal = partial.remaining }
+                throw partial
+            }
             await MainActor.run { journal = [] }
             return "Restored \(entries.count) file\(entries.count == 1 ? "" : "s")"
         }

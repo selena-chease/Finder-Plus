@@ -89,13 +89,15 @@ final class SearchModel: NSObject, ObservableObject {
             let searchContents = includeContents
             isSearching = true
             worker = Task {
-                let hits = await Task.detached(priority: .userInitiated) { () -> [SearchResult] in
+                // A detached task doesn't inherit cancellation: forward it, so a
+                // superseded scan stops instead of walking the tree to the end.
+                let scan = Task.detached(priority: .userInitiated) { () -> [SearchResult] in
                     let fm = FileManager.default
                     let keys: [URLResourceKey] = [.isDirectoryKey, .isPackageKey, .contentModificationDateKey]
                     let rootStd = folder.standardizedFileURL.path
                     var matches: [SearchResult] = []
                     var visited = 0
-                    let maxVisited = 5_000
+                    let maxVisited = 50_000
                     let maxMatches = 300
                     let textExts: Set<String> = [
                         "txt", "md", "markdown", "swift", "py", "js", "ts", "json", "xml",
@@ -165,7 +167,8 @@ final class SearchModel: NSObject, ObservableObject {
                         if (a.kind == .folder) != (b.kind == .folder) { return a.kind == .folder }
                         return a.title.localizedStandardCompare(b.title) == .orderedAscending
                     }
-                }.value
+                }
+                let hits = await withTaskCancellationHandler { await scan.value } onCancel: { scan.cancel() }
                 guard !Task.isCancelled, token == generation else { return }
                 publish(hits)
                 isSearching = false

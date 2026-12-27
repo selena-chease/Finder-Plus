@@ -14,6 +14,8 @@ enum FileOpsError: LocalizedError {
     case archiveFailed(String)
     case trashLocationUnavailable(String)
     case cancelled
+    case wouldReplaceSource(String)
+    case intoItself(String)
 
     var errorDescription: String? {
         switch self {
@@ -22,6 +24,8 @@ enum FileOpsError: LocalizedError {
         case .archiveFailed(let name): return "Couldn’t process the archive for “\(name)”."
         case .trashLocationUnavailable(let name): return "macOS did not report the Trash location for \(name). Restore it manually from Trash."
         case .cancelled: return "Transfer cancelled."
+        case .wouldReplaceSource(let name): return "“\(name)” can’t replace a folder that contains it."
+        case .intoItself(let name): return "“\(name)” can’t be copied or moved into itself."
         }
     }
 }
@@ -43,13 +47,61 @@ final class CancellationFlag: @unchecked Sendable {
     }
 }
 
+/// One completed step of a file operation. Undo walks a journal backwards.
+struct FileJournalEntry: Sendable {
+    enum Kind: Sendable {
+        case moved
+        /// `to` is a new copy: Undo sends it to Trash and leaves `from` alone.
+        case copied
+        /// `from` was sent to Trash and now lives at `to`.
+        case trashed
+    }
+
+    let from: URL
+    let to: URL
+    var kind: Kind = .moved
+}
+
+extension Array where Element == FileJournalEntry {
+    /// Number of items the user acted on. Files displaced by Replace are
+    /// journaled for Undo but are not counted alongside moves and copies.
+    var itemCount: Int {
+        let transferred = filter { $0.kind != .trashed }.count
+        return transferred == 0 ? count : transferred
+    }
+}
+
 struct TrashBatchError: LocalizedError {
-    let journal: [(from: URL, to: URL)]
+    let journal: [FileJournalEntry]
     let cause: Error
     var errorDescription: String? {
         journal.isEmpty ? cause.localizedDescription :
             "Moved \(journal.count) item(s) to Trash before stopping. Undo is available. \(cause.localizedDescription)"
     }
+}
+
+/// A copy or move that stopped early, with the steps completed so far.
+struct TransferBatchError: LocalizedError {
+    let journal: [FileJournalEntry]
+    let cause: Error
+
+    var isCancellation: Bool {
+        if case FileOpsError.cancelled = cause { return true }
+        return false
+    }
+
+    var errorDescription: String? {
+        journal.isEmpty ? cause.localizedDescription :
+            "\(journal.itemCount) item(s) finished before stopping. Undo is available. \(cause.localizedDescription)"
+    }
+}
+
+/// An Undo that stopped early. `remaining` can be undone again later.
+struct UndoBatchError: LocalizedError {
+    let undone: [FileJournalEntry]
+    let remaining: [FileJournalEntry]
+    let cause: Error
+    var errorDescription: String? { cause.localizedDescription }
 }
 
 enum ArchiveQuarantine {
@@ -121,83 +173,121 @@ enum FileOps {
         }
     }
 
+    /// Copies items and returns the journal needed to undo them.
+    /// Throws `TransferBatchError` if some items finished before the failure.
     static func copy(
         _ urls: [URL],
         to dir: URL,
         resolution: ConflictResolution = .keepBoth,
         cancelFlag: CancellationFlag? = nil,
+        moveToTrash: (URL) throws -> URL = trashOne,
         onProgress: ((Int, Int, String) -> Void)? = nil
-    ) throws -> [URL] {
-        let fm = FileManager.default
-        var copied: [URL] = []
-        for (idx, url) in urls.enumerated() {
-            if cancelFlag?.isCancelled == true { throw FileOpsError.cancelled }
-            onProgress?(idx + 1, urls.count, url.displayName)
-            let direct = dir.appendingPathComponent(url.lastPathComponent)
-            let exists = fm.fileExists(atPath: direct.path)
-            let dest: URL
-            if exists {
-                switch resolution {
-                case .skip:
-                    continue
-                case .replace:
-                    try fm.trashItem(at: direct, resultingItemURL: nil)
-                    dest = direct
-                case .keepBoth:
-                    dest = uniqueDestination(for: url, in: dir)
-                }
-            } else {
-                dest = direct
-            }
-            try fm.copyItem(at: url, to: dest)
-            copied.append(dest)
-        }
-        return copied
+    ) throws -> [FileJournalEntry] {
+        try transfer(urls, to: dir, kind: .copied, resolution: resolution, cancelFlag: cancelFlag,
+                     moveToTrash: moveToTrash, onProgress: onProgress)
     }
 
+    /// Moves items and returns the journal needed to undo them.
+    /// Throws `TransferBatchError` if some items finished before the failure.
     @discardableResult
     static func move(
         _ urls: [URL],
         to dir: URL,
         resolution: ConflictResolution = .keepBoth,
         cancelFlag: CancellationFlag? = nil,
+        moveToTrash: (URL) throws -> URL = trashOne,
         onProgress: ((Int, Int, String) -> Void)? = nil
-    ) throws -> [(from: URL, to: URL)] {
+    ) throws -> [FileJournalEntry] {
+        try transfer(urls, to: dir, kind: .moved, resolution: resolution, cancelFlag: cancelFlag,
+                     moveToTrash: moveToTrash, onProgress: onProgress)
+    }
+
+    private static func transfer(
+        _ urls: [URL],
+        to dir: URL,
+        kind: FileJournalEntry.Kind,
+        resolution: ConflictResolution,
+        cancelFlag: CancellationFlag?,
+        moveToTrash: (URL) throws -> URL,
+        onProgress: ((Int, Int, String) -> Void)?
+    ) throws -> [FileJournalEntry] {
         let fm = FileManager.default
-        var moved: [(from: URL, to: URL)] = []
-        for (idx, url) in urls.enumerated() {
-            if cancelFlag?.isCancelled == true { throw FileOpsError.cancelled }
-            onProgress?(idx + 1, urls.count, url.displayName)
-            guard url.deletingLastPathComponent().standardizedFileURL != dir.standardizedFileURL else { continue }
-            let direct = dir.appendingPathComponent(url.lastPathComponent)
-            let exists = fm.fileExists(atPath: direct.path)
-            let dest: URL
-            if exists {
-                switch resolution {
-                case .skip:
-                    continue
-                case .replace:
-                    try fm.trashItem(at: direct, resultingItemURL: nil)
-                    dest = direct
-                case .keepBoth:
-                    dest = uniqueDestination(for: url, in: dir)
+        var journal: [FileJournalEntry] = []
+        do {
+            for (idx, url) in urls.enumerated() {
+                if cancelFlag?.isCancelled == true { throw FileOpsError.cancelled }
+                onProgress?(idx + 1, urls.count, url.displayName)
+                let sameFolder = url.deletingLastPathComponent().standardizedFileURL == dir.standardizedFileURL
+                if kind == .moved && sameFolder { continue }
+                try checkNotIntoItself(url, destination: dir)
+                var dest = dir.appendingPathComponent(url.lastPathComponent)
+                var replaced: FileJournalEntry?
+                if fm.fileExists(atPath: dest.path) {
+                    switch resolution {
+                    case .skip:
+                        continue
+                    case .replace where !sameFolder:
+                        try checkReplaceable(dest, source: url)
+                        replaced = FileJournalEntry(from: dest, to: try moveToTrash(dest), kind: .trashed)
+                    case .replace, .keepBoth:
+                        // Replacing an item with itself would trash the source.
+                        dest = uniqueDestination(for: url, in: dir)
+                    }
                 }
-            } else {
-                dest = direct
+                do {
+                    if kind == .copied { try fm.copyItem(at: url, to: dest) }
+                    else { try fm.moveItem(at: url, to: dest) }
+                } catch {
+                    // Put the replaced item back now. If a partial result is in
+                    // the way, leave both in place rather than lose either one.
+                    if let replaced, !itemExists(dest) {
+                        do { try fm.moveItem(at: replaced.to, to: replaced.from) }
+                        catch { journal.append(replaced) }
+                    }
+                    throw error
+                }
+                if let replaced { journal.append(replaced) }
+                journal.append(FileJournalEntry(from: url, to: dest, kind: kind))
             }
-            try fm.moveItem(at: url, to: dest)
-            moved.append((url, dest))
+        } catch {
+            if journal.isEmpty { throw error }
+            throw TransferBatchError(journal: journal, cause: error)
         }
-        return moved
+        return journal
+    }
+
+    private static func isSameOrAncestor(_ candidate: URL, of url: URL) -> Bool {
+        let a = candidate.standardizedFileURL.path, b = url.standardizedFileURL.path
+        return a == b || b.hasPrefix(a.hasSuffix("/") ? a : a + "/")
+    }
+
+    /// Replacing must never trash the source itself or a folder containing it.
+    private static func checkReplaceable(_ existing: URL, source: URL) throws {
+        if isSameOrAncestor(existing, of: source) {
+            throw FileOpsError.wouldReplaceSource(source.lastPathComponent)
+        }
+    }
+
+    private static func checkNotIntoItself(_ source: URL, destination: URL) throws {
+        var isDir: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: source.path, isDirectory: &isDir), isDir.boolValue else { return }
+        if isSameOrAncestor(source, of: destination) {
+            throw FileOpsError.intoItself(source.lastPathComponent)
+        }
+    }
+
+    /// Like `fileExists`, but also true for a symlink whose target is missing.
+    private static func itemExists(_ url: URL) -> Bool {
+        (try? FileManager.default.attributesOfItem(atPath: url.path)) != nil
     }
 
     @discardableResult
-    static func trash(_ urls: [URL], moveToTrash: (URL) throws -> URL = trashOne) throws -> [(from: URL, to: URL)] {
-        var trashed: [(from: URL, to: URL)] = []
+    static func trash(_ urls: [URL], moveToTrash: (URL) throws -> URL = trashOne) throws -> [FileJournalEntry] {
+        var trashed: [FileJournalEntry] = []
         for url in urls {
             do {
                 let dest = try moveToTrash(url)
-                trashed.append((url, dest))
+                trashed.append(FileJournalEntry(from: url, to: dest, kind: .trashed))
             } catch {
                 throw TrashBatchError(journal: trashed, cause: error)
             }
@@ -214,10 +304,17 @@ enum FileOps {
         return dest
     }
 
-    static func undo(_ journal: [(from: URL, to: URL)]) throws {
-        for entry in journal.reversed() {
-            if FileManager.default.fileExists(atPath: entry.to.path) {
-                try FileManager.default.moveItem(at: entry.to, to: entry.from)
+    /// Reverses a journal, newest step first. Throws `UndoBatchError` with the
+    /// steps that are still outstanding.
+    static func undo(_ journal: [FileJournalEntry], moveToTrash: (URL) throws -> URL = trashOne) throws {
+        for (index, entry) in journal.enumerated().reversed() {
+            guard itemExists(entry.to) else { continue }
+            do {
+                if entry.kind == .copied { _ = try moveToTrash(entry.to) }
+                else { try FileManager.default.moveItem(at: entry.to, to: entry.from) }
+            } catch {
+                throw UndoBatchError(undone: Array(journal[(index + 1)...]),
+                                     remaining: Array(journal[...index]), cause: error)
             }
         }
     }
@@ -228,7 +325,10 @@ enum FileOps {
             throw FileOpsError.invalidName
         }
         let dest = url.deletingLastPathComponent().appendingPathComponent(name)
-        if FileManager.default.fileExists(atPath: dest.path) {
+        if name == url.lastPathComponent { return url }
+        // A case-only rename finds its own file on case-insensitive volumes.
+        let caseOnly = name.compare(url.lastPathComponent, options: [.caseInsensitive]) == .orderedSame
+        if !caseOnly, FileManager.default.fileExists(atPath: dest.path) {
             throw FileOpsError.destinationExists(name)
         }
         try FileManager.default.moveItem(at: url, to: dest)

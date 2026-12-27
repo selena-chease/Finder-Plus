@@ -431,6 +431,8 @@ struct TagResultItem: Identifiable, Hashable {
     let size: Int64
     let modified: Date?
     let kind: String
+    /// The file's own tag colours, read with the rest of its metadata.
+    var tagColors: [String: Int] = [:]
 
     var id: String { url.path }
     var isBrowsable: Bool { isDirectory && !isPackage }
@@ -450,7 +452,8 @@ struct TagResultItem: Identifiable, Hashable {
             isPackage: isPkg,
             size: Int64(rv?.totalFileAllocatedSize ?? rv?.fileSize ?? 0),
             modified: rv?.contentModificationDate,
-            kind: kind
+            kind: kind,
+            tagColors: isDir && !isPkg ? FinderTag.colorIndices(on: url) : [:]
         )
     }
 
@@ -480,6 +483,8 @@ struct TagResultsView: View {
     @State private var sortKey: SortKey = .name
     @State private var sortAscending = true
     @State private var selectedURL: URL?
+    // File metadata for the results, read off the main thread when they change.
+    @State private var builtItems: [TagResultItem] = []
 
     private var viewMode: TagViewMode {
         TagViewMode(rawValue: viewModeRaw) ?? .list
@@ -490,7 +495,7 @@ struct TagResultsView: View {
     }
 
     private var sortedItems: [TagResultItem] {
-        let items = model.results.map(TagResultItem.build(from:))
+        let items = builtItems
         let sorted = items.sorted { a, b in
             if a.isBrowsable != b.isBrowsable { return a.isBrowsable }
             let result: ComparisonResult
@@ -525,6 +530,11 @@ struct TagResultsView: View {
             }
         }
         .background(Theme.windowBG)
+        .task(id: model.results) {
+            let urls = model.results
+            let built = await Task.detached(priority: .userInitiated) { urls.map(TagResultItem.build(from:)) }.value
+            if !Task.isCancelled { builtItems = built }
+        }
         .task(id: tagName) {
             selectedURL = nil
             model.start(tag: tagName)
@@ -620,7 +630,7 @@ struct TagResultsView: View {
                     let isSelected = selectedURL == item.url
                     VStack(spacing: 8) {
                         if item.isBrowsable {
-                            GlassFolderIcon(color: FinderTag.color(for: tagName, on: item.url) ?? tagColor, width: 76)
+                            GlassFolderIcon(color: FinderTag.color(for: tagName, indices: item.tagColors) ?? tagColor, width: 76)
                                 .frame(height: 68)
                         } else {
                             FileThumbnail(url: item.url, size: 68, corner: 9)
@@ -665,7 +675,7 @@ struct TagResultsView: View {
                     let isSelected = selectedURL == item.url
                     HStack(spacing: 10) {
                         if item.isBrowsable {
-                            GlassFolderIcon(color: FinderTag.color(for: tagName, on: item.url) ?? tagColor, width: 28)
+                            GlassFolderIcon(color: FinderTag.color(for: tagName, indices: item.tagColors) ?? tagColor, width: 28)
                         } else {
                             FileThumbnail(url: item.url, size: 28, corner: 5)
                         }
@@ -763,7 +773,7 @@ struct TagResultsView: View {
                         let isSelected = current?.url == item.url
                         VStack(spacing: 5) {
                             if item.isBrowsable {
-                                GlassFolderIcon(color: FinderTag.color(for: tagName, on: item.url) ?? tagColor, width: 58)
+                                GlassFolderIcon(color: FinderTag.color(for: tagName, indices: item.tagColors) ?? tagColor, width: 58)
                                     .frame(width: 64, height: 50)
                             } else {
                                 FileThumbnail(url: item.url, size: 54, corner: 7)
@@ -823,11 +833,15 @@ struct TagResultsView: View {
         Divider()
         Button("Remove “\(tagName)” Tag") {
             let def = tagCatalog.tags.first { $0.name == tagName } ?? FinderTagDefinition(name: tagName, colorIndex: nil)
+            let url = item.url, itemName = item.name
             window.perform {
-                try FinderTag.set(def, enabled: false, on: item.url)
-                return "Removed “\(tagName)” from \(item.name)"
+                try FinderTag.set(def, enabled: false, on: url)
+                // Refresh only after the tag is really gone, and drop the item
+                // from the catalog's own record so it leaves the list.
+                await FinderTagCatalog.shared.registerURLs([url])
+                await MainActor.run { model.start(tag: tagName) }
+                return "Removed “\(tagName)” from \(itemName)"
             }
-            model.start(tag: tagName)
         }
         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
     }

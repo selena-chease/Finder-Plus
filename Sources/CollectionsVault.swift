@@ -195,7 +195,8 @@ final class VaultSession: ObservableObject {
         panel.nameFieldStringValue = collection.encrypted ? "Collection.fpvault" : "Collection.fpcollection"
         guard panel.runModal() == .OK, let url = panel.url, unlocked else { return }
         do {
-            try ProtectionKeyStore.secureWrite(collection.encode(entries, key: key), to: url, replace: false)
+            try ProtectionKeyStore.secureWrite(collection.encode(entries, key: key), to: url,
+                                               replace: FileManager.default.fileExists(atPath: url.path))
         } catch { self.error = error.localizedDescription }
     }
     func restore() {
@@ -463,7 +464,7 @@ private struct VaultLibrary: View {
                         let panel = NSSavePanel()
                         panel.nameFieldStringValue = ((item.filename ?? item.title) as NSString).lastPathComponent
                         if panel.runModal() == .OK, let url = panel.url, vault.unlocked {
-                            do { try ProtectionKeyStore.secureWrite(data, to: url, replace: false) }
+                            do { try ProtectionKeyStore.secureWrite(data, to: url, replace: FileManager.default.fileExists(atPath: url.path)) }
                             catch { vault.error = error.localizedDescription }
                         }
                     }
