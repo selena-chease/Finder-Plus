@@ -249,7 +249,7 @@ struct SidebarView: View {
     private var networkIDs: [String] {
         store.sidebarOrder("network", ids: store.networkServers.map { "saved:" + $0.id.uuidString } + unlistedDiscoveredServers.map { "discovered:" + $0.id })
     }
-    private var toolIDs: [String] { store.sidebarOrder("tools", ids: ["clean", "spacelens", "packages", "agents", "about"]) }
+    private var toolIDs: [String] { store.sidebarOrder("tools", ids: ["clean", "spacelens", "sync", "packages", "agents", "about"]) }
 
     private func tabGroup(_ tab: TabModel) -> String { tab.pinned ? "tabs-pinned" : "tabs-unpinned" }
 
@@ -387,6 +387,7 @@ struct SidebarView: View {
                 }
             }
         case "spacelens": nav(.spaceLens) { SidebarLabel(store.t("sidebar.spaceLens"), symbol: "circle.hexagongrid") }
+        case "sync": nav(.sync) { SidebarLabel(store.t("sidebar.sync"), symbol: "arrow.triangle.2.circlepath") }
         case "agents": nav(.aiAgents) { SidebarLabel(store.t("sidebar.aiAgents"), symbol: "cpu") }
         default: nav(.aboutMac) { SidebarLabel(store.t("sidebar.aboutMac"), symbol: "desktopcomputer") }
         }

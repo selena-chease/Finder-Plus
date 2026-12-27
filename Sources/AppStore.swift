@@ -156,9 +156,12 @@ struct PersistedState: Codable {
     var photoFrameFolder: String?
     var customAgentProjects: [String]?
     var sidebarFavoriteOrder: [String]?
+    var hiddenSidebarItems: [String]?
+    var sidebarLabels: [String: String]?
     var language: String?
     var appIcon: String?
     var weatherCity: WeatherCity?
+    var syncAutomations: [SyncAutomation]?
 
     // The old layout was shared by all tabs. Assign it only to the previously
     // active tab (the one it was last displayed in), not to every restored tab.
@@ -202,7 +205,7 @@ final class AppStore: ObservableObject {
     @Published var nativeQuickPreview = false { didSet { save() } }
     @Published var persistedTabs: [PersistedTab] = [] { didSet { save() } }
     @Published var activeTabIndex: Int? { didSet { save() } }
-    @Published var enabledWidgets = ["today", "weather", "downloads", "disk", "clock", "photo", "pinned"] { didSet { save() } }
+    @Published var enabledWidgets = ["today", "weather", "downloads", "disk", "clock", "photo", "pinned", "sync"] { didSet { save() } }
     @Published var stickers: [Sticker] = [] { didSet { save() } }
     @Published var editorApp: String? { didSet { save() } }
     @Published var terminalApp: String? { didSet { save() } }
@@ -215,6 +218,11 @@ final class AppStore: ObservableObject {
     @Published var photoFrameFolder: String? { didSet { save() } }
     @Published var customAgentProjects: [String] = [] { didSet { save() } }
     @Published var sidebarFavoriteOrder: [String] = [] { didSet { save() } }
+    @Published var syncAutomations: [SyncAutomation] = [] { didSet { save() } }
+    /// Sidebar rows removed by the user, as "group/id". Restorable per group.
+    @Published var hiddenSidebarItems: [String] = [] { didSet { save() } }
+    /// Custom sidebar names for rows without a name of their own, by "group/id".
+    @Published var sidebarLabels: [String: String] = [:] { didSet { save() } }
     @Published var language = "system" { didSet { save() } }
     @Published var appIcon = AppIconVariant.finderPlus.rawValue {
         didSet {
@@ -291,7 +299,7 @@ final class AppStore: ObservableObject {
             nativeQuickPreview = state.nativeQuickPreview ?? false
             persistedTabs = state.persistedTabs ?? []
             activeTabIndex = state.activeTabIndex
-            enabledWidgets = state.enabledWidgets ?? ["today", "weather", "downloads", "disk", "clock", "photo", "pinned"]
+            enabledWidgets = state.enabledWidgets ?? ["today", "weather", "downloads", "disk", "clock", "photo", "pinned", "sync"]
             stickers = state.stickers ?? []
             editorApp = state.editorApp
             terminalApp = state.terminalApp
@@ -303,9 +311,12 @@ final class AppStore: ObservableObject {
             photoFrameFolder = state.photoFrameFolder
             customAgentProjects = state.customAgentProjects ?? []
             sidebarFavoriteOrder = state.sidebarFavoriteOrder ?? []
+            hiddenSidebarItems = state.hiddenSidebarItems ?? []
+            sidebarLabels = state.sidebarLabels ?? [:]
             language = state.language ?? "system"
             appIcon = state.appIcon ?? AppIconVariant.finderPlus.rawValue
             weatherCity = state.weatherCity ?? WeatherCity.presets[0]
+            syncAutomations = state.syncAutomations ?? []
         }
         let shouldMigrate = !legacyWebBookmarksMigrated && !webBookmarks.isEmpty
         if shouldMigrate {
@@ -390,9 +401,12 @@ final class AppStore: ObservableObject {
         state.photoFrameFolder = photoFrameFolder
         state.customAgentProjects = customAgentProjects
         state.sidebarFavoriteOrder = sidebarFavoriteOrder
+        state.hiddenSidebarItems = hiddenSidebarItems
+        state.sidebarLabels = sidebarLabels
         state.language = language
         state.appIcon = appIcon
         state.weatherCity = weatherCity
+        state.syncAutomations = syncAutomations
         let url = saveURL
         saveWorkItem?.cancel()
         let work = DispatchWorkItem {
@@ -510,26 +524,64 @@ final class AppStore: ObservableObject {
         }
     }
 
-    var favoriteFolders: [URL] {
+    func updateCollection(_ id: UUID, _ change: (inout FileCollection) -> Void) {
+        guard let index = collections.firstIndex(where: { $0.id == id }) else { return }
+        var item = collections[index]
+        change(&item)
+        if item != collections[index] { collections[index] = item }
+    }
+
+    /// Adds files and folders to a memories collection; returns how many were new.
+    @discardableResult
+    func addToCollection(_ urls: [URL], id: UUID) -> Int {
+        var added = 0
+        updateCollection(id) { item in
+            var paths = item.paths ?? []
+            for url in urls where url.isFileURL {
+                let path = url.standardizedFileURL.path
+                if !paths.contains(path) { paths.append(path); added += 1 }
+            }
+            item.paths = paths
+        }
+        return added
+    }
+
+    /// The standard user folders, listed under Locations.
+    var userFolders: [URL] {
         let fm = FileManager.default
         let home = fm.homeDirectoryForCurrentUser
-        let defaults = [
-            home.appendingPathComponent("Desktop"),
-            home.appendingPathComponent("Documents"),
-            home.appendingPathComponent("Downloads"),
-            home.appendingPathComponent("Pictures"),
-        ].filter { fm.fileExists(atPath: $0.path) }
-        guard !sidebarFavoriteOrder.isEmpty else { return defaults }
-        var ordered: [URL] = []
-        for path in sidebarFavoriteOrder {
-            if let match = defaults.first(where: { $0.path == path }) {
-                ordered.append(match)
-            }
-        }
-        for url in defaults where !ordered.contains(url) {
-            ordered.append(url)
-        }
-        return ordered
+        return ["Desktop", "Documents", "Downloads", "Pictures"]
+            .map { home.appendingPathComponent($0) }
+            .filter { fm.fileExists(atPath: $0.path) }
+    }
+
+    // MARK: Sidebar rows the user removed or renamed
+
+    func isSidebarHidden(_ group: String, _ id: String) -> Bool { hiddenSidebarItems.contains(group + "/" + id) }
+
+    func hideSidebarItem(_ group: String, _ id: String) {
+        if !isSidebarHidden(group, id) { hiddenSidebarItems.append(group + "/" + id) }
+    }
+
+    func showSidebarItem(_ group: String, _ id: String) {
+        hiddenSidebarItems.removeAll { $0 == group + "/" + id }
+    }
+
+    func hiddenSidebarCount(_ group: String) -> Int {
+        hiddenSidebarItems.filter { $0.hasPrefix(group + "/") }.count
+    }
+
+    func restoreHiddenSidebarItems(_ group: String) {
+        hiddenSidebarItems.removeAll { $0.hasPrefix(group + "/") }
+    }
+
+    func sidebarLabel(_ group: String, _ id: String, default fallback: String) -> String {
+        sidebarLabels[group + "/" + id] ?? fallback
+    }
+
+    func setSidebarLabel(_ group: String, _ id: String, _ name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        sidebarLabels[group + "/" + id] = trimmed.isEmpty ? nil : trimmed
     }
 
     func sidebarOrder(_ group: String, ids: [String]) -> [String] {

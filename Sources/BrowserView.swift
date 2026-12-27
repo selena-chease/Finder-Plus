@@ -170,6 +170,7 @@ struct AppHeaderBar: View {
         case .packages: return store.t("sidebar.installed")
         case .aiAgents: return store.t("sidebar.aiAgents")
         case .spaceLens: return store.t("sidebar.spaceLens")
+        case .sync: return store.t("sidebar.sync")
         case .aboutMac: return store.t("sidebar.aboutMac")
         case .iphone: return store.t("sidebar.yourIPhone")
         case .trash: return store.t("sidebar.trash")

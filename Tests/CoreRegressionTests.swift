@@ -630,6 +630,7 @@ struct FinderPlusRegressions {
         print("PASS: partial Trash failure retains Undo for completed moves")
 
         try transferUndoRegressions(in: root)
+        try syncRegressions(in: root)
 
         precondition(NetworkEndpoint("smb://user:secret@example.invalid/share") == nil)
         precondition(NetworkEndpoint("smb://user@example.invalid/share") == nil)
@@ -652,4 +653,73 @@ struct FinderPlusRegressions {
         print("PASS: Markdown classifies remote images and leaves local image paths available")
     }
 
+    private static func syncRegressions(in root: URL) throws {
+        let fm = FileManager.default
+        let source = root.appendingPathComponent("sync 'source'")
+        let target = root.appendingPathComponent("sync target: é")
+        try fm.createDirectory(at: source.appendingPathComponent(".git"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: source.appendingPathComponent("nested"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: target, withIntermediateDirectories: true)
+        let file = source.appendingPathComponent("a.txt")
+        try Data("one".utf8).write(to: file)
+        try Data("two".utf8).write(to: source.appendingPathComponent("nested/b $(x).txt"))
+        try Data("git".utf8).write(to: source.appendingPathComponent(".git/HEAD"))
+        try Data("mine".utf8).write(to: target.appendingPathComponent("unrelated.txt"))
+
+        var sync = SyncAutomation(name: "Backup", source: source.path, target: target.path)
+        precondition(try SyncJob().run(sync) == 2)
+        let copy = sync.destinationURL
+        precondition(copy.deletingLastPathComponent().path == target.path)
+        precondition(try String(contentsOf: copy.appendingPathComponent("nested/b $(x).txt"), encoding: .utf8) == "two")
+        precondition(!fm.fileExists(atPath: copy.appendingPathComponent(".git").path))
+        precondition(try SyncJob().run(sync) == 0, "An unchanged folder must not be copied again")
+
+        // Removing a source file must not remove its copy.
+        try fm.removeItem(at: source.appendingPathComponent("nested/b $(x).txt"))
+        try Data("changed".utf8).write(to: file)
+        precondition(try SyncJob().run(sync) == 1)
+        precondition(fm.fileExists(atPath: copy.appendingPathComponent("nested/b $(x).txt").path))
+        precondition(fm.fileExists(atPath: target.appendingPathComponent("unrelated.txt").path))
+
+        sync.keepNewer = true
+        let copied = copy.appendingPathComponent("a.txt")
+        try Data("edited in target".utf8).write(to: copied)
+        try fm.setAttributes([.modificationDate: Date().addingTimeInterval(3600)], ofItemAtPath: copied.path)
+        precondition(try SyncJob().run(sync) == 0)
+        sync.keepNewer = false
+        precondition(try SyncJob().run(sync) == 1)
+
+        sync.contentsOnly = true
+        precondition(try SyncJob().run(sync) >= 1)
+        precondition(fm.fileExists(atPath: target.appendingPathComponent("a.txt").path))
+
+        // Unreadable files are reported rather than silently skipped.
+        let locked = source.appendingPathComponent("locked")
+        try Data("x".utf8).write(to: locked)
+        try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+        do {
+            _ = try SyncJob().run(sync)
+            preconditionFailure("Expected an error for an unreadable file")
+        } catch let error as SyncError {
+            precondition(error.message.hasPrefix("Some files were not copied"), error.message)
+        }
+
+        for bad in [source.path, source.path + "/nested", root.path + "/missing", "/Volumes/Finder Plus Missing/Backup"] {
+            precondition(SyncJob.problem(with: SyncAutomation(name: "", source: source.path, target: bad)) != nil)
+        }
+        precondition(SyncJob.problem(with: SyncAutomation(name: "", source: source.path, target: root.path)) != nil)
+        let cancelled = SyncJob()
+        cancelled.cancel()
+        do {
+            _ = try cancelled.run(sync)
+            preconditionFailure("Expected cancellation")
+        } catch is CancellationError {}
+
+        precondition(SyncAutomation.parseExcludes(" .git, node_modules,, *.tmp ") == [".git", "node_modules", "*.tmp"])
+        var state = PersistedState()
+        state.syncAutomations = [sync]
+        let restored = try JSONDecoder().decode(PersistedState.self, from: JSONEncoder().encode(state))
+        precondition(restored.syncAutomations == [sync])
+        print("PASS: folder sync copies, exclusions, no deletions, overlap and missing-drive refusal, errors and persistence")
+    }
 }

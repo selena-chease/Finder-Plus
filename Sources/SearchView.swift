@@ -3,7 +3,7 @@ import AppKit
 import PDFKit
 
 enum SearchScope: String, CaseIterable, Hashable {
-    case currentFolder, all, addedThisWeek, largeFiles, screenshots, pdfs, images
+    case currentFolder, all, addedThisWeek, largeFiles, screenshots, pdfs, images, videos
 
     var title: String {
         switch self {
@@ -14,6 +14,7 @@ enum SearchScope: String, CaseIterable, Hashable {
         case .screenshots: return "Screenshots"
         case .pdfs: return "PDFs"
         case .images: return "Images"
+        case .videos: return "Videos"
         }
     }
 
@@ -177,7 +178,7 @@ final class SearchModel: NSObject, ObservableObject {
         }
 
         let effectiveScope: SearchScope = (scope == .currentFolder) ? .all : scope
-        if !trimmed.isEmpty && effectiveScope != .images {
+        if !trimmed.isEmpty && effectiveScope != .images && effectiveScope != .videos {
             for ws in workspaces {
                 let resource = ws.content.first {
                     $0.title.localizedCaseInsensitiveContains(trimmed) ||
@@ -232,6 +233,8 @@ final class SearchModel: NSObject, ObservableObject {
             scopePreds.append(NSPredicate(format: "kMDItemDisplayName LIKE[c] 'Screenshot*'"))
         case .images:
             scopePreds.append(NSPredicate(format: "kMDItemContentTypeTree == 'public.image'"))
+        case .videos:
+            scopePreds.append(NSPredicate(format: "kMDItemContentTypeTree == 'public.movie'"))
         case .pdfs:
             scopePreds.append(NSPredicate(format: "kMDItemContentType == 'com.adobe.pdf'"))
         }
@@ -509,7 +512,7 @@ struct InlineSearchView: View {
                 Spacer()
                 Picker("Scope", selection: $window.searchScope) {
                     ForEach(SearchScope.allCases, id: \.self) { scope in
-                        Text(scope == .images ? store.t("home.images") : scope.title(for: window.isBrowsingFolder ? window.focusedBrowser.title : nil)).tag(scope)
+                        Text(scope == .images ? store.t("home.images") : scope == .videos ? store.t("home.videos") : scope.title(for: window.isBrowsingFolder ? window.focusedBrowser.title : nil)).tag(scope)
                     }
                 }
                 .labelsHidden()

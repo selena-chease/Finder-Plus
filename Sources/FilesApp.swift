@@ -86,7 +86,10 @@ struct RootView: View {
             }
         }
         .onOpenURL { url in if ProtectedArchive.isProtected(url) { window.unlock([url]) } }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in store.flushState() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+            SyncRunner.shared.cancelAll()
+            store.flushState()
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             // Finder may have changed a file's tags while this app was inactive.
             switch window.selection {
@@ -198,13 +201,16 @@ struct DetailView: View {
                     AIAgentsView()
                 case .spaceLens:
                     SpaceLensView()
+                case .sync:
+                    SyncView()
                 case .aboutMac:
                     AboutMacView()
                 case .tag(let name):
                     TagResultsView(tagName: name)
                 case .vault(let id):
                     if let collection = store.collections.first(where: { $0.id == id }) {
-                        CollectionsVaultView(collection: collection).id(id)
+                        if collection.isMemories { MemoriesView(collectionID: id).id(id) }
+                        else { CollectionsVaultView(collection: collection).id(id) }
                     }
                 case .workspace(let id):
                     WorkspaceView(workspaceID: id)

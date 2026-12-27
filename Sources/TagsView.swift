@@ -150,6 +150,7 @@ final class FinderTagCatalog: NSObject, ObservableObject {
     }
     private var query: NSMetadataQuery?
     private var samplingTask: Task<Void, Never>?
+    private var progressTask: Task<Void, Never>?
 
     override init() {
         super.init()
@@ -181,8 +182,11 @@ final class FinderTagCatalog: NSObject, ObservableObject {
         // Standard localized system labels are a fallback only when Finder
         // has no saved tag list. Real custom names take precedence.
         let labels = NSWorkspace.shared.fileLabels
-        if prefs["FavoriteTagNames"] == nil && ordered.isEmpty {
-            ordered = Array(labels.dropFirst()).filter { !$0.isEmpty }
+        // Finder always offers the seven colour tags, whether or not they are
+        // among its favourites; list them after the user's own, in Finder's order.
+        for index in [6, 7, 5, 2, 4, 3, 1] where labels.indices.contains(index) {
+            let name = labels[index]
+            if !name.isEmpty, !ordered.contains(name) { ordered.append(name) }
         }
         defaultColors = Dictionary(labels.enumerated().filter { (1...7).contains($0.offset) }
             .map { ($0.element, $0.offset) }, uniquingKeysWith: { first, _ in first })
@@ -215,13 +219,16 @@ final class FinderTagCatalog: NSObject, ObservableObject {
         // scope explicitly can raise an Objective-C exception on some macOS systems.
         q.valueListAttributes = ["kMDItemUserTags"]
         q.notificationBatchingInterval = 1
-        for name in [Notification.Name.NSMetadataQueryDidFinishGathering, .NSMetadataQueryDidUpdate] {
+        // Spotlight can deliver every result and still never report that it
+        // finished, so tags are also read while it is gathering.
+        for name in [Notification.Name.NSMetadataQueryDidFinishGathering, .NSMetadataQueryDidUpdate, .NSMetadataQueryGatheringProgress] {
             NotificationCenter.default.addObserver(self, selector: #selector(gather(_:)), name: name, object: q)
         }
         query = q
         if !q.start() {
             NotificationCenter.default.removeObserver(self, name: .NSMetadataQueryDidFinishGathering, object: q)
             NotificationCenter.default.removeObserver(self, name: .NSMetadataQueryDidUpdate, object: q)
+            NotificationCenter.default.removeObserver(self, name: .NSMetadataQueryGatheringProgress, object: q)
             query = nil
         }
     }
@@ -277,6 +284,20 @@ final class FinderTagCatalog: NSObject, ObservableObject {
 
     @objc private func gather(_ notification: Notification) {
         guard let q = notification.object as? NSMetadataQuery, q === query else { return }
+        if notification.name == .NSMetadataQueryGatheringProgress {
+            // Progress arrives in bursts: read once the burst has settled.
+            progressTask?.cancel()
+            progressTask = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                guard !Task.isCancelled, let self, q === self.query else { return }
+                self.collect(from: q)
+            }
+            return
+        }
+        collect(from: q)
+    }
+
+    private func collect(from q: NSMetadataQuery) {
         q.disableUpdates()
         var names: Set<String> = []
         for tuple in q.valueLists["kMDItemUserTags"] ?? [] {
@@ -286,7 +307,7 @@ final class FinderTagCatalog: NSObject, ObservableObject {
         // Capture at most a few example paths per tag; xattr I/O runs off-main.
         let hasValueList = !names.isEmpty
         var samples: [String: [URL]] = [:]
-        for i in 0..<min(q.resultCount, 5000) {
+        for i in 0..<min(q.resultCount, 30_000) {
             guard let item = q.result(at: i) as? NSMetadataItem,
                   let path = item.value(forAttribute: NSMetadataItemPathKey) as? String,
                   let values = item.value(forAttribute: "kMDItemUserTags") as? [String] else { continue }
@@ -367,6 +388,12 @@ final class TagQueryModel: NSObject, ObservableObject {
             let local = results
             stop()
             results = local
+            return
+        }
+        // Spotlight does not always report the end of gathering.
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            if let self, self.query === q { self.isSearching = false }
         }
     }
 
@@ -387,7 +414,7 @@ final class TagQueryModel: NSObject, ObservableObject {
         guard let q = note.object as? NSMetadataQuery, q === query else { return }
         q.disableUpdates()
         var urls: [URL] = []
-        for i in 0..<min(q.resultCount, 500) {
+        for i in 0..<min(q.resultCount, 5000) {
             if let item = q.result(at: i) as? NSMetadataItem,
                let path = item.value(forAttribute: NSMetadataItemPathKey) as? String {
                 urls.append(URL(fileURLWithPath: path))

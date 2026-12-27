@@ -5,6 +5,17 @@ struct FileCollection: Identifiable, Codable, Hashable {
     let id: UUID
     var name: String
     let encrypted: Bool
+    /// "memories" for a collection of photos, videos and personal files that
+    /// stay where they are on disk. Absent for a records vault.
+    var kind: String? = nil
+    /// Files and folders added to a memories collection.
+    var paths: [String]? = nil
+    var story: String? = nil
+    var place: String? = nil
+    var coverPath: String? = nil
+
+    var isMemories: Bool { kind == "memories" }
+    var symbol: String { isMemories ? "photo.on.rectangle.angled" : (encrypted ? "lock.fill" : "square.stack.3d.up") }
 
     static let original = FileCollection(id: UUID(uuidString: "00000000-0000-0000-0000-000000000000")!, name: "Private Vault", encrypted: true)
     var url: URL {
@@ -43,17 +54,30 @@ struct CollectionForm: View {
     var existing: FileCollection?
     @State private var name = ""
     @State private var encrypted = true
+    @State private var memories = true
     private var title: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var duplicate: Bool {
         store.collections.contains { $0.id != existing?.id && $0.name.localizedCaseInsensitiveCompare(title) == .orderedSame }
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Label(existing == nil ? "New Collection" : "Rename Collection", systemImage: "square.stack.3d.up")
+            Label(existing == nil ? "New Collection" : "Rename Collection", systemImage: "photo.on.rectangle.angled")
                 .font(.title2.bold())
             TextField("Collection name", text: $name).textFieldStyle(.roundedBorder).controlSize(.large)
             if duplicate { Text("Choose a different name.").foregroundStyle(Theme.red) }
             if existing == nil {
+                Picker("Type", selection: $memories) {
+                    Text("Memories").tag(true)
+                    Text("Private Records").tag(false)
+                }.pickerStyle(.segmented)
+            }
+            if existing == nil, memories {
+                Label("Photos, videos and personal files from a trip, an event or a time in your life. They stay where they are on disk; the collection only gathers them.",
+                      systemImage: "photo.on.rectangle.angled")
+                    .foregroundStyle(Theme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if existing == nil, !memories {
                 Picker("Storage", selection: $encrypted) {
                     Text("Encrypted").tag(true)
                     Text("Unencrypted").tag(false)
@@ -72,7 +96,9 @@ struct CollectionForm: View {
                             store.collections[index].name = title
                         }
                     } else {
-                        let item = FileCollection(id: UUID(), name: title, encrypted: encrypted)
+                        let item = memories
+                            ? FileCollection(id: UUID(), name: title, encrypted: false, kind: "memories", paths: [])
+                            : FileCollection(id: UUID(), name: title, encrypted: encrypted)
                         store.collections.append(item)
                         window.selection = .vault(item.id)
                     }

@@ -85,6 +85,7 @@ struct HomeView: View {
                                         quickChip(store.t("home.largeFiles"), color: Theme.orange, symbol: "externaldrive.fill") { openSearch(term: "", scope: .largeFiles) }
                                         quickChip(store.t("home.pdfs"), color: Theme.red, symbol: "doc.richtext.fill") { openSearch(term: "", scope: .pdfs) }
                                         quickChip(store.t("home.images"), color: Theme.accent, symbol: "photo") { openSearch(term: "", scope: .images) }
+                                        quickChip(store.t("home.videos"), color: Theme.pink, symbol: "film") { openSearch(term: "", scope: .videos) }
                                     }
                                     .padding(.horizontal, 12)
                                     .padding(.bottom, 10)
@@ -470,7 +471,7 @@ struct HomeView: View {
         [
             ("today", "Today"), ("weather", "Weather"), ("downloads", "Downloads Inbox"),
             ("disk", "Disk Space"), ("clock", "World Clock"), ("photo", "Photo Frame"),
-            ("pinned", "Pinned Folder"),
+            ("pinned", "Pinned Folder"), ("sync", "Synchronization"),
         ]
     }
 
@@ -485,6 +486,7 @@ struct HomeView: View {
             case "clock": clockWidget
             case "photo": photoWidget
             case "pinned": pinnedWidget
+            case "sync": syncWidget
             default: EmptyView()
             }
             if editingWidgets {
@@ -966,6 +968,14 @@ struct HomeView: View {
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.tertiary)
             }
+        }
+    }
+
+    private var syncWidget: some View {
+        WidgetCard("SYNCHRONIZATION", symbol: "arrow.triangle.2.circlepath", translucent: hasWallpaper, onTap: editingWidgets ? nil : {
+            window.selection = .sync
+        }) {
+            SyncWidgetContent(editing: editingWidgets)
         }
     }
 
