@@ -69,6 +69,7 @@ enum DirectoryLoader {
             options: showHidden ? [] : [.skipsHiddenFiles]
         ) else { return [] }
         return urls.compactMap { u in
+            guard !Task.isCancelled else { return nil }
             guard let rv = try? u.resourceValues(forKeys: keys) else { return nil }
             let isDir = rv.isDirectory ?? false
             let isPkg = rv.isPackage ?? false

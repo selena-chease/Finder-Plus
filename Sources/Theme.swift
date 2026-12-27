@@ -276,9 +276,11 @@ final class ThumbnailCache {
         cache.object(forKey: key(url, size))
     }
 
-    func nativeIcon(for url: URL) -> NSImage {
+    func nativeIcon(for url: URL) async -> NSImage {
         if let hit = icons.object(forKey: url as NSURL) { return hit }
-        let icon = NativeFileIcon.bundledImage(for: url) ?? NSWorkspace.shared.icon(forFile: url.path)
+        let icon = await Task.detached(priority: .utility) {
+            NativeFileIcon.bundledImage(for: url) ?? NSWorkspace.shared.icon(forFile: url.path)
+        }.value
         icons.setObject(icon, forKey: url as NSURL)
         return icon
     }
@@ -418,8 +420,7 @@ struct FileThumbnail: View {
                 }
             } else {
                 // A transparent icon, not a second background or inner frame.
-                Image(nsImage: ThumbnailCache.shared.nativeIcon(for: url))
-                    .resizable()
+                AsyncFileIcon(url: url)
                     .aspectRatio(contentMode: .fit)
                     .frame(width: size * 0.94, height: size * 0.94)
             }
@@ -786,5 +787,25 @@ extension View {
                 RoundedRectangle(cornerRadius: Theme.cardRadius)
                     .strokeBorder(selected ? Theme.accent.opacity(0.75) : Theme.stroke, lineWidth: selected ? 1.5 : 1)
             )
+    }
+}
+
+/// Keep filesystem and bundle lookups out of SwiftUI body evaluation.
+struct AsyncFileIcon: View {
+    let url: URL
+    @State private var loaded: (URL, NSImage)?
+
+    var body: some View {
+        Group {
+            if let (source, icon) = loaded, source == url {
+                Image(nsImage: icon).resizable()
+            } else {
+                Image(systemName: "doc").resizable().foregroundStyle(.secondary)
+            }
+        }
+        .task(id: url) {
+            let icon = await ThumbnailCache.shared.nativeIcon(for: url)
+            if !Task.isCancelled { loaded = (url, icon) }
+        }
     }
 }

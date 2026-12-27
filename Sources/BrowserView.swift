@@ -12,7 +12,6 @@ struct BrowserContainerView: View {
             if store.tabBarPosition != "side" {
                 BrowserTabBar()
             }
-            BrowserTopBar(browser: window.focusedBrowser)
             Divider().overlay(Theme.stroke)
             if window.paneLayout != .single {
                 DualPaneActionBar(browser: window.focusedBrowser, otherBrowser: window.otherBrowser)
@@ -231,7 +230,11 @@ struct AppHeaderBar: View {
                 .padding(2)
                 .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
 
-                Spacer(minLength: 8)
+                Spacer(minLength: 0)
+                if window.isBrowsingFolder && !window.showSearch {
+                    BrowserTopBar(browser: browser)
+                    Spacer(minLength: 0)
+                }
 
                 HStack(spacing: 2) {
                     HeaderButton(symbol: "folder.badge.plus", title: "New Folder in \(browser.title)") {
@@ -267,6 +270,7 @@ struct AppHeaderBar: View {
                 .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
 
                 UniversalSearchField(compact: true, receivesShortcut: true)
+                    .frame(minWidth: 170, maxWidth: 300)
             }
             .padding(.leading, 10)
             .padding(.trailing, 14)
@@ -328,20 +332,18 @@ struct BrowserTopBar: View {
     @EnvironmentObject var store: AppStore
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 10) {
+        HStack(spacing: 5) {
+            ViewThatFits(in: .horizontal) {
                 HStack(spacing: 2) {
                     ForEach(Grouping.allCases) { grouping in
                         let active = browser.grouping == grouping
                         Button {
-                            browser.grouping = grouping
-                            browser.kindFilter = nil
-                            if grouping != .none { browser.viewMode = .icons }
+                            selectGroup(grouping)
                         } label: {
-                            Text(grouping.rawValue)
+                            Text(groupTitle(grouping))
                                 .font(.system(size: 11, weight: active ? .semibold : .medium))
                                 .foregroundStyle(active ? Theme.accent : Theme.secondary)
-                                .padding(.horizontal, 10)
+                                .padding(.horizontal, 7)
                                 .frame(height: 28)
                                 .frame(minWidth: 42)
                                 .background(RoundedRectangle(cornerRadius: 6).fill(active ? Theme.accentSoft : Color.clear))
@@ -353,33 +355,56 @@ struct BrowserTopBar: View {
                 }
                 .padding(2)
                 .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
-                HStack(spacing: 2) {
-                    ForEach(ViewMode.allCases) { mode in
-                        HeaderButton(symbol: mode.symbol, title: mode.label, active: browser.viewMode == mode) {
-                            browser.viewMode = mode
-                            if mode != .icons { browser.grouping = .none; browser.kindFilter = nil }
-                        }
+                .fixedSize()
+                Menu {
+                    Picker("Group by", selection: Binding(get: { browser.grouping }, set: selectGroup)) {
+                        ForEach(Grouping.allCases) { group in Text(groupTitle(group)).tag(group) }
+                    }.pickerStyle(.inline)
+                } label: {
+                    Image(systemName: "rectangle.3.group")
+                        .foregroundStyle(browser.grouping == .none ? Theme.secondary : Theme.accent)
+                        .frame(width: 28, height: 28)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("Group by · " + groupTitle(browser.grouping))
+            }
+            HStack(spacing: 2) {
+                ForEach(ViewMode.allCases) { mode in
+                    HeaderButton(symbol: mode.symbol, title: mode.label, active: browser.viewMode == mode) {
+                        browser.viewMode = mode
+                        if mode != .icons { browser.grouping = .none; browser.kindFilter = nil }
                     }
                 }
-                .padding(2)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
-
-                sortMenu
-                HeaderButton(symbol: browser.sortAscending ? "arrow.up" : "arrow.down",
-                             title: browser.sortAscending ? "Sort Descending" : "Sort Ascending") {
-                    browser.sortAscending.toggle()
-                }
-
-                Spacer(minLength: 4)
-                layoutMenu
-                HeaderButton(symbol: "sidebar.right", title: "Toggle Inspector", active: window.showPreview) {
-                    window.showPreview.toggle()
-                }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 5)
+            .padding(2)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
+
+            sortMenu
+            HeaderButton(symbol: browser.sortAscending ? "arrow.up" : "arrow.down",
+                         title: browser.sortAscending ? "Sort Descending" : "Sort Ascending") {
+                browser.sortAscending.toggle()
+            }
+
+            layoutMenu
+            HeaderButton(symbol: "sidebar.right", title: "Toggle Inspector", active: window.showPreview) {
+                window.showPreview.toggle()
+            }
         }
-        .background(Theme.sidebarBG.opacity(0.65))
+    }
+
+    private func selectGroup(_ group: Grouping) {
+        browser.grouping = group
+        browser.kindFilter = nil
+        if group != .none { browser.viewMode = .icons }
+    }
+
+    private func groupTitle(_ group: Grouping) -> String {
+        store.t(group == .tags ? "sidebar.tags" : "browser." + group.rawValue.lowercased())
+    }
+
+    private func sortTitle(_ key: SortKey) -> String {
+        store.t("browser." + key.rawValue)
     }
 
     private var sortMenu: some View {
@@ -388,18 +413,18 @@ struct BrowserTopBar: View {
                 Button {
                     browser.sortKey = key
                 } label: {
-                    if browser.sortKey == key { Label(key.label, systemImage: "checkmark") }
-                    else { Text(key.label) }
+                    if browser.sortKey == key { Label(sortTitle(key), systemImage: "checkmark") }
+                    else { Text(sortTitle(key)) }
                 }
             }
         } label: {
-            Label(browser.sortKey.label, systemImage: "arrow.up.arrow.down")
+            Image(systemName: "arrow.up.arrow.down").frame(width: 26, height: 28)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Theme.secondary)
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
-        .help("Sort by")
+        .help("Sort by · " + sortTitle(browser.sortKey))
     }
 
     private var layoutMenu: some View {
@@ -1149,8 +1174,7 @@ struct ColumnBrowserView: View {
                                                     .font(.system(size: 12.5))
                                                     .foregroundStyle(isSelected ? Color.white : Theme.accent)
                                             } else {
-                                                Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
-                                                    .resizable()
+                                                AsyncFileIcon(url: item.url)
                                                     .frame(width: 15, height: 15)
                                             }
                                             Text(item.name)
@@ -1575,17 +1599,12 @@ struct FileListView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        // Use the visible sorted/filtered item order, rather than a file's
-        // original directory index, so stripes stay correct after reordering.
-        let alternateRows: Set<URL> = Set(browser.items.enumerated().compactMap { index, item in
-            index.isMultiple(of: 2) ? nil : item.id
-        })
         Table(browser.items, selection: $browser.selection) {
             TableColumn(store.t("browser.name")) { item in
                 NameCell(item: item)
                     .background {
                         FileListRowStripe(color: Theme.listRowBackground(
-                            alternate: alternateRows.contains(item.id), dark: colorScheme == .dark))
+                            alternate: browser.alternateRows.contains(item.id), dark: colorScheme == .dark))
                             .allowsHitTesting(false)
                     }
                     .onDrag { NSItemProvider(object: item.url as NSURL) }
@@ -1701,8 +1720,7 @@ struct NameCell: View {
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.accent)
             } else {
-                Image(nsImage: ThumbnailCache.shared.nativeIcon(for: item.url))
-                    .resizable()
+                AsyncFileIcon(url: item.url)
                     .aspectRatio(contentMode: .fit)
                     .frame(width: 16, height: 16)
             }

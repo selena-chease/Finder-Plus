@@ -65,8 +65,7 @@ struct PeekView: View {
 
     private func header(state: PeekState, url: URL) -> some View {
         HStack(spacing: 10) {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
-                .resizable().frame(width: 26, height: 26)
+            AsyncFileIcon(url: url).frame(width: 26, height: 26)
             VStack(alignment: .leading, spacing: 1) {
                 Text(url.displayName)
                     .font(.system(size: 13, weight: .semibold))

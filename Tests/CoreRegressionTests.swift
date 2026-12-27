@@ -113,6 +113,15 @@ struct FinderPlusRegressions {
         try FinderTag.set(FinderTagDefinition(name: "Project B", colorIndex: 3), enabled: true, on: tagged)
         let browser = BrowserModel(directory: dir, autoLoad: false)
         await browser.reload()
+        precondition(browser.alternateRows == [browser.items[1].url])
+        precondition(browser.files.count == 2 && browser.dateGroups.flatMap(\.items).count == 2)
+        browser.filter = "missing"
+        browser.filter = "untagged"
+        await browser.reload()
+        precondition(browser.items.map(\.name) == ["untagged.txt"] && browser.alternateRows.isEmpty)
+        browser.filter = ""
+        await browser.reload()
+        print("PASS: latest filter, date buckets and list stripes after background loading")
         browser.grouping = .tags
         precondition(browser.tagGroups.count == 3)
         precondition(browser.tagGroups.first { $0.tag == "Project A" }?.items.map { $0.url.lastPathComponent } == ["tagged.txt"])
@@ -126,7 +135,13 @@ struct FinderPlusRegressions {
         precondition(FinderTagCatalog.shared.tags.first(where: { $0.name == "Project A" })?.colorIndex == 6)
         precondition(FinderTagCatalog.shared.registeredURLs(for: "Project B").contains(tagged.standardizedFileURL))
         // Verify the visible color mapping, not just the stored metadata indices.
-        for index in 1...7 {
+        let samples = [2: 0x00FF57, 3: 0xF374FF, 4: 0x00A8FF, 5: 0xFFF803, 6: 0xFF5A54]
+        for (index, rgb) in samples {
+            let color = FinderTag.nativeColor(index: index)!
+            let bytes = [color.redComponent, color.greenComponent, color.blueComponent].map { Int(($0 * 255).rounded()) }
+            precondition(bytes.reduce(0) { $0 * 256 + $1 } == rgb)
+        }
+        for index in [1, 7] {
             precondition(FinderTag.nativeColor(index: index) == NSWorkspace.shared.fileLabelColors[index])
         }
         let records = ["FinderTags": [["n": "Recolored", "l": 4], ["n": "Cleared", "l": 0]]]
@@ -303,7 +318,7 @@ struct FinderPlusRegressions {
         let infoData = try PropertyListSerialization.data(fromPropertyList: bundleInfo, format: .xml, options: 0)
         try infoData.write(to: bundleContents.appendingPathComponent("Info.plist"))
         let iconBitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 16, pixelsHigh: 16, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
-        iconBitmap.setColor(.systemRed, atX: 8, y: 8)
+        iconBitmap.setColor(NSColor(deviceRed: 1, green: 0, blue: 0, alpha: 1), atX: 8, y: 8)
         try iconBitmap.representation(using: .png, properties: [:])!.write(to: iconResources.appendingPathComponent("PreviewIcon.png"))
         precondition(NativeFileIcon.bundledImage(for: exampleApp)?.isValid == true)
 

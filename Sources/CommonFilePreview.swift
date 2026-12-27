@@ -122,7 +122,7 @@ struct CommonFilePreview: View {
                                 .font(.headline).foregroundStyle(Theme.secondary)
                             ForEach(children, id: \.path) { child in
                                 HStack(spacing: 8) {
-                                    Image(nsImage: NSWorkspace.shared.icon(forFile: child.path)).resizable()
+                                    AsyncFileIcon(url: child)
                                         .aspectRatio(contentMode: .fit).frame(width: 26, height: 26)
                                     Text(child.lastPathComponent).lineLimit(1)
                                     Spacer()

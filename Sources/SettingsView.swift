@@ -62,7 +62,7 @@ struct SettingsView: View {
             Divider().overlay(Theme.stroke)
             settingsContent
         }
-        .frame(width: 740, height: 520)
+        .frame(width: 800, height: 560)
         .background(Theme.windowBG)
         .tint(Theme.accent)
         .preferredColorScheme(store.colorScheme)
@@ -106,8 +106,8 @@ struct SettingsView: View {
                         Text(section.title(using: store))
                             .font(.system(size: 12, weight: active ? .semibold : .medium))
                             .foregroundStyle(active ? Color.white : Theme.text)
-                            .lineLimit(1)
-                        Spacer()
+                            .lineLimit(2).minimumScaleFactor(0.9)
+                        Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
@@ -253,7 +253,8 @@ struct SettingsView: View {
                     }
                     .labelsHidden()
                     .pickerStyle(.segmented)
-                    .frame(width: 210)
+                    .fixedSize()
+                    .frame(minWidth: 210, alignment: .trailing)
                 }
 
                 Divider().overlay(Theme.hairline)
@@ -290,7 +291,8 @@ struct SettingsView: View {
                     }
                     .labelsHidden()
                     .pickerStyle(.segmented)
-                    .frame(width: 210)
+                    .fixedSize()
+                    .frame(minWidth: 210, alignment: .trailing)
                 }
             }
 
@@ -319,7 +321,8 @@ struct SettingsView: View {
                     }
                     .labelsHidden()
                     .pickerStyle(.segmented)
-                    .frame(width: 210)
+                    .fixedSize()
+                    .frame(minWidth: 210, alignment: .trailing)
                 }
             }
         }
@@ -363,9 +366,9 @@ struct SettingsView: View {
                 Text(subtitle)
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.secondary)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 12)
+            Spacer(minLength: 6)
             control()
         }
     }

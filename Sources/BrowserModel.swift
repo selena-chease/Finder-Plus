@@ -4,10 +4,24 @@ import AppKit
 @MainActor
 final class BrowserModel: ObservableObject {
     @Published var directory: URL {
-        didSet { if directory != oldValue { onDirectoryChanged?(self) } }
+        didSet {
+            if directory != oldValue {
+                loadToken = UUID()
+                scan?.cancel()
+                preparation?.cancel()
+                listing = Listing()
+                rawItems = []
+                onDirectoryChanged?(self)
+            }
+        }
     }
     var onDirectoryChanged: ((BrowserModel) -> Void)?
-    @Published private(set) var items: [FileItem] = []
+    @Published private var listing = Listing()
+    var items: [FileItem] { listing.items }
+    var alternateRows: Set<URL> { listing.alternateRows }
+    private var scan: Task<[FileItem], Never>?
+    private var preparation: Task<Listing?, Never>?
+    private var revision = UUID()
     @Published var selection: Set<URL> = []
     @Published var viewMode: ViewMode = .icons {
         didSet {
@@ -19,7 +33,7 @@ final class BrowserModel: ObservableObject {
     }
     @Published var sortKey: SortKey = .name { didSet { resort() } }
     @Published var sortAscending = true { didSet { resort() } }
-    @Published var grouping: Grouping = .none { didSet { resort() } }
+    @Published var grouping: Grouping = .none
     @Published var kindFilter: FileKindGroup?
     @Published var filter = "" { didSet { resort() } }
     @Published var showHidden = false { didSet { Task { await reload() } } }
@@ -55,17 +69,34 @@ final class BrowserModel: ObservableObject {
         startWatching()
     }
 
-    var title: String { directory.displayName }
+    var title: String {
+        if directory.path == "/" { return URL.startupDiskName }
+        let name = directory.lastPathComponent
+        return URL.friendlySpecialName(for: name, parent: directory.deletingLastPathComponent().lastPathComponent) ?? name
+    }
     var canGoBack: Bool { !backStack.isEmpty }
     var canGoForward: Bool { !forwardStack.isEmpty }
     var canGoUp: Bool { directory.path != "/" }
 
-    var selectedItems: [FileItem] { items.filter { selection.contains($0.url) } }
+    var selectedItems: [FileItem] { selection.isEmpty ? [] : items.filter { selection.contains($0.url) } }
 
-    var folders: [FileItem] { items.filter(\.isBrowsable) }
-    var files: [FileItem] { items.filter { !$0.isBrowsable } }
+    var folders: [FileItem] { listing.folders }
+    var files: [FileItem] { listing.files }
+    var kindGroups: [(kind: FileKindGroup, items: [FileItem])] { listing.kindGroups }
+    var dateGroups: [(label: String, items: [FileItem])] { listing.dateGroups }
+    var tagGroups: [TagGroup] { listing.tagGroups }
 
-    var kindGroups: [(kind: FileKindGroup, items: [FileItem])] {
+    private struct Listing {
+        var items: [FileItem] = []
+        var folders: [FileItem] = []
+        var files: [FileItem] = []
+        var alternateRows: Set<URL> = []
+        var kindGroups: [(kind: FileKindGroup, items: [FileItem])] = []
+        var dateGroups: [(label: String, items: [FileItem])] = []
+        var tagGroups: [TagGroup] = []
+    }
+
+    nonisolated private static func kinds(_ files: [FileItem]) -> [(kind: FileKindGroup, items: [FileItem])] {
         let grouped = Dictionary(grouping: files, by: \.group)
         return FileKindGroup.allCases
             .filter { $0 != .folders }
@@ -75,18 +106,22 @@ final class BrowserModel: ObservableObject {
             }
     }
 
-    var dateGroups: [(label: String, items: [FileItem])] {
+    nonisolated private static func dates(_ items: [FileItem]) -> [(label: String, items: [FileItem])] {
         let cal = Calendar.current
         var buckets: [String: [FileItem]] = [:]
         var order: [String] = []
         let f = DateFormatter()
         f.dateStyle = .medium
         f.timeStyle = .none
+        let today = cal.startOfDay(for: Date())
+        let tomorrow = cal.date(byAdding: .day, value: 1, to: today) ?? today
+        let yesterday = cal.date(byAdding: .day, value: -1, to: today) ?? today
         for item in items {
+            if Task.isCancelled { return [] }
             let date = item.created ?? item.modified ?? .distantPast
             let label: String
-            if cal.isDateInToday(date) { label = "Today" }
-            else if cal.isDateInYesterday(date) { label = "Yesterday" }
+            if date >= today && date < tomorrow { label = "Today" }
+            else if date >= yesterday && date < today { label = "Yesterday" }
             else { label = f.string(from: date) }
             if buckets[label] == nil { order.append(label) }
             buckets[label, default: []].append(item)
@@ -101,7 +136,7 @@ final class BrowserModel: ObservableObject {
         var label: String { tag ?? "Untagged" }
     }
 
-    var tagGroups: [TagGroup] {
+    nonisolated private static func tags(_ items: [FileItem]) -> [TagGroup] {
         var groups: [String: [FileItem]] = [:]
         var untagged: [FileItem] = []
         for item in items {
@@ -166,23 +201,47 @@ final class BrowserModel: ObservableObject {
         let url = directory
         let hidden = showHidden
         isLoading = true
-        let loaded = await Task.detached(priority: .userInitiated) {
+        scan?.cancel()
+        preparation?.cancel()
+        let task = Task.detached(priority: .userInitiated) {
             DirectoryLoader.load(url, showHidden: hidden)
-        }.value
+        }
+        scan = task
+        let loaded = await task.value
         guard token == loadToken else { return }
+        scan = nil
         rawItems = loaded
-        FinderTagCatalog.shared.register(loaded)
+        await resort().value
+        guard token == loadToken else { return }
         isLoading = false
-        resort()
+        await FinderTagCatalog.shared.register(loaded) { self.loadToken == token }
     }
 
-    private func resort() {
-        var sorted = DirectoryLoader.sort(rawItems, by: sortKey, ascending: sortAscending)
+    // Publish one consistent snapshot, including the indexes used on every redraw.
+    @discardableResult
+    private func resort() -> Task<Void, Never> {
+        preparation?.cancel()
+        let id = UUID()
+        revision = id
+        let source = rawItems, key = sortKey, ascending = sortAscending
         let term = filter.trimmingCharacters(in: .whitespaces)
-        if !term.isEmpty {
-            sorted = sorted.filter { $0.name.localizedCaseInsensitiveContains(term) }
+        let task = Task.detached(priority: .userInitiated) { () -> Listing? in
+            guard !Task.isCancelled else { return nil }
+            let matches = term.isEmpty ? source : source.filter { $0.name.localizedCaseInsensitiveContains(term) }
+            let sorted = DirectoryLoader.sort(matches, by: key, ascending: ascending)
+            guard !Task.isCancelled else { return nil }
+            let files = sorted.filter { !$0.isBrowsable }
+            let rows = Set(stride(from: 1, to: sorted.count, by: 2).map { sorted[$0].id })
+            return Listing(items: sorted, folders: sorted.filter(\.isBrowsable), files: files,
+                           alternateRows: rows, kindGroups: Self.kinds(files),
+                           dateGroups: Self.dates(sorted), tagGroups: Self.tags(sorted))
         }
-        items = sorted
+        preparation = task
+        return Task { [weak self] in
+            guard let result = await task.value, !task.isCancelled, self?.revision == id else { return }
+            self?.listing = result
+            self?.preparation = nil
+        }
     }
 
     func reveal(_ url: URL) {

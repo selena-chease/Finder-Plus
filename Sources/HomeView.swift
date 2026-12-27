@@ -84,13 +84,13 @@ struct HomeView: View {
                                         quickChip(store.t("home.screenshots"), color: Theme.blue, symbol: "camera.viewfinder") { openSearch(term: "", scope: .screenshots) }
                                         quickChip(store.t("home.largeFiles"), color: Theme.orange, symbol: "externaldrive.fill") { openSearch(term: "", scope: .largeFiles) }
                                         quickChip(store.t("home.pdfs"), color: Theme.red, symbol: "doc.richtext.fill") { openSearch(term: "", scope: .pdfs) }
-                                        quickChip(store.t("home.tryInvoice"), color: Theme.accent, symbol: "sparkles") { openSearch(term: "invoice", scope: .all) }
+                                        quickChip(store.t("home.images"), color: Theme.accent, symbol: "photo") { openSearch(term: "", scope: .images) }
                                     }
                                     .padding(.horizontal, 12)
                                     .padding(.bottom, 10)
                                 }
                             }
-                            .frame(maxWidth: 620)
+                            .frame(maxWidth: 700)
                             .background {
                                 if hasWallpaper {
                                     RoundedRectangle(cornerRadius: 16).fill(Color.black.opacity(0.45))
@@ -933,8 +933,7 @@ struct HomeView: View {
                     }
                     ForEach(pinnedChildren) { item in
                         HStack(spacing: 6) {
-                            Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
-                                .resizable().frame(width: 13, height: 13)
+                            AsyncFileIcon(url: item.url).frame(width: 13, height: 13)
                             Text(item.name)
                                 .font(.system(size: 10.5))
                                 .foregroundStyle(Theme.secondary)
@@ -1160,7 +1159,7 @@ private struct HomeDrivesSection: View {
                     Button { window.openFolder(url) } label: {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack(spacing: 10) {
-                                Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable()
+                                AsyncFileIcon(url: url)
                                     .aspectRatio(contentMode: .fit).frame(width: 42, height: 42)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(detail?.name ?? (url.path == "/" ? "Startup Disk" : url.displayName))

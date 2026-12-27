@@ -98,7 +98,7 @@ struct SidebarView: View {
                                     Group {
                                         if let color = FinderTag.color(index: tag.colorIndex) { Circle().fill(color) }
                                         else { Circle().strokeBorder(Theme.tertiary, lineWidth: 1) }
-                                    }.frame(width: 10, height: 10).frame(width: 18, height: 18)
+                                    }.frame(width: 12, height: 12).frame(width: 18, height: 18)
                                     Text(tag.name).font(.system(size: 12)).lineLimit(1)
                                 }
                             }
@@ -365,7 +365,12 @@ struct SidebarView: View {
                     SidebarLabel(store.t("sidebar.freeUpSpace"), symbol: "sparkles")
                     Spacer(minLength: 0)
                     if let hint = store.freeableHint, hint > 0 {
-                        Text(ByteCountFormatter.string(fromByteCount: hint, countStyle: .file)).font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.green)
+                        ViewThatFits(in: .horizontal) {
+                            Text(ByteCountFormatter.string(fromByteCount: hint, countStyle: .file))
+                                .font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.green)
+                                .fixedSize()
+                            Color.clear.frame(width: 0, height: 0)
+                        }.layoutPriority(-1)
                     }
                 }
             }
@@ -428,8 +433,8 @@ struct SidebarView: View {
 
     private func sectionHeader(_ title: String, help: String, action: @escaping () -> Void) -> some View {
         HStack {
-            Text(title)
-            Spacer()
+            Text(title).lineLimit(1).minimumScaleFactor(0.85).help(title)
+            Spacer(minLength: 3)
             addButton(help: help, action: action)
         }
     }
@@ -512,7 +517,7 @@ struct SidebarLabel: View {
                 .frame(width: 18, height: 18)
             Text(title)
                 .font(.system(size: 12))
-                .lineLimit(1)
+                .lineLimit(1).minimumScaleFactor(0.88).help(title)
         }
     }
 }

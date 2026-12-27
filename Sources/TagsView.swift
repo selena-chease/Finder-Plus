@@ -17,9 +17,20 @@ enum FinderTag {
     @MainActor
     static func nativeColor(index: Int?) -> NSColor? {
         guard let index, (1...7).contains(index) else { return nil }
+        // Finder sidebar dot samples, indexed by the filesystem label number.
+        // Gray and orange were absent from the sample. Use macOS for those.
+        if let rgb = sidebarColors[index] { return rgb }
         let palette = NSWorkspace.shared.fileLabelColors
         return palette.indices.contains(index) ? palette[index] : nil
     }
+
+    private static let sidebarColors: [Int: NSColor] = [
+        2: NSColor(srgbRed: 0, green: 1, blue: 87/255, alpha: 1),
+        3: NSColor(srgbRed: 243/255, green: 116/255, blue: 1, alpha: 1),
+        4: NSColor(srgbRed: 0, green: 168/255, blue: 1, alpha: 1),
+        5: NSColor(srgbRed: 1, green: 248/255, blue: 3/255, alpha: 1),
+        6: NSColor(srgbRed: 1, green: 90/255, blue: 84/255, alpha: 1)
+    ]
 
     static func resolvedIndex(configured: Int?, file: Int?, fallback: Int?) -> Int? {
         // Explicit zero means Finder removed the color, even on older files.
@@ -128,6 +139,15 @@ final class FinderTagCatalog: NSObject, ObservableObject {
     private var observedColors: [String: Int] = [:]
     private var indexedNames: Set<String> = []
     private var knownSources: [String: Set<URL>] = [:]
+    private var tagsBySource: [URL: Set<String>] = [:]
+
+    private func replaceSource(_ url: URL, names: Set<String>) {
+        let previous = tagsBySource[url] ?? []
+        guard previous != names else { return }
+        for name in previous.subtracting(names) { knownSources[name]?.remove(url) }
+        for name in names.subtracting(previous) { knownSources[name, default: []].insert(url) }
+        tagsBySource[url] = names.isEmpty ? nil : names
+    }
     private var query: NSMetadataQuery?
     private var samplingTask: Task<Void, Never>?
 
@@ -223,21 +243,24 @@ final class FinderTagCatalog: NSObject, ObservableObject {
 
     private func registerNative(_ tags: [FinderTagDefinition], on url: URL) {
         let url = url.standardizedFileURL
-        for name in Array(knownSources.keys) { knownSources[name]?.remove(url) }
+        replaceSource(url, names: Set(tags.map(\.name)))
         for tag in tags {
-            knownSources[tag.name, default: []].insert(url)
             indexedNames.insert(tag.name)
             if let index = tag.colorIndex, observedColors[tag.name, default: 0] == 0 { observedColors[tag.name] = index }
         }
     }
 
-    func register(_ items: [FileItem]) {
+    func register(_ items: [FileItem], isCurrent: () -> Bool) async {
         var changed = false
-        for item in items {
+        guard !knownSources.isEmpty || items.contains(where: { !$0.tags.isEmpty }) else { return }
+        for (offset, item) in items.enumerated() {
+            if offset.isMultiple(of: 128) {
+                await Task.yield()
+                guard isCurrent() else { break }
+            }
             let url = item.url.standardizedFileURL
-            for name in Array(knownSources.keys) where !item.tags.contains(name) { knownSources[name]?.remove(url) }
+            replaceSource(url, names: Set(item.tags))
             for name in item.tags {
-                knownSources[name, default: []].insert(url)
                 let index = item.tagColorIndices[name]
                 if let index, observedColors[name] != index, observedColors[name, default: 0] == 0 {
                     observedColors[name] = index

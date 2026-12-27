@@ -3,7 +3,7 @@ import AppKit
 import PDFKit
 
 enum SearchScope: String, CaseIterable, Hashable {
-    case currentFolder, all, addedThisWeek, largeFiles, screenshots, pdfs
+    case currentFolder, all, addedThisWeek, largeFiles, screenshots, pdfs, images
 
     var title: String {
         switch self {
@@ -13,6 +13,7 @@ enum SearchScope: String, CaseIterable, Hashable {
         case .largeFiles: return "Large files"
         case .screenshots: return "Screenshots"
         case .pdfs: return "PDFs"
+        case .images: return "Images"
         }
     }
 
@@ -173,7 +174,7 @@ final class SearchModel: NSObject, ObservableObject {
         }
 
         let effectiveScope: SearchScope = (scope == .currentFolder) ? .all : scope
-        if !trimmed.isEmpty {
+        if !trimmed.isEmpty && effectiveScope != .images {
             for ws in workspaces {
                 let resource = ws.content.first {
                     $0.title.localizedCaseInsensitiveContains(trimmed) ||
@@ -226,6 +227,8 @@ final class SearchModel: NSObject, ObservableObject {
             scopePreds.append(NSPredicate(format: "kMDItemFSSize > 500000000"))
         case .screenshots:
             scopePreds.append(NSPredicate(format: "kMDItemDisplayName LIKE[c] 'Screenshot*'"))
+        case .images:
+            scopePreds.append(NSPredicate(format: "kMDItemContentTypeTree == 'public.image'"))
         case .pdfs:
             scopePreds.append(NSPredicate(format: "kMDItemContentType == 'com.adobe.pdf'"))
         }
@@ -364,6 +367,7 @@ struct UniversalSearchField: View {
     var compact = false
     var receivesShortcut = false
     var prefersInitialFocus = false
+    @EnvironmentObject var store: AppStore
     @EnvironmentObject var window: WindowState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Bool
@@ -377,7 +381,7 @@ struct UniversalSearchField: View {
             }
             return "Search this Mac"
         }
-        return "Search files, folders, workspaces…"
+        return store.t("home.searchPlaceholder")
     }
 
     var body: some View {
@@ -502,7 +506,7 @@ struct InlineSearchView: View {
                 Spacer()
                 Picker("Scope", selection: $window.searchScope) {
                     ForEach(SearchScope.allCases, id: \.self) { scope in
-                        Text(scope.title(for: window.isBrowsingFolder ? window.focusedBrowser.title : nil)).tag(scope)
+                        Text(scope == .images ? store.t("home.images") : scope.title(for: window.isBrowsingFolder ? window.focusedBrowser.title : nil)).tag(scope)
                     }
                 }
                 .labelsHidden()
@@ -822,8 +826,7 @@ struct SearchRowView: View {
                 .foregroundStyle(Theme.blue)
                 .frame(width: 30, height: 30)
         } else if let url = result.url {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
-                .resizable()
+            AsyncFileIcon(url: url)
                 .frame(width: 26, height: 26)
                 .frame(width: 30, height: 30)
         }
