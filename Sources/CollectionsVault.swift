@@ -58,7 +58,7 @@ enum VaultDisk {
         guard plain.count <= limit, let box = try AES.GCM.seal(plain, using: key, authenticating: header).combined else { throw tooLarge }
         return header + box
     }
-    static var tooLarge: ProtectionError { .io("Each collection supports up to 64 MiB total, including metadata.") }
+    static var tooLarge: ProtectionError { .io(L("Each collection supports up to 64 MiB total, including metadata.")) }
     static func open(_ data: Data, key: SymmetricKey) throws -> [VaultEntry] {
         guard data.starts(with: header), data.count <= limit + header.count + 28 else { throw ProtectionError.invalidArchive }
         let box = try AES.GCM.SealedBox(combined: data.dropFirst(header.count))
@@ -67,7 +67,7 @@ enum VaultDisk {
     }
     static func read(_ file: URL, max: Int = limit) throws -> Data {
         let values = try file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
-        guard values.isRegularFile == true, values.isSymbolicLink != true else { throw ProtectionError.io("Choose regular files only.") }
+        guard values.isRegularFile == true, values.isSymbolicLink != true else { throw ProtectionError.io(L("Choose regular files only.")) }
         guard let size = values.fileSize, size <= max else { throw tooLarge }
         let handle = try FileHandle(forReadingFrom: file)
         defer { try? handle.close() }
@@ -162,7 +162,7 @@ final class VaultSession: ObservableObject {
         if let revision {
             guard fm.fileExists(atPath: url.path),
                   SHA256.hash(data: try VaultDisk.read(url, max: VaultDisk.limit + 128)) == revision else {
-                throw ProtectionError.io("This collection changed elsewhere. Reopen it before editing.")
+                throw ProtectionError.io(L("This collection changed elsewhere. Reopen it before editing."))
             }
         }
         try ProtectionKeyStore.secureWrite(data, to: url, replace: revision != nil)

@@ -867,7 +867,7 @@ struct TagResultsView: View {
                 // from the catalog's own record so it leaves the list.
                 await FinderTagCatalog.shared.registerURLs([url])
                 await MainActor.run { model.start(tag: tagName) }
-                return "Removed “\(tagName)” from \(itemName)"
+                return L("Removed “\(tagName)” from \(itemName)")
             }
         }
         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
@@ -956,7 +956,7 @@ struct AddFinderTagSheet: View {
                 window.selection = .tag(tag.name)
                 dismiss()
             } else {
-                error = "Tagged \(successes.count) of \(targets.count) items. Check file permissions and retry."
+                error = L("Tagged \(successes.count) of \(targets.count) items. Check file permissions and retry.")
             }
         }
     }

@@ -116,7 +116,7 @@ struct SmartDownloadsView: View {
                             VStack(spacing: 6) {
                                 GlassFolderIcon(
                                     color: col,
-                                    countText: "\(entry.count) file\(entry.count == 1 ? "" : "s")",
+                                    countText: "\(entry.count) file\(L10n.s(entry.count))",
                                     sizeText: ByteCountFormatter.string(fromByteCount: entry.size, countStyle: .file),
                                     width: 112
                                 )
@@ -234,7 +234,7 @@ struct SmartDownloadsView: View {
                 journal = done
                 plans = []
             }
-            return "Sorted \(done.count) file\(done.count == 1 ? "" : "s") into kind folders"
+            return "Sorted \(done.count) file\(L10n.s(done.count)) into kind folders"
         }
     }
 
@@ -248,7 +248,7 @@ struct SmartDownloadsView: View {
                 throw partial
             }
             await MainActor.run { journal = [] }
-            return "Restored \(entries.count) file\(entries.count == 1 ? "" : "s")"
+            return "Restored \(entries.count) file\(L10n.s(entries.count))"
         }
         scan()
     }

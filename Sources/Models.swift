@@ -231,7 +231,7 @@ extension URL {
         }
         // CloudStorage providers under ~/Library/CloudStorage/
         if parent == "CloudStorage" {
-            if component.hasPrefix("GoogleDrive") { return "Google Drive" }
+            if component.hasPrefix("GoogleDrive") { return L("Google Drive") }
             if component == "OneDrive-Personal" { return "OneDrive" }
             if component.hasPrefix("OneDrive-") {
                 let suffix = String(component.dropFirst("OneDrive-".count))
@@ -239,7 +239,7 @@ extension URL {
             }
             if component.hasPrefix("Dropbox") { return "Dropbox" }
             if component.hasPrefix("Box-") { return "Box" }
-            if component.hasPrefix("ProtonDrive") { return "Proton Drive" }
+            if component.hasPrefix("ProtonDrive") { return L("Proton Drive") }
         }
         return nil
     }

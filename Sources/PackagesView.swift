@@ -290,7 +290,7 @@ struct PackagesView: View {
                 Text("\(entries.count) packages")
                     .font(.system(size: 24, weight: .bold, design: .rounded))
                     .foregroundStyle(Theme.text)
-                Text("\(ByteCountFormatter.string(fromByteCount: totalSize, countStyle: .file)) on your Mac, from \(toolCount) tool\(toolCount == 1 ? "" : "s")")
+                Text("\(ByteCountFormatter.string(fromByteCount: totalSize, countStyle: .file)) on your Mac, from \(toolCount) tool\(L10n.s(toolCount))")
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.secondary)
                 Spacer()

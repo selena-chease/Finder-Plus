@@ -298,7 +298,7 @@ struct ConnectServerSheet: View {
 
     private func validatedEndpoint() -> NetworkEndpoint? {
         guard let endpoint = NetworkEndpoint(address) else {
-            error = "Enter a server address without credentials. Use the User and Password fields."
+            error = L("Enter a server address without credentials. Use the User and Password fields.")
             return nil
         }
         return endpoint

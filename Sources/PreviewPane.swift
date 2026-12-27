@@ -241,7 +241,7 @@ struct FolderGlanceView: View {
                         }
 
                         if looseFileCount > 0 {
-                            Text("and \(looseFileCount) file\(looseFileCount == 1 ? "" : "s")")
+                            Text("and \(looseFileCount) file\(L10n.s(looseFileCount))")
                                 .font(.system(size: 11))
                                 .foregroundStyle(Theme.tertiary)
                                 .padding(.top, 6)
@@ -381,7 +381,7 @@ struct CurrentFolderInspector: View {
                         if !installedInstallers.isEmpty {
                             let installerSize = installedInstallers.reduce(Int64(0)) { $0 + $1.size }
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("\(installedInstallers.count) installer\(installedInstallers.count == 1 ? "" : "s") · \(ByteCountFormatter.string(fromByteCount: installerSize, countStyle: .file))")
+                                Text("\(installedInstallers.count) installer\(L10n.s(installedInstallers.count)) · \(ByteCountFormatter.string(fromByteCount: installerSize, countStyle: .file))")
                                     .font(.system(size: 12, weight: .semibold))
                                     .foregroundStyle(Theme.text)
                                 Text(installedInstallers.first?.name ?? "")
@@ -407,7 +407,7 @@ struct CurrentFolderInspector: View {
                         if !staleFiles.isEmpty {
                             let staleSize = staleFiles.reduce(Int64(0)) { $0 + $1.size }
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("\(staleFiles.count) file\(staleFiles.count == 1 ? "" : "s") older than 90 days")
+                                Text("\(staleFiles.count) file\(L10n.s(staleFiles.count)) older than 90 days")
                                     .font(.system(size: 12, weight: .semibold))
                                     .foregroundStyle(Theme.text)
                                 Text("\(ByteCountFormatter.string(fromByteCount: staleSize, countStyle: .file)) you may not need")

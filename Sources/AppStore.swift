@@ -223,7 +223,7 @@ final class AppStore: ObservableObject {
     @Published var hiddenSidebarItems: [String] = [] { didSet { save() } }
     /// Custom sidebar names for rows without a name of their own, by "group/id".
     @Published var sidebarLabels: [String: String] = [:] { didSet { save() } }
-    @Published var language = "system" { didSet { save() } }
+    @Published var language = "system" { didSet { L10n.setActive(language: language); save() } }
     @Published var appIcon = AppIconVariant.finderPlus.rawValue {
         didSet {
             save()
@@ -292,6 +292,16 @@ final class AppStore: ObservableObject {
             themeAccent = (state.themeAccent ?? Theme.defaultAccent) & 0xFFFFFF
             customLocationPaths = state.customLocationPaths ?? []
             sidebarGroupOrders = state.sidebarGroupOrders ?? [:]
+            // Desktop, Documents, Downloads and Pictures moved from Favorites to
+            // Locations: keep their order and place them after the home folder.
+            if var locations = sidebarGroupOrders["locations"], !locations.contains(where: { $0.hasPrefix("user:") }) {
+                let moved = SidebarOrdering.apply(
+                    saved: (sidebarGroupOrders["favorites"] ?? []).filter { $0.hasPrefix("favorite:") }.map { "user:" + $0.dropFirst(9) },
+                    current: userFolders.map { "user:" + $0.path })
+                let index = locations.firstIndex(of: "home-directory").map { $0 + 1 } ?? 0
+                locations.insert(contentsOf: moved, at: index)
+                sidebarGroupOrders["locations"] = locations
+            }
             tagSeedPaths = state.tagSeedPaths ?? []
             tabBarPosition = state.tabBarPosition == "side" ? "side" : "top"
             restoreTabs = state.restoreTabs ?? true
@@ -314,6 +324,7 @@ final class AppStore: ObservableObject {
             hiddenSidebarItems = state.hiddenSidebarItems ?? []
             sidebarLabels = state.sidebarLabels ?? [:]
             language = state.language ?? "system"
+            L10n.setActive(language: language)
             appIcon = state.appIcon ?? AppIconVariant.finderPlus.rawValue
             weatherCity = state.weatherCity ?? WeatherCity.presets[0]
             syncAutomations = state.syncAutomations ?? []

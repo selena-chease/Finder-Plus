@@ -79,13 +79,13 @@ final class ShelfController: NSObject, ObservableObject {
                         try FileOps.copy(urls, to: folder)
                     }.value
                     lastJournal = journal
-                    status = "Copied \(journal.count) item\(journal.count == 1 ? "" : "s") to \(folder.displayName)"
+                    status = "Copied \(journal.count) item\(L10n.s(journal.count)) to \(folder.displayName)"
                 } else {
                     let journal = try await Task.detached(priority: .userInitiated) {
                         try FileOps.move(urls, to: folder)
                     }.value
                     lastJournal = journal
-                    status = "Moved \(journal.count) item\(journal.count == 1 ? "" : "s") to \(folder.displayName)"
+                    status = "Moved \(journal.count) item\(L10n.s(journal.count)) to \(folder.displayName)"
                 }
             } catch {
                 if let partial = error as? TransferBatchError, !partial.journal.isEmpty {

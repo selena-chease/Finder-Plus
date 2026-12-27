@@ -540,12 +540,13 @@ struct FlowLegend: View {
 // MARK: - Shared components
 
 struct SectionHeader: View {
+    @Environment(\.locale) private var locale
     let title: String
     var count: Int?
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(title)
+            Text(L10n.ui(title, locale))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Theme.text)
             if let count {
@@ -559,6 +560,7 @@ struct SectionHeader: View {
 }
 
 struct Chip: View {
+    @Environment(\.locale) private var locale
     let label: String
     var count: Int?
     var active = false
@@ -574,7 +576,7 @@ struct Chip: View {
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(active ? color : color.opacity(0.9))
                 }
-                Text(label)
+                Text(L10n.ui(label, locale))
                     .font(.system(size: 11.5, weight: .medium))
                 if let count {
                     Text("\(count)")
@@ -597,6 +599,7 @@ struct Chip: View {
 }
 
 struct FileOSPillButton: View {
+    @Environment(\.locale) private var locale
     let title: String
     var symbol: String?
     var prominent = false
@@ -610,7 +613,7 @@ struct FileOSPillButton: View {
                     Image(systemName: symbol)
                         .font(.system(size: 11, weight: .semibold))
                 }
-                Text(title)
+                Text(L10n.ui(title, locale))
                     .font(.system(size: 11.5, weight: .semibold))
             }
             .foregroundStyle(prominent ? Color.white : Theme.text)
@@ -628,6 +631,7 @@ struct FileOSPillButton: View {
 }
 
 struct SectionPillTab: View {
+    @Environment(\.locale) private var locale
     let title: String
     var count: Int?
     let active: Bool
@@ -638,7 +642,7 @@ struct SectionPillTab: View {
         Button(action: action) {
             VStack(spacing: 6) {
                 HStack(spacing: 5) {
-                    Text(title)
+                    Text(L10n.ui(title, locale))
                         .font(.system(size: 12.5, weight: active ? .semibold : .medium))
                         .foregroundStyle(active ? Theme.text : Theme.secondary)
                     if let count {
@@ -660,6 +664,7 @@ struct SectionPillTab: View {
 }
 
 struct StatusPill: View {
+    @Environment(\.locale) private var locale
     let text: String
     var color: Color = Theme.green
     var symbol: String?
@@ -669,7 +674,7 @@ struct StatusPill: View {
             if let symbol {
                 Image(systemName: symbol).font(.system(size: 9, weight: .semibold))
             }
-            Text(text).font(.system(size: 10.5, weight: .semibold))
+            Text(L10n.ui(text, locale)).font(.system(size: 10.5, weight: .semibold))
         }
         .foregroundStyle(color)
         .padding(.horizontal, 8)
@@ -697,6 +702,7 @@ struct PanelCard<Content: View>: View {
 }
 
 struct ToolPageHeader: View {
+    @Environment(\.locale) private var locale
     let title: String
     let subtitle: String
     var trailing: AnyView?
@@ -704,7 +710,7 @@ struct ToolPageHeader: View {
     var body: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(title)
+                Text(L10n.ui(title, locale))
                     .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(Theme.text)
                 Text(subtitle)
@@ -765,7 +771,7 @@ struct RelativeDate {
     static func string(_ date: Date?) -> String {
         guard let date else { return "—" }
         let cal = Calendar.current
-        if cal.isDateInToday(date) { return "Today, \(time.string(from: date))" }
+        if cal.isDateInToday(date) { return L("Today, \(time.string(from: date))") }
         if cal.isDateInYesterday(date) { return "Yesterday" }
         let days = cal.dateComponents([.day], from: date, to: .now).day ?? 0
         if days < 7 { return weekday.string(from: date) }

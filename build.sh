@@ -48,6 +48,11 @@ iconutil -c icns "${ICONSET_DIR}" -o "${RESOURCES_DIR}/AppIcon.icns"
 # 3. Copy Info.plist
 cp "${SCRIPT_DIR}/Resources/Info.plist" "${CONTENTS_DIR}/Info.plist"
 
+# 3b. Copy the translations of text written in English in the code
+for LPROJ in "${SCRIPT_DIR}"/Resources/*.lproj; do
+    [ -d "${LPROJ}" ] && cp -R "${LPROJ}" "${RESOURCES_DIR}/"
+done
+
 # 4. Strip extended attributes and ad-hoc sign in clean staging dir (avoids external-drive xattr issues)
 xattr -cr "${STAGE_APP}"
 codesign --force --deep --options runtime --sign - "${STAGE_APP}"

@@ -47,7 +47,7 @@ private enum ProtectionCrypto {
                 }
             }
         }
-        guard status == kCCSuccess else { throw ProtectionError.io("Password key derivation failed.") }
+        guard status == kCCSuccess else { throw ProtectionError.io(L("Password key derivation failed.")) }
         return SymmetricKey(data: output)
     }
 

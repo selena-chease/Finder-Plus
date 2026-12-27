@@ -4,7 +4,6 @@ import AppKit
 
 enum SidebarItem: Hashable {
     case home
-    case bookmarks
     case smartDownloads
     case smartClean
     case packages
@@ -19,6 +18,7 @@ enum SidebarItem: Hashable {
     case trash
     case network(UUID)
     case tag(String)
+    case allTags
     case iphone
     case markdown(URL)
 }
@@ -315,7 +315,7 @@ final class WindowState: ObservableObject {
         guard !trimmed.isEmpty else { return }
         let paths = (0..<paneLayout.paneCount).map { browser(at: $0).directory.path }
         store.savedLayouts.append(SavedLayout(name: trimmed, layoutMode: paneLayout.rawValue, paths: paths))
-        statusMessage = "Saved layout “\(trimmed)”"
+        statusMessage = L("Saved layout “\(trimmed)”")
     }
 
     func applySavedLayout(_ layout: SavedLayout) {
@@ -655,7 +655,7 @@ final class WindowState: ObservableObject {
         let installed = store?.installedApps(named: AppStore.editorCandidates) ?? []
         let name = store?.editorApp ?? installed.first ?? "Xcode"
         guard let app = store?.appURL(named: name) else {
-            statusMessage = "No editor found. Pick one in Settings › General."
+            statusMessage = L("No editor found. Pick one in Settings › General.")
             return
         }
         NSWorkspace.shared.open([dir], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
@@ -667,14 +667,14 @@ final class WindowState: ObservableObject {
         let urls = Array(focusedBrowser.selection)
         guard !urls.isEmpty else { return }
         clipboard = (urls, false)
-        statusMessage = "Copied \(urls.count) item\(urls.count == 1 ? "" : "s")"
+        statusMessage = "Copied \(urls.count) item\(L10n.s(urls.count))"
     }
 
     func cutSelection() {
         let urls = Array(focusedBrowser.selection)
         guard !urls.isEmpty else { return }
         clipboard = (urls, true)
-        statusMessage = "Cut \(urls.count) item\(urls.count == 1 ? "" : "s")"
+        statusMessage = "Cut \(urls.count) item\(L10n.s(urls.count))"
     }
 
     func paste(into folder: URL? = nil) {
@@ -722,7 +722,7 @@ final class WindowState: ObservableObject {
                 throw partial
             }
             await MainActor.run { self.restoreNotes(journal) }
-            return "Undid last action (\(journal.itemCount) item\(journal.itemCount == 1 ? "" : "s"))"
+            return "Undid last action (\(journal.itemCount) item\(L10n.s(journal.itemCount)))"
         }
     }
 
@@ -734,14 +734,14 @@ final class WindowState: ObservableObject {
         guard !urls.isEmpty else { return }
         perform {
             let archives = try FileOps.compress(urls)
-            return "Created \(archives.count) archive\(archives.count == 1 ? "" : "s")"
+            return "Created \(archives.count) archive\(L10n.s(archives.count))"
         }
     }
 
     func copyToClipboard(urls: [URL], cut: Bool) {
         guard !urls.isEmpty else { return }
         clipboard = (urls, cut)
-        statusMessage = "\(cut ? "Cut" : "Copied") \(urls.count) item\(urls.count == 1 ? "" : "s")"
+        statusMessage = "\(cut ? "Cut" : "Copied") \(urls.count) item\(L10n.s(urls.count))"
     }
 
     func extractSelection() {
@@ -749,7 +749,7 @@ final class WindowState: ObservableObject {
         guard !urls.isEmpty else { return }
         perform {
             for url in urls { _ = try FileOps.extract(url) }
-            return "Extracted \(urls.count) archive\(urls.count == 1 ? "" : "s")"
+            return "Extracted \(urls.count) archive\(L10n.s(urls.count))"
         }
     }
 
@@ -808,12 +808,12 @@ final class WindowState: ObservableObject {
                     }
                     if copy {
                         let journal = try FileOps.copy(urls, to: destination, resolution: chosen, cancelFlag: cancelFlag, onProgress: onProgress)
-                        let message = "Copied \(journal.itemCount) item\(journal.itemCount == 1 ? "" : "s") to \(destination.displayName)"
+                        let message = "Copied \(journal.itemCount) item\(L10n.s(journal.itemCount)) to \(destination.displayName)"
                         await record(journal, message)
                         return message
                     } else {
                         let journal = try FileOps.move(urls, to: destination, resolution: chosen, cancelFlag: cancelFlag, onProgress: onProgress)
-                        let message = "Moved \(journal.itemCount) item\(journal.itemCount == 1 ? "" : "s") to \(destination.displayName)"
+                        let message = "Moved \(journal.itemCount) item\(L10n.s(journal.itemCount)) to \(destination.displayName)"
                         await record(journal, message)
                         return message
                     }
@@ -823,13 +823,13 @@ final class WindowState: ObservableObject {
                 await reloadAllPanes()
             } catch FileOpsError.cancelled {
                 finish()
-                statusMessage = "Transfer cancelled"
+                statusMessage = L("Transfer cancelled")
                 await reloadAllPanes()
             } catch let partial as TransferBatchError {
                 finish()
                 if partial.isCancellation {
                     let count = partial.journal.itemCount
-                    let message = "Transfer cancelled after \(count) item\(count == 1 ? "" : "s")"
+                    let message = "Transfer cancelled after \(count) item\(L10n.s(count))"
                     record(partial.journal, message)
                     statusMessage = message
                 } else {

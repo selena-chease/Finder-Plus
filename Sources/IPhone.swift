@@ -237,7 +237,7 @@ final class IPhoneManager: NSObject, ObservableObject, ICDeviceBrowserDelegate, 
         for (key, url) in downloaded {
             store.phoneCopies[key] = url.path
         }
-        statusMessage = "Copied \(downloaded.count) item\(downloaded.count == 1 ? "" : "s") to \(destination.displayName)"
+        statusMessage = "Copied \(downloaded.count) item\(L10n.s(downloaded.count)) to \(destination.displayName)"
         return downloaded.map { (from: $0.1, to: $0.1) }
     }
 }

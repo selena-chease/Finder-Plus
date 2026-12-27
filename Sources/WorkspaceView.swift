@@ -122,8 +122,8 @@ struct WorkspaceView: View {
                                         .foregroundStyle(Theme.text)
                                     let summaryParts = [
                                         ws.note.isEmpty ? nil : ws.note,
-                                        "\(folders.count) folder\(folders.count == 1 ? "" : "s")",
-                                        "\(images.count + docs.count) file\(images.count + docs.count == 1 ? "" : "s")",
+                                        "\(folders.count) folder\(L10n.s(folders.count))",
+                                        "\(images.count + docs.count) file\(L10n.s(images.count + docs.count))",
                                         "\(notes.count) notes",
                                         "\(webpages.count) webpages",
                                         totalSize > 0 ? ByteCountFormatter.string(fromByteCount: totalSize, countStyle: .file) : nil,
@@ -272,7 +272,7 @@ struct WorkspaceView: View {
             .background(Theme.windowBG)
             .dropDestination(for: URL.self) { urls, _ in
                 let added = urls.filter { store.addWorkspaceURL($0, to: ws.id) }.count
-                if added > 0 { window.statusMessage = "Added \(added) item\(added == 1 ? "" : "s") to \(ws.name)" }
+                if added > 0 { window.statusMessage = "Added \(added) item\(L10n.s(added)) to \(ws.name)" }
                 return added > 0
             }
             .sheet(item: $draftResource) { resource in
@@ -409,7 +409,7 @@ struct WorkspaceView: View {
         else if let url = URL(string: resource.value), ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
             NSWorkspace.shared.open(url)
         } else {
-            window.errorMessage = "This webpage has an invalid URL."
+            window.errorMessage = L("This webpage has an invalid URL.")
         }
     }
 
@@ -535,7 +535,7 @@ struct WorkspaceView: View {
         panel.canChooseDirectories = folders
         panel.canChooseFiles = !folders
         panel.allowsMultipleSelection = true
-        panel.prompt = "Add"
+        panel.prompt = L("Add")
         guard panel.runModal() == .OK,
               let idx = store.workspaces.firstIndex(where: { $0.id == id }) else { return }
         for url in panel.urls where !store.workspaces[idx].paths.contains(url.path) {

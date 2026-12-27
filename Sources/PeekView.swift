@@ -107,7 +107,7 @@ struct PeekView: View {
                         if let idx = store.workspaces.firstIndex(where: { $0.id == ws.id }),
                            !store.workspaces[idx].paths.contains(url.path) {
                             store.workspaces[idx].paths.append(url.path)
-                            window.statusMessage = "Added to \(ws.name)"
+                            window.statusMessage = L("Added to \(ws.name)")
                         }
                     }
                 }

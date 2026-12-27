@@ -263,7 +263,7 @@ struct AIAgentsView: View {
                                 Text(formatTokens(grandTotal))
                                     .font(.system(size: 26, weight: .bold, design: .rounded))
                                     .foregroundStyle(Theme.text)
-                                Text("tokens in the last \(range.days) day\(range.days == 1 ? "" : "s")")
+                                Text("tokens in the last \(range.days) day\(L10n.s(range.days))")
                                     .font(.system(size: 11.5))
                                     .foregroundStyle(Theme.secondary)
                             }
@@ -323,7 +323,7 @@ struct AIAgentsView: View {
                             Label("On localhost", systemImage: "dot.radiowaves.left.and.right")
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(Theme.text)
-                            Text("\(servers.count) server\(servers.count == 1 ? "" : "s")")
+                            Text("\(servers.count) server\(L10n.s(servers.count))")
                                 .font(.system(size: 11))
                                 .foregroundStyle(Theme.tertiary)
                             Spacer()

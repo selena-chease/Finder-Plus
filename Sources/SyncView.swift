@@ -176,9 +176,9 @@ struct SyncStatusText: View {
 
     private var text: String {
         if running { return "Syncing…" }
-        guard let result = automation.lastResult else { return "Never run" }
+        guard let result = automation.lastResult else { return L("Never run") }
         if let error = result.error { return error }
-        let copied = result.copied == 0 ? "Up to date" : "\(result.copied) file\(result.copied == 1 ? "" : "s") copied"
+        let copied = result.copied == 0 ? "Up to date" : "\(result.copied) file\(L10n.s(result.copied)) copied"
         return "\(copied) · \(RelativeDate.string(result.date))"
     }
 }

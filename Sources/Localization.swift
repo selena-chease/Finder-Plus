@@ -75,6 +75,35 @@ enum L10n {
 
     private static var bundles: [String: Bundle?] = [:]
     private static let bundleLock = NSLock()
+    private static var activeCode = "en"
+
+    /// The language code text made outside a view is written in: status and error messages.
+    static var active: String {
+        bundleLock.lock()
+        defer { bundleLock.unlock() }
+        return activeCode
+    }
+
+    static func setActive(language: String) {
+        let code = (AppLanguage(rawValue: language) ?? .system).resolvedCode
+        bundleLock.lock()
+        activeCode = code
+        bundleLock.unlock()
+    }
+
+    /// The plural ending of an English noun. Languages that form plurals another
+    /// way get none: their translations already carry the right wording.
+    static func s(_ count: Int) -> String {
+        count != 1 && ["en", "es", "fr", "pt"].contains(active) ? "s" : ""
+    }
+
+    /// Translates a label the code holds as plain English text. Names of the
+    /// user's own files and folders have no entry and come back unchanged.
+    static func ui(_ text: String, _ locale: Locale? = nil) -> String {
+        let code = locale?.language.languageCode?.identifier ?? active
+        guard code != "en", !text.isEmpty, let bundle = bundle(for: code) else { return text }
+        return bundle.localizedString(forKey: text, value: text, table: nil)
+    }
 
     static func bundle(for code: String) -> Bundle? {
         bundleLock.lock()
@@ -1468,4 +1497,12 @@ enum L10n {
             "browser.size": "大小",
         ],
     ]
+}
+
+/// A message written in English in the code, in the app's language.
+func L(_ key: String.LocalizationValue) -> String {
+    let code = L10n.active
+    // The English table is empty: the text in the code is the English text.
+    guard let bundle = L10n.bundle(for: code) ?? L10n.bundle(for: "en") else { return String(localized: key) }
+    return String(localized: key, bundle: bundle, locale: Locale(identifier: code == "zh" ? "zh-Hans" : code))
 }

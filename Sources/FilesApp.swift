@@ -112,7 +112,7 @@ struct RootView: View {
                 if let progress = window.transferProgress { TransferProgressBanner(progress: progress) }
                 if let message = window.statusMessage {
                     HStack(spacing: 10) {
-                        Text(message).font(.system(size: 12, weight: .medium))
+                        Text(L10n.ui(message, store.locale)).font(.system(size: 12, weight: .medium))
                         if !window.undoJournal.isEmpty, window.undoableMessage == message {
                             Button("Undo") { window.undoLast() }
                                 .buttonStyle(.plain)
@@ -162,7 +162,7 @@ struct RootView: View {
         .alert("Something went wrong", isPresented: errorPresented) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text(window.errorMessage ?? "")
+            Text(L10n.ui(window.errorMessage ?? "", store.locale))
         }
         .quickLookPreview($window.quickLookURL, in: window.quickLookItems)
     }
@@ -188,8 +188,6 @@ struct DetailView: View {
                 switch window.selection ?? .home {
                 case .home:
                     HomeView()
-                case .bookmarks:
-                    FileBookmarksView()
                 case .smartDownloads:
                     SmartDownloadsView(targetFolder: window.tidyTargetURL ?? store.downloadsURL)
                         .id((window.tidyTargetURL ?? store.downloadsURL).path)
@@ -205,6 +203,8 @@ struct DetailView: View {
                     SyncView()
                 case .aboutMac:
                     AboutMacView()
+                case .allTags:
+                    AllTagsView()
                 case .tag(let name):
                     TagResultsView(tagName: name)
                 case .vault(let id):
@@ -608,7 +608,7 @@ struct FilesCommands: Commands {
             Divider()
             Button("Compress") { window?.compressSelection() }
             Button("Extract") { window?.extractSelection() }
-            Button("Bookmark Selection") {
+            Button("Add Selection to Favorites") {
                 guard let window, let store else { return }
                 let targets = window.focusedBrowser.selection.isEmpty ? [window.focusedBrowser.directory] : Array(window.focusedBrowser.selection)
                 for url in targets { store.bookmarkFolder(url) }

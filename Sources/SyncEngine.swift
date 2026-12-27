@@ -74,26 +74,26 @@ final class SyncJob: @unchecked Sendable {
     /// Explains why an automation can't run, or returns nil if it can.
     static func problem(with automation: SyncAutomation) -> String? {
         guard automation.source.hasPrefix("/"), automation.target.hasPrefix("/") else {
-            return "Choose a source and a target folder."
+            return L("Choose a source and a target folder.")
         }
         let source = automation.sourceURL.resolvingSymlinksInPath()
         let target = automation.targetURL.resolvingSymlinksInPath()
         guard isDirectory(source) else {
-            return "The source folder “\(source.lastPathComponent)” isn’t available."
+            return L("The source folder “\(source.lastPathComponent)” isn’t available.")
         }
         // An unplugged drive must not be mistaken for a leftover folder in
         // /Volumes, which would fill the startup disk.
         guard isDirectory(target), !isUnmountedVolumePath(target) else {
-            return "The target folder “\(target.lastPathComponent)” isn’t available. Check that its drive is connected."
+            return L("The target folder “\(target.lastPathComponent)” isn’t available. Check that its drive is connected.")
         }
         let sourceID = fileID(source)
         if !automation.contentsOnly, fileID(source.deletingLastPathComponent()) == fileID(target) {
-            return "The source folder is already in the target folder."
+            return L("The source folder is already in the target folder.")
         }
         var ancestor = target
         while true {
             if fileID(ancestor) == sourceID {
-                return "The target can’t be the source folder or a folder inside it."
+                return L("The target can’t be the source folder or a folder inside it.")
             }
             if ancestor.path == "/" { return nil }
             ancestor.deleteLastPathComponent()

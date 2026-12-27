@@ -20,7 +20,7 @@ enum SearchScope: String, CaseIterable, Hashable {
 
     func title(for folderName: String?) -> String {
         if self == .currentFolder, let folderName, !folderName.isEmpty {
-            return "In “\(folderName)”"
+            return L("In “\(folderName)”")
         }
         return title
     }
@@ -40,7 +40,7 @@ struct SearchResult: Identifiable, Hashable {
         case video = "Videos"
         case music = "Music"
         case document = "Documents"
-        case bookmark = "Bookmarks"
+        case bookmark = "Favorites"
     }
 
     let id: String
@@ -383,9 +383,9 @@ struct UniversalSearchField: View {
     private var placeholderText: String {
         if compact {
             if window.isBrowsingFolder && window.searchScope == .currentFolder {
-                return "Search \(window.focusedBrowser.title)"
+                return L("Search \(window.focusedBrowser.title)")
             }
-            return "Search this Mac"
+            return L("Search this Mac")
         }
         return store.t("home.searchPlaceholder")
     }
@@ -662,7 +662,7 @@ struct InlineSearchView: View {
         if let url = item.url, url.isFileURL {
             FileShareMenuItem(urls: [url], title: store.t("browser.share"))
             Button("Show in Folder") { reveal(item) }
-            Button(store.isBookmarked(url) ? "Remove from Bookmarks" : "Add to Bookmarks") {
+            Button(store.isBookmarked(url) ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) {
                 store.toggleBookmark(url)
             }
             if !store.workspaces.isEmpty {

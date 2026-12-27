@@ -164,7 +164,6 @@ struct AppHeaderBar: View {
         if window.showSearch { return store.t("sidebar.search") }
         switch window.selection {
         case .home: return store.t("sidebar.home")
-        case .bookmarks: return store.t("sidebar.bookmarks")
         case .smartDownloads: return "Smart Downloads"
         case .smartClean: return store.t("sidebar.freeUpSpace")
         case .packages: return store.t("sidebar.installed")
@@ -177,6 +176,7 @@ struct AppHeaderBar: View {
         case .vault(let id): return store.collections.first { $0.id == id }?.name ?? "Collections"
         case .workspace(let id):
             return store.workspaces.first(where: { $0.id == id })?.name ?? store.t("sidebar.workspaces")
+        case .allTags: return "All Tags"
         case .tag(let name):
             return name
         case .markdown(let url):
@@ -237,32 +237,32 @@ struct AppHeaderBar: View {
 
                 HStack(spacing: 2) {
                     FileShareToolbarButton(urls: FileShareTargets.toolbar(in: window), title: store.t("browser.share"))
-                    HeaderButton(symbol: "folder.badge.plus", title: "New Folder in \(browser.title)") {
+                    HeaderButton(symbol: "folder.badge.plus", title: L("New Folder in \(browser.title)")) {
                         window.sheet = .newFolder(browser.directory)
                     }
                     HeaderButton(symbol: "plus.square", title: "New Tab") { window.newTab(directory: browser.directory) }
-                    HeaderButton(symbol: "wand.and.stars", title: "Tidy \(browser.title)") { window.tidyFolder(browser.directory) }
-                    HeaderButton(symbol: "terminal", title: "Open \(browser.title) in Terminal") {
+                    HeaderButton(symbol: "wand.and.stars", title: L("Tidy \(browser.title)")) { window.tidyFolder(browser.directory) }
+                    HeaderButton(symbol: "terminal", title: L("Open \(browser.title) in Terminal")) {
                         window.openInTerminal(directory: browser.directory)
                     }
-                    HeaderButton(symbol: "chevron.left.forwardslash.chevron.right", title: "Open \(browser.title) in Editor") {
+                    HeaderButton(symbol: "chevron.left.forwardslash.chevron.right", title: L("Open \(browser.title) in Editor")) {
                         window.openInEditor(directory: browser.directory)
                     }
-                    HeaderButton(symbol: "bookmark.fill", title: "Toggle Bookmark",
+                    HeaderButton(symbol: "star.fill", title: "Add to or Remove from Favorites",
                                  active: bookmarkTargets.allSatisfy { store.isBookmarked($0) }) {
                         let targets = bookmarkTargets
                         if targets.allSatisfy({ store.isBookmarked($0) }) {
                             for url in targets { store.toggleBookmark(url) }
-                            window.statusMessage = "Removed bookmark"
+                            window.statusMessage = L("Removed from Favorites")
                         } else {
                             for url in targets { store.bookmarkFolder(url) }
-                            window.statusMessage = "Added to Bookmarks"
+                            window.statusMessage = L("Added to Favorites")
                         }
                     }
                     HeaderButton(symbol: browser.showHidden ? "eye.fill" : "eye.slash",
                                  title: browser.showHidden ? "Hide Hidden Files" : "Show Hidden Files",
                                  active: browser.showHidden) { browser.showHidden.toggle() }
-                    HeaderButton(symbol: "arrow.clockwise", title: "Refresh \(browser.title)") {
+                    HeaderButton(symbol: "arrow.clockwise", title: L("Refresh \(browser.title)")) {
                         Task { await browser.reload() }
                     }
                 }
@@ -474,6 +474,7 @@ struct HeaderButton: View {
     var active = false
     let action: () -> Void
     @State private var hovering = false
+    @Environment(\.locale) private var locale
 
     var body: some View {
         Button(action: action) {
@@ -486,8 +487,8 @@ struct HeaderButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help(title)
-        .accessibilityLabel(title)
+        .help(L10n.ui(title, locale))
+        .accessibilityLabel(L10n.ui(title, locale))
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 }
@@ -1149,7 +1150,7 @@ struct BrowserPane: View {
             await MainActor.run {
                 store.moveNote(from: oldPath, to: newURL.path)
             }
-            return "Renamed to “\(newURL.displayName)”"
+            return L("Renamed to “\(newURL.displayName)”")
         }
     }
 
@@ -1829,7 +1830,7 @@ struct ItemContextMenu: View {
                 Button {
                     window.perform {
                         for url in urls { try FinderTag.set(tag, enabled: !allAssigned, on: url) }
-                        return "Updated tags on \(urls.count) item\(urls.count == 1 ? "" : "s")"
+                        return "Updated tags on \(urls.count) item\(L10n.s(urls.count))"
                     }
                 } label: {
                     Label { Text(tag.name) } icon: {
@@ -1846,19 +1847,31 @@ struct ItemContextMenu: View {
             Button("Remove All Tags") {
                 window.perform {
                     for url in urls { try FinderTag.removeAll(on: url) }
-                    return "Removed tags"
+                    return L("Removed tags")
                 }
             }
             .disabled(urls.isEmpty)
         }
         let allBookmarked = !urls.isEmpty && urls.allSatisfy { store.isBookmarked($0) }
-        Button(allBookmarked ? "Remove from Bookmarks" : "Add to Bookmarks") {
+        Button(allBookmarked ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) {
             for url in urls {
                 if allBookmarked { store.toggleBookmark(url) }
                 else { store.bookmarkFolder(url) }
             }
         }
         .disabled(urls.isEmpty)
+        let memories = store.collections.filter(\.isMemories)
+        if !memories.isEmpty {
+            Menu("Add to Collection") {
+                ForEach(memories) { collection in
+                    Button(collection.name) {
+                        let added = store.addToCollection(urls, id: collection.id)
+                        window.statusMessage = added > 0 ? L("Added \(added) to “\(collection.name)”") : L("Already in “\(collection.name)”")
+                    }
+                }
+            }
+            .disabled(urls.isEmpty)
+        }
         Divider()
         if urls.count == 1, let url = urls.first {
             Button("Rename…") {
@@ -1876,7 +1889,7 @@ struct ItemContextMenu: View {
                 Button("Extract") {
                     window.perform {
                         _ = try FileOps.extract(url)
-                        return "Extracted \(url.lastPathComponent)"
+                        return L("Extracted \(url.lastPathComponent)")
                     }
                 }
             }
@@ -1890,7 +1903,7 @@ struct ItemContextMenu: View {
                 ForEach(store.workspaces) { workspace in
                     Button(workspace.name) {
                         for url in urls { store.addWorkspaceURL(url, to: workspace.id) }
-                        window.statusMessage = "Added to \(workspace.name)"
+                        window.statusMessage = L("Added to \(workspace.name)")
                     }
                 }
             }
@@ -1934,7 +1947,7 @@ struct NewFolderSheet: View {
         let folderName = name
         window.perform {
             let url = try FileOps.newFolder(in: parent, named: folderName)
-            return "Created “\(url.displayName)”"
+            return L("Created “\(url.displayName)”")
         }
         dismiss()
     }
@@ -1975,7 +1988,7 @@ struct RenameSheet: View {
             await MainActor.run {
                 store.moveNote(from: old.path, to: url.path)
             }
-            return "Renamed to “\(url.displayName)”"
+            return L("Renamed to “\(url.displayName)”")
         }
         dismiss()
     }

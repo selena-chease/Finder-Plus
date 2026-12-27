@@ -794,7 +794,7 @@ struct SpaceLensView: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        panel.prompt = "Scan"
+        panel.prompt = L("Scan")
         if panel.runModal() == .OK, let url = panel.url { model.open(url) }
     }
 
@@ -802,7 +802,7 @@ struct SpaceLensView: View {
         HStack(spacing: 12) {
             Spacer()
             let count = model.selection.count
-            Text(count == 0 ? "No Items Selected" : "\(count) Item\(count == 1 ? "" : "s") Selected")
+            Text(count == 0 ? "No Items Selected" : "\(count) Item\(L10n.s(count)) Selected")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(.white.opacity(0.9))
             Text("|").foregroundStyle(.white.opacity(0.35))
@@ -836,7 +836,7 @@ struct SpaceLensView: View {
             do {
                 let journal = try await Task.detached(priority: .userInitiated) { try FileOps.trash(urls) }.value
                 window.undoJournal = journal
-                window.statusMessage = "Moved \(journal.count) item\(journal.count == 1 ? "" : "s") to Trash"
+                window.statusMessage = "Moved \(journal.count) item\(L10n.s(journal.count)) to Trash"
                 model.removeEntries(journal.map(\.from))
             } catch let partial as TrashBatchError {
                 if !partial.journal.isEmpty {
@@ -909,7 +909,7 @@ struct SpaceLensReviewSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Move \(entries.count) item\(entries.count == 1 ? "" : "s") to Trash?")
+            Text("Move \(entries.count) item\(L10n.s(entries.count)) to Trash?")
                 .font(.system(size: 17, weight: .bold))
             Text("\(spaceSizeText(total)) will be freed once you empty the Trash. You can undo right after.")
                 .font(.system(size: 12))

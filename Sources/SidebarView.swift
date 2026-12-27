@@ -14,6 +14,10 @@ struct SidebarView: View {
     @State private var removingCollection: FileCollection?
     @State private var showAddTag = false
     @State private var reorderDrag = SidebarDragState()
+    @State private var renaming: SidebarRename?
+    @State private var renameText = ""
+    /// Whether each favourite is a folder, read off the main thread.
+    @State private var favoriteFolders: [String: Bool] = [:]
 
     @State private var diskTotal: Int64 = 0
     @State private var diskFree: Int64 = 0
@@ -31,32 +35,33 @@ struct SidebarView: View {
                 }
 
                 Section {
-                    ForEach(locationIDs, id: \.self) { id in
-                        locationRow(id).modifier(reorderRow(group: "locations", id: id, order: locationIDs))
-                    }
+                    let order = locationIDs
+                    ForEach(order, id: \.self) { id in locationRow(id, order: order) }
                 } header: {
                     sectionHeader(store.t("sidebar.locations"), help: store.t("sidebar.addLocation"), action: chooseLocations)
                         .modifier(leadingDrop(group: "locations", order: locationIDs))
+                        .contextMenu { restoreMenu("locations") }
                 }
 
                 Section {
-                    if store.workspaces.isEmpty {
+                    let order = workspaceIDs
+                    if order.isEmpty {
                         Text(store.t("sidebar.noWorkspaces")).font(.system(size: 11)).foregroundStyle(Theme.tertiary)
                     }
-                    ForEach(workspaceIDs, id: \.self) { id in
+                    ForEach(order, id: \.self) { id in
                         if let ws = store.workspaces.first(where: { $0.id.uuidString == id }) {
                             nav(.workspace(ws.id)) { SidebarLabel(ws.name, symbol: "folder.fill", color: WorkspaceCover.color(ws.cover)) }
-                                .dropDestination(for: URL.self) { urls, _ in
-                                    urls.map { store.addWorkspaceURL($0, to: ws.id) }.contains(true)
-                                }
+                                .modifier(reorderRow(group: "workspaces", id: id, order: order) { urls in
+                                    for url in urls { _ = store.addWorkspaceURL(url, to: ws.id) }
+                                })
                                 .contextMenu {
                                     Button(store.t("sidebar.open")) { window.selection = .workspace(ws.id) }
+                                    Button("Rename…") { beginRename("workspaces", id, ws.name) }
                                     Button(store.t("sidebar.deleteWorkspace"), role: .destructive) {
                                         store.workspaces.removeAll { $0.id == ws.id }
                                         if window.selection == .workspace(ws.id) { window.selection = .home }
                                     }
                                 }
-                                .modifier(reorderRow(group: "workspaces", id: id, order: workspaceIDs))
                         }
                     }
                 } header: {
@@ -65,17 +70,21 @@ struct SidebarView: View {
                 }
 
                 Section {
-                    ForEach(collectionIDs, id: \.self) { id in
+                    let order = collectionIDs
+                    ForEach(order, id: \.self) { id in
                         if let item = store.collections.first(where: { $0.id.uuidString == id }) {
                             nav(.vault(item.id)) {
-                                SidebarLabel(item.name, symbol: item.encrypted ? "lock.fill" : "square.stack.3d.up", color: Theme.accent)
+                                SidebarLabel(item.name, symbol: item.symbol, color: item.isMemories ? Theme.pink : Theme.accent)
                             }
-                            .help(item.encrypted ? "Encrypted" : "Unencrypted")
+                            .modifier(reorderRow(group: "collections", id: id, order: order, files: item.isMemories ? { urls in
+                                let added = store.addToCollection(urls, id: item.id)
+                                window.statusMessage = added > 0 ? L("Added \(added) to “\(item.name)”") : L("Already in “\(item.name)”")
+                            } : nil))
                             .contextMenu {
+                                Button(store.t("sidebar.open")) { window.selection = .vault(item.id) }
                                 Button("Rename…") { renamingCollection = item }
-                                Button("Delete Collection…", role: .destructive) { removingCollection = item }
+                                Button(item.isMemories ? "Remove Collection…" : "Delete Collection…", role: .destructive) { removingCollection = item }
                             }
-                            .modifier(reorderRow(group: "collections", id: id, order: collectionIDs))
                         }
                     }
                 } header: {
@@ -84,16 +93,21 @@ struct SidebarView: View {
                 }
 
                 Section {
-                    ForEach(favoriteIDs, id: \.self) { id in
-                        favoriteRow(id).modifier(reorderRow(group: "favorites", id: id, order: favoriteIDs))
+                    let order = favoriteIDs
+                    if order.isEmpty {
+                        Text("Drop files or folders here").font(.system(size: 11)).foregroundStyle(Theme.tertiary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .dropDestination(for: URL.self) { urls, _ in addFavorites(urls) }
                     }
+                    ForEach(order, id: \.self) { id in favoriteRow(id, order: order) }
                 } header: {
                     sectionHeader(store.t("sidebar.favorites"), help: store.t("sidebar.addBookmark"), action: chooseBookmarks)
-                        .modifier(leadingDrop(group: "favorites", order: favoriteIDs))
+                        .modifier(leadingDrop(group: "favorites", order: favoriteIDs) { urls in _ = addFavorites(urls) })
                 }
 
                 Section {
-                    ForEach(tagIDs, id: \.self) { id in
+                    let order = tagIDs
+                    ForEach(order, id: \.self) { id in
                         if let tag = tagCatalog.tags.first(where: { $0.name == id }) {
                             nav(.tag(tag.name)) {
                                 HStack(spacing: 8) {
@@ -104,32 +118,43 @@ struct SidebarView: View {
                                     Text(tag.name).font(.system(size: 12)).lineLimit(1)
                                 }
                             }
-                            .modifier(reorderRow(group: "tags", id: id, order: tagIDs))
+                            .modifier(reorderRow(group: "tags", id: id, order: order))
+                            .contextMenu {
+                                Button(store.t("sidebar.open")) { window.selection = .tag(tag.name) }
+                                Button("Remove from Sidebar", role: .destructive) { store.hideSidebarItem("tags", id) }
+                                restoreMenu("tags")
+                            }
                         }
                     }
+                    nav(.allTags) { SidebarLabel("All Tags", symbol: "tag") }
                 } header: {
                     sectionHeader(store.t("sidebar.tags"), help: store.t("sidebar.addTag")) { showAddTag = true }
                         .modifier(leadingDrop(group: "tags", order: tagIDs))
+                        .contextMenu { restoreMenu("tags") }
                 }
 
                 Section {
-                    ForEach(networkIDs, id: \.self) { id in
-                        networkRow(id).modifier(reorderRow(group: "network", id: id, order: networkIDs))
-                    }
+                    let order = networkIDs
+                    ForEach(order, id: \.self) { id in networkRow(id, order: order) }
                 } header: {
                     sectionHeader(store.t("sidebar.network"), help: store.t("sidebar.addNetworkServer")) {
                         connectTarget = NetworkServer(name: "", address: "smb://")
                     }
                     .modifier(leadingDrop(group: "network", order: networkIDs))
+                    .contextMenu { restoreMenu("network") }
                 }
 
                 Section {
-                    ForEach(toolIDs, id: \.self) { id in
-                        toolRow(id).modifier(reorderRow(group: "tools", id: id, order: toolIDs))
+                    let order = toolIDs
+                    ForEach(order, id: \.self) { id in
+                        toolRow(id)
+                            .modifier(reorderRow(group: "tools", id: id, order: order))
+                            .contextMenu { rowMenu("tools", id, name: toolName(id)) }
                     }
                 } header: {
                     Text(store.t("sidebar.tools"))
                         .modifier(leadingDrop(group: "tools", order: toolIDs))
+                        .contextMenu { restoreMenu("tools") }
                 }
 
                 if store.tabBarPosition == "side" && !window.tabs.isEmpty {
@@ -211,6 +236,17 @@ struct SidebarView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { item in Text("“\(item.name)” and its stored items will be removed. Original files are unchanged.") }
+        .alert("Rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Name", text: $renameText)
+            Button("Rename") { applyRename() }
+            Button("Cancel", role: .cancel) { renaming = nil }
+        }
+        .task(id: store.folderBookmarks.map(\.path)) {
+            let paths = store.folderBookmarks.map(\.path)
+            favoriteFolders = await Task.detached(priority: .utility) {
+                Dictionary(paths.map { ($0, URL(fileURLWithPath: $0).isBrowsableDirectory) }, uniquingKeysWith: { first, _ in first })
+            }.value
+        }
         .sheet(isPresented: $showAddTag) {
             AddFinderTagSheet(initialURLs: window.isBrowsingFolder ? Array(window.focusedBrowser.selection) : [])
                 .environmentObject(store).environmentObject(window)
@@ -234,22 +270,90 @@ struct SidebarView: View {
         }
     }
 
+    private func visible(_ group: String, _ ids: [String]) -> [String] {
+        let shown = store.hiddenSidebarItems.isEmpty ? ids : ids.filter { !store.isSidebarHidden(group, $0) }
+        return store.sidebarOrder(group, ids: shown)
+    }
+
     private var locationIDs: [String] {
-        var ids = ["home-directory", "iphone", "applications", "trash"]
+        var ids = ["home-directory"] + store.userFolders.map { "user:" + $0.path } + ["iphone", "applications", "trash"]
         if store.iCloudDrive != nil { ids.insert("icloud", at: 0) }
-        let volumeIndex = store.iCloudDrive == nil ? 1 : 2
+        let volumeIndex = ids.firstIndex(of: "iphone") ?? ids.count
         ids.insert(contentsOf: store.volumes.map { "drive:" + $0.path }, at: volumeIndex)
         ids.append(contentsOf: store.customLocationPaths.map { "custom:" + $0 })
-        return store.sidebarOrder("locations", ids: ids)
+        return visible("locations", ids)
     }
     private var collectionIDs: [String] { store.sidebarOrder("collections", ids: store.collections.map { $0.id.uuidString }) }
     private var workspaceIDs: [String] { store.sidebarOrder("workspaces", ids: store.workspaces.map { $0.id.uuidString }) }
-    private var favoriteIDs: [String] { store.sidebarOrder("favorites", ids: store.favoriteFolders.map { "favorite:" + $0.path } + ["bookmarks"]) }
-    private var tagIDs: [String] { store.sidebarOrder("tags", ids: tagCatalog.tags.map(\.name)) }
+    private var favoriteIDs: [String] { store.sidebarOrder("favorites", ids: store.folderBookmarks.map { "bookmark:" + $0.id.uuidString }) }
+    private var tagIDs: [String] { visible("tags", tagCatalog.tags.map(\.name)) }
     private var networkIDs: [String] {
-        store.sidebarOrder("network", ids: store.networkServers.map { "saved:" + $0.id.uuidString } + unlistedDiscoveredServers.map { "discovered:" + $0.id })
+        visible("network", store.networkServers.map { "saved:" + $0.id.uuidString } + unlistedDiscoveredServers.map { "discovered:" + $0.id })
     }
-    private var toolIDs: [String] { store.sidebarOrder("tools", ids: ["clean", "spacelens", "sync", "packages", "agents", "about"]) }
+    private var toolIDs: [String] { visible("tools", ["clean", "spacelens", "sync", "packages", "agents", "about"]) }
+
+    // MARK: Rename and remove
+
+    private func beginRename(_ group: String, _ id: String, _ name: String) {
+        renameText = name
+        renaming = SidebarRename(group: group, row: id)
+    }
+
+    private func applyRename() {
+        guard let target = renaming else { return }
+        renaming = nil
+        let name = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch target.group {
+        case "workspaces":
+            guard !name.isEmpty, let i = store.workspaces.firstIndex(where: { $0.id.uuidString == target.row }) else { return }
+            store.workspaces[i].name = name
+        case "favorites":
+            guard !name.isEmpty, let i = store.folderBookmarks.firstIndex(where: { "bookmark:" + $0.id.uuidString == target.row }) else { return }
+            store.folderBookmarks[i].name = name
+        case "network" where target.row.hasPrefix("saved:"):
+            guard !name.isEmpty, let i = store.networkServers.firstIndex(where: { "saved:" + $0.id.uuidString == target.row }) else { return }
+            store.networkServers[i].name = name
+        default:
+            // An empty name restores the row's own name.
+            store.setSidebarLabel(target.group, target.row, name)
+        }
+    }
+
+    private func label(_ group: String, _ id: String, _ fallback: String) -> String {
+        store.sidebarLabels.isEmpty ? fallback : store.sidebarLabel(group, id, default: fallback)
+    }
+
+    @ViewBuilder private func restoreMenu(_ group: String) -> some View {
+        let count = store.hiddenSidebarCount(group)
+        if count > 0 {
+            Divider()
+            Button("Show Removed Items (\(count))") { store.restoreHiddenSidebarItems(group) }
+        }
+    }
+
+    /// Rename and remove for rows that are part of the app, not the user's own data.
+    @ViewBuilder private func rowMenu(_ group: String, _ id: String, name: String) -> some View {
+        Button("Rename…") { beginRename(group, id, label(group, id, name)) }
+        Button("Remove from Sidebar", role: .destructive) { store.hideSidebarItem(group, id) }
+        restoreMenu(group)
+    }
+
+    private func toolName(_ id: String) -> String {
+        switch id {
+        case "clean": return store.t("sidebar.freeUpSpace")
+        case "packages": return store.t("sidebar.installed")
+        case "spacelens": return store.t("sidebar.spaceLens")
+        case "sync": return store.t("sidebar.sync")
+        case "agents": return store.t("sidebar.aiAgents")
+        default: return store.t("sidebar.aboutMac")
+        }
+    }
+
+    private func addFavorites(_ urls: [URL]) -> Bool {
+        let files = urls.filter(\.isFileURL)
+        for url in files { store.bookmarkFolder(url) }
+        return !files.isEmpty
+    }
 
     private func tabGroup(_ tab: TabModel) -> String { tab.pinned ? "tabs-pinned" : "tabs-unpinned" }
 
@@ -266,98 +370,161 @@ struct SidebarView: View {
         }
     }
 
-    private func reorderRow(group: String, id: String, order: [String]) -> SidebarReorderRow {
-        SidebarReorderRow(group: group, id: id, order: order, drag: $reorderDrag) { source, insertion in
+    private func reorderRow(group: String, id: String, order: [String], files: (([URL]) -> Void)? = nil) -> SidebarReorderRow {
+        SidebarReorderRow(group: group, id: id, order: order, drag: $reorderDrag, onMove: { source, insertion in
             applyInsertion(group: group, order: order, source: source, insertion: insertion)
-        }
+        }, onFiles: files)
     }
 
-    private func leadingDrop(group: String, order: [String]) -> SidebarLeadingDrop {
-        SidebarLeadingDrop(group: group, order: order, drag: $reorderDrag) { source, insertion in
+    private func leadingDrop(group: String, order: [String], files: (([URL]) -> Void)? = nil) -> SidebarLeadingDrop {
+        SidebarLeadingDrop(group: group, order: order, drag: $reorderDrag, onMove: { source, insertion in
             applyInsertion(group: group, order: order, source: source, insertion: insertion)
-        }
+        }, onFiles: files)
     }
 
     private func nav<Content: View>(_ item: SidebarItem, @ViewBuilder label: () -> Content) -> some View {
         SidebarNavigationButton(item: item, action: { handleSelection(item) }, label: label())
     }
 
-    @ViewBuilder private func locationRow(_ id: String) -> some View {
+    private func locationRow(_ id: String, order: [String]) -> some View {
+        locationContent(id)
+            .modifier(reorderRow(group: "locations", id: id, order: order, files: id.hasPrefix("user:") ? { urls in
+                window.drop(urls, onto: URL(fileURLWithPath: String(id.dropFirst(5))), copy: NSEvent.modifierFlags.contains(.option))
+            } : nil))
+            .contextMenu { locationMenu(id) }
+    }
+
+    private func locationName(_ id: String) -> String {
+        switch id {
+        case "icloud": return store.t("sidebar.iCloudDrive")
+        case "home-directory": return FileManager.default.homeDirectoryForCurrentUser.lastPathComponent
+        case "iphone": return iphone.deviceName ?? store.t("sidebar.yourIPhone")
+        case "applications": return store.t("sidebar.applications")
+        case "trash": return store.t("sidebar.trash")
+        default:
+            guard let colon = id.firstIndex(of: ":") else { return id }
+            return URL(fileURLWithPath: String(id[id.index(after: colon)...])).displayName
+        }
+    }
+
+    private func locationURL(_ id: String) -> URL? {
+        switch id {
+        case "icloud": return store.iCloudDrive
+        case "home-directory": return FileManager.default.homeDirectoryForCurrentUser
+        case "applications": return URL(fileURLWithPath: "/Applications")
+        case "iphone", "trash": return nil
+        default:
+            guard let colon = id.firstIndex(of: ":") else { return nil }
+            return URL(fileURLWithPath: String(id[id.index(after: colon)...]))
+        }
+    }
+
+    @ViewBuilder private func locationMenu(_ id: String) -> some View {
+        if let url = locationURL(id) {
+            FileShareMenuItem(urls: [url], title: store.t("browser.share"))
+            Button(store.isBookmarked(url) ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) { store.toggleBookmark(url) }
+            Button(store.isPinned(url) ? store.t("sidebar.unpinFromHome") : store.t("sidebar.pinToHome")) { store.togglePin(url) }
+            Divider()
+        }
+        Button("Rename…") { beginRename("locations", id, label("locations", id, locationName(id))) }
+        if id.hasPrefix("custom:") {
+            let path = String(id.dropFirst(7))
+            Button(store.t("sidebar.removeLocation"), role: .destructive) {
+                store.customLocationPaths.removeAll { $0 == path }
+                store.setSidebarLabel("locations", id, "")
+                if window.selection == .location(path) { window.selection = .folder(path) }
+            }
+        } else {
+            Button("Remove from Sidebar", role: .destructive) { store.hideSidebarItem("locations", id) }
+        }
+        restoreMenu("locations")
+    }
+
+    @ViewBuilder private func locationContent(_ id: String) -> some View {
+        let name = label("locations", id, locationName(id))
         switch id {
         case "icloud":
-            if let url = store.iCloudDrive { nav(.folder(url.path)) { SidebarLabel(store.t("sidebar.iCloudDrive"), symbol: "cloud") } }
+            if let url = store.iCloudDrive { nav(.folder(url.path)) { SidebarLabel(name, symbol: "cloud") } }
         case "home-directory":
-            let home = FileManager.default.homeDirectoryForCurrentUser
-            nav(.folder(home.path)) { SidebarLabel(home.lastPathComponent, symbol: "person.crop.circle") }
+            nav(.folder(FileManager.default.homeDirectoryForCurrentUser.path)) { SidebarLabel(name, symbol: "person.crop.circle") }
         case "iphone":
             nav(.iphone) {
                 HStack(spacing: 8) {
-                    SidebarLabel(iphone.deviceName ?? store.t("sidebar.yourIPhone"), symbol: "iphone", color: iphone.deviceName != nil ? Theme.accent : Theme.secondary)
+                    SidebarLabel(name, symbol: "iphone", color: iphone.deviceName != nil ? Theme.accent : Theme.secondary)
                     Spacer(minLength: 0)
                     if iphone.deviceName != nil { Circle().fill(Theme.green).frame(width: 6, height: 6) }
                 }
             }
-        case "applications": nav(.folder("/Applications")) { SidebarLabel(store.t("sidebar.applications"), symbol: "square.grid.2x2") }
-        case "trash": nav(.trash) { SidebarLabel(store.t("sidebar.trash"), symbol: "trash") }
+        case "applications": nav(.folder("/Applications")) { SidebarLabel(name, symbol: "square.grid.2x2") }
+        case "trash": nav(.trash) { SidebarLabel(name, symbol: "trash") }
         default:
             if id.hasPrefix("drive:") {
                 let path = String(id.dropFirst(6))
-                let url = URL(fileURLWithPath: path)
-                nav(.folder(path)) { SidebarLabel(url.displayName, symbol: path == "/" ? "internaldrive" : "externaldrive") }
+                nav(.folder(path)) { SidebarLabel(name, symbol: path == "/" ? "internaldrive" : "externaldrive") }
+            } else if id.hasPrefix("user:") {
+                let url = URL(fileURLWithPath: String(id.dropFirst(5)))
+                nav(.folder(url.path)) { SidebarLabel(name, symbol: symbol(for: url)) }
             } else if id.hasPrefix("custom:") {
                 let path = String(id.dropFirst(7))
-                let url = URL(fileURLWithPath: path)
-                nav(.location(path)) { SidebarLabel(url.displayName, symbol: "folder") }
-                    .contextMenu {
-                        FileShareMenuItem(urls: [url], title: store.t("browser.share"))
-                        Button(store.t("sidebar.removeLocation")) {
-                            store.customLocationPaths.removeAll { $0 == path }
-                            if window.selection == .location(path) { window.selection = .folder(path) }
-                        }
-                    }
+                nav(.location(path)) { SidebarLabel(name, symbol: "folder") }
             }
         }
     }
 
-    @ViewBuilder private func favoriteRow(_ id: String) -> some View {
-        if id == "bookmarks" {
-            HStack(spacing: 2) {
-                nav(.bookmarks) {
-                    HStack {
-                        SidebarLabel(store.t("sidebar.bookmarks"), symbol: "bookmark")
-                        Spacer(minLength: 0)
-                        Text("\(store.folderBookmarks.count)").font(.system(size: 10.5)).foregroundStyle(Theme.tertiary)
-                    }
-                }
-                addButton(help: store.t("sidebar.addBookmark"), action: chooseBookmarks)
-            }
-            .dropDestination(for: URL.self) { urls, _ in
-                let files = urls.filter(\.isFileURL)
-                for url in files { store.bookmarkFolder(url) }
-                return !files.isEmpty
-            }
-        } else {
-            let path = String(id.dropFirst(9))
-            let url = URL(fileURLWithPath: path)
-            nav(.folder(path)) { SidebarLabel(url.displayName, symbol: symbol(for: url)) }
-                .dropDestination(for: URL.self) { urls, _ in
-                    window.drop(urls, onto: url, copy: NSEvent.modifierFlags.contains(.option)); return true
-                }
+    @ViewBuilder private func favoriteRow(_ id: String, order: [String]) -> some View {
+        if let mark = store.folderBookmarks.first(where: { "bookmark:" + $0.id.uuidString == id }) {
+            let url = URL(fileURLWithPath: mark.path)
+            let isFolder = favoriteFolders[mark.path] ?? url.pathExtension.isEmpty
+            SidebarNavigationButton(item: .folder(mark.path), action: { openFavorite(url, folder: isFolder) },
+                                    label: SidebarLabel(mark.name, symbol: isFolder ? symbol(for: url) : "doc"))
+                .modifier(reorderRow(group: "favorites", id: id, order: order) { urls in
+                    if isFolder { window.drop(urls, onto: url, copy: NSEvent.modifierFlags.contains(.option)) }
+                    else { _ = addFavorites(urls) }
+                })
                 .contextMenu {
+                    Button(store.t("sidebar.open")) { openFavorite(url, folder: isFolder) }
+                    Button("Show in Enclosing Folder") {
+                        window.openFolder(url.deletingLastPathComponent())
+                        window.focusedBrowser.selection = [url]
+                    }
                     FileShareMenuItem(urls: [url], title: store.t("browser.share"))
-                    Button(store.isBookmarked(url) ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) { store.toggleBookmark(url) }
-                    Button(store.isPinned(url) ? store.t("sidebar.unpinFromHome") : store.t("sidebar.pinToHome")) { store.togglePin(url) }
+                    if isFolder {
+                        Button(store.isPinned(url) ? store.t("sidebar.unpinFromHome") : store.t("sidebar.pinToHome")) { store.togglePin(url) }
+                    }
+                    Divider()
+                    Button("Rename…") { beginRename("favorites", id, mark.name) }
+                    Button(store.t("sidebar.removeFromBookmarks"), role: .destructive) {
+                        store.folderBookmarks.removeAll { $0.id == mark.id }
+                    }
                 }
         }
     }
 
-    @ViewBuilder private func networkRow(_ id: String) -> some View {
+    private func openFavorite(_ url: URL, folder: Bool) {
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            window.errorMessage = L("“\(url.lastPathComponent)” is no longer available.")
+            return
+        }
+        if folder { handleSelection(.folder(url.path)) } else { window.open([url]) }
+    }
+
+    @ViewBuilder private func networkRow(_ id: String, order: [String]) -> some View {
         if let server = store.networkServers.first(where: { "saved:" + $0.id.uuidString == id }) {
             NetworkServerRow(server: server, onConnect: { connectTarget = server })
+                .modifier(reorderRow(group: "network", id: id, order: order))
+                .contextMenu {
+                    Button(store.t("sidebar.connect")) { connectTarget = server }
+                    Button("Rename…") { beginRename("network", id, server.name) }
+                    Button(store.t("sidebar.remove"), role: .destructive) {
+                        store.networkServers.removeAll { $0.id == server.id }
+                    }
+                }
         } else if let found = unlistedDiscoveredServers.first(where: { "discovered:" + $0.id == id }) {
             Button { connectTarget = NetworkServer(name: found.name, address: found.address) } label: {
-                SidebarLabel(found.name, symbol: "externaldrive.connected.to.line.below")
+                SidebarLabel(label("network", id, found.name), symbol: "externaldrive.connected.to.line.below")
             }.buttonStyle(.plain)
+                .modifier(reorderRow(group: "network", id: id, order: order))
+                .contextMenu { rowMenu("network", id, name: found.name) }
         }
     }
 
@@ -366,7 +533,7 @@ struct SidebarView: View {
         case "clean":
             nav(.smartClean) {
                 HStack {
-                    SidebarLabel(store.t("sidebar.freeUpSpace"), symbol: "sparkles")
+                    SidebarLabel(label("tools", "clean", store.t("sidebar.freeUpSpace")), symbol: "sparkles")
                     Spacer(minLength: 0)
                     if let hint = store.freeableHint, hint > 0 {
                         ViewThatFits(in: .horizontal) {
@@ -381,15 +548,15 @@ struct SidebarView: View {
         case "packages":
             nav(.packages) {
                 HStack {
-                    SidebarLabel(store.t("sidebar.installed"), symbol: "shippingbox")
+                    SidebarLabel(label("tools", "packages", store.t("sidebar.installed")), symbol: "shippingbox")
                     Spacer(minLength: 0)
                     if let count = store.packageCountHint { Text("\(count)").font(.system(size: 10.5)).foregroundStyle(Theme.tertiary) }
                 }
             }
-        case "spacelens": nav(.spaceLens) { SidebarLabel(store.t("sidebar.spaceLens"), symbol: "circle.hexagongrid") }
-        case "sync": nav(.sync) { SidebarLabel(store.t("sidebar.sync"), symbol: "arrow.triangle.2.circlepath") }
-        case "agents": nav(.aiAgents) { SidebarLabel(store.t("sidebar.aiAgents"), symbol: "cpu") }
-        default: nav(.aboutMac) { SidebarLabel(store.t("sidebar.aboutMac"), symbol: "desktopcomputer") }
+        case "spacelens": nav(.spaceLens) { SidebarLabel(label("tools", "spacelens", store.t("sidebar.spaceLens")), symbol: "circle.hexagongrid") }
+        case "sync": nav(.sync) { SidebarLabel(label("tools", "sync", store.t("sidebar.sync")), symbol: "arrow.triangle.2.circlepath") }
+        case "agents": nav(.aiAgents) { SidebarLabel(label("tools", "agents", store.t("sidebar.aiAgents")), symbol: "cpu") }
+        default: nav(.aboutMac) { SidebarLabel(label("tools", "about", store.t("sidebar.aboutMac")), symbol: "desktopcomputer") }
         }
     }
 
@@ -438,7 +605,7 @@ struct SidebarView: View {
 
     private func sectionHeader(_ title: String, help: String, action: @escaping () -> Void) -> some View {
         HStack {
-            Text(title).lineLimit(1).minimumScaleFactor(0.85).help(title)
+            Text(L10n.ui(title, store.locale)).lineLimit(1).minimumScaleFactor(0.85).help(L10n.ui(title, store.locale))
             Spacer(minLength: 3)
             addButton(help: help, action: action)
         }
@@ -449,7 +616,7 @@ struct SidebarView: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = true
-        panel.prompt = "Add Location"
+        panel.prompt = L("Add Location")
         if panel.runModal() == .OK {
             for url in panel.urls { store.addLocation(url) }
         }
@@ -460,10 +627,9 @@ struct SidebarView: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = true
         panel.allowsMultipleSelection = true
-        panel.prompt = "Add Bookmark"
+        panel.prompt = L("Add Favorite")
         if panel.runModal() == .OK {
             for url in panel.urls { store.bookmarkFolder(url) }
-            window.selection = .bookmarks
         }
     }
 
@@ -508,6 +674,8 @@ struct SidebarLabel: View {
     let symbol: String
     var color: Color = Theme.secondary
 
+    @Environment(\.locale) private var locale
+
     init(_ title: String, symbol: String, color: Color = Theme.secondary) {
         self.title = title
         self.symbol = symbol
@@ -520,9 +688,9 @@ struct SidebarLabel: View {
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(color)
                 .frame(width: 18, height: 18)
-            Text(title)
+            Text(L10n.ui(title, locale))
                 .font(.system(size: 12))
-                .lineLimit(1).minimumScaleFactor(0.88).help(title)
+                .lineLimit(1).minimumScaleFactor(0.88).help(L10n.ui(title, locale))
         }
     }
 }
@@ -623,12 +791,6 @@ struct NetworkServerRow: View {
             }
         } else {
             SidebarNavigationButton(item: .network(server.id), action: onConnect, label: SidebarLabel(server.name, symbol: "network"))
-            .contextMenu {
-                Button(store.t("sidebar.connect")) { onConnect() }
-                Button(store.t("sidebar.remove"), role: .destructive) {
-                    store.networkServers.removeAll { $0.id == server.id }
-                }
-            }
         }
     }
 
@@ -667,6 +829,11 @@ enum WorkspaceCover {
 // A private drag type prevents sidebar ordering from being interpreted as a
 // filesystem drop. In-process state lets us validate a source during hover,
 // without asynchronously decoding an item provider after the user drops.
+private struct SidebarRename {
+    let group: String
+    let row: String
+}
+
 private struct SidebarRowDrag: Codable, Equatable {
     let group: String
     let id: String
@@ -695,8 +862,18 @@ private struct SidebarInsertionDropDelegate: DropDelegate {
     let rowHeight: CGFloat
     @Binding var drag: SidebarDragState
     let onMove: (String, SidebarInsertion) -> Void
+    /// Files dropped on the row itself (not a row being reordered).
+    var onFiles: (([URL]) -> Void)?
+
+    private func carriesFiles(_ info: DropInfo) -> Bool {
+        onFiles != nil && info.hasItemsConforming(to: [.fileURL]) && !info.hasItemsConforming(to: [SidebarRowDrag.type])
+    }
 
     func validateDrop(info: DropInfo) -> Bool {
+        carriesFiles(info) || validateReorder(info: info)
+    }
+
+    private func validateReorder(info: DropInfo) -> Bool {
         guard info.hasItemsConforming(to: [SidebarRowDrag.type]),
               let source = drag.source, source.group == owner.group,
               order.contains(source.id), order.contains(owner.row) else { return false }
@@ -704,7 +881,7 @@ private struct SidebarInsertionDropDelegate: DropDelegate {
     }
 
     private func insertion(for info: DropInfo) -> SidebarInsertion? {
-        guard validateDrop(info: info) else { return nil }
+        guard validateReorder(info: info) else { return nil }
         let edge: SidebarInsertionEdge = owner.isHeader ? .before : .at(y: info.location.y, height: rowHeight)
         return SidebarOrdering.boundary(in: order, row: owner.row, edge: edge)
     }
@@ -722,7 +899,8 @@ private struct SidebarInsertionDropDelegate: DropDelegate {
     func dropEntered(info: DropInfo) { _ = update(info: info) }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
-        DropProposal(operation: update(info: info) ? .move : .forbidden)
+        if carriesFiles(info) { return DropProposal(operation: .copy) }
+        return DropProposal(operation: update(info: info) ? .move : .forbidden)
     }
 
     func dropExited(info: DropInfo) {
@@ -732,6 +910,20 @@ private struct SidebarInsertionDropDelegate: DropDelegate {
     }
 
     func performDrop(info: DropInfo) -> Bool {
+        if carriesFiles(info), let onFiles {
+            let providers = info.itemProviders(for: [.fileURL])
+            Task { @MainActor in
+                var urls: [URL] = []
+                for provider in providers {
+                    let data: Data? = await withCheckedContinuation { done in
+                        _ = provider.loadDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier) { data, _ in done.resume(returning: data) }
+                    }
+                    if let data, let url = URL(dataRepresentation: data, relativeTo: nil), url.isFileURL { urls.append(url) }
+                }
+                if !urls.isEmpty { onFiles(urls) }
+            }
+            return true
+        }
         guard let source = drag.source, let insertion = insertion(for: info) else {
             if drag.hover?.owner == owner { drag.hover = nil }
             return false
@@ -762,6 +954,7 @@ private struct SidebarReorderRow: ViewModifier {
     let order: [String]
     @Binding var drag: SidebarDragState
     let onMove: (String, SidebarInsertion) -> Void
+    var onFiles: (([URL]) -> Void)?
     @State private var rowHeight: CGFloat = 26
 
     private func showsLine(_ edge: SidebarInsertionEdge) -> Bool {
@@ -796,9 +989,9 @@ private struct SidebarReorderRow: ViewModifier {
                 }
                 return provider
             }
-            .onDrop(of: [SidebarRowDrag.type], delegate: SidebarInsertionDropDelegate(
+            .onDrop(of: onFiles == nil ? [SidebarRowDrag.type] : [SidebarRowDrag.type, .fileURL], delegate: SidebarInsertionDropDelegate(
                 owner: SidebarDropOwner(group: group, row: id, isHeader: false),
-                order: order, rowHeight: rowHeight, drag: $drag, onMove: onMove))
+                order: order, rowHeight: rowHeight, drag: $drag, onMove: onMove, onFiles: onFiles))
     }
 }
 
@@ -809,16 +1002,17 @@ private struct SidebarLeadingDrop: ViewModifier {
     let order: [String]
     @Binding var drag: SidebarDragState
     let onMove: (String, SidebarInsertion) -> Void
+    var onFiles: (([URL]) -> Void)?
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if let first = order.first {
+        if order.first != nil || onFiles != nil {
             content
                 .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
                 .contentShape(Rectangle())
-                .onDrop(of: [SidebarRowDrag.type], delegate: SidebarInsertionDropDelegate(
-                    owner: SidebarDropOwner(group: group, row: first, isHeader: true),
-                    order: order, rowHeight: 22, drag: $drag, onMove: onMove))
+                .onDrop(of: onFiles == nil ? [SidebarRowDrag.type] : [SidebarRowDrag.type, .fileURL], delegate: SidebarInsertionDropDelegate(
+                    owner: SidebarDropOwner(group: group, row: order.first ?? "", isHeader: true),
+                    order: order, rowHeight: 22, drag: $drag, onMove: onMove, onFiles: onFiles))
         } else {
             content
         }

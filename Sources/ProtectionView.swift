@@ -39,7 +39,7 @@ final class ProtectionController: ObservableObject {
                     let sourcePath = url.resolvingSymlinksInPath().standardizedFileURL.path
                     let keyPath = keys.recordURL.resolvingSymlinksInPath().standardizedFileURL.path
                     guard keyPath != sourcePath, !keyPath.hasPrefix(sourcePath.hasSuffix("/") ? sourcePath : sourcePath + "/") else {
-                        throw ProtectionError.io("Do not protect the folder containing the master recovery record.")
+                        throw ProtectionError.io(L("Do not protect the folder containing the master recovery record."))
                     }
                     let result = try ProtectedArchive.protect(url, master: master, trashOriginal: trashOriginal)
                     return Outcome(source: url, output: result.archive,
@@ -152,7 +152,7 @@ struct ProtectionSettingsTab: View {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "Finder Plus Recovery.json"
         panel.canCreateDirectories = true
-        panel.prompt = "Back Up"
+        panel.prompt = L("Back Up")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         Task {
             do { try await protection.backup(to: url); failed = false; status = "Recovery record saved." }
@@ -161,7 +161,7 @@ struct ProtectionSettingsTab: View {
     }
     private func chooseRecovery() {
         let panel = NSOpenPanel(); panel.canChooseFiles = true; panel.canChooseDirectories = false
-        panel.prompt = "Choose Recovery Record"
+        panel.prompt = L("Choose Recovery Record")
         if panel.runModal() == .OK { recoveryURL = panel.url }
     }
     private func restore(_ url: URL) {
