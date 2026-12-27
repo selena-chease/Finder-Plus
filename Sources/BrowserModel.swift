@@ -11,6 +11,7 @@ final class BrowserModel: ObservableObject {
                 preparation?.cancel()
                 listing = Listing()
                 rawItems = []
+                treeChildren = [:]
                 onDirectoryChanged?(self)
             }
         }
@@ -29,11 +30,21 @@ final class BrowserModel: ObservableObject {
                 grouping = .none
                 kindFilter = nil
             }
+            guard (viewMode == .tree) != (oldValue == .tree) else { return }
+            if viewMode == .tree {
+                Task { await loadTree() }
+            } else {
+                // Items inside expanded folders are not visible in the other views.
+                treeChildren = [:]
+                let kept = selection.filter { listing.index[$0] != nil }
+                if kept.count != selection.count { selection = kept }
+            }
+            resort()
         }
     }
     @Published var sortKey: SortKey = .name { didSet { resort() } }
     @Published var sortAscending = true { didSet { resort() } }
-    @Published var grouping: Grouping = .none
+    @Published var grouping: Grouping = .none { didSet { if grouping != oldValue { resort() } } }
     @Published var kindFilter: FileKindGroup?
     @Published var filter = "" { didSet { resort() } }
     @Published var showHidden = false { didSet { Task { await reload() } } }
@@ -42,6 +53,9 @@ final class BrowserModel: ObservableObject {
     private var backStack: [URL] = []
     private var forwardStack: [URL] = []
     private var rawItems: [FileItem] = []
+    /// Folders open in tree view, remembered while moving between folders.
+    private var expandedFolders: Set<URL> = []
+    private var treeChildren: [URL: [FileItem]] = [:]
     private var loadToken = UUID()
     private var watchToken = UUID()
     private var watchSource: DispatchSourceFileSystemObject?
@@ -69,6 +83,16 @@ final class BrowserModel: ObservableObject {
         startWatching()
     }
 
+    func copyViewOptions(from other: BrowserModel) {
+        viewMode = other.viewMode
+        grouping = other.grouping
+        kindFilter = other.kindFilter
+        sortKey = other.sortKey
+        sortAscending = other.sortAscending
+        // Setting this rereads the folder, so leave it alone when it is the same.
+        if showHidden != other.showHidden { showHidden = other.showHidden }
+    }
+
     var title: String {
         directory.locationName ?? directory.lastPathComponent
     }
@@ -85,11 +109,22 @@ final class BrowserModel: ObservableObject {
     /// The selected items, in the order they are listed.
     var selectedItems: [FileItem] {
         guard !selection.isEmpty else { return [] }
+        if viewMode == .tree {
+            return selection.compactMap { listing.treeIndex[$0] }.sorted().map { treeRows[$0].item }
+        }
         return selection.compactMap { listing.index[$0] }.sorted().map { items[$0] }
     }
 
     /// What is already known about a listed item, without asking the disk.
-    func item(for url: URL) -> FileItem? { listing.index[url].map { items[$0] } }
+    func item(for url: URL) -> FileItem? {
+        listing.index[url].map { items[$0] } ?? listing.treeIndex[url].map { treeRows[$0].item }
+    }
+
+    /// The lines of the tree view; empty in the other views.
+    var treeRows: [TreeRow] { listing.treeRows }
+
+    /// The items on screen, top to bottom.
+    var visibleItems: [FileItem] { viewMode == .tree ? treeRows.map(\.item) : items }
 
     /// The folder last clicked in column view, which can be deeper than the listing.
     var columnFolder: URL?
@@ -98,7 +133,7 @@ final class BrowserModel: ObservableObject {
     var toolFolder: URL {
         // Everything in one listing shares its parent, so a large selection
         // needs no closer look.
-        if selection.count > 1, let first = selection.first, listing.index[first] != nil { return directory }
+        if viewMode != .tree, selection.count > 1, let first = selection.first, listing.index[first] != nil { return directory }
         return WindowState.toolFolder(selection: selection, directory: directory) { url in
             item(for: url)?.isBrowsable ?? (columnFolder == url)
         }
@@ -118,6 +153,8 @@ final class BrowserModel: ObservableObject {
     var kindGroups: [(kind: FileKindGroup, items: [FileItem])] { listing.kindGroups }
     var dateGroups: [(label: String, items: [FileItem])] { listing.dateGroups }
     var tagGroups: [TagGroup] { listing.tagGroups }
+    /// Sections for grouping by name, size, extension, or modified and added date.
+    var itemGroups: [(label: String, items: [FileItem])] { listing.itemGroups }
 
     private struct Listing {
         var items: [FileItem] = []
@@ -128,6 +165,47 @@ final class BrowserModel: ObservableObject {
         var kindGroups: [(kind: FileKindGroup, items: [FileItem])] = []
         var dateGroups: [(label: String, items: [FileItem])] = []
         var tagGroups: [TagGroup] = []
+        var itemGroups: [(label: String, items: [FileItem])] = []
+        var treeRows: [TreeRow] = []
+        var treeIndex: [URL: Int] = [:]
+    }
+
+    /// Labels are English keys, translated where they are shown.
+    nonisolated static func sections(_ items: [FileItem], by grouping: Grouping) -> [(label: String, items: [FileItem])] {
+        switch grouping {
+        case .none, .kind, .date, .tags: return []
+        case .modified: return dates(items) { $0.modified }
+        case .added: return dates(items) { $0.added }
+        case .name:
+            let groups = Dictionary(grouping: items) { item -> String in
+                guard let first = item.name.first, first.isLetter else { return "#" }
+                return String(first).folding(options: .diacriticInsensitive, locale: nil).uppercased()
+            }
+            return groups.sorted {
+                if ($0.key == "#") != ($1.key == "#") { return $1.key == "#" }
+                return $0.key.localizedStandardCompare($1.key) == .orderedAscending
+            }.map { ($0.key, $0.value) }
+        case .size:
+            let steps: [(label: String, least: Int64)] = [
+                ("Over 1 GB", 1_000_000_000), ("100 MB – 1 GB", 100_000_000), ("10 – 100 MB", 10_000_000),
+                ("1 – 10 MB", 1_000_000), ("Under 1 MB", 0),
+            ]
+            let groups = Dictionary(grouping: items.filter { !$0.isBrowsable }) { item in
+                steps.first { item.size >= $0.least }?.label ?? "Under 1 MB"
+            }
+            return folderSection(items) + steps.compactMap { step in groups[step.label].map { (step.label, $0) } }
+        case .ext:
+            let groups = Dictionary(grouping: items.filter { !$0.isBrowsable }) { $0.ext.uppercased() }
+            let named = groups.filter { !$0.key.isEmpty }
+                .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
+                .map { (label: $0.key, items: $0.value) }
+            return folderSection(items) + named + (groups[""].map { [("No extension", $0)] } ?? [])
+        }
+    }
+
+    nonisolated private static func folderSection(_ items: [FileItem]) -> [(label: String, items: [FileItem])] {
+        let folders = items.filter(\.isBrowsable)
+        return folders.isEmpty ? [] : [("Folders", folders)]
     }
 
     nonisolated private static func kinds(_ files: [FileItem]) -> [(kind: FileKindGroup, items: [FileItem])] {
@@ -140,28 +218,28 @@ final class BrowserModel: ObservableObject {
             }
     }
 
-    nonisolated private static func dates(_ items: [FileItem]) -> [(label: String, items: [FileItem])] {
+    /// One section per day, the latest first; items without a date come last.
+    nonisolated private static func dates(_ items: [FileItem], by date: (FileItem) -> Date?) -> [(label: String, items: [FileItem])] {
         let cal = Calendar.current
-        var buckets: [String: [FileItem]] = [:]
-        var order: [String] = []
+        var buckets: [Date: [FileItem]] = [:]
+        for item in items {
+            if Task.isCancelled { return [] }
+            buckets[date(item).map(cal.startOfDay) ?? .distantPast, default: []].append(item)
+        }
         let f = DateFormatter()
         f.locale = L10n.locale
         f.dateStyle = .medium
         f.timeStyle = .none
         let today = cal.startOfDay(for: Date())
-        let tomorrow = cal.date(byAdding: .day, value: 1, to: today) ?? today
         let yesterday = cal.date(byAdding: .day, value: -1, to: today) ?? today
-        for item in items {
-            if Task.isCancelled { return [] }
-            let date = item.created ?? item.modified ?? .distantPast
+        return buckets.sorted { $0.key > $1.key }.map { day, items in
             let label: String
-            if date >= today && date < tomorrow { label = "Today" }
-            else if date >= yesterday && date < today { label = "Yesterday" }
-            else { label = f.string(from: date) }
-            if buckets[label] == nil { order.append(label) }
-            buckets[label, default: []].append(item)
+            if day == .distantPast { label = "No date" }
+            else if day == today { label = "Today" }
+            else if day == yesterday { label = "Yesterday" }
+            else { label = f.string(from: day) }
+            return (label, items)
         }
-        return order.map { ($0, buckets[$0] ?? []) }
     }
 
     struct TagGroup: Identifiable {
@@ -272,10 +350,15 @@ final class BrowserModel: ObservableObject {
             await resort().value
             guard token == loadToken else { return }
         }
+        if viewMode == .tree {
+            await loadTree()
+            guard token == loadToken else { return }
+        }
         // Items that left the folder (trashed, moved, renamed) must not stay
         // selected, or the next action would target paths that no longer exist.
         if !selection.isEmpty {
-            let present = Set(loaded.map(\.url))
+            var present = Set(loaded.map(\.url))
+            for items in treeChildren.values { present.formUnion(items.map(\.url)) }
             let kept = selection.filter { present.contains($0) }
             if kept.count != selection.count { selection = kept }
         }
@@ -299,6 +382,66 @@ final class BrowserModel: ObservableObject {
         await resort().value
     }
 
+    // MARK: - Tree view
+
+    func setExpanded(_ url: URL, _ expand: Bool) {
+        if expand {
+            guard expandedFolders.insert(url).inserted else { return }
+            Task { await loadTree(from: url) }
+        } else {
+            guard expandedFolders.remove(url) != nil else { return }
+            treeChildren[url] = nil
+            // Nothing may stay selected out of sight; the folder takes over.
+            let prefix = url.path + "/"
+            let hidden = selection.filter { $0.path.hasPrefix(prefix) }
+            if !hidden.isEmpty { selection = selection.subtracting(hidden).union([url]) }
+        }
+        resort()
+    }
+
+    /// Right arrow: opens the selected folder, or steps into an open one.
+    func expandSelection() -> Bool {
+        guard selection.count == 1, let url = selection.first, let index = listing.treeIndex[url],
+              treeRows[index].item.isBrowsable else { return false }
+        if !treeRows[index].isExpanded {
+            setExpanded(url, true)
+        } else if index + 1 < treeRows.count, treeRows[index + 1].depth > treeRows[index].depth {
+            selection = [treeRows[index + 1].id]
+        }
+        return true
+    }
+
+    /// Left arrow: closes the selected folder, or steps out to the one around it.
+    func collapseSelection() -> Bool {
+        guard selection.count == 1, let url = selection.first, let index = listing.treeIndex[url] else { return false }
+        let row = treeRows[index]
+        if row.isExpanded {
+            setExpanded(url, false)
+        } else if let parent = treeRows[..<index].last(where: { $0.depth < row.depth }) {
+            selection = [parent.id]
+        }
+        return true
+    }
+
+    /// Reads one expanded folder, or all of them again, and shows any change.
+    private func loadTree(from folder: URL? = nil) async {
+        let root = directory, hidden = showHidden, open = expandedFolders
+        let starts = folder.map { [$0] } ?? rawItems.filter { $0.isBrowsable && open.contains($0.url) }.map(\.url)
+        let found = await Task.detached(priority: .userInitiated) {
+            FileTree.load(starts, expanded: open, showHidden: hidden)
+        }.value
+        guard root == directory, hidden == showHidden, viewMode == .tree else { return }
+        var next = treeChildren
+        // A full read also forgets folders that are gone, but not those
+        // expanded while it was running.
+        if folder == nil { next = next.filter { !open.contains($0.key) || found[$0.key] != nil } }
+        for (url, items) in found where expandedFolders.contains(url) { next[url] = items }
+        guard next != treeChildren else { return }
+        treeChildren = next
+        await resort().value
+        await FinderTagCatalog.shared.register(found.values.flatMap { $0 }) { self.directory == root }
+    }
+
     // Publish one consistent snapshot, including the indexes used on every redraw.
     @discardableResult
     private func resort() -> Task<Void, Never> {
@@ -307,6 +450,8 @@ final class BrowserModel: ObservableObject {
         revision = id
         let source = rawItems, key = sortKey, ascending = sortAscending
         let term = filter.trimmingCharacters(in: .whitespaces)
+        let group = grouping, isTree = viewMode == .tree
+        let children = treeChildren, expanded = expandedFolders
         let task = Task.detached(priority: .userInitiated) { () -> Listing? in
             guard !Task.isCancelled else { return nil }
             let matches = term.isEmpty ? source : source.filter { $0.name.localizedCaseInsensitiveContains(term) }
@@ -315,9 +460,14 @@ final class BrowserModel: ObservableObject {
             let files = sorted.filter { !$0.isBrowsable }
             let rows = Set(stride(from: 1, to: sorted.count, by: 2).map { sorted[$0].id })
             let index = Dictionary(sorted.enumerated().map { ($0.element.url, $0.offset) }, uniquingKeysWith: { first, _ in first })
+            let rowsOfTree = isTree ? FileTree.rows(root: source, children: children, expanded: expanded,
+                                                    filter: term, by: key, ascending: ascending) : []
+            let treeIndex = Dictionary(rowsOfTree.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { first, _ in first })
+            guard !Task.isCancelled else { return nil }
             return Listing(items: sorted, index: index, folders: sorted.filter(\.isBrowsable), files: files,
                            alternateRows: rows, kindGroups: Self.kinds(files),
-                           dateGroups: Self.dates(sorted), tagGroups: Self.tags(sorted))
+                           dateGroups: Self.dates(sorted) { $0.created ?? $0.modified }, tagGroups: Self.tags(sorted),
+                           itemGroups: Self.sections(sorted, by: group), treeRows: rowsOfTree, treeIndex: treeIndex)
         }
         preparation = task
         return Task { [weak self] in

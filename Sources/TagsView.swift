@@ -3,48 +3,40 @@ import AppKit
 import Darwin
 
 // Finder stores each tag as a name followed by a newline and color index in
-// the com.apple.metadata:_kMDItemUserTags binary property list.
+// the com.apple.metadata:_kMDItemUserTags binary property list. That index is
+// kept as found when a file is rewritten, but never shown: the colour of a tag
+// is chosen in Finder Plus and kept in its own settings.
 struct FinderTagDefinition: Identifiable, Hashable, Codable {
     let name: String
     let colorIndex: Int?
     var id: String { name }
-    @MainActor var color: Color { FinderTag.color(index: colorIndex) ?? Theme.tertiary.opacity(0.55) }
+    @MainActor var color: Color { FinderTag.color(for: name) ?? Theme.tertiary.opacity(0.55) }
 }
 
 enum FinderTag {
     static let attribute = "com.apple.metadata:_kMDItemUserTags"
 
-    @MainActor
-    static func nativeColor(index: Int?) -> NSColor? {
-        guard let index, (1...7).contains(index) else { return nil }
-        // Finder sidebar dot samples, indexed by the filesystem label number.
-        // Gray and orange were absent from the sample. Use macOS for those.
-        if let rgb = sidebarColors[index] { return rgb }
-        let palette = NSWorkspace.shared.fileLabelColors
-        return palette.indices.contains(index) ? palette[index] : nil
-    }
-
-    private static let sidebarColors: [Int: NSColor] = [
-        2: NSColor(srgbRed: 0, green: 1, blue: 87/255, alpha: 1),
-        3: NSColor(srgbRed: 243/255, green: 116/255, blue: 1, alpha: 1),
-        4: NSColor(srgbRed: 0, green: 168/255, blue: 1, alpha: 1),
-        5: NSColor(srgbRed: 1, green: 248/255, blue: 3/255, alpha: 1),
-        6: NSColor(srgbRed: 1, green: 90/255, blue: 84/255, alpha: 1)
+    /// Colours offered for a tag, as 0xRRGGBB. Any other colour can be picked too.
+    static let palette: [(name: String, hex: Int)] = [
+        ("Red", 0xFF5A54), ("Orange", 0xFF9F0A), ("Yellow", 0xFFD60A), ("Green", 0x30D158), ("Teal", 0x40C8E0),
+        ("Blue", 0x0A84FF), ("Purple", 0xBF5AF2), ("Pink", 0xFF6FB5), ("Brown", 0xAC8E68), ("Gray", 0x8E8E93),
     ]
 
-    static func resolvedIndex(configured: Int?, file: Int?, fallback: Int?) -> Int? {
-        // Explicit zero means Finder removed the color, even on older files.
-        configured ?? file ?? fallback
-    }
-
+    /// The colour chosen for a tag in Finder Plus; nil until one is chosen.
     @MainActor
-    static func color(index: Int?) -> Color? {
-        nativeColor(index: index).map { Color(nsColor: $0) }
+    static func color(for tagName: String) -> Color? {
+        FinderTagCatalog.shared.customColors[tagName].map { Color(hex: UInt32($0 & 0xFFFFFF)) }
     }
 
-    // Display in Finder's familiar red-to-gray order, while preserving the
-    // actual indices when reading and writing the filesystem metadata.
-    static let pickerIndices = [0, 6, 7, 5, 2, 4, 3, 1]
+    static func hex(of color: Color) -> Int? {
+        guard let rgb = NSColor(color).usingColorSpace(.sRGB) else { return nil }
+        func part(_ value: CGFloat) -> Int { Int((min(max(value, 0), 1) * 255).rounded()) }
+        return part(rgb.redComponent) << 16 | part(rgb.greenComponent) << 8 | part(rgb.blueComponent)
+    }
+
+    static func isValidName(_ name: String) -> Bool {
+        !name.isEmpty && !name.contains("\n") && !name.contains("\r") && name == name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     // Only strip a final newline followed by a valid Finder color index.
     static func decode(_ value: String) -> FinderTagDefinition {
@@ -91,15 +83,6 @@ enum FinderTag {
         }, uniquingKeysWith: { first, _ in first })
     }
 
-    @MainActor
-    static func color(for tagName: String, on url: URL? = nil, indices: [String: Int] = [:]) -> Color? {
-        let catalog = FinderTagCatalog.shared
-        let index = resolvedIndex(configured: catalog.configuredColors[tagName],
-                                  file: indices[tagName] ?? url.flatMap { colorIndices(on: $0)[tagName] },
-                                  fallback: catalog.tags.first { $0.name == tagName }?.colorIndex)
-        return color(index: index)
-    }
-
     // Preserve every unrelated tag's original encoded value (including its
     // color). Write the native Finder xattr, not a separate app-local label.
     static func set(_ tag: FinderTagDefinition, enabled: Bool, on url: URL) throws {
@@ -112,6 +95,35 @@ enum FinderTag {
             values.removeAll { decode($0).name == tag.name }
         }
         try write(values, to: url)
+    }
+
+    /// Renames a tag on one item, or removes it when `newName` is nil. Other
+    /// tags and their stored values are left as they are. Returns whether the
+    /// item had the tag.
+    @discardableResult
+    static func replace(_ name: String, with newName: String?, on url: URL) throws -> Bool {
+        let values = try rawTags(on: url)
+        guard values.contains(where: { decode($0).name == name }) else { return false }
+        let alreadyThere = newName.map { new in values.contains { decode($0).name == new } } ?? false
+        var next: [String] = []
+        for value in values {
+            let tag = decode(value)
+            guard tag.name == name else { next.append(value); continue }
+            if let newName, !alreadyThere { next.append(tag.colorIndex.map { "\(newName)\n\($0)" } ?? newName) }
+        }
+        try write(next, to: url)
+        return true
+    }
+
+    /// Items that carry the tag: what Spotlight knows plus `known`, each checked on disk.
+    static func items(tagged name: String, known: [URL]) -> [URL] {
+        let escaped = name.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        let output = Shell.run("/usr/bin/mdfind", ["-0", "kMDItemUserTags == \"\(escaped)\""], timeout: 30, requireSuccess: false) ?? ""
+        let found = output.split(separator: "\0").map { URL(fileURLWithPath: String($0)) }
+        var seen = Set<String>()
+        return (found + known).map(\.standardizedFileURL).filter { url in
+            seen.insert(url.path).inserted && definitions(on: url).contains { $0.name == name }
+        }
     }
 
     static func removeAll(on url: URL) throws {
@@ -134,9 +146,36 @@ final class FinderTagCatalog: NSObject, ObservableObject {
     private var preferredNames: [String] = []
     private var preferencesTask: Task<Void, Never>?
     private var synchronizedTags: [FinderTagDefinition] = []
-    fileprivate private(set) var configuredColors: [String: Int] = [:]
-    private var defaultColors: [String: Int] = [:]
-    private var observedColors: [String: Int] = [:]
+    /// Colours chosen in Finder Plus, by tag name, as 0xRRGGBB.
+    @Published private(set) var customColors: [String: Int] = [:]
+    /// Tags deleted here. Finder may still list their names; they stay out of
+    /// sight unless a file turns up that carries one again.
+    private var deletedNames: Set<String> = []
+    /// Called when a deleted tag is found on a file again.
+    var onTagFound: ((String) -> Void)?
+
+    func configure(colors: [String: Int], deleted: Set<String>) {
+        if colors != customColors { customColors = colors }
+        if deleted != deletedNames {
+            deletedNames = deleted
+            publish()
+        }
+    }
+
+    /// Drops what is known about a tag that was renamed or deleted.
+    func forget(_ name: String) {
+        for url in knownSources[name] ?? [] {
+            tagsBySource[url]?.remove(name)
+            if tagsBySource[url]?.isEmpty == true { tagsBySource[url] = nil }
+        }
+        knownSources[name] = nil
+        indexedNames.remove(name)
+        publish()
+    }
+
+    private func found(_ name: String) {
+        if deletedNames.contains(name) { onTagFound?(name) }
+    }
     private var indexedNames: Set<String> = []
     private var knownSources: [String: Set<URL>] = [:]
     private var tagsBySource: [URL: Set<String>] = [:]
@@ -162,11 +201,11 @@ final class FinderTagCatalog: NSObject, ObservableObject {
         preferencesTask = Task { [weak self] in
             let (prefs, synced) = await Task.detached(priority: .userInitiated) { Self.readPreferences() }.value
             guard let self, !Task.isCancelled else { return }
-            let (ordered, config) = self.applyFinderPreferences(prefs, synced)
+            let ordered = self.applyFinderPreferences(prefs, synced)
             let tags = await Task.detached(priority: .utility) { FinderTagPreferences.synchronizedTags() }.value
             guard !Task.isCancelled else { return }
             self.synchronizedTags = tags
-            self.applyPreferences(ordered, config)
+            self.applyPreferences(ordered)
         }
     }
 
@@ -181,41 +220,30 @@ final class FinderTagCatalog: NSObject, ObservableObject {
         return (prefs, synced)
     }
 
-    private func applyFinderPreferences(_ prefs: [String: Any], _ synced: [String: Any]) -> ([String], [String: Int]) {
-        var config: [String: Int] = [:]
+    /// Finder's list supplies tag names and their order only, never colours.
+    private func applyFinderPreferences(_ prefs: [String: Any], _ synced: [String: Any]) -> [String] {
         let favorites = (prefs["FavoriteTagNames"] as? [String] ?? []).map(FinderTag.decode)
         var ordered = favorites.map(\.name).filter { !$0.isEmpty }
-        for favorite in favorites {
-            if let index = favorite.colorIndex { config[favorite.name] = index }
-        }
         for source in [synced, prefs] {
-            for tag in FinderTagPreferences.definitions(source) {
-                if !ordered.contains(tag.name) { ordered.append(tag.name) }
-                config[tag.name] = tag.colorIndex
+            for tag in FinderTagPreferences.definitions(source) where !ordered.contains(tag.name) {
+                ordered.append(tag.name)
             }
         }
-
-        // Standard localized system labels are a fallback only when Finder
-        // has no saved tag list. Real custom names take precedence.
-        let labels = NSWorkspace.shared.fileLabels
-        // Finder always offers the seven colour tags, whether or not they are
+        // Finder always offers its seven standard tags, whether or not they are
         // among its favourites; list them after the user's own, in Finder's order.
+        let labels = NSWorkspace.shared.fileLabels
         for index in [6, 7, 5, 2, 4, 3, 1] where labels.indices.contains(index) {
             let name = labels[index]
             if !name.isEmpty, !ordered.contains(name) { ordered.append(name) }
         }
-        defaultColors = Dictionary(labels.enumerated().filter { (1...7).contains($0.offset) }
-            .map { ($0.element, $0.offset) }, uniquingKeysWith: { first, _ in first })
-        applyPreferences(ordered, config)
-        return (ordered, config)
+        applyPreferences(ordered)
+        return ordered
     }
 
-    private func applyPreferences(_ names: [String], _ colors: [String: Int]) {
+    private func applyPreferences(_ names: [String]) {
         preferredNames = names
-        configuredColors = colors
-        for tag in synchronizedTags {
-            if !preferredNames.contains(tag.name) { preferredNames.append(tag.name) }
-            configuredColors[tag.name] = tag.colorIndex
+        for tag in synchronizedTags where !preferredNames.contains(tag.name) {
+            preferredNames.append(tag.name)
         }
         publish()
     }
@@ -263,7 +291,7 @@ final class FinderTagCatalog: NSObject, ObservableObject {
         replaceSource(url, names: Set(tags.map(\.name)))
         for tag in tags {
             indexedNames.insert(tag.name)
-            if let index = tag.colorIndex, observedColors[tag.name, default: 0] == 0 { observedColors[tag.name] = index }
+            found(tag.name)
         }
     }
 
@@ -278,11 +306,7 @@ final class FinderTagCatalog: NSObject, ObservableObject {
             let url = item.url.standardizedFileURL
             replaceSource(url, names: Set(item.tags))
             for name in item.tags {
-                let index = item.tagColorIndices[name]
-                if let index, observedColors[name] != index, observedColors[name, default: 0] == 0 {
-                    observedColors[name] = index
-                    changed = true
-                }
+                found(name)
                 if !indexedNames.contains(name) {
                     indexedNames.insert(name)
                     changed = true
@@ -314,53 +338,18 @@ final class FinderTagCatalog: NSObject, ObservableObject {
             if let name = tuple.value as? String { names.insert(FinderTag.decode(name).name) }
             else if let values = tuple.value as? [String] { names.formUnion(values.map { FinderTag.decode($0).name }) }
         }
-        // Capture at most a few example paths per tag; xattr I/O runs off-main.
-        let hasValueList = !names.isEmpty
-        var samples: [String: [URL]] = [:]
-        for i in 0..<min(q.resultCount, 30_000) {
-            guard let item = q.result(at: i) as? NSMetadataItem,
-                  let path = item.value(forAttribute: NSMetadataItemPathKey) as? String,
-                  let values = item.value(forAttribute: "kMDItemUserTags") as? [String] else { continue }
-            for value in values {
-                let decoded = FinderTag.decode(value)
-                let name = decoded.name
-                if let color = decoded.colorIndex, observedColors[name, default: 0] == 0 { observedColors[name] = color }
-                names.insert(name)
-                if configuredColors[name] == nil, (samples[name]?.count ?? 0) < 3 {
-                    samples[name, default: []].append(URL(fileURLWithPath: path))
-                }
-            }
-            if hasValueList && names.allSatisfy({ configuredColors[$0] != nil || (samples[$0]?.count ?? 0) >= 1 }) { break }
-        }
         q.enableUpdates()
         indexedNames.formUnion(names)
         publish()
-
-        samplingTask?.cancel()
-        let paths = Set(samples.values.flatMap { $0 })
-        samplingTask = Task {
-            let colors = await Task.detached(priority: .utility) {
-                var colors: [String: Int] = [:]
-                for url in paths.sorted(by: { $0.path < $1.path }) {
-                    for (name, index) in FinderTag.colorIndices(on: url) {
-                        if colors[name] == nil || colors[name] == 0 { colors[name] = index }
-                    }
-                }
-                return colors
-            }.value
-            guard !Task.isCancelled else { return }
-            observedColors.merge(colors) { old, new in old == 0 ? new : old }
-            publish()
-        }
     }
 
     private func publish() {
-        let otherNames = indexedNames.union(observedColors.keys).subtracting(preferredNames)
+        let otherNames = indexedNames.subtracting(preferredNames)
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         var seen = Set<String>()
-        let next = (preferredNames + otherNames).filter { !$0.isEmpty && seen.insert($0).inserted }.map {
-            FinderTagDefinition(name: $0, colorIndex: configuredColors[$0] ?? observedColors[$0] ?? defaultColors[$0])
-        }
+        let next = (preferredNames + otherNames)
+            .filter { !$0.isEmpty && !deletedNames.contains($0) && seen.insert($0).inserted }
+            .map { FinderTagDefinition(name: $0, colorIndex: nil) }
         if next != tags { tags = next }
     }
 }
@@ -541,6 +530,8 @@ struct TagResultsView: View {
         tagCatalog.tags.first { $0.name == tagName }?.color ?? Theme.accent
     }
 
+    private static let sortKeys: [SortKey] = [.name, .kind, .date, .size, .ext]
+
     private var sortedItems: [TagResultItem] {
         let items = builtItems
         let sorted = items.sorted { a, b in
@@ -560,6 +551,11 @@ struct TagResultsView: View {
             case .size:
                 if a.size == b.size { return a.name.localizedStandardCompare(b.name) == .orderedAscending }
                 result = a.size < b.size ? .orderedAscending : .orderedDescending
+            case .ext:
+                result = a.url.pathExtension.localizedStandardCompare(b.url.pathExtension)
+                if result == .orderedSame { return a.name.localizedStandardCompare(b.name) == .orderedAscending }
+            case .created, .added, .tags:
+                return false // Not offered here: see `sortKeys`.
             }
             return result == .orderedAscending
         }
@@ -618,7 +614,7 @@ struct TagResultsView: View {
 
             // Sort menu + direction
             Menu {
-                ForEach(SortKey.allCases) { key in
+                ForEach(Self.sortKeys) { key in
                     Button {
                         sortKey = key
                     } label: {
@@ -679,7 +675,7 @@ struct TagResultsView: View {
                     let isSelected = selectedURL == item.url
                     VStack(spacing: 8) {
                         if item.isBrowsable {
-                            FolderIcon(url: item.url, color: FinderTag.color(for: tagName, indices: item.tagColors) ?? tagColor, width: 76)
+                            FolderIcon(url: item.url, color: tagColor, width: 76)
                                 .frame(height: 68)
                         } else {
                             FileThumbnail(url: item.url, size: 68, corner: 9)
@@ -724,7 +720,7 @@ struct TagResultsView: View {
                     let isSelected = selectedURL == item.url
                     HStack(spacing: 10) {
                         if item.isBrowsable {
-                            FolderIcon(url: item.url, color: FinderTag.color(for: tagName, indices: item.tagColors) ?? tagColor, width: 28)
+                            FolderIcon(url: item.url, color: tagColor, width: 28)
                         } else {
                             FileThumbnail(url: item.url, size: 28, corner: 5)
                         }
@@ -822,7 +818,7 @@ struct TagResultsView: View {
                         let isSelected = current?.url == item.url
                         VStack(spacing: 5) {
                             if item.isBrowsable {
-                                FolderIcon(url: item.url, color: FinderTag.color(for: tagName, indices: item.tagColors) ?? tagColor, width: 58)
+                                FolderIcon(url: item.url, color: tagColor, width: 58)
                                     .frame(width: 64, height: 50)
                             } else {
                                 FileThumbnail(url: item.url, size: 54, corner: 7)
@@ -905,7 +901,7 @@ struct AddFinderTagSheet: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var catalog = FinderTagCatalog.shared
     @State private var name = ""
-    @State private var colorIndex = 6
+    @State private var colorHex: Int?
     @State private var urls: [URL] = []
     @State private var loading = false
     @State private var error: String?
@@ -914,19 +910,9 @@ struct AddFinderTagSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Add Finder Tag").font(.title2.bold())
             TextField("Tag name", text: $name).textFieldStyle(.roundedBorder)
-            HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text("Color")
-                ForEach(FinderTag.pickerIndices, id: \.self) { index in
-                    Button { colorIndex = index } label: {
-                        Group {
-                            if let color = FinderTag.color(index: index) { Circle().fill(color) }
-                            else { Circle().strokeBorder(Theme.tertiary, lineWidth: 1.5) }
-                        }
-                            .frame(width: 24, height: 24)
-                            .overlay(Circle().strokeBorder(colorIndex == index ? Theme.text : .clear, lineWidth: 2))
-                    }.buttonStyle(.plain)
-                        .help(NSWorkspace.shared.fileLabels.indices.contains(index) ? NSWorkspace.shared.fileLabels[index] : "No color")
-                }
+                TagColorChoices(selection: $colorHex)
             }
             HStack {
                 Text("\(urls.count) selected files or folders").foregroundStyle(Theme.secondary)
@@ -953,12 +939,18 @@ struct AddFinderTagSheet: View {
         }
         .padding(22).frame(width: 420)
         .onAppear { urls = initialURLs }
+        .onChange(of: name) { _, new in
+            // A tag that already has a colour shows it.
+            if let known = store.tagColors[new.trimmingCharacters(in: .whitespacesAndNewlines)] { colorHex = known }
+        }
     }
 
     private func apply() {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !trimmed.contains("\n"), !trimmed.contains("\r") else { error = L("Enter a valid tag name."); return }
-        let tag = catalog.tags.first { $0.name == trimmed } ?? FinderTagDefinition(name: trimmed, colorIndex: colorIndex)
+        guard FinderTag.isValidName(trimmed) else { error = L("Enter a valid tag name."); return }
+        let tag = FinderTagDefinition(name: trimmed, colorIndex: nil)
+        store.restoreTag(trimmed)
+        if let colorHex { store.setTagColor(trimmed, colorHex) }
         let targets = urls
         loading = true
         Task {
@@ -984,8 +976,8 @@ struct AddFinderTagSheet: View {
     }
 }
 
-// Match the native per-file color indices; uncolored tags show an outline so
-// they are not confused with Finder's actual gray tag.
+// One dot per tag, in the colour chosen for it here; a tag without a colour
+// shows an outline.
 struct NativeTagDots: View {
     @ObservedObject private var catalog = FinderTagCatalog.shared
     let item: FileItem
@@ -993,7 +985,7 @@ struct NativeTagDots: View {
     var body: some View {
         HStack(spacing: 2) {
             ForEach(Array(item.tags.prefix(4)), id: \.self) { tag in
-                if let color = FinderTag.color(for: tag, indices: item.tagColorIndices) {
+                if let color = FinderTag.color(for: tag) {
                     Circle().fill(color).frame(width: size, height: size)
                 } else {
                     Circle().strokeBorder(Theme.tertiary, lineWidth: 1).frame(width: size, height: size)

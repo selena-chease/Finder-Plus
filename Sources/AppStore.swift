@@ -143,7 +143,10 @@ struct PersistedState: Codable {
     var customLocationPaths: [String]?
     var sidebarGroupOrders: [String: [String]]?
     var tagSeedPaths: [String]?
+    var tagColors: [String: Int]?
+    var deletedTags: [String]?
     var tabBarPosition: String?
+    var tabStyle: String?
     var restoreTabs: Bool?
     var showPreviewByDefault: Bool?
     var nativeQuickPreview: Bool?
@@ -212,7 +215,13 @@ final class AppStore: ObservableObject {
     @Published var customLocationPaths: [String] = [] { didSet { save() } }
     @Published var sidebarGroupOrders: [String: [String]] = [:] { didSet { save() } }
     @Published var tagSeedPaths: [String] = [] { didSet { save() } }
+    /// The colour of each tag, chosen here, as 0xRRGGBB. Finder's own tag
+    /// colours are not read or changed.
+    @Published var tagColors: [String: Int] = [:] { didSet { save(); syncTags() } }
+    /// Tags deleted here, kept out of the lists even if Finder still names them.
+    @Published var deletedTags: [String] = [] { didSet { save(); syncTags() } }
     @Published var tabBarPosition = "top" { didSet { save() } }
+    @Published var tabStyle = TabStyle.glass { didSet { save() } }
     @Published var restoreTabs = true { didSet { save() } }
     @Published var showPreviewByDefault = false { didSet { save() } }
     /// Space bar preview: macOS Quick Look when true, the built-in Peek otherwise.
@@ -328,7 +337,10 @@ final class AppStore: ObservableObject {
                 sidebarGroupOrders["locations"] = locations
             }
             tagSeedPaths = state.tagSeedPaths ?? []
+            tagColors = state.tagColors ?? [:]
+            deletedTags = state.deletedTags ?? []
             tabBarPosition = state.tabBarPosition == "side" ? "side" : "top"
+            tabStyle = state.tabStyle.flatMap(TabStyle.init) ?? .glass
             restoreTabs = state.restoreTabs ?? true
             showPreviewByDefault = state.showPreviewByDefault ?? false
             nativeQuickPreview = state.nativeQuickPreview ?? false
@@ -371,6 +383,7 @@ final class AppStore: ObservableObject {
         }
         Theme.setAccent(themeAccent)
         isLoading = false
+        syncTags()
         if networkServers.contains(where: \.needsCredentialCleanup) { save(immediately: true) }
         else if shouldMigrate { save() }
         applyAppIcon()
@@ -426,7 +439,10 @@ final class AppStore: ObservableObject {
         state.customLocationPaths = customLocationPaths
         state.sidebarGroupOrders = sidebarGroupOrders
         state.tagSeedPaths = tagSeedPaths
+        state.tagColors = tagColors
+        state.deletedTags = deletedTags
         state.tabBarPosition = tabBarPosition
+        state.tabStyle = tabStyle.rawValue
         state.restoreTabs = restoreTabs
         state.showPreviewByDefault = showPreviewByDefault
         state.nativeQuickPreview = nativeQuickPreview
@@ -602,6 +618,45 @@ final class AppStore: ObservableObject {
     /// reported. Asking the drive itself can hang when its server is gone.
     func isMounted(_ path: String) -> Bool {
         cachedVolumes.contains { $0.path != "/" && (path == $0.path || path.hasPrefix($0.path + "/")) }
+    }
+
+    // MARK: Tags
+
+    private func syncTags() {
+        let catalog = FinderTagCatalog.shared
+        catalog.onTagFound = { [weak self] name in self?.restoreTag(name) }
+        catalog.configure(colors: tagColors, deleted: Set(deletedTags))
+    }
+
+    /// `hex` is 0xRRGGBB; nil clears the colour.
+    func setTagColor(_ name: String, _ hex: Int?) {
+        let value = hex.map { $0 & 0xFFFFFF }
+        if tagColors[name] != value { tagColors[name] = value }
+    }
+
+    /// A deleted tag that is in use again is listed again.
+    func restoreTag(_ name: String) {
+        if deletedTags.contains(name) { deletedTags.removeAll { $0 == name } }
+    }
+
+    /// Settings kept per tag name follow a rename, or go away with the tag.
+    func tagRenamed(_ old: String, to new: String?) {
+        let color = tagColors[old]
+        let wasHidden = isSidebarHidden("tags", old)
+        if color != nil { tagColors[old] = nil }
+        showSidebarItem("tags", old)
+        if !deletedTags.contains(old) { deletedTags.append(old) }
+        if let new {
+            restoreTag(new)
+            if let color, tagColors[new] == nil { tagColors[new] = color }
+            if wasHidden { hideSidebarItem("tags", new) }
+            if var order = sidebarGroupOrders["tags"], let index = order.firstIndex(of: old) {
+                if order.contains(new) { order.remove(at: index) } else { order[index] = new }
+                sidebarGroupOrders["tags"] = order
+            }
+        } else {
+            sidebarGroupOrders["tags"]?.removeAll { $0 == old }
+        }
     }
 
     // MARK: Sidebar rows the user removed or renamed

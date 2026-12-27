@@ -62,6 +62,11 @@ enum PaneLayout: String, CaseIterable, Identifiable {
     }
 }
 
+/// How the tabs in the top bar are drawn.
+enum TabStyle: String, CaseIterable {
+    case glass, finder
+}
+
 enum TabColor {
     static let names = ["Red", "Orange", "Yellow", "Green", "Blue", "Purple"]
 
@@ -487,6 +492,32 @@ final class WindowState: ObservableObject {
         activateTab(tab.id)
     }
 
+    /// Opens a copy of a tab next to it: same folders, panes and view options.
+    /// The copy of a pinned tab is not pinned, so it can be closed right away.
+    func duplicateTab(_ id: UUID) {
+        guard let source = tabs.first(where: { $0.id == id }) else { return }
+        var persisted = source.persisted
+        persisted.pinned = false
+        let copy = TabModel(persisted: persisted)
+        for (from, to) in zip([source.browser] + source.extraPanes, [copy.browser] + copy.extraPanes) {
+            to.copyViewOptions(from: from)
+        }
+        configureTab(copy)
+        let index = source.pinned
+            ? tabs.firstIndex { !$0.pinned }
+            : tabs.firstIndex { $0.id == id }.map { $0 + 1 }
+        tabs.insert(copy, at: index ?? tabs.count)
+        activateTab(copy.id)
+    }
+
+    func togglePin(_ id: UUID) {
+        guard let tab = tabs.first(where: { $0.id == id }) else { return }
+        // Pinning changes the order of the tabs, which the tab bar reads from here.
+        objectWillChange.send()
+        tab.pinned.toggle()
+        persistTabs()
+    }
+
     func activateTab(_ id: UUID) {
         guard let tab = tabs.first(where: { $0.id == id }) else { return }
         closeSearch()
@@ -673,7 +704,7 @@ final class WindowState: ObservableObject {
 
     func peek(url: URL, in browser: BrowserModel) {
         if ProtectedArchive.isProtected(url) { unlock([url]); return }
-        let urls = browser.items.map(\.url)
+        let urls = browser.visibleItems.map(\.url)
         let normalized = url.standardizedFileURL
         if let index = urls.firstIndex(where: { $0.standardizedFileURL == normalized }) {
             peekState = PeekState(urls: urls, index: index)

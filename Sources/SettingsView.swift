@@ -361,6 +361,21 @@ struct SettingsView: View {
                     .pickerStyle(.segmented)
                     .fixedSize()
                 }
+
+                Divider().overlay(Theme.hairline)
+
+                settingsRow(L("Tab style"), subtitle: L("Finder tabs share the full width of the top bar")) {
+                    Picker("", selection: $store.tabStyle) {
+                        Text(L("Liquid Glass")).tag(TabStyle.glass)
+                        Text(L("Finder")).tag(TabStyle.finder)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                    .accessibilityLabel(L("Tab style"))
+                    // Tabs in the sidebar have a look of their own.
+                    .disabled(store.tabBarPosition == "side")
+                }
             }
         }
     }
@@ -389,7 +404,7 @@ struct SettingsView: View {
             SettingsCard(title: "PANES & VIEWS") {
                 shortcutRow("⌘D / ⌘U", store.t("settings.sc.dualPane"))
                 shortcutRow("F5 / F6", store.t("settings.sc.copyMove"))
-                shortcutRow("⌘1 / ⌘2 / ⌘4 / ⌘3", store.t("settings.sc.viewModes"))
+                shortcutRow("⌘1 / ⌘2 / ⌘4 / ⌘3 / ⌘5", store.t("settings.sc.viewModes"))
                 shortcutRow("⌥⌘S / ⇧⌘P", store.t("settings.sc.sidebarInspector"))
                 shortcutRow("⇧⌘.", store.t("settings.sc.hiddenFiles"))
             }

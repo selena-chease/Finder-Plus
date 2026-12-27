@@ -16,6 +16,7 @@ struct SidebarView: View {
     @State private var reorderDrag = SidebarDragState()
     @State private var renaming: SidebarRename?
     @State private var renameText = ""
+    @State private var tagRequest: TagRequest?
     /// Whether each favourite is a folder, read off the main thread.
     @State private var favoriteFolders: [String: Bool] = [:]
 
@@ -130,7 +131,7 @@ struct SidebarView: View {
                             nav(.tag(tag.name)) {
                                 HStack(spacing: 8) {
                                     Group {
-                                        if let color = FinderTag.color(index: tag.colorIndex) { Circle().fill(color) }
+                                        if let color = FinderTag.color(for: tag.name) { Circle().fill(color) }
                                         else { Circle().strokeBorder(Theme.tertiary, lineWidth: 1) }
                                     }.frame(width: 12, height: 12).frame(width: 18, height: 18)
                                     Text(tag.name).font(.system(size: 12)).lineLimit(1)
@@ -139,7 +140,11 @@ struct SidebarView: View {
                             .modifier(reorderRow(group: "tags", id: id, order: order))
                             .contextMenu {
                                 Button(store.t("sidebar.open")) { window.selection = .tag(tag.name) }
-                                Button("Remove from Sidebar", role: .destructive) { store.hideSidebarItem("tags", id) }
+                                Divider()
+                                TagMenuItems(name: tag.name, request: $tagRequest)
+                                Button("Hide") { store.hideSidebarItem("tags", id) }
+                                Divider()
+                                Button("Delete…", role: .destructive) { tagRequest = .delete(tag.name) }
                                 restoreMenu("tags")
                             }
                         }
@@ -265,6 +270,7 @@ struct SidebarView: View {
                 Dictionary(paths.map { ($0, URL(fileURLWithPath: $0).isBrowsableDirectory) }, uniquingKeysWith: { first, _ in first })
             }.value
         }
+        .modifier(TagRequestHandler(request: $tagRequest))
         .sheet(isPresented: $showAddTag) {
             AddFinderTagSheet(initialURLs: window.isBrowsingFolder ? Array(window.focusedBrowser.selection) : [])
                 .environmentObject(store).environmentObject(window)
@@ -763,6 +769,7 @@ struct SidebarTabRow: View {
         .background(RoundedRectangle(cornerRadius: 5).fill(isActive ? Theme.accentSoft : Color.clear))
         .contentShape(Rectangle())
         .accessibilityAddTraits(isActive ? .isSelected : [])
+        .modifier(TabContextMenu(tab: tab))
     }
 }
 

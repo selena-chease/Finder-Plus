@@ -585,6 +585,8 @@ struct FilesCommands: Commands {
                 .keyboardShortcut("1")
             Button("as List") { window?.focusedBrowser.viewMode = .list }
                 .keyboardShortcut("2")
+            Button("as Tree") { window?.focusedBrowser.viewMode = .tree }
+                .keyboardShortcut("5")
             Button("as Columns") { window?.focusedBrowser.viewMode = .columns }
                 .keyboardShortcut("4")
             Button("as Gallery") { window?.focusedBrowser.viewMode = .gallery }

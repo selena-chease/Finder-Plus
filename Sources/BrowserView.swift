@@ -616,11 +616,11 @@ struct BrowserTopBar: View {
     }
 
     private func groupTitle(_ group: Grouping) -> String {
-        store.t(group == .tags ? "sidebar.tags" : "browser." + group.rawValue.lowercased())
+        L10n.ui(group.rawValue, store.locale)
     }
 
     private func sortTitle(_ key: SortKey) -> String {
-        store.t("browser." + key.rawValue)
+        L10n.ui(key.label, store.locale)
     }
 
     // The same choices, whether they have a menu of their own or share one.
@@ -703,24 +703,49 @@ struct HeaderButton: View {
 
 struct BrowserTabBar: View {
     @EnvironmentObject var window: WindowState
+    @EnvironmentObject var store: AppStore
 
     var body: some View {
+        Group {
+            switch store.tabStyle {
+            case .glass: glassBar
+            case .finder: FinderTabBar()
+            }
+        }
+        .padding(.horizontal, 10)
+        .background(Theme.sidebarBG)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Theme.stroke).frame(height: 1).allowsHitTesting(false)
+        }
+    }
+
+    private var glassBar: some View {
         HStack(spacing: 6) {
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 3) {
-                        ForEach(window.orderedTabs) { tab in
-                            TabChip(tab: tab)
-                                .id(tab.id)
-                                .dropDestination(for: String.self) { values, _ in
-                                    guard let first = values.first, let id = UUID(uuidString: first), window.tabs.contains(where: { $0.id == id }) else { return false }
-                                    window.moveTab(dragged: id, before: tab.id)
-                                    return true
-                                }
-                        }
+            TabScroller {
+                HStack(spacing: 3) {
+                    ForEach(window.orderedTabs) { tab in
+                        TabChip(tab: tab)
+                            .id(tab.id)
+                            .modifier(TabReorderDrop(tab: tab))
                     }
-                    .padding(.top, 5)
                 }
+                .padding(.top, 5)
+            }
+            HeaderButton(symbol: "plus", title: "New Tab") {
+                window.newTab(directory: window.focusedBrowser.directory)
+            }
+        }
+    }
+}
+
+/// Scrolls the tabs sideways and keeps the active one in view.
+private struct TabScroller<Content: View>: View {
+    @EnvironmentObject var window: WindowState
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) { content }
                 .onChange(of: window.activeTabID) { _, id in
                     if let id { Task { @MainActor in
                         await Task.yield()
@@ -731,16 +756,63 @@ struct BrowserTabBar: View {
                 .onAppear {
                     if let id = window.activeTabID { proxy.scrollTo(id) }
                 }
-            }
-            HeaderButton(symbol: "plus", title: "New Tab") {
-                window.newTab(directory: window.focusedBrowser.directory)
-            }
         }
-        .padding(.horizontal, 10)
-        .background(Theme.sidebarBG)
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(Theme.stroke).frame(height: 1).allowsHitTesting(false)
+    }
+}
+
+private struct TabReorderDrop: ViewModifier {
+    let tab: TabModel
+    @EnvironmentObject var window: WindowState
+
+    func body(content: Content) -> some View {
+        content.dropDestination(for: String.self) { values, _ in
+            guard let first = values.first, let id = UUID(uuidString: first), window.tabs.contains(where: { $0.id == id }) else { return false }
+            window.moveTab(dragged: id, before: tab.id)
+            return true
         }
+    }
+}
+
+/// The right-click menu of a tab, in the top bar and in the sidebar.
+struct TabContextMenu: ViewModifier {
+    @ObservedObject var tab: TabModel
+    @EnvironmentObject var window: WindowState
+    @State private var showRename = false
+    @State private var renameText = ""
+
+    func body(content: Content) -> some View {
+        content
+            .contextMenu {
+                Button(tab.pinned ? "Unpin Tab" : "Pin Tab") { window.togglePin(tab.id) }
+                Button("Duplicate Tab") { window.duplicateTab(tab.id) }
+                Button("Rename Tab…") {
+                    renameText = tab.title
+                    showRename = true
+                }
+                Menu("Color") {
+                    Button("None") { tab.colorName = nil; window.persistTabs() }
+                    ForEach(TabColor.names, id: \.self) { name in
+                        Button(L10n.ui(name)) { tab.colorName = name; window.persistTabs() }
+                    }
+                }
+                Divider()
+                Button("Close Tab") { window.closeTab(tab.id) }
+                    .disabled(tab.pinned)
+                Button("Close Other Tabs") {
+                    for other in window.tabs where other.id != tab.id && !other.pinned {
+                        window.closeTab(other.id)
+                    }
+                }
+            }
+            .alert("Rename Tab", isPresented: $showRename) {
+                TextField("Title", text: $renameText)
+                Button("Rename") {
+                    let trimmed = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
+                    tab.customTitle = trimmed.isEmpty ? nil : trimmed
+                    window.persistTabs()
+                }
+                Button("Cancel", role: .cancel) {}
+            }
     }
 }
 
@@ -748,8 +820,6 @@ struct TabChip: View {
     @ObservedObject var tab: TabModel
     @ObservedObject var browser: BrowserModel
     @EnvironmentObject var window: WindowState
-    @State private var showRename = false
-    @State private var renameText = ""
 
     init(tab: TabModel) {
         self.tab = tab
@@ -799,45 +869,150 @@ struct TabChip: View {
             UnevenRoundedRectangle(topLeadingRadius: 8, topTrailingRadius: 8)
                 .fill(isActive ? Theme.windowBG : Theme.subtleFill)
         )
-        .overlay(alignment: .top) {
-            if isActive {
-                Capsule().fill(tint).frame(height: 3).padding(.horizontal, 8).allowsHitTesting(false)
-            }
-        }
         .contentShape(Rectangle())
         .accessibilityAddTraits(isActive ? .isSelected : [])
-        .contextMenu {
-            Button(tab.pinned ? "Unpin Tab" : "Pin Tab") {
-                tab.pinned.toggle()
-                window.persistTabs()
-            }
-            Button("Rename Tab…") {
-                renameText = tab.title
-                showRename = true
-            }
-            Menu("Color") {
-                Button("None") { tab.colorName = nil; window.persistTabs() }
-                ForEach(TabColor.names, id: \.self) { name in
-                    Button(L10n.ui(name)) { tab.colorName = name; window.persistTabs() }
+        .modifier(TabContextMenu(tab: tab))
+    }
+}
+
+// MARK: - Finder-style tabs
+
+/// Tabs as in macOS Finder: one capsule across the window, shared equally by
+/// the tabs, with a round New Tab button beside it.
+private struct FinderTabBar: View {
+    @EnvironmentObject var window: WindowState
+    @Environment(\.locale) private var locale
+    @State private var hoveringAdd = false
+
+    private static let height: CGFloat = 28
+    private static let inset: CGFloat = 2
+    /// Below this width the tabs scroll instead of shrinking further.
+    private static let minTabWidth: CGFloat = 96
+
+    var body: some View {
+        HStack(spacing: 5) {
+            GeometryReader { geometry in
+                let tabs = window.orderedTabs
+                let available = geometry.size.width - Self.inset * 2
+                let width = max(Self.minTabWidth, available / CGFloat(max(tabs.count, 1)))
+                TabScroller {
+                    HStack(spacing: 0) {
+                        ForEach(Array(tabs.enumerated()), id: \.element.id) { index, tab in
+                            FinderTab(tab: tab, showsSeparator: showsSeparator(after: index, in: tabs))
+                                .frame(width: width)
+                                .id(tab.id)
+                                .modifier(TabReorderDrop(tab: tab))
+                        }
+                    }
+                    .padding(Self.inset)
                 }
             }
-            Divider()
-            Button("Close Tab") { window.closeTab(tab.id) }
-                .disabled(tab.pinned)
-            Button("Close Other Tabs") {
-                for other in window.tabs where other.id != tab.id && !other.pinned {
-                    window.closeTab(other.id)
+            .frame(height: Self.height)
+            .background(Capsule().fill(Theme.tabTrack))
+            .clipShape(Capsule())
+            .overlay(Capsule().strokeBorder(Theme.stroke, lineWidth: 0.5).allowsHitTesting(false))
+
+            Button { window.newTab(directory: window.focusedBrowser.directory) } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.text)
+                    .frame(width: Self.height, height: Self.height)
+                    .background(Circle().fill(hoveringAdd ? Theme.strongFill : Color.clear))
+                    .background(Circle().fill(Theme.tabTrack))
+                    .overlay(Circle().strokeBorder(Theme.stroke, lineWidth: 0.5))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .onHover { hoveringAdd = $0 }
+            .help(L10n.ui("New Tab", locale))
+            .accessibilityLabel(L10n.ui("New Tab", locale))
+        }
+        .padding(.vertical, 5)
+    }
+
+    /// Finder draws a line only between two tabs that are both inactive.
+    private func showsSeparator(after index: Int, in tabs: [TabModel]) -> Bool {
+        guard index + 1 < tabs.count else { return false }
+        return tabs[index].id != window.activeTabID && tabs[index + 1].id != window.activeTabID
+    }
+}
+
+private struct FinderTab: View {
+    @ObservedObject var tab: TabModel
+    @ObservedObject var browser: BrowserModel
+    let showsSeparator: Bool
+    @EnvironmentObject var window: WindowState
+    @State private var hovering = false
+
+    init(tab: TabModel, showsSeparator: Bool) {
+        self.tab = tab
+        self.browser = tab.browser
+        self.showsSeparator = showsSeparator
+    }
+
+    private var isActive: Bool { window.activeTabID == tab.id }
+
+    var body: some View {
+        Button { window.activateTab(tab.id) } label: {
+            HStack(spacing: 5) {
+                if let color = TabColor.color(tab.colorName) {
+                    Circle().fill(color).frame(width: 7, height: 7)
                 }
+                Text(tab.title)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(isActive ? Theme.text : Theme.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            // Room for the close button on the left, matched on the right so
+            // the title stays centered.
+            .padding(.horizontal, 24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background {
+                if isActive {
+                    Capsule().fill(Theme.tabSelected)
+                        .overlay(Capsule().strokeBorder(
+                            LinearGradient(colors: [Theme.tabRim, Theme.tabRim.opacity(0.3), Theme.tabRim],
+                                           startPoint: .top, endPoint: .bottom), lineWidth: 0.75))
+                } else if hovering {
+                    Capsule().fill(Theme.subtleFill)
+                }
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .onDrag { NSItemProvider(object: tab.id.uuidString as NSString) }
+        .overlay(alignment: .leading) { leadingControl.padding(.leading, 4) }
+        .overlay(alignment: .trailing) {
+            if showsSeparator {
+                Rectangle().fill(Theme.strongFill).frame(width: 1, height: 16).allowsHitTesting(false)
             }
         }
-        .alert("Rename Tab", isPresented: $showRename) {
-            TextField("Title", text: $renameText)
-            Button("Rename") {
-                let trimmed = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
-                tab.customTitle = trimmed.isEmpty ? nil : trimmed
-                window.persistTabs()
+        .onHover { hovering = $0 }
+        .help(tab.title)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+        .modifier(TabContextMenu(tab: tab))
+    }
+
+    @ViewBuilder
+    private var leadingControl: some View {
+        if tab.pinned {
+            Image(systemName: "pin.fill")
+                .font(.system(size: 8))
+                .foregroundStyle(Theme.tertiary)
+                .frame(width: 18, height: 18)
+                .allowsHitTesting(false)
+        } else if hovering {
+            Button { window.closeTab(tab.id) } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(Theme.secondary)
+                    .frame(width: 18, height: 18)
+                    .background(Circle().fill(Theme.strongFill))
+                    .contentShape(Circle())
             }
-            Button("Cancel", role: .cancel) {}
+            .buttonStyle(.plain)
+            .help("Close Tab")
         }
     }
 }
@@ -1219,6 +1394,8 @@ struct BrowserPane: View {
                 CardGridView(browser: browser, select: select, deselect: deselect, renamingURL: $renamingURL, renameText: $renameText, commitRename: commitRename)
             case .list:
                 FileListView(browser: browser)
+            case .tree:
+                FileTreeView(browser: browser)
             case .columns:
                 ColumnBrowserView(browser: browser, paneIndex: paneIndex)
             case .gallery:
@@ -1226,7 +1403,7 @@ struct BrowserPane: View {
             }
             if browser.isLoading && browser.items.isEmpty {
                 ProgressView().controlSize(.small)
-            } else if browser.items.isEmpty && !browser.isLoading {
+            } else if browser.items.isEmpty && browser.treeRows.isEmpty && !browser.isLoading {
                 VStack(spacing: 8) {
                     Image(systemName: "folder")
                         .font(.system(size: 34))
@@ -1267,7 +1444,7 @@ struct BrowserPane: View {
                 return .handled
             }
             guard isFocused, browser.selection.count == 1, let url = browser.selection.first,
-                  let item = browser.items.first(where: { $0.url == url }) else { return .ignored }
+                  let item = browser.item(for: url) else { return .ignored }
             // Edit the on-disk name: the display name can hide the extension.
             if browser.viewMode == .icons {
                 renameText = url.lastPathComponent
@@ -1545,8 +1722,8 @@ struct CardGridView: View {
                                 }
                             }
                         }
-                    case .date:
-                        ForEach(browser.dateGroups, id: \.label) { group in
+                    case .name, .modified, .date, .added, .size, .ext:
+                        ForEach(browser.grouping == .date ? browser.dateGroups : browser.itemGroups, id: \.label) { group in
                             SectionHeader(title: group.label, count: group.items.count)
                             LazyVGrid(columns: columns, spacing: 14) {
                                 ForEach(group.items) { item in
@@ -1562,7 +1739,7 @@ struct CardGridView: View {
                         ForEach(browser.tagGroups) { group in
                             HStack(spacing: 7) {
                                 if let name = group.tag {
-                                    if let color = FinderTag.color(for: name, indices: group.items.first(where: { $0.tagColorIndices[name] != nil })?.tagColorIndices ?? [:]) {
+                                    if let color = FinderTag.color(for: name) {
                                         Circle().fill(color).frame(width: 9, height: 9)
                                     } else {
                                         Circle().strokeBorder(Theme.tertiary, lineWidth: 1).frame(width: 9, height: 9)
@@ -1660,7 +1837,7 @@ private struct MeasuredFolderCard: View {
 }
 
 /// The item count of a folder in list view, watching the size cache on its own.
-private struct FolderItemCount: View {
+struct FolderItemCount: View {
     let url: URL
     @EnvironmentObject var folderStats: FolderStats
     @EnvironmentObject var store: AppStore
@@ -2108,7 +2285,7 @@ struct ItemContextMenu: View {
         Divider()
         if urls.count == 1, let url = urls.first {
             Button("Rename…") {
-                if let item = window.focusedBrowser.items.first(where: { $0.url == url }) {
+                if let item = item(url) {
                     window.sheet = .rename(item)
                 }
             }

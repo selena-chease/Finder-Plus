@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import SwiftUI
 
 /// Everyday browsing: sorting, file kinds, folder listings, folder sizes,
 /// names, icon sizes, Markdown blocks and the translation files.
@@ -31,8 +32,11 @@ struct FinderPlusBrowsingRegressions {
         weather()
         try memories()
         try await listings()
+        sectionsAndSortKeys()
+        try await tree()
         try await folderSizes()
         iconSizes()
+        try await tags()
         try translations()
     }
 
@@ -64,6 +68,117 @@ struct FinderPlusBrowsingRegressions {
         }
         precondition(DirectoryLoader.sort([], by: .name, ascending: true).isEmpty)
         print("PASS: sorting by name, kind, date and size, folders first, natural numbers, ties and reverse order")
+    }
+
+    static func sectionsAndSortKeys() {
+        let now = Date(), old = now.addingTimeInterval(-40 * 86_400)
+        func file(_ name: String, size: Int64 = 0, created: Date? = nil, modified: Date? = nil, added: Date? = nil,
+                  tags: [String] = [], folder: Bool = false) -> FileItem {
+            FileItem(url: URL(fileURLWithPath: "/tmp/sample/" + name), name: name, isDirectory: folder, isPackage: false,
+                     isHidden: false, size: size, modified: modified, created: created, kind: "", tags: tags, added: added)
+        }
+        let items = [
+            file("Docs", modified: old, folder: true),
+            file("árvíz.txt", size: 2_000_000, created: now, modified: old, added: nil, tags: ["Work"]),
+            file("apple.PNG", size: 5_000_000_000, created: old, modified: now, added: now),
+            file("7up", size: 10, created: nil, modified: nil, added: old, tags: ["Home"]),
+        ]
+        func names(_ key: SortKey) -> [String] { DirectoryLoader.sort(items, by: key, ascending: true).map(\.name) }
+        precondition(names(.created) == ["Docs", "7up", "apple.PNG", "árvíz.txt"])
+        precondition(names(.added) == ["Docs", "árvíz.txt", "7up", "apple.PNG"])
+        precondition(names(.ext) == ["Docs", "7up", "apple.PNG", "árvíz.txt"])
+        precondition(names(.tags) == ["Docs", "7up", "árvíz.txt", "apple.PNG"], "untagged items come last")
+
+        func labels(_ grouping: Grouping) -> [String] { BrowserModel.sections(items, by: grouping).map(\.label) }
+        precondition(labels(.name) == ["A", "D", "#"], "accents share a letter, digits come last")
+        precondition(labels(.size) == ["Folders", "Over 1 GB", "1 – 10 MB", "Under 1 MB"])
+        precondition(labels(.ext) == ["Folders", "PNG", "TXT", "No extension"])
+        precondition(labels(.modified).first == "Today" && labels(.modified).last == "No date" && labels(.modified).count == 3)
+        precondition(labels(.added).first == "Today" && labels(.added).last == "No date")
+        for grouping in [Grouping.name, .modified, .added, .size, .ext] {
+            let grouped = BrowserModel.sections(items, by: grouping).flatMap(\.items).map(\.name)
+            precondition(grouped.sorted() == items.map(\.name).sorted(), "every item is in exactly one section")
+        }
+        print("PASS: sorting by created, added, extension and tags; sections by name, dates, size and extension")
+    }
+
+    /// Waits for work the model started on its own, such as reading a folder.
+    @MainActor static func settle(_ what: String, _ done: () -> Bool) async throws {
+        for _ in 0..<500 {
+            if done() { return }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        preconditionFailure("timed out: " + what)
+    }
+
+    @MainActor static func tree() async throws {
+        let dir = try scratch("tree")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fm = FileManager.default
+        try fm.createDirectory(at: dir.appendingPathComponent("A/B"), withIntermediateDirectories: true)
+        for path in ["A/B/deep.txt", "A/one.txt", "z.txt"] { try Data(count: 1).write(to: dir.appendingPathComponent(path)) }
+
+        let browser = BrowserModel(directory: dir, autoLoad: false)
+        await browser.reload()
+        precondition(browser.treeRows.isEmpty)
+        browser.viewMode = .tree
+        func shown() -> [String] { browser.treeRows.map { String(repeating: ">", count: $0.depth) + $0.item.name } }
+        func url(_ name: String) -> URL { browser.treeRows.first { $0.item.name == name }!.id }
+        try await settle("first rows") { shown() == ["A", "z.txt"] }
+        browser.setExpanded(url("A"), true)
+        try await settle("A opens") { shown() == ["A", ">B", ">one.txt", "z.txt"] }
+        browser.setExpanded(url("B"), true)
+        try await settle("B opens") { shown() == ["A", ">B", ">>deep.txt", ">one.txt", "z.txt"] }
+        precondition(browser.treeRows.map(\.alternate) == [false, true, false, true, false])
+
+        // Items at any depth can be selected, looked up and kept by a refresh.
+        let deep = url("deep.txt")
+        browser.selection = [url("z.txt"), deep]
+        precondition(browser.selectedItems.map(\.name) == ["deep.txt", "z.txt"] && browser.item(for: deep) != nil)
+        await browser.reload()
+        precondition(browser.selection.contains(deep))
+
+        // A filter keeps the way to a match; a matching folder keeps its contents.
+        browser.filter = "deep"
+        try await settle("filter") { shown() == ["A", ">B", ">>deep.txt"] }
+        browser.filter = ""
+        try await settle("no filter") { shown().count == 5 }
+
+        // Each level is sorted on its own.
+        browser.sortAscending = false
+        try await settle("descending") { shown() == ["z.txt", "A", ">one.txt", ">B", ">>deep.txt"] }
+        browser.sortAscending = true
+        try await settle("ascending") { shown().first == "A" }
+
+        // Changes inside an open folder show up, and what is gone is deselected.
+        try fm.removeItem(at: deep)
+        try Data(count: 1).write(to: dir.appendingPathComponent("A/two.txt"))
+        await browser.reload()
+        precondition(shown() == ["A", ">B", ">one.txt", ">two.txt", "z.txt"] && !browser.selection.contains(deep))
+
+        // Closing a folder selects it in place of the items it hides.
+        browser.selection = [url("two.txt")]
+        let a = url("A")
+        browser.setExpanded(a, false)
+        precondition(browser.selection == [a])
+        try await settle("A closes") { shown() == ["A", "z.txt"] }
+        precondition(browser.expandSelection())
+        try await settle("A opens again") { shown().count == 5 }
+        precondition(browser.expandSelection() && browser.selection == [url("B")])
+        precondition(browser.collapseSelection())
+        try await settle("B closes") { browser.treeRows.first { $0.item.name == "B" }?.isExpanded == false }
+        precondition(browser.collapseSelection() && browser.selection == [a])
+
+        // Open folders are remembered when coming back; other views show the folder alone.
+        browser.navigate(to: dir.appendingPathComponent("A"))
+        try await settle("inside A") { shown() == ["B", "one.txt", "two.txt"] }
+        browser.goBack()
+        try await settle("back") { shown().count == 5 }
+        browser.selection = [url("one.txt"), url("z.txt")]
+        browser.viewMode = .list
+        precondition(browser.selection == [dir.appendingPathComponent("z.txt")])
+        try await settle("list") { browser.treeRows.isEmpty && browser.items.count == 2 }
+        print("PASS: tree view opens and closes folders, nested selection, filter, sorting, refresh and history")
     }
 
     static func kinds() {
@@ -474,6 +589,93 @@ struct FinderPlusBrowsingRegressions {
         precondition(Set(terminals).isSubset(of: AppStore.terminalCandidates))
         precondition(store.installedApps(named: ["No Such App 4f1c"]).isEmpty && store.installedApps(named: []).isEmpty)
         print("PASS: seven icon sizes, limits, unknown saved value, saved icon size and item backgrounds, installed app lookup")
+    }
+
+    @MainActor static func tags() async throws {
+        let dir = try scratch("tags")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        func file(_ name: String, _ raw: [String]) throws -> URL {
+            let url = dir.appendingPathComponent(name)
+            try Data("x".utf8).write(to: url)
+            for value in raw { try FinderTag.set(FinderTag.decode(value), enabled: true, on: url) }
+            return url
+        }
+        // Colours offered here, and any other colour, are stored as 0xRRGGBB.
+        precondition(Set(FinderTag.palette.map(\.hex)).count == FinderTag.palette.count)
+        precondition(Set(FinderTag.palette.map(\.name)).count == FinderTag.palette.count && FinderTag.palette.count >= 8)
+        for entry in FinderTag.palette {
+            precondition(FinderTag.hex(of: Color(hex: UInt32(entry.hex))) == entry.hex, entry.name)
+        }
+        precondition(FinderTag.isValidName("Work") && FinderTag.isValidName("Két szó"))
+        for bad in ["", " padded", "two\nlines", "tab\r"] { precondition(!FinderTag.isValidName(bad), bad) }
+
+        // Renaming on one item keeps the other tags and what Finder stored with them.
+        let one = try file("one.txt", ["Work\n6", "Home\n2", "Plain"])
+        let renamed = try FinderTag.replace("Work", with: "Office", on: one)
+        let stored = try FinderTag.rawTags(on: one)
+        precondition(renamed && stored == ["Office\n6", "Home\n2", "Plain\n0"])
+        let absent = try FinderTag.replace("Work", with: "Other", on: one)
+        precondition(!absent, "an item without the tag is left alone")
+        let merged = try FinderTag.replace("Plain", with: "Home", on: one)
+        precondition(merged, "renaming onto a tag the item has merges them")
+        precondition(FinderTag.names(on: one) == ["Office", "Home"])
+        let removed = try FinderTag.replace("Home", with: nil, on: one)
+        precondition(removed)
+        precondition(FinderTag.names(on: one) == ["Office"])
+        precondition((try? FinderTag.replace("Office", with: "X", on: dir.appendingPathComponent("missing"))) == nil)
+
+        let two = try file("two.txt", ["Office\n4"])
+        let three = try file("three.txt", ["Elsewhere\n1"])
+        let tagged = FinderTag.items(tagged: "Office", known: [one, two, three, one, dir.appendingPathComponent("missing")])
+        precondition(Set(tagged.map(\.lastPathComponent)).isSuperset(of: ["one.txt", "two.txt"]))
+        precondition(!tagged.contains { $0.lastPathComponent == "three.txt" } && Set(tagged).count == tagged.count)
+        precondition(FinderTag.items(tagged: "Odd \"quote\" \\ name", known: [three]).isEmpty)
+
+        // Colours belong to Finder Plus: Finder's stored colour is never shown.
+        let store = AppStore()
+        let catalog = FinderTagCatalog.shared
+        await catalog.registerURLs([one, two, three])
+        precondition(catalog.tags.contains { $0.name == "Office" } && catalog.tags.allSatisfy { $0.colorIndex == nil })
+        precondition(FinderTag.color(for: "Office") == nil && FinderTag.color(for: "Elsewhere") == nil, "tags start without a colour")
+        store.setTagColor("Office", 0x12AB34)
+        precondition(store.tagColors["Office"] == 0x12AB34 && FinderTag.color(for: "Office") != nil)
+        precondition(FinderTag.hex(of: FinderTag.color(for: "Office")!) == 0x12AB34)
+        precondition(FinderTag.colorIndices(on: two) == ["Office": 4], "choosing a colour here writes nothing to the file")
+        store.setTagColor("Elsewhere", 0x0A84FF)
+        store.setTagColor("Elsewhere", nil)
+        precondition(store.tagColors["Elsewhere"] == nil && FinderTag.color(for: "Elsewhere") == nil)
+        store.flushState()
+        precondition(AppStore().tagColors == ["Office": 0x12AB34])
+        // Reopening the store above handed the shared tag list to it; hand it back.
+        store.setTagColor("Office", nil)
+        store.setTagColor("Office", 0x12AB34)
+
+        // Renaming everywhere carries the colour, the sidebar place and the hidden state.
+        store.sidebarGroupOrders["tags"] = ["Elsewhere", "Office"]
+        store.hideSidebarItem("tags", "Office")
+        var outcome = await TagActions.replace("Office", with: "Studio", store: store, window: nil)
+        precondition(outcome == TagActions.Outcome(changed: 2, failed: 0))
+        precondition(FinderTag.names(on: one) == ["Studio"] && FinderTag.colorIndices(on: two) == ["Studio": 4])
+        precondition(store.tagColors == ["Studio": 0x12AB34])
+        precondition(store.sidebarGroupOrders["tags"] == ["Elsewhere", "Studio"])
+        precondition(store.isSidebarHidden("tags", "Studio") && !store.isSidebarHidden("tags", "Office"))
+        precondition(catalog.tags.contains { $0.name == "Studio" } && !catalog.tags.contains { $0.name == "Office" })
+        precondition(catalog.registeredURLs(for: "Office").isEmpty && catalog.registeredURLs(for: "Studio").count == 2)
+
+        // Deleting removes it from every item and from the list; the files stay.
+        outcome = await TagActions.replace("Studio", with: nil, store: store, window: nil)
+        precondition(outcome.changed == 2 && outcome.failed == 0)
+        precondition(FinderTag.names(on: one).isEmpty && FinderTag.names(on: two).isEmpty)
+        precondition(FileManager.default.fileExists(atPath: one.path) && FinderTag.names(on: three) == ["Elsewhere"])
+        precondition(store.tagColors.isEmpty && store.sidebarGroupOrders["tags"] == ["Elsewhere"])
+        precondition(!store.isSidebarHidden("tags", "Studio") && store.deletedTags.contains("Studio"))
+        precondition(!catalog.tags.contains { $0.name == "Studio" })
+        // A deleted tag that is put on a file again comes back, without its old colour.
+        try FinderTag.set(FinderTagDefinition(name: "Studio", colorIndex: nil), enabled: true, on: three)
+        await catalog.registerURLs([three])
+        precondition(!store.deletedTags.contains("Studio") && catalog.tags.contains { $0.name == "Studio" })
+        precondition(FinderTag.color(for: "Studio") == nil)
+        print("PASS: tag colours kept in the app only, rename and delete across files, sidebar place and deleted tags returning")
     }
 
     /// The translation files shipped in the app: the same texts in every
