@@ -437,7 +437,7 @@ struct WorkspaceView: View {
             }
         }
         .padding(12)
-        .fileOSCard()
+        .fileOSCard(chrome: store.showItemCards)
         .contentShape(RoundedRectangle(cornerRadius: Theme.cardRadius))
         .task(id: item.url) { folderStats.request(item.url, automatic: true) }
         .onTapGesture(count: 2) { window.openFolder(item.url) }
@@ -513,7 +513,7 @@ struct WorkspaceView: View {
             }
         }
         .padding(11)
-        .fileOSCard()
+        .fileOSCard(chrome: store.showItemCards)
         .contentShape(RoundedRectangle(cornerRadius: Theme.cardRadius))
         .onTapGesture(count: 2) { window.open([item.url]) }
         .contextMenu {
