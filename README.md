@@ -5,7 +5,7 @@
 <h1 align="center">Finder Plus <sup style="font-size: 0.5em">v1.2</sup></h1>
 
 <p align="center">
-  A native macOS file manager built with SwiftUI — combining the familiarity of macOS Finder with tabs, multi-pane layouts, workspaces, smart cleanup, package inventory, AI agent tracking, iPhone photo import, password-protected archives, and a notch Drop Shelf.
+  A native macOS file manager built with SwiftUI — combining the familiarity of macOS Finder with tabs, multi-pane layouts, workspaces, Memories & Private Vault collections, one-click folder sync, batch file tools, smart cleanup, Space Lens, package inventory, AI agent tracking, iPhone photo import, password-protected archives, and a Drop Shelf.
 </p>
 
 <p align="center">
@@ -15,7 +15,7 @@
 ## Screenshots
 
 ### Home Dashboard
-Launch directly into a focused search bar (`⌘K`) with an optional backdrop, quick-filter chips, drag-and-drop reorderable widgets (Today, live Weather with city picker, Disk Space, reorderable World Clock, Downloads Inbox, Pinned Folder, Photo Frame — all full-card clickable), recent items, and draggable stickers.
+Launch directly into a focused search bar (`⌘K`) with 9 procedural backdrops (or your own picture), quick-filter chips (including **Trashed**), 13 drag-and-drop reorderable widgets (Today, live Weather, Disk Space, World Clock, Downloads Inbox, Pinned Folder, Photo Frame, one-click **Synchronization**, **Quick Note**, **Mac Status**, **Tags**, **Drop Shelf**, and **AI Usage**), recent items, and draggable stickers.
 
 ![Finder Plus Home Dashboard](Screenshots/home.png)
 
@@ -34,10 +34,32 @@ Visualize startup disk usage and reclaim gigabytes across 9 categorized suggesti
 
 ![Finder Plus Smart Clean](Screenshots/smart-clean.png)
 
-### Space Lens
-Explore disk usage with a glass-bubble map where bubble size reflects folder and file size. Drill into folders, inspect the size-sorted list, and remove selected items to Trash with Undo.
+### Space Lens (Bubbles & Sunburst)
+Explore disk usage with a glass-bubble map where bubble area reflects folder and file size, or switch to the concentric multi-level **Sunburst** chart to inspect nested folder hierarchies at once. Drill into folders, inspect the size-sorted list, and remove selected items to Trash with Undo.
 
 ![Finder Plus Space Lens](Screenshots/space-lens.png)
+
+![Finder Plus Space Lens Sunburst](Screenshots/space-lens-sunburst.png)
+
+### One-Click Synchronization
+Save named one-way folder syncs powered by macOS's built-in `rsync -a` with skip patterns (`.git` by default), contents-only mode, and keep-newer-in-target protection. Run any sync with one click from Tools or the Home widget.
+
+![Finder Plus Synchronization](Screenshots/sync.png)
+
+### Memories Collections
+Gather photos, videos, and personal files from trips or events into a visual timeline with a hero cover banner, place and story notes, month grouping, and quick filters — while keeping every original file untouched on disk.
+
+![Finder Plus Memories Collections](Screenshots/memories.png)
+
+### Batch Rename, Convert Images & Reduce File Size
+Rename entire selections with live previews and Live Photo pair numbering, convert HEIC/RAW/TIFF/WebP images to JPG/PNG/HEIC while preserving metadata, and shrink photos or embedded PDF images locally on your Mac with Trash-first Undo.
+
+![Finder Plus File Tools](Screenshots/file-tools.png)
+
+### All Tags Overview
+Browse and filter every native Finder tag on your Mac in one grid, create new tags, jump straight to tagged files, and toggle which tags appear in the sidebar.
+
+![Finder Plus All Tags](Screenshots/all-tags.png)
 
 ### Installed Packages
 Inspect Homebrew (formulae & casks with reverse-dependency badges), npm, pip, Cargo, and Go in one unified list with cache tidy-up chips and copyable cleanup commands (never run automatically).
@@ -50,7 +72,7 @@ Track local token usage across Claude Code and Codex, monitor and stop listening
 ![Finder Plus AI Agents](Screenshots/ai-agents.png)
 
 ### Settings & Customization
-Configure 10 languages (plus System Default), Light/Dark/System appearance, accent color, 5 live App Icon variants, Window & Tabs preferences, and AES-256-GCM Password Protection in a redesigned 2-pane Settings window.
+Configure 10 languages (plus System Default), Light/Dark/System appearance, preset or custom accent color, **Liquid Glass** vs **Traditional Finder** folder icons, 7-step icon density, item card backgrounds, 5 live App Icon variants, Window & Tabs preferences (including Sidebar Drop Shelf and Quick Preview mode), AES-256-GCM Password Protection, Shortcuts, and Support in a 6-section Settings window.
 
 ![Finder Plus Settings](Screenshots/settings.png)
 
@@ -86,10 +108,28 @@ Run the batch rename, image conversion and file size tests with `./Scripts/test_
 
 The encrypted master recovery record is stored separately at `~/Library/Application Support/Finder Plus/Protection/master-key.json`. Without this record (or a saved backup) and its password, the archives cannot be restored. The record contains a salted PBKDF2-HMAC-SHA256-wrapped key, not the password. Encryption and extraction happen locally.
 
+## Customization
+
+Finder Plus lets you tailor both appearance and layout to match how you work:
+
+- **Theme & Appearance (`Settings → Appearance`)** — Switch between **Dark**, **Light**, or **System** appearance, pick a preset or custom **Accent color**, choose **Liquid Glass** (default) or **Traditional Finder** folder icons across the app, adjust **Icon density** across 7 sizes, toggle **Item backgrounds** (cards with borders behind items in icon view), and switch between **5 live App Icon variants** (`Finder Plus`, `Glass Folder`, `Midnight`, `Sunset`, `Emerald`).
+- **Home Dashboard** — Choose from **9 procedural vector backdrops** (`Aurora`, `Meadow`, `Midnight`, `Sunset`, `Ocean`, `Forest`, `Autumn`, `Cherry Blossom`, `Christmas`), no backdrop, or your own image. Click **Edit** on Home to enable, disable, or drag-and-drop reorder **13 widgets**: `Today`, `Weather` (with city picker), `Downloads Inbox`, `Disk Space`, `World Clock` (with reorderable cities), `Photo Frame` (with explicit folder picker), `Pinned Folder`, `Synchronization`, `Quick Note`, `Mac Status` (battery/memory ring & uptime), `Tags`, `Drop Shelf`, and opt-in `AI Usage` (7-day token chart). Toggle the collapsible Recent strip and place draggable emoji or custom-image stickers.
+- **Sidebar** — Show/hide with `⌥⌘S`, drag to resize width, and drag-to-reorder items within any group with a precise insertion line. Right-click built-in rows in **Locations**, **Tools**, and **Tags** to **Rename…** or **Remove from Sidebar**, and right-click a section header to restore hidden rows (`Show Removed Items`). Enable the **Drop Shelf in sidebar** (`Settings → Window & Tabs`) to keep held files always reachable at the top of the sidebar, or move open tabs into the sidebar.
+- **Window, Tabs & Tools (`Settings → General` & `Window & Tabs`)** — Switch between **10 languages** plus **System Default** (updates immediately without restart), pick your preferred **Terminal** (`Terminal`, `iTerm`, `Ghostty`, etc.) and **Code Editor**, set a custom **Downloads** folder, configure startup behavior (`Open last folder on launch`, `Restore tabs`, `Show Inspector by default`), choose **Quick Preview** (`Peek` vs native macOS `Quick Look`), switch **Tab bar position** (`Top` vs `Sidebar`), pin/rename/color-code tabs, and save reusable **Multi-Pane layouts**.
+
+## Advanced File Operations
+
+- **Batch Rename** — Select multiple items and press `Return` (or choose **Rename Items…** from the context or File menu). Choose **Name and number** (custom base name, start index, 1–6 digit padding, ordered by `As shown`, `Name`, or `Date taken`) or **Find and replace**. A live preview highlights invalid, duplicate, or existing-name conflicts before running. Existing files are never overwritten, file extensions are preserved, matching pairs such as a Live Photo's photo and video share the same number, folder notes move with renamed items, and one **Undo** reverses the entire batch.
+- **Convert Images** — Convert `HEIC`, `RAW`/`DNG`, `JPEG`, `PNG`, `TIFF`, `WebP`, and other macOS-readable image formats into **JPG**, **PNG**, or **HEIC** while preserving orientation, color profile, capture date, and GPS location. Converting `.jpeg` to `.jpg` copies losslessly without recompression. Output files are saved next to originals, with an optional **Move originals to Trash** checkbox and full Undo support.
+- **Reduce File Size** — Fit images under **100 KB**, **250 KB**, **500 KB**, **1 MB**, or **2 MB** (lowering JPEG quality before scaling dimensions), and compress embedded images inside **PDFs** while keeping selectable text, links, and forms intact (password-protected PDFs are safely skipped with a clear message). Runs 100% locally on your Mac with a cancellable progress banner, before → after size summary, optional **Move originals to Trash**, and Undo.
+- **Multi-Pane & Clipboard Transfers** — Copy (`F5`) or move (`F6`) selections between 2, 3, or 4 panes, drag-and-drop between panes or onto pinned Drop Shelf folders (hold `⌥` to copy), or use **Copy**, **Cut**, and **Paste into Folder**. Name conflicts prompt for **Keep Both**, **Replace** (moves the displaced item to Trash so Undo restores it), or **Skip**. Built-in guards prevent copying/moving a folder into itself or replacing a source ancestor. Multi-file operations show a cancellable progress banner and keep an Undo journal even if a batch stops partway through.
+- **Archives & Quarantine-Safe Extraction** — **Compress** files and folders into `.zip` archives using macOS `ditto` (preserving resource forks and metadata), and **Extract** `.zip` files through a private staging directory that propagates `com.apple.quarantine` attributes to extracted items without following symlinks. For sensitive files, create or unlock authenticated AES-256-GCM `.finderlock` archives (see [Password protection](#password-protection)).
+- **Run Shell Scripts & Developer Actions** — Opening `.sh`, `.bash`, `.zsh`, or `.command` files runs them directly in your configured Terminal app inside the script's parent directory (respecting executable permissions and `#!` shebangs, and showing a confirmation prompt for quarantined scripts downloaded from the Internet). Right-click any script for **Edit Script**, or use **Open in Terminal** (`⌥⇧⌘T`), **Open in Editor** (`⌥⇧⌘E`), **Copy Path**, **Share** (native macOS Share menu for single or multi-file selections), and **Tidy This Folder…** (Smart Downloads).
+
 ## Features
 
 - **Adaptive Light & Dark Theme** — Dark, Light, or System appearance and a persistent preset or custom accent color (`Settings › General`), macOS Finder-inspired icon with a Plus badge, segmented storage bars, and a choice of Liquid Glass (default) or traditional Finder folder icons
-- **Sidebar** — Animated show/hide (⌥⌘S), resizable width, Home, Locations, Workspaces with inline add button, Favourites including file/folder Bookmarks, native Finder tags, Network and Tools. Consistent icon alignment, persistent drag-to-reorder within each group with a precise before/after insertion line (drop on the section header to insert above its first item), inline add buttons for locations, workspaces, bookmarks, native Finder tags, and servers, and an optional sidebar tab mode
+- **Sidebar** — Animated show/hide (`⌥⌘S`), resizable width, optional top **Drop Shelf**, Home, Locations, Workspaces, Collections (Memories & Private Vault), Favourites (including file/folder Bookmarks), native Finder tags + **All Tags** overview, Network, and Tools. Persistent drag-to-reorder within each group, inline add buttons, right-click rename/hide/restore for built-in items, and optional sidebar tab mode
 - **Tabs & Persistence** — Browser-style folder tabs with pin, rename, color, close-others, drag reorder, persistence across launches, and two tab bar positions (top tab strip above the action header, or sidebar)
 - **Multi-Pane Layouts** — Single, Side by Side (`⌘D`), Stacked, Three Panes, and Four Panes with independent per-tab arrangements, folder paths, focused pane and persisted sessions, saved layouts, `Tab` pane cycling, `⌘U` swap, `F5` copy / `F6` move, drag & drop between panes, conflict prompt (`Keep Both` / `Replace` / `Skip`), and cancellable transfer progress banner
 - **Views** — Icons grid (`⌘1`), List (`⌘2`), Gallery (`⌘3`), and Miller Columns (`⌘4`), grouping (`None` / `Kind` / `Date` / `Tags`), sorting, hidden files (`⇧⌘.`), and icon density in Settings
@@ -117,7 +157,10 @@ The encrypted master recovery record is stored separately at `~/Library/Applicat
 - **Network (SMB/NAS, Beta)** — On-demand Bonjour `_smb._tcp.` discovery via `Connect to Server…`, discovered servers in the sidebar, and `Connect to Server…` (`⇧⌘K`), NetFS mount, Keychain passwords, and `⏏` disconnect
 - **Markdown Viewer & Editor** — Opens `.md` files as a full in-window page with `<` Back navigation, `Edited` badge, `Revert` / `Save`, `Preview / Edit / Split` modes, interactive `- [ ]` checkboxes, and clickable `On This Page` heading outline
 - **Peek (`Space`) & Quick Look (`⌘Y`)** — Shared bounded previews for folders, PDFs, audio/video, images, Markdown, text and code, native Quick Look previews for supported office and other formats, plus metadata info panel, `ShareLink`, `Open With`, `Add to Workspace`, and arrow navigation
-- **Settings (`⌘,`)** — Redesigned 2-pane Settings window with `General` (10-language switcher + System Default, Appearance, Theme color, Icon density, Terminal/Editor, Downloads folder, Full Disk Access), `Window & Tabs`, `App Icon` (5 live selectable variants: Finder Plus, Glass Folder, Midnight, Sunset, Emerald), `Protection` (AES-256-GCM `.finderlock` master password & recovery backup), and `Shortcuts` reference
+- **All Tags Overview** — View every Finder tag on your Mac in a searchable grid, create new tags, open all files with a tag, and toggle sidebar visibility per tag
+- **Memories Collections** — Curate photos, videos, and personal files into a month-grouped timeline with a hero cover banner, place & story notes, media filters (`All` / `Photos` / `Videos` / `Other`), and slideshow/Quick Look playback without moving originals on disk
+- **Run Shell Scripts** — Opening `.sh`, `.bash`, `.zsh`, or `.command` files executes them in your configured Terminal app in their own directory (with a warning prompt for quarantined scripts), with **Edit Script** in the context menu
+- **Settings (`⌘,`)** — 6-section Settings window with `General` (10-language switcher + System Default, Terminal/Editor, Downloads folder, Full Disk Access, state file), `Appearance` (Dark/Light/System theme, preset or custom accent color, Liquid Glass vs Traditional Finder folder icons, 7-step icon density, item card backgrounds, and 5 live App Icon variants), `Window & Tabs` (startup behavior, Peek vs Native Quick Look, Sidebar Drop Shelf, tab bar position), `Protection` (AES-256-GCM `.finderlock` master password & recovery backup), `Shortcuts` reference, and `Support` (GitHub & Buy Me a Coffee links)
 
 State persists to `~/Library/Application Support/Finder Plus/store.json` (automatically migrated from `Files/store.json` if present).
 
