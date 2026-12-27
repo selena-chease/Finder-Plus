@@ -27,6 +27,7 @@ struct FinderPlusFileOperationsRegressions {
         try folderSets(in: folder("sets", root))
         try await window(in: folder("window", root))
         try await emptySet(in: folder("empty-set", root))
+        try await treeSelection(in: folder("tree-selection", root))
     }
 
     // MARK: Set operations
@@ -132,6 +133,35 @@ struct FinderPlusFileOperationsRegressions {
         for name in ["C", "D", "E", "stages"] { try fm.removeItem(at: root.appendingPathComponent(name)) }
         precondition(tree(root) == before, "the folders themselves stay as they were")
         print("PASS: union, intersection, difference and flat copy of folders, pasted trees, name clashes, links, packages, cancelling and clean-up")
+    }
+
+    /// In the tree view a folder and its contents can be selected together.
+    @MainActor static func treeSelection(in root: URL) async throws {
+        let a = try folder("A", root), target = try folder("T", root)
+        try file("in.txt", a); try file("b.txt", root)
+        let state = WindowState(initialDirectory: root)
+        func settle(_ done: () -> Bool) async {
+            for _ in 0..<400 where !done() { try? await Task.sleep(nanoseconds: 10_000_000) }
+            precondition(done(), "timed out")
+        }
+        state.selection = .folder(root.path)
+        let browser = state.focusedBrowser
+        browser.viewMode = .tree
+        await settle { browser.treeRows.count == 3 }
+        browser.setExpanded(browser.treeRows[0].id, true)
+        await settle { browser.treeRows.count == 4 }
+        browser.selectAll()
+        precondition(browser.selection.count == 4, "nested rows are selected too")
+        let clicked = browser.treeRows[1].id
+        precondition(browser.targets(clicked: clicked) == browser.treeRows.map(\.id))
+        let paths = { (urls: [URL]) in urls.map(\.lastPathComponent) }
+        precondition(paths(FileOps.withoutNested(browser.treeRows.map(\.id))) == ["A", "T", "b.txt"])
+        precondition(paths(FileOps.withoutNested([a, root.appendingPathComponent("A2")])) == ["A", "A2"])
+        // Without that, moving the folder first would make its file go missing.
+        state.drop([a, clicked, root.appendingPathComponent("b.txt")], onto: target, forceMove: true)
+        await settle { state.undoSteps.count == 1 }
+        precondition(state.errorMessage == nil && tree(target) == ["A": "/", "A/in.txt": "x", "b.txt": "x"])
+        print("PASS: tree view Select All, and a folder selected with its contents moves once")
     }
 
     /// With no result the clipboard keeps what it holds.

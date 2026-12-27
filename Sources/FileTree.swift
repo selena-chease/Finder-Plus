@@ -57,7 +57,7 @@ struct FileTreeView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        Table(browser.treeRows, selection: $browser.selection) {
+        Table(of: TreeRow.self, selection: $browser.selection) {
             TableColumn(store.t("browser.name")) { row in
                 nameCell(row)
             }
@@ -75,6 +75,11 @@ struct FileTreeView: View {
                 detail(L10n.ui(row.item.kind))
             }
             .width(min: 90, ideal: 130)
+        } rows: {
+            // Dragging a selected row takes the whole selection along.
+            ForEach(browser.treeRows) { row in
+                TableRow(row).itemProvider { NSItemProvider(object: row.item.url as NSURL) }
+            }
         }
         .alternatingRowBackgrounds(.disabled)
         .scrollContentBackground(.hidden)
@@ -116,7 +121,6 @@ struct FileTreeView: View {
             FileListRowStripe(color: Theme.listRowBackground(alternate: row.alternate, dark: colorScheme == .dark))
                 .allowsHitTesting(false)
         }
-        .onDrag { NSItemProvider(object: row.item.url as NSURL) }
         .dropDestination(for: URL.self) { urls, _ in
             guard row.item.isBrowsable else { return false }
             window.drop(urls, onto: row.item.url, copy: NSEvent.modifierFlags.contains(.option))

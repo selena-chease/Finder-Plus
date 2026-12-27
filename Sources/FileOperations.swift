@@ -558,6 +558,21 @@ enum FileOps {
         return dest
     }
 
+    /// Leaves out items inside another given folder: they go along with it.
+    /// The tree view can select a folder and its contents together.
+    static func withoutNested(_ urls: [URL]) -> [URL] {
+        guard urls.count > 1 else { return urls }
+        let selected = Set(urls.map(\.standardizedFileURL.path))
+        return urls.filter { url in
+            var parent = (url.standardizedFileURL.path as NSString).deletingLastPathComponent
+            while parent != "/", !parent.isEmpty {
+                if selected.contains(parent) { return false }
+                parent = (parent as NSString).deletingLastPathComponent
+            }
+            return true
+        }
+    }
+
     /// Dropping copies between drives and moves within one, like Finder.
     /// `⌥` always copies and `⌘` always moves.
     static func dropCopies(_ urls: [URL], to dir: URL, option: Bool, command: Bool) -> Bool {

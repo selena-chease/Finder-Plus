@@ -84,7 +84,7 @@ extension BrowserModel {
     func selectAll() {
         // In column view the selection can be in a deeper folder than this listing.
         if viewMode == .columns, let first = selection.first, item(for: first) == nil { return }
-        selection = Set((kindFilter.map { kind in files.filter { $0.group == kind } } ?? items).map(\.url))
+        selection = Set((kindFilter.map { kind in files.filter { $0.group == kind } } ?? visibleItems).map(\.url))
     }
 }
 
@@ -123,7 +123,7 @@ extension WindowState {
                 await reloadAllPanes()
                 // Compared by path: a listing writes folders with a trailing slash.
                 let paths = Set(select(journal).map(\.standardizedFileURL.path))
-                let made = paths.isEmpty ? [] : focusedBrowser.items.map(\.url).filter { paths.contains($0.standardizedFileURL.path) }
+                let made = paths.isEmpty ? [] : focusedBrowser.visibleItems.map(\.url).filter { paths.contains($0.standardizedFileURL.path) }
                 if !made.isEmpty { focusedBrowser.selection = Set(made) }
                 then(made)
             case .failure(let error):
@@ -160,6 +160,7 @@ extension WindowState {
     }
 
     func newFolderWithSelection(_ urls: [URL]) {
+        let urls = FileOps.withoutNested(urls)
         guard !urls.isEmpty else { return }
         sheet = .newFolderWithItems(urls)
     }

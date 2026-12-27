@@ -805,6 +805,7 @@ final class WindowState: ObservableObject {
     }
 
     func trash(urls: [URL]) {
+        let urls = FileOps.withoutNested(urls)
         guard !urls.isEmpty else { return }
         performRecorded {
             let journal = try FileOps.trash(urls)
@@ -897,6 +898,7 @@ final class WindowState: ObservableObject {
     }
 
     func compress(urls: [URL]) {
+        let urls = FileOps.withoutNested(urls)
         guard !urls.isEmpty else { return }
         performRecorded {
             let archives = try FileOps.compress(urls)
@@ -906,6 +908,7 @@ final class WindowState: ObservableObject {
     }
 
     func copyToClipboard(urls: [URL], cut: Bool) {
+        let urls = FileOps.withoutNested(urls)
         guard !urls.isEmpty else { return }
         FileClipboard.write(urls, cut: cut)
         statusMessage = cut ? L("Cut \(urls.count) item\(L10n.s(urls.count))") : L("Copied \(urls.count) item\(L10n.s(urls.count))")
@@ -931,7 +934,7 @@ final class WindowState: ObservableObject {
             let (dir, sources, copies) = await Task.detached(priority: .userInitiated) { () -> (URL, [URL], Bool) in
                 let dir = destination.isBrowsableDirectory ? destination : destination.deletingLastPathComponent()
                 let target = dir.standardizedFileURL
-                let sources = urls.filter { $0.deletingLastPathComponent().standardizedFileURL != target }
+                let sources = FileOps.withoutNested(urls).filter { $0.deletingLastPathComponent().standardizedFileURL != target }
                 return (dir, sources, FileOps.dropCopies(sources, to: dir, option: copy, command: forceMove))
             }.value
             guard !sources.isEmpty else { return }
