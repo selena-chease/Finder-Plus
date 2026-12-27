@@ -89,7 +89,7 @@ struct FilePreviewPayload {
             guard !data.contains(0) else { return nil }
             text = String(decoding: data, as: UTF8.self)
         }
-        return text + (truncated ? "\n\n… Preview limited to the first 512 KB." : "")
+        return text + (truncated ? "\n\n" + L("… Preview limited to the first 512 KB.") : "")
     }
 }
 
@@ -124,7 +124,7 @@ struct CommonFilePreview: View {
                                 HStack(spacing: 8) {
                                     AsyncFileIcon(url: child)
                                         .aspectRatio(contentMode: .fit).frame(width: 26, height: 26)
-                                    Text(child.lastPathComponent).lineLimit(1)
+                                    Text(child.labelName).lineLimit(1)
                                     Spacer()
                                 }
                             }

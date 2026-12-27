@@ -157,7 +157,7 @@ struct PeekView: View {
                 Text("Info")
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Theme.text)
-                infoRow("Kind", facts?.kind ?? url.pathExtension.uppercased())
+                infoRow("Kind", facts.map { L10n.ui($0.kind) } ?? url.pathExtension.uppercased())
                 infoRow("Size", Formatters.size(facts?.size ?? 0))
                 if let payload = currentPayload, case .pdf(let pdf) = payload.content {
                     infoRow("Pages", "\(pdf.pageCount)")
@@ -207,7 +207,7 @@ struct PeekView: View {
 
     private func infoRow(_ label: String, _ value: String) -> some View {
         HStack(alignment: .top, spacing: 6) {
-            Text(label)
+            Text(L10n.ui(label))
                 .font(.system(size: 10.5))
                 .foregroundStyle(Theme.tertiary)
                 .frame(width: 66, alignment: .leading)

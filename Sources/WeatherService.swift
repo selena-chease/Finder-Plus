@@ -8,7 +8,7 @@ struct WeatherCity: Identifiable, Codable, Hashable {
     var longitude: Double
 
     var id: String { "\(name)|\(country)|\(latitude)|\(longitude)" }
-    var displayName: String { country.isEmpty ? name : "\(name), \(country)" }
+    var displayName: String { country.isEmpty ? name : "\(name), \(L10n.ui(country))" }
 
     static let presets: [WeatherCity] = [
         WeatherCity(name: "Budapest", country: "Hungary", latitude: 47.4979, longitude: 19.0402),

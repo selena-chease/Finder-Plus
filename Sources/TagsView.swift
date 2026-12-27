@@ -622,12 +622,12 @@ struct TagResultsView: View {
                     Button {
                         sortKey = key
                     } label: {
-                        if sortKey == key { Label(key.label, systemImage: "checkmark") }
-                        else { Text(key.label) }
+                        if sortKey == key { Label(L10n.ui(key.label), systemImage: "checkmark") }
+                        else { Text(L10n.ui(key.label)) }
                     }
                 }
             } label: {
-                Label(sortKey.label, systemImage: "arrow.up.arrow.down")
+                Label(L10n.ui(sortKey.label), systemImage: "arrow.up.arrow.down")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(Theme.secondary)
             }
@@ -792,7 +792,7 @@ struct TagResultsView: View {
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(Theme.text)
                                 .lineLimit(1)
-                            Text("\(current.kind) · \(current.isBrowsable ? current.url.deletingLastPathComponent().shortPath : "\(Formatters.size(current.size)) · \(current.url.deletingLastPathComponent().shortPath)")")
+                            Text("\(L10n.ui(current.kind)) · \(current.isBrowsable ? current.url.deletingLastPathComponent().shortPath : "\(Formatters.size(current.size)) · \(current.url.deletingLastPathComponent().shortPath)")")
                                 .font(.system(size: 11))
                                 .foregroundStyle(Theme.secondary)
                                 .lineLimit(1)
@@ -957,7 +957,7 @@ struct AddFinderTagSheet: View {
 
     private func apply() {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !trimmed.contains("\n"), !trimmed.contains("\r") else { error = "Enter a valid tag name."; return }
+        guard !trimmed.isEmpty, !trimmed.contains("\n"), !trimmed.contains("\r") else { error = L("Enter a valid tag name."); return }
         let tag = catalog.tags.first { $0.name == trimmed } ?? FinderTagDefinition(name: trimmed, colorIndex: colorIndex)
         let targets = urls
         loading = true

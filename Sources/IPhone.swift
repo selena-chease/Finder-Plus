@@ -237,7 +237,7 @@ final class IPhoneManager: NSObject, ObservableObject, ICDeviceBrowserDelegate, 
         for (key, url) in downloaded {
             store.phoneCopies[key] = url.path
         }
-        statusMessage = "Copied \(downloaded.count) item\(L10n.s(downloaded.count)) to \(destination.displayName)"
+        statusMessage = L("Copied \(downloaded.count) item\(L10n.s(downloaded.count)) to \(destination.displayName)")
         return downloaded.map { (from: $0.1, to: $0.1) }
     }
 }
@@ -329,7 +329,7 @@ struct IPhoneView: View {
                         Spacer()
                         HStack(spacing: 1) {
                             ForEach(["Last 30 days", "This year", "All"], id: \.self) { label in
-                                Button(label) { rangeFilter = label }
+                                Button(L10n.ui(label)) { rangeFilter = label }
                                     .buttonStyle(.plain)
                                     .font(.system(size: 11, weight: rangeFilter == label ? .semibold : .medium))
                                     .foregroundStyle(rangeFilter == label ? Theme.text : Theme.secondary)

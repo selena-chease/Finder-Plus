@@ -90,8 +90,8 @@ struct SmartDownloadsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 ToolPageHeader(
-                    title: "Tidy \(targetFolder.displayName)",
-                    subtitle: "Preview how loose files in “\(targetFolder.displayName)” will be grouped into kind folders. Active downloads are left alone and nothing is deleted.",
+                    title: L("Tidy \(targetFolder.displayName)"),
+                    subtitle: L("Preview how loose files in “\(targetFolder.displayName)” will be grouped into kind folders. Active downloads are left alone and nothing is deleted."),
                     trailing: AnyView(
                         HStack(spacing: 8) {
                             if scanning { ProgressView().controlSize(.small) }
@@ -100,7 +100,7 @@ struct SmartDownloadsView: View {
                                 FileOSPillButton(title: "Undo Last Sort", symbol: "arrow.uturn.backward") { undo() }
                             }
                             if !movable.isEmpty {
-                                FileOSPillButton(title: "Sort \(movable.count) Files", symbol: "wand.and.stars", prominent: true) {
+                                FileOSPillButton(title: L("Sort \(movable.count) Files"), symbol: "wand.and.stars", prominent: true) {
                                     showConfirm = true
                                 }
                             }
@@ -116,11 +116,11 @@ struct SmartDownloadsView: View {
                             VStack(spacing: 6) {
                                 FolderIcon(
                                     color: col,
-                                    countText: "\(entry.count) file\(L10n.s(entry.count))",
+                                    countText: L("\(entry.count) file\(L10n.s(entry.count))"),
                                     sizeText: ByteCountFormatter.string(fromByteCount: entry.size, countStyle: .file),
                                     width: 112
                                 )
-                                Text(entry.name)
+                                Text(L10n.ui(entry.name))
                                     .font(.system(size: 12, weight: .semibold))
                                     .foregroundStyle(Theme.text)
                                 // The glass folder shows these on its front.
@@ -240,7 +240,7 @@ struct SmartDownloadsView: View {
                 journal = done
                 plans = []
             }
-            return "Sorted \(done.count) file\(L10n.s(done.count)) into kind folders"
+            return L("Sorted \(done.count) file\(L10n.s(done.count)) into kind folders")
         }
     }
 
@@ -254,7 +254,7 @@ struct SmartDownloadsView: View {
                 throw partial
             }
             await MainActor.run { journal = [] }
-            return "Restored \(entries.count) file\(L10n.s(entries.count))"
+            return L("Restored \(entries.count) file\(L10n.s(entries.count))")
         }
         scan()
     }

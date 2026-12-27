@@ -103,7 +103,7 @@ enum NetworkMount {
     static func mount(address: String, user: String, password: String) async -> Result<String, MountError> {
         await Task.detached(priority: .userInitiated) {
             guard let endpoint = NetworkEndpoint(address) else {
-                return .failure(MountError(message: "Enter a server address without credentials, e.g. smb://server.local/share. Use the User and Password fields."))
+                return .failure(MountError(message: L("Enter a server address without credentials, e.g. smb://server.local/share. Use the User and Password fields.")))
             }
             let url = endpoint.url
             var mountpoints: Unmanaged<CFArray>?
@@ -122,7 +122,7 @@ enum NetworkMount {
                 return .success(first)
             }
             let reason = String(cString: strerror(status))
-            return .failure(MountError(message: "Couldn’t connect (\(status)): \(reason)"))
+            return .failure(MountError(message: L("Couldn’t connect (\(status)): \(reason)")))
         }.value
     }
 }

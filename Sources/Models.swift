@@ -150,6 +150,56 @@ enum DirectoryLoader {
     }
 }
 
+/// Names of the folders macOS creates, in the language chosen in the app.
+/// `FileManager.displayName` only knows the language the app was launched in.
+enum SystemFolderNames {
+    private static let home = FileManager.default.homeDirectoryForCurrentUser.path
+    /// Path to the English name used as the key in macOS's own translations.
+    private static let keys: [String: String] = {
+        var keys = [
+            "/Applications": "Applications", "/Applications/Utilities": "Utilities",
+            "/System/Applications": "Applications", "/System/Applications/Utilities": "Utilities",
+            "/Library": "Library", "/System": "System", "/System/Library": "Library",
+            "/Users": "Users", "/Users/Shared": "Shared", "/Network": "Network",
+            home + "/.Trash": "Trash",
+        ]
+        for name in ["Applications", "Desktop", "Documents", "Downloads", "Library", "Movies", "Music", "Pictures", "Public"] {
+            keys[home + "/" + name] = name
+        }
+        for name in ["Desktop", "Documents"] {
+            keys[home + "/Library/Mobile Documents/com~apple~CloudDocs/" + name] = name
+        }
+        return keys
+    }()
+    private static let lock = NSLock()
+    private static var tables: [String: [String: String]] = [:]
+
+    static func name(forPath path: String, code: String) -> String? {
+        guard let key = keys[path] else { return nil }
+        if key == "Trash" { return L10n.t("sidebar.trash", language: code) }
+        return table(code)[key] ?? L10n.ui(key, Locale(identifier: code))
+    }
+
+    /// Whether `name` is what this folder is called in any of the app's languages,
+    /// so a name saved in one language can follow a change to another.
+    static func isStandardName(_ name: String, forPath path: String) -> Bool {
+        guard let key = keys[path] else { return false }
+        return name == key || AppLanguage.explicitLanguages.contains { self.name(forPath: path, code: $0.rawValue) == name }
+    }
+
+    private static func table(_ code: String) -> [String: String] {
+        lock.lock()
+        defer { lock.unlock() }
+        if let known = tables[code] { return known }
+        let folder = code == "zh" ? "zh_CN" : code
+        let file = URL(fileURLWithPath: "/System/Library/CoreServices/SystemFolderLocalizations/\(folder).lproj/SystemFolderLocalizations.strings")
+        let data = try? Data(contentsOf: file)
+        let table = data.flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: String] } ?? [:]
+        tables[code] = table
+        return table
+    }
+}
+
 enum Formatters {
     static let bytes: ByteCountFormatter = {
         let f = ByteCountFormatter()
@@ -184,12 +234,17 @@ extension URL {
         return (fmName.isEmpty || fmName == "/") ? "Macintosh HD" : fmName
     }()
 
-    var displayName: String {
+    /// The name the app gives a location itself, in its own language and without
+    /// asking the disk: the startup disk, macOS's own folders and cloud drives.
+    /// Nil for the user's own files and folders.
+    var locationName: String? {
         if path == "/" { return URL.startupDiskName }
-        let raw = lastPathComponent
-        if let friendly = URL.friendlySpecialName(for: raw, parent: deletingLastPathComponent().lastPathComponent) {
-            return friendly
-        }
+        return SystemFolderNames.name(forPath: path, code: L10n.active)
+            ?? URL.friendlySpecialName(for: lastPathComponent, parent: deletingLastPathComponent().lastPathComponent)
+    }
+
+    var displayName: String {
+        if let locationName { return locationName }
         let fmName = FileManager.default.displayName(atPath: path)
         if let friendly = URL.friendlySpecialName(for: fmName, parent: deletingLastPathComponent().lastPathComponent) {
             return friendly
@@ -197,8 +252,8 @@ extension URL {
         return fmName
     }
 
-    private static let labelNames: NSCache<NSURL, NSString> = {
-        let cache = NSCache<NSURL, NSString>()
+    private static let labelNames: NSCache<NSString, NSString> = {
+        let cache = NSCache<NSString, NSString>()
         cache.countLimit = 2000
         return cache
     }()
@@ -206,16 +261,15 @@ extension URL {
     /// `displayName` for text drawn on screen. It asks the disk once at most and
     /// never a mounted drive, which may have stopped responding.
     var labelName: String {
-        if let known = URL.labelNames.object(forKey: self as NSURL) { return known as String }
-        let name = path.hasPrefix("/Volumes/")
-            ? URL.friendlySpecialName(for: lastPathComponent, parent: deletingLastPathComponent().lastPathComponent) ?? lastPathComponent
-            : displayName
-        URL.labelNames.setObject(name as NSString, forKey: self as NSURL)
+        // Names depend on the app's language, which can change while it runs.
+        let key = (L10n.active + ":" + path) as NSString
+        if let known = URL.labelNames.object(forKey: key) { return known as String }
+        let name = path.hasPrefix("/Volumes/") ? locationName ?? lastPathComponent : displayName
+        URL.labelNames.setObject(name as NSString, forKey: key)
         return name
     }
 
     private static let knownCloudContainerNames: [String: String] = [
-        "com~apple~CloudDocs": "iCloud Drive",
         "com~apple~Pages": "Pages",
         "com~apple~Numbers": "Numbers",
         "com~apple~Keynote": "Keynote",
@@ -230,11 +284,12 @@ extension URL {
     ]
 
     static func friendlySpecialName(for component: String, parent: String) -> String? {
+        if component == "com~apple~CloudDocs" { return L10n.t("sidebar.iCloudDrive", language: L10n.active) }
         if let exact = knownCloudContainerNames[component] {
             return exact
         }
         if component == "Mobile Documents" && parent == "Library" {
-            return "iCloud Drive"
+            return L10n.t("sidebar.iCloudDrive", language: L10n.active)
         }
         // Generic iCloud app containers like com~apple~Freeform or iCloud~md~obsidian
         if component.contains("~"),
@@ -277,9 +332,37 @@ extension URL {
     var breadcrumb: String {
         let home = FileManager.default.homeDirectoryForCurrentUser
         if path == home.path { return home.lastPathComponent }
-        if path.hasPrefix(home.path + "/") {
-            return path.dropFirst(home.path.count + 1).split(separator: "/").joined(separator: " › ")
+        let inHome = path.hasPrefix(home.path + "/")
+        var current = inHome ? home : URL(fileURLWithPath: "/")
+        return path.dropFirst(inHome ? home.path.count + 1 : 0).split(separator: "/").map { component in
+            current.appendPathComponent(String(component), isDirectory: true)
+            return current.labelName
+        }.joined(separator: " › ")
+    }
+
+    /// This folder and the folders above it, outermost first.
+    var folderHierarchy: [URL] {
+        let std = standardizedFileURL
+        let library = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path + "/Library"
+        let cloudDocs = library + "/Mobile Documents/com~apple~CloudDocs"
+        let mobileDocs = library + "/Mobile Documents"
+        let cloudStorage = library + "/CloudStorage"
+
+        var current = URL(fileURLWithPath: "/")
+        var chain = [current]
+        for component in std.pathComponents where component != "/" {
+            current = current.appendingPathComponent(component, isDirectory: true)
+            chain.append(current)
         }
-        return path.split(separator: "/").joined(separator: " › ")
+
+        // Cloud drives start at the drive rather than inside ~/Library.
+        for root in [cloudDocs, mobileDocs] where std.path == root || std.path.hasPrefix(root + "/") {
+            if let idx = chain.firstIndex(where: { $0.path == root }) { return Array(chain[idx...]) }
+        }
+        if std.path.hasPrefix(cloudStorage + "/"),
+           let idx = chain.firstIndex(where: { $0.path == cloudStorage }), idx + 1 < chain.count {
+            return Array(chain[(idx + 1)...])
+        }
+        return chain
     }
 }

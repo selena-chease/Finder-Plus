@@ -89,6 +89,7 @@ struct RootView: View {
                 }
             }
         }
+        .onChange(of: store.language) { window.languageChanged() }
         .onOpenURL { url in if ProtectedArchive.isProtected(url) { window.unlock([url]) } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
             SyncRunner.shared.cancelAll()
@@ -534,13 +535,15 @@ struct FilesCommands: Commands {
             Divider()
             Button(window?.dualPane == true ? "Single Pane" : "Dual Pane") { window?.dualPane.toggle() }
                 .keyboardShortcut("d")
-            Button("Swap Panes") { window?.swapPanes() }
-                .keyboardShortcut("u")
+            if window?.paneLayout.paneCount == 2 {
+                Button("Swap Panes") { window?.swapPanes() }
+                    .keyboardShortcut("u")
+            }
             Button(window?.showPreview == true ? "Hide Preview" : "Show Preview") { window?.showPreview.toggle() }
                 .keyboardShortcut("p", modifiers: [.command, .shift])
             Menu("Layout") {
                 ForEach(PaneLayout.allCases) { layout in
-                    Button(layout.label) { window?.setPaneLayout(layout) }
+                    Button(L10n.ui(layout.label)) { window?.setPaneLayout(layout) }
                 }
             }
             Divider()
@@ -585,7 +588,7 @@ struct FilesCommands: Commands {
                 if !selected.isEmpty { window.unlock(Array(selected)) }
                 else {
                     let panel = NSOpenPanel(); panel.canChooseFiles = true; panel.canChooseDirectories = false
-                    panel.allowsMultipleSelection = true; panel.prompt = "Unlock"
+                    panel.allowsMultipleSelection = true; panel.prompt = L("Unlock")
                     if panel.runModal() == .OK { window.unlock(panel.urls) }
                 }
             }

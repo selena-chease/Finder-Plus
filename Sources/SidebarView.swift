@@ -38,7 +38,9 @@ struct SidebarView: View {
                         }
                     } header: {
                         if let first = window.orderedTabs.first {
-                            Text("Tabs")
+                            sectionHeader("Tabs", help: L10n.ui("New Tab", store.locale)) {
+                                window.newTab(directory: window.focusedBrowser.directory)
+                            }
                                 .modifier(leadingDrop(group: tabGroup(first), order: tabIDs(pinned: first.pinned)))
                         }
                     }
@@ -172,11 +174,13 @@ struct SidebarView: View {
                 }
             }
             .listStyle(.sidebar)
+            .environment(\.defaultMinListRowHeight, 24)
             .scrollContentBackground(.hidden)
             .tint(Theme.accent)
 
             Divider().overlay(Theme.hairline)
 
+            HStack(spacing: 0) {
             Button {
                 window.selection = .aboutMac
             } label: {
@@ -212,6 +216,18 @@ struct SidebarView: View {
             }
             .buttonStyle(.plain)
             .help("Open About This Mac")
+            SettingsLink {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Theme.secondary)
+                    .frame(width: 34, height: 34)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(store.t("settings.title"))
+            .accessibilityLabel(store.t("settings.title"))
+            .padding(.trailing, 6)
+            }
             .background(Theme.sidebarBG)
         }
         .background(Theme.sidebarBG)
@@ -395,7 +411,7 @@ struct SidebarView: View {
         case "icloud": return store.t("sidebar.iCloudDrive")
         case "home-directory": return FileManager.default.homeDirectoryForCurrentUser.lastPathComponent
         case "iphone": return iphone.deviceName ?? store.t("sidebar.yourIPhone")
-        case "applications": return store.t("sidebar.applications")
+        case "applications": return URL(fileURLWithPath: "/Applications").displayName
         case "trash": return store.t("sidebar.trash")
         default:
             guard let colon = id.firstIndex(of: ":") else { return id }
@@ -472,7 +488,7 @@ struct SidebarView: View {
             let url = URL(fileURLWithPath: mark.path)
             let isFolder = favoriteFolders[mark.path] ?? url.pathExtension.isEmpty
             SidebarNavigationButton(item: .folder(mark.path), action: { openFavorite(url, folder: isFolder) },
-                                    label: SidebarLabel(mark.name, symbol: isFolder ? symbol(for: url) : "doc"))
+                                    label: SidebarLabel(mark.displayName, symbol: isFolder ? symbol(for: url) : "doc"))
                 .modifier(reorderRow(group: "favorites", id: id, order: order) { urls in
                     if isFolder { window.drop(urls, onto: url, copy: NSEvent.modifierFlags.contains(.option)) }
                     else { _ = addFavorites(urls) }
@@ -488,7 +504,7 @@ struct SidebarView: View {
                         Button(store.isPinned(url) ? store.t("sidebar.unpinFromHome") : store.t("sidebar.pinToHome")) { store.togglePin(url) }
                     }
                     Divider()
-                    Button("Rename…") { beginRename("favorites", id, mark.name) }
+                    Button("Rename…") { beginRename("favorites", id, mark.displayName) }
                     Button(store.t("sidebar.removeFromBookmarks"), role: .destructive) {
                         store.folderBookmarks.removeAll { $0.id == mark.id }
                     }
@@ -499,7 +515,7 @@ struct SidebarView: View {
     private func openFavorite(_ url: URL, folder: Bool) {
         Task {
             guard await Task.detached(operation: { FileManager.default.fileExists(atPath: url.path) }).value else {
-                window.errorMessage = L("“\(url.lastPathComponent)” is no longer available.")
+                window.errorMessage = L("“\(url.labelName)” is no longer available.")
                 return
             }
             if folder { handleSelection(.folder(url.path)) } else { window.open([url]) }
@@ -657,9 +673,11 @@ private struct SidebarNavigationButton<Label: View>: View {
     var body: some View {
         Button(action: action) {
             label
-                .frame(maxWidth: .infinity, minHeight: 23, alignment: .leading)
-                .padding(.horizontal, 4)
-                .background(RoundedRectangle(cornerRadius: 5).fill(selected ? Theme.accentSoft : Color.clear))
+                .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
+                .padding(.horizontal, 7)
+                // The highlight reaches past the label on both sides and fills the row's height.
+                .background(RoundedRectangle(cornerRadius: 6).fill(selected ? Theme.accentSoft : Color.clear))
+                .padding(.horizontal, -3)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -958,7 +976,7 @@ private struct SidebarReorderRow: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
             .contentShape(Rectangle())
             .background {
                 GeometryReader { geometry in

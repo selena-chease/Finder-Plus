@@ -38,7 +38,7 @@ struct HomeView: View {
         f.dateFormat = "EEEE d MMMM"
         let base = f.string(from: .now)
         if newThisWeek > 0 {
-            return "\(base) · \(newThisWeek) new in Downloads"
+            return L("\(base) · \(newThisWeek) new in Downloads")
         }
         return base
     }
@@ -505,7 +505,7 @@ struct HomeView: View {
                 return f.string(from: .now)
             } ?? ""
         let week = cal.component(.weekOfYear, from: .now)
-        return WidgetCard("TODAY", symbol: "calendar", translucent: hasWallpaper, onTap: editingWidgets ? nil : {
+        return WidgetCard("Today", symbol: "calendar", translucent: hasWallpaper, onTap: editingWidgets ? nil : {
             openSystemApp(["/System/Applications/Calendar.app", "/Applications/Calendar.app"])
         }) {
             VStack(alignment: .leading, spacing: 2) {
@@ -523,7 +523,7 @@ struct HomeView: View {
     }
 
     private var weatherWidget: some View {
-        WidgetCard("WEATHER", symbol: weather?.symbol ?? "cloud.sun.fill", translucent: hasWallpaper, onTap: editingWidgets ? {
+        WidgetCard("Weather", symbol: weather?.symbol ?? "cloud.sun.fill", translucent: hasWallpaper, onTap: editingWidgets ? {
             showWeatherEditor = true
         } : {
             openSystemApp(["/System/Applications/Weather.app", "/Applications/Weather.app"])
@@ -553,7 +553,7 @@ struct HomeView: View {
                     let hiLo = (w.high != nil && w.low != nil)
                         ? " · H:\(Int(w.high!.rounded()))° L:\(Int(w.low!.rounded()))°"
                         : ""
-                    Text("\(w.condition)\(hiLo)")
+                    Text("\(L10n.ui(w.condition))\(hiLo)")
                         .font(.system(size: 10.5))
                         .foregroundStyle(Theme.secondary)
                         .lineLimit(1)
@@ -655,7 +655,7 @@ struct HomeView: View {
     }
 
     private var downloadsWidget: some View {
-        WidgetCard("DOWNLOADS INBOX", symbol: "arrow.down.circle", translucent: hasWallpaper, onTap: editingWidgets ? nil : {
+        WidgetCard("Downloads Inbox", symbol: "arrow.down.circle", translucent: hasWallpaper, onTap: editingWidgets ? nil : {
             window.tidyFolder(store.downloadsURL)
         }) {
             VStack(alignment: .leading, spacing: 4) {
@@ -674,7 +674,7 @@ struct HomeView: View {
     }
 
     private var diskWidget: some View {
-        WidgetCard("DISK SPACE", symbol: "internaldrive", translucent: hasWallpaper, onTap: editingWidgets ? nil : {
+        WidgetCard("Disk Space", symbol: "internaldrive", translucent: hasWallpaper, onTap: editingWidgets ? nil : {
             window.selection = .smartClean
         }) {
             if diskTotal > 0 {
@@ -707,7 +707,7 @@ struct HomeView: View {
     }
 
     private var clockWidget: some View {
-        WidgetCard("WORLD CLOCK", symbol: "clock", translucent: hasWallpaper, onTap: editingWidgets ? {
+        WidgetCard("World Clock", symbol: "clock", translucent: hasWallpaper, onTap: editingWidgets ? {
             showClockEditor = true
         } : {
             openSystemApp(["/System/Applications/Clock.app", "/Applications/Clock.app"])
@@ -872,7 +872,7 @@ struct HomeView: View {
         let targetFolder = photoURL?.deletingLastPathComponent()
             ?? store.photoFrameFolder.map { URL(fileURLWithPath: $0) }
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Pictures")
-        return WidgetCard("PHOTO FRAME", symbol: "photo", translucent: hasWallpaper, onTap: editingWidgets ? nil : {
+        return WidgetCard("Photo Frame", symbol: "photo", translucent: hasWallpaper, onTap: editingWidgets ? nil : {
             window.openFolder(targetFolder)
         }) {
             VStack(alignment: .leading, spacing: 6) {
@@ -909,7 +909,7 @@ struct HomeView: View {
 
     private var pinnedWidget: some View {
         let firstURL = store.pinnedFolders.first.map { URL(fileURLWithPath: $0) }
-        return WidgetCard("PINNED FOLDER", symbol: "pin", translucent: hasWallpaper, onTap: editingWidgets ? nil : {
+        return WidgetCard("Pinned Folder", symbol: "pin", translucent: hasWallpaper, onTap: editingWidgets ? nil : {
             if let firstURL { window.openFolder(firstURL) }
         }) {
             if let url = firstURL {
@@ -947,7 +947,7 @@ struct HomeView: View {
     }
 
     private var syncWidget: some View {
-        WidgetCard("SYNCHRONIZATION", symbol: "arrow.triangle.2.circlepath", translucent: hasWallpaper, onTap: editingWidgets ? nil : {
+        WidgetCard("Synchronization", symbol: "arrow.triangle.2.circlepath", translucent: hasWallpaper, onTap: editingWidgets ? nil : {
             window.selection = .sync
         }) {
             SyncWidgetContent(editing: editingWidgets)
@@ -1099,7 +1099,8 @@ struct WidgetCard<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 5) {
-                Label(title, systemImage: symbol)
+                Label(L10n.ui(title), systemImage: symbol)
+                    .textCase(.uppercase)
                     .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(Theme.tertiary)
                 Spacer()
@@ -1165,7 +1166,7 @@ private struct HomeDrivesSection: View {
                                 AsyncFileIcon(url: url)
                                     .aspectRatio(contentMode: .fit).frame(width: 42, height: 42)
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(detail?.name ?? (url.path == "/" ? "Startup Disk" : url.displayName))
+                                    Text(detail?.name ?? url.displayName)
                                         .font(.system(size: 13, weight: .semibold)).lineLimit(1).foregroundStyle(Theme.text)
                                     Text(detail?.internalDrive == true || url.path == "/" ? "Internal drive" : "Mounted drive")
                                         .font(.system(size: 10.5)).foregroundStyle(Theme.secondary)

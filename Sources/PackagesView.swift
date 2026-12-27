@@ -80,9 +80,9 @@ enum PackageScanner {
                     if reason == .explicit {
                         reasonText = "You installed it"
                     } else if parents.count == 1 {
-                        reasonText = "Came with \(parents[0])"
+                        reasonText = L("Came with \(parents[0])")
                     } else {
-                        reasonText = "Came with \(parents[0]) +\(parents.count - 1)"
+                        reasonText = L("Came with \(parents[0]) +\(parents.count - 1)")
                     }
                     entries.append(PackageEntry(
                         name: name, tool: "Homebrew",
@@ -336,9 +336,9 @@ struct PackagesView: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(Theme.tertiary)
             if totalCacheSize > 0 {
-                Chip(label: "Caches \(ByteCountFormatter.string(fromByteCount: totalCacheSize, countStyle: .file))", color: Theme.orange, symbol: "sparkles") {
+                Chip(label: L("Caches \(ByteCountFormatter.string(fromByteCount: totalCacheSize, countStyle: .file))"), color: Theme.orange, symbol: "sparkles") {
                     let cmd = caches.map(\.command).joined(separator: " && ")
-                    copyCommand(cmd, label: "Copied cache command")
+                    copyCommand(cmd, label: L("Copied cache command"))
                 }
             }
             if !duplicateEntries.isEmpty {
@@ -386,7 +386,7 @@ struct PackagesView: View {
                     }
                 }
                 if !entry.description.isEmpty {
-                    Text(entry.description)
+                    Text(L10n.ui(entry.description))
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.secondary)
                         .lineLimit(1)
@@ -429,7 +429,7 @@ struct PackagesView: View {
             }
 
             Button {
-                copyCommand(entry.cleanup, label: "Copied “\(entry.cleanup)”")
+                copyCommand(entry.cleanup, label: L("Copied “\(entry.cleanup)”"))
             } label: {
                 Image(systemName: "doc.on.doc")
                     .font(.system(size: 11))

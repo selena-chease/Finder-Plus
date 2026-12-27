@@ -79,13 +79,13 @@ final class ShelfController: NSObject, ObservableObject {
                         try FileOps.copy(urls, to: folder)
                     }.value
                     lastJournal = journal
-                    status = "Copied \(journal.count) item\(L10n.s(journal.count)) to \(folder.displayName)"
+                    status = L("Copied \(journal.count) item\(L10n.s(journal.count)) to \(folder.displayName)")
                 } else {
                     let journal = try await Task.detached(priority: .userInitiated) {
                         try FileOps.move(urls, to: folder)
                     }.value
                     lastJournal = journal
-                    status = "Moved \(journal.count) item\(L10n.s(journal.count)) to \(folder.displayName)"
+                    status = L("Moved \(journal.count) item\(L10n.s(journal.count)) to \(folder.displayName)")
                 }
             } catch {
                 if let partial = error as? TransferBatchError, !partial.journal.isEmpty {
@@ -105,7 +105,7 @@ final class ShelfController: NSObject, ObservableObject {
                 try await Task.detached(priority: .userInitiated) {
                     try FileOps.undo(journal)
                 }.value
-                status = "Undid last action"
+                status = L("Undid last action")
             } catch {
                 if let partial = error as? UndoBatchError, lastJournal.isEmpty {
                     lastJournal = partial.remaining

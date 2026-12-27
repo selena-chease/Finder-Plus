@@ -39,7 +39,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .general: return store.t("settings.general")
         case .appearance: return store.t("settings.appearance")
         case .windowTabs: return store.t("settings.windowTabs")
-        case .protection: return "Protection"
+        case .protection: return L("Protection")
         case .shortcuts: return store.t("settings.shortcuts")
         case .support: return store.t("Support")
         }
@@ -108,7 +108,7 @@ struct SettingsView: View {
                                 .foregroundStyle(active ? Color.white : section.tint)
                         }
                         Text(section.title(using: store))
-                            .font(.system(size: 12, weight: active ? .semibold : .medium))
+                            .font(.system(size: 13, weight: active ? .semibold : .regular))
                             .foregroundStyle(active ? Color.white : Theme.text)
                             .lineLimit(2).minimumScaleFactor(0.9)
                         Spacer(minLength: 0)
@@ -179,7 +179,8 @@ struct SettingsView: View {
                         }
                     }
                     .labelsHidden()
-                    .frame(width: 190)
+                    .pickerStyle(.menu)
+                    .fixedSize()
                 }
 
                 Divider().overlay(Theme.hairline)
@@ -192,7 +193,8 @@ struct SettingsView: View {
                         ForEach(installedTerminals, id: \.self) { Text($0).tag($0) }
                     }
                     .labelsHidden()
-                    .frame(width: 190)
+                    .pickerStyle(.menu)
+                    .fixedSize()
                 }
 
                 Divider().overlay(Theme.hairline)
@@ -205,13 +207,14 @@ struct SettingsView: View {
                         ForEach(installedEditors, id: \.self) { Text($0).tag($0) }
                     }
                     .labelsHidden()
-                    .frame(width: 190)
+                    .pickerStyle(.menu)
+                    .fixedSize()
                 }
             }
 
             SettingsCard(title: "FOLDERS & PERMISSIONS") {
                 settingsRow(store.t("settings.downloadsFolder"), subtitle: store.downloadsURL.shortPath) {
-                    FileOSPillButton(title: store.t("settings.choose"), symbol: "folder") {
+                    settingsButton(store.t("settings.choose")) {
                         let panel = NSOpenPanel()
                         panel.canChooseDirectories = true
                         panel.canChooseFiles = false
@@ -224,7 +227,7 @@ struct SettingsView: View {
                 Divider().overlay(Theme.hairline)
 
                 settingsRow(store.t("settings.fullDiskAccess"), subtitle: "Optional — one grant for protected files and folders") {
-                    FileOSPillButton(title: store.t("settings.openSystemSettings"), symbol: "lock.open") {
+                    settingsButton(store.t("settings.openSystemSettings")) {
                         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
                             NSWorkspace.shared.openInBackground(url)
                         }
@@ -239,7 +242,7 @@ struct SettingsView: View {
                 Divider().overlay(Theme.hairline)
 
                 settingsRow(store.t("settings.stateFile"), subtitle: "~/Library/Application Support/Finder Plus/store.json") {
-                    FileOSPillButton(title: store.t("settings.reveal"), symbol: "arrow.up.right.square") {
+                    settingsButton(store.t("settings.reveal")) {
                         let url = store.supportDir.appendingPathComponent("store.json")
                         NSWorkspace.shared.activateFileViewerSelecting([url])
                     }
@@ -287,8 +290,9 @@ struct SettingsView: View {
                     }
                 }
 
-                Divider().overlay(Theme.hairline)
+            }
 
+            SettingsCard(title: L("FILES & FOLDERS")) {
                 settingsRow(L("Folder icons"), subtitle: L("How folders look throughout the app")) {
                     Picker("", selection: $store.folderIconStyle) {
                         Text(L("Liquid Glass")).tag(FolderIconStyle.glass)
@@ -303,10 +307,14 @@ struct SettingsView: View {
 
                 Divider().overlay(Theme.hairline)
 
-                settingsRow(store.t("settings.iconDensity"), subtitle: "Card and thumbnail size in icon grid") {
+                settingsRow(store.t("settings.iconDensity"), subtitle: L("Seven sizes for files and folders in icon view")) {
                     IconSizeSlider(width: 170)
                         .frame(minWidth: 210, alignment: .trailing)
                 }
+
+                Divider().overlay(Theme.hairline)
+
+                settingsToggle(L("Item backgrounds"), subtitle: L("Draw a card with a border behind each file and folder in icon view"), isOn: $store.showItemCards)
             }
 
             SettingsCard(title: store.t("settings.appIcon").uppercased()) {
@@ -392,7 +400,7 @@ struct SettingsView: View {
 
     private func linkRow(_ title: String, subtitle: String, url: String) -> some View {
         settingsRow(title, subtitle: subtitle) {
-            FileOSPillButton(title: store.t("sidebar.open"), symbol: "arrow.up.right") {
+            settingsButton(store.t("sidebar.open")) {
                 if let url = URL(string: url) { NSWorkspace.shared.openInBackground(url) }
             }
             .help(url)
@@ -400,13 +408,21 @@ struct SettingsView: View {
         }
     }
 
+    /// A standard macOS push button, sized like the other controls in the row.
+    private func settingsButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(.bordered)
+            .controlSize(.regular)
+            .fixedSize()
+    }
+
     private func settingsRow<Control: View>(_ title: String, subtitle: String, @ViewBuilder control: () -> Control) -> some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.system(size: 12.5, weight: .semibold))
+                Text(L10n.ui(title))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Theme.text)
-                Text(subtitle)
+                Text(L10n.ui(subtitle))
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -419,15 +435,16 @@ struct SettingsView: View {
     private func settingsToggle(_ title: String, subtitle: String, isOn: Binding<Bool>) -> some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.system(size: 12.5, weight: .semibold))
+                Text(L10n.ui(title))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Theme.text)
-                Text(subtitle)
+                Text(L10n.ui(subtitle))
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 12)
-            Toggle("", isOn: isOn)
+            Toggle(L10n.ui(title), isOn: isOn)
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .controlSize(.small)
@@ -458,14 +475,17 @@ private struct SettingsCard<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(Theme.tertiary)
+            Text(L10n.ui(title))
+                .font(.system(size: 11, weight: .semibold))
+                .kerning(0.4)
+                .foregroundStyle(Theme.secondary)
                 .padding(.leading, 4)
-            VStack(alignment: .leading, spacing: 11) {
+                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 12) {
                 content
             }
-            .padding(14)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.stroke))
@@ -500,11 +520,11 @@ private struct AppIconSettingsTab: View {
                                     .fill(Theme.subtleFill)
                                     .frame(width: 58, height: 58)
                             }
-                            Text(variant.title)
+                            Text(L10n.ui(variant.title))
                                 .font(.system(size: 10.5, weight: selected ? .bold : .medium))
                                 .foregroundStyle(Theme.text)
                                 .lineLimit(1)
-                            Text(variant.subtitle)
+                            Text(L10n.ui(variant.subtitle))
                                 .font(.system(size: 9))
                                 .foregroundStyle(Theme.tertiary)
                                 .lineLimit(1)

@@ -166,10 +166,10 @@ struct MemoriesView: View {
         let photos = items.filter { $0.kind == .photo }.count
         let videos = items.filter { $0.kind == .video }.count
         let others = items.count - photos - videos
-        if photos > 0 { parts.append("\(photos) photos") }
-        if videos > 0 { parts.append("\(videos) videos") }
-        if others > 0 { parts.append("\(others) other files") }
-        return parts.isEmpty ? "Photos, videos and personal files" : parts.joined(separator: " · ")
+        if photos > 0 { parts.append(L("\(photos) photos")) }
+        if videos > 0 { parts.append(L("\(videos) videos")) }
+        if others > 0 { parts.append(L("\(others) other files")) }
+        return parts.isEmpty ? L("Photos, videos and personal files") : parts.joined(separator: " · ")
     }
 
     private func hero(_ collection: FileCollection) -> some View {

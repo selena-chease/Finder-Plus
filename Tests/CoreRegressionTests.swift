@@ -105,6 +105,28 @@ struct FinderPlusRegressions {
         print("PASS: persistent theme color, custom locations, tag sources, per-group ordering")
         print("PASS: existing workspace decoding, notes/webpages, file bookmarks and recents persistence")
 
+        // One name per location, in the chosen language, wherever it is shown.
+        let applications = URL(fileURLWithPath: "/Applications")
+        let homeFolder = FileManager.default.homeDirectoryForCurrentUser
+        let previousLanguage = L10n.active
+        for language in AppLanguage.explicitLanguages {
+            L10n.setActive(language: language.rawValue)
+            let name = applications.displayName
+            precondition(name == L10n.t("sidebar.applications", language: language.rawValue))
+            precondition(applications.labelName == name)
+            precondition(BrowserModel(directory: applications, autoLoad: false).title == name)
+            precondition(FolderBookmark(name: "Alkalmazások", path: "/Applications").displayName == name)
+        }
+        L10n.setActive(language: "hu")
+        precondition(homeFolder.appendingPathComponent("Documents").displayName == "Dokumentumok")
+        precondition(homeFolder.appendingPathComponent("Projects/Documents").labelName == "Documents")
+        precondition(FolderBookmark(name: "My apps", path: "/Applications").displayName == "My apps")
+        L10n.setActive(language: previousLanguage)
+        precondition(URL(fileURLWithPath: "/Applications/Utilities").folderHierarchy.map(\.path) == ["/", "/Applications", "/Applications/Utilities"])
+        let cloudDocs = homeFolder.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs")
+        precondition(cloudDocs.appendingPathComponent("Work").folderHierarchy.map(\.lastPathComponent) == ["com~apple~CloudDocs", "Work"])
+        print("PASS: localized location names and folder hierarchy")
+
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("finder-plus-check-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -327,7 +349,24 @@ struct FinderPlusRegressions {
         window.quickLookURL = nil
         window.quickPreview(url: tagged, in: browser)
         precondition(window.peekState != nil && window.quickLookURL == nil)
-        precondition(AppStore.iconSizeSteps.count == 5)
+        precondition(AppStore.iconSizeSteps.count == 7)
+        // Shell scripts run in a terminal: directly when executable, otherwise
+        // through their #! interpreter or the shell their extension names.
+        let script = URL(fileURLWithPath: "/tmp/it's here/build.sh")
+        precondition(ScriptRunner.isScript(script) && ScriptRunner.isScript(URL(fileURLWithPath: "/a/B.COMMAND")))
+        precondition(!ScriptRunner.isScript(URL(fileURLWithPath: "/a/notes.txt")))
+        precondition(ScriptRunner.commandLine(for: script, executable: true, shebang: nil) == "'/tmp/it'\\''s here/build.sh'")
+        precondition(ScriptRunner.commandLine(for: script, executable: false, shebang: "/usr/bin/env bash").hasPrefix("/usr/bin/env bash '"))
+        precondition(ScriptRunner.commandLine(for: script, executable: false, shebang: nil).hasPrefix("/bin/sh '"))
+        precondition(ScriptRunner.commandLine(for: URL(fileURLWithPath: "/a/x.zsh"), executable: false, shebang: nil) == "/bin/zsh '/a/x.zsh'")
+        precondition(ScriptRunner.launcherText(for: script, executable: true, shebang: nil).contains("cd '/tmp/it'\\''s here' || exit 1"))
+        let shebangFile = FileManager.default.temporaryDirectory.appendingPathComponent("fp-shebang-\(UUID().uuidString).sh")
+        try! "#!/bin/bash -e\necho hi\n".write(to: shebangFile, atomically: true, encoding: .utf8)
+        precondition(ScriptRunner.shebang(of: shebangFile) == "/bin/bash -e")
+        try! "#!/bin/sh; rm -rf ~\n".write(to: shebangFile, atomically: true, encoding: .utf8)
+        precondition(ScriptRunner.shebang(of: shebangFile) == nil)
+        try? FileManager.default.removeItem(at: shebangFile)
+        print("PASS: shell scripts run directly, by shebang or by extension, with safe quoting")
         print("PASS: tab switching, tab order, background/active/last tab closing, pinned tabs, Peek navigation")
         // Reorder IDs independently of the active route: navigation must never
         // follow a row's old numeric position or open another folder.

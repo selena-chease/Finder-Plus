@@ -7,6 +7,12 @@ struct FolderBookmark: Identifiable, Codable, Hashable {
     var id = UUID()
     var name: String
     var path: String
+
+    /// The saved name, unless it is just macOS's own name for the folder, which
+    /// is shown in the app's current language.
+    var displayName: String {
+        SystemFolderNames.isStandardName(name, forPath: path) ? URL(fileURLWithPath: path).displayName : name
+    }
 }
 
 enum WorkspaceResourceKind: String, Codable, CaseIterable {
@@ -141,6 +147,7 @@ struct PersistedState: Codable {
     var restoreTabs: Bool?
     var showPreviewByDefault: Bool?
     var nativeQuickPreview: Bool?
+    var showItemCards: Bool?
     var persistedTabs: [PersistedTab]?
     var activeTabIndex: Int?
     var enabledWidgets: [String]?
@@ -207,12 +214,14 @@ final class AppStore: ObservableObject {
     @Published var showPreviewByDefault = false { didSet { save() } }
     /// Space bar preview: macOS Quick Look when true, the built-in Peek otherwise.
     @Published var nativeQuickPreview = false { didSet { save() } }
+    /// The card (background and border) drawn around each file and folder in icon view.
+    @Published var showItemCards = true { didSet { save() } }
     @Published var persistedTabs: [PersistedTab] = [] { didSet { save() } }
     @Published var activeTabIndex: Int? { didSet { save() } }
     @Published var enabledWidgets = ["today", "weather", "downloads", "disk", "clock", "photo", "pinned", "sync"] { didSet { save() } }
     @Published var stickers: [Sticker] = [] { didSet { save() } }
     @Published var editorApp: String? { didSet { save() } }
-    @Published var terminalApp: String? { didSet { save() } }
+    @Published var terminalApp: String? { didSet { ScriptRunner.preferredTerminal = terminalApp; save() } }
     @Published var downloadsFolder: String? { didSet { save() } }
     @Published var phoneCopies: [String: String] = [:] { didSet { save() } }
     @Published var clockCities = ["Asia/Tokyo", "Europe/London", "Europe/Paris"] { didSet { save() } }
@@ -314,6 +323,7 @@ final class AppStore: ObservableObject {
             restoreTabs = state.restoreTabs ?? true
             showPreviewByDefault = state.showPreviewByDefault ?? false
             nativeQuickPreview = state.nativeQuickPreview ?? false
+            showItemCards = state.showItemCards ?? true
             persistedTabs = state.persistedTabs ?? []
             activeTabIndex = state.activeTabIndex
             enabledWidgets = state.enabledWidgets ?? ["today", "weather", "downloads", "disk", "clock", "photo", "pinned", "sync"]
@@ -331,14 +341,14 @@ final class AppStore: ObservableObject {
             hiddenSidebarItems = state.hiddenSidebarItems ?? []
             sidebarLabels = state.sidebarLabels ?? [:]
             language = state.language ?? "system"
-            L10n.setActive(language: language)
             appIcon = state.appIcon ?? AppIconVariant.finderPlus.rawValue
             weatherCity = state.weatherCity ?? WeatherCity.presets[0]
             syncAutomations = state.syncAutomations ?? []
         }
+        L10n.setActive(language: language)
         let shouldMigrate = !legacyWebBookmarksMigrated && !webBookmarks.isEmpty
         if shouldMigrate {
-            var archive = Workspace(name: "Saved webpages", note: "Webpages imported from your previous bookmarks.", cover: "Blue")
+            var archive = Workspace(name: L("Saved webpages"), note: L("Webpages imported from your previous bookmarks."), cover: "Blue")
             archive.content = webBookmarks.map { bookmark in
                 let details = ([bookmark.collection] + bookmark.tags + (bookmark.favourite ? ["Favourite"] : [])).joined(separator: " · ")
                 return WorkspaceResource(id: bookmark.id, kind: .webpage, title: bookmark.title,
@@ -408,6 +418,7 @@ final class AppStore: ObservableObject {
         state.restoreTabs = restoreTabs
         state.showPreviewByDefault = showPreviewByDefault
         state.nativeQuickPreview = nativeQuickPreview
+        state.showItemCards = showItemCards
         state.persistedTabs = persistedTabs
         state.activeTabIndex = activeTabIndex
         state.enabledWidgets = enabledWidgets
@@ -640,11 +651,11 @@ final class AppStore: ObservableObject {
     }
 
     /// Icon size steps, smallest first. `iconDensity` stores one of these names.
-    static let iconSizeSteps = ["xsmall", "small", "medium", "large", "xlarge"]
+    static let iconSizeSteps = ["xxsmall", "xsmall", "small", "medium", "large", "xlarge", "xxlarge"]
 
-    /// Index into `iconSizeSteps` (0...4); unknown stored values read as medium.
+    /// Index into `iconSizeSteps` (0...6); unknown stored values read as medium.
     var iconSizeStep: Int {
-        get { Self.iconSizeSteps.firstIndex(of: iconDensity) ?? 2 }
+        get { Self.iconSizeSteps.firstIndex(of: iconDensity) ?? 3 }
         set {
             let name = Self.iconSizeSteps[min(max(newValue, 0), Self.iconSizeSteps.count - 1)]
             if name != iconDensity { iconDensity = name }
@@ -653,7 +664,7 @@ final class AppStore: ObservableObject {
 
     var iconGridMin: CGFloat { iconPx + 24 }
 
-    var iconPx: CGFloat { [95, 121, 154, 201, 250][iconSizeStep] }
+    var iconPx: CGFloat { [72, 95, 121, 154, 201, 250, 320][iconSizeStep] }
 
     var colorScheme: ColorScheme? {
         switch appearance {
@@ -749,7 +760,7 @@ struct FolderNote {
             .replacingOccurrences(of: "- [X]", with: "")
             .trimmingCharacters(in: .whitespaces)
         if !todos.isEmpty {
-            return "\(title.prefix(24)) · \(doneCount) of \(todos.count)"
+            return L("\(String(title.prefix(24))) · \(doneCount) of \(todos.count)")
         }
         return String(title.prefix(28))
     }

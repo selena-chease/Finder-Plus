@@ -228,6 +228,7 @@
 "Extract" = "展開";
 "Extracted %@" = "%@を展開しました";
 "FILE" = "ファイル";
+"Folder Hierarchy" = "フォルダ階層";
 "FOLDERS & PERMISSIONS" = "フォルダとアクセス権";
 "Favorites" = "よく使う項目";
 "File" = "ファイル";
@@ -691,3 +692,12 @@
 "How folders look throughout the app" = "アプリ全体でのフォルダの表示スタイル";
 "Liquid Glass" = "Liquid Glass";
 "Traditional Finder" = "従来のFinder";
+"Run in Terminal" = "ターミナルで実行";
+"Edit Script" = "スクリプトを編集";
+"Run" = "実行";
+"FILES & FOLDERS" = "ファイルとフォルダ";
+"Item backgrounds" = "項目の背景";
+"Draw a card with a border behind each file and folder in icon view" = "アイコン表示で各ファイルとフォルダの背後に枠付きのカードを描画します";
+"Seven sizes for files and folders in icon view" = "アイコン表示でのファイルとフォルダの7段階のサイズ";
+"“%@” was downloaded from the Internet. Are you sure you want to run it?" = "“%@”はインターネットからダウンロードされました。実行してもよろしいですか？";
+"Scripts can change or delete your files. Run it only if you trust where it came from." = "スクリプトはファイルを変更または削除することがあります。入手元を信頼できる場合のみ実行してください。";

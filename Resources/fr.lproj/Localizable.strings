@@ -228,6 +228,7 @@
 "Extract" = "Extraire";
 "Extracted %@" = "%@ extrait";
 "FILE" = "FICHIER";
+"Folder Hierarchy" = "Hiérarchie des dossiers";
 "FOLDERS & PERMISSIONS" = "DOSSIERS ET AUTORISATIONS";
 "Favorites" = "Favoris";
 "File" = "Fichier";
@@ -691,3 +692,12 @@
 "How folders look throughout the app" = "Apparence des dossiers dans toute l’app";
 "Liquid Glass" = "Liquid Glass";
 "Traditional Finder" = "Finder traditionnel";
+"Run in Terminal" = "Exécuter dans Terminal";
+"Edit Script" = "Modifier le script";
+"Run" = "Exécuter";
+"FILES & FOLDERS" = "FICHIERS ET DOSSIERS";
+"Item backgrounds" = "Arrière-plans des éléments";
+"Draw a card with a border behind each file and folder in icon view" = "Dessiner une carte avec une bordure derrière chaque fichier et dossier en présentation par icônes";
+"Seven sizes for files and folders in icon view" = "Sept tailles pour les fichiers et dossiers en présentation par icônes";
+"“%@” was downloaded from the Internet. Are you sure you want to run it?" = "« %@ » a été téléchargé depuis Internet. Voulez-vous vraiment l’exécuter ?";
+"Scripts can change or delete your files. Run it only if you trust where it came from." = "Les scripts peuvent modifier ou supprimer vos fichiers. Ne l’exécutez que si vous faites confiance à sa provenance.";

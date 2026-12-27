@@ -69,7 +69,7 @@ enum CleanScanner {
             }
             categories.append(CleanCategory(
                 id: "duplicates", name: "Duplicates",
-                note: "\(dupURLs.count) matching data copies. Review before deleting.",
+                note: L("\(dupURLs.count) matching data copies. Review before deleting."),
                 color: Theme.pink, symbol: "doc.on.doc.fill",
                 size: dupSize, urls: dupURLs, mode: .trash, safe: false, duplicateKeepers: matches
             ))
@@ -127,7 +127,7 @@ enum CleanScanner {
         let trashSize = trashItems.reduce(Int64(0)) { $0 + FileOps.directorySize($1, maxFiles: 5_000) }
         if trashSize > 0 {
             categories.append(CleanCategory(
-                id: "trash", name: "Trash",
+                id: "trash", name: L10n.t("sidebar.trash", language: L10n.active),
                 note: "Emptying permanently deletes these items.",
                 color: Theme.red, symbol: "trash.fill",
                 size: trashSize, urls: trashItems, mode: .empty, safe: false
@@ -345,7 +345,7 @@ struct SmartCleanView: View {
                             }
                             if !selected.isEmpty {
                                 FileOSPillButton(
-                                    title: "Clear \(ByteCountFormatter.string(fromByteCount: selectedSize, countStyle: .file))",
+                                    title: L("Clear \(ByteCountFormatter.string(fromByteCount: selectedSize, countStyle: .file))"),
                                     symbol: "sparkles",
                                     prominent: true
                                 ) { showConfirm = true }
@@ -483,10 +483,10 @@ struct SmartCleanView: View {
                 .buttonStyle(.plain)
             }
             VStack(alignment: .leading, spacing: 3) {
-                Text(cat.name)
+                Text(L10n.ui(cat.name))
                     .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(Theme.text)
-                Text(cat.note)
+                Text(L10n.ui(cat.note))
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.secondary)
                     .lineLimit(2)
@@ -589,7 +589,7 @@ struct SmartCleanView: View {
                 selected = []
                 store.freeableHint = 0
             }
-            return "Freed about \(ByteCountFormatter.string(fromByteCount: freed, countStyle: .file))" + (skippedDuplicates == 0 ? "" : " · \(skippedDuplicates) changed or unsafe duplicates skipped")
+            return L("Freed about \(ByteCountFormatter.string(fromByteCount: freed, countStyle: .file))") + (skippedDuplicates == 0 ? "" : " · " + L("\(skippedDuplicates) changed or unsafe duplicates skipped"))
         }
     }
 
@@ -607,7 +607,7 @@ struct CleanInspectSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(category.name)
+                Text(L10n.ui(category.name))
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(Theme.text)
                 Spacer()

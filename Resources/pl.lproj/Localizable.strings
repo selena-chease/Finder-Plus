@@ -75,7 +75,7 @@
 "Another protection operation is already running." = "Trwa już inna operacja ochrony.";
 "Anyone with access to the files can read the contents and backups. Avoid sensitive records." = "Każdy, kto ma dostęp do plików, może odczytać ich zawartość i kopie zapasowe. Unikaj wrażliwych rekordów.";
 "App" = "Aplikacja";
-"Applications" = "Programy";
+"Applications" = "Aplikacje";
 "Archives" = "Archiwa";
 "Attach File…" = "Dołącz plik…";
 "Audio" = "Dźwięk";
@@ -183,7 +183,7 @@
 "Document" = "Dokument";
 "Documents" = "Dokumenty";
 "Done" = "Gotowe";
-"Downloads" = "Pobrane";
+"Downloads" = "Pobrane rzeczy";
 "Drag or use arrows to reorder." = "Przeciągnij lub użyj strzałek, aby zmienić kolejność.";
 "Drives" = "Dyski";
 "Drizzle" = "Mżawka";
@@ -228,6 +228,7 @@
 "Extract" = "Rozpakuj";
 "Extracted %@" = "Rozpakowano %@";
 "FILE" = "PLIK";
+"Folder Hierarchy" = "Hierarchia folderów";
 "FOLDERS & PERMISSIONS" = "FOLDERY I UPRAWNIENIA";
 "Favorites" = "Ulubione";
 "File" = "Plik";
@@ -691,3 +692,12 @@
 "How folders look throughout the app" = "Wygląd folderów w całej aplikacji";
 "Liquid Glass" = "Liquid Glass";
 "Traditional Finder" = "Tradycyjny Finder";
+"Run in Terminal" = "Uruchom w Terminalu";
+"Edit Script" = "Edytuj skrypt";
+"Run" = "Uruchom";
+"FILES & FOLDERS" = "PLIKI I FOLDERY";
+"Item backgrounds" = "Tła rzeczy";
+"Draw a card with a border behind each file and folder in icon view" = "Rysuj kartę z obramowaniem za każdym plikiem i folderem w widoku ikon";
+"Seven sizes for files and folders in icon view" = "Siedem rozmiarów plików i folderów w widoku ikon";
+"“%@” was downloaded from the Internet. Are you sure you want to run it?" = "„%@” pobrano z Internetu. Czy na pewno chcesz go uruchomić?";
+"Scripts can change or delete your files. Run it only if you trust where it came from." = "Skrypty mogą zmieniać lub usuwać pliki. Uruchom go tylko wtedy, gdy ufasz jego źródłu.";

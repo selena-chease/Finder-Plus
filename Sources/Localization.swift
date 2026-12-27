@@ -90,6 +90,14 @@ enum L10n {
         bundleLock.lock()
         activeCode = code
         bundleLock.unlock()
+        // The menu bar and system panels take their language from the bundle at
+        // launch, so an explicit choice is stored for the next start.
+        guard Bundle.main.bundleIdentifier != nil else { return }
+        if (AppLanguage(rawValue: language) ?? .system) == .system {
+            UserDefaults.standard.removeObject(forKey: "AppleLanguages")
+        } else {
+            UserDefaults.standard.set([code == "zh" ? "zh-Hans" : code], forKey: "AppleLanguages")
+        }
     }
 
     /// The plural ending of an English noun. Languages that form plurals another
@@ -176,7 +184,7 @@ enum L10n {
             "settings.dark": "Dark",
             "settings.light": "Light",
             "settings.system": "System",
-            "settings.iconDensity": "Icon density",
+            "settings.iconDensity": "Icon size",
             "settings.terminal": "Terminal",
             "settings.editor": "Editor",
             "settings.downloadsFolder": "Downloads folder",
@@ -191,7 +199,7 @@ enum L10n {
             "settings.inSidebar": "Sidebar",
             "settings.appIconHint": "Updates the Dock icon and sidebar icon immediately.",
             "settings.title": "Settings",
-            "settings.reveal": "Reveal",
+            "settings.reveal": "Show in Finder",
             "settings.fullDiskAccessHint": "For continuous access across protected locations, add Finder Plus in Privacy & Security → Full Disk Access, then quit and reopen the app. Otherwise, grant only the folders you use. Network discovery and connected devices may still require their own permissions.",
             "settings.openLastFolderSub": "Skip the Home dashboard when launching Finder Plus",
             "settings.restoreTabsSub": "Restore tabs, their pane arrangements and folders",
@@ -314,7 +322,7 @@ enum L10n {
             "settings.dark": "Sötét",
             "settings.light": "Világos",
             "settings.system": "Rendszer",
-            "settings.iconDensity": "Ikonsűrűség",
+            "settings.iconDensity": "Ikonméret",
             "settings.terminal": "Terminál",
             "settings.editor": "Szerkesztő",
             "settings.downloadsFolder": "Letöltések mappa",
@@ -329,7 +337,7 @@ enum L10n {
             "settings.inSidebar": "Oldalsáv",
             "settings.appIconHint": "Azonnal frissíti a Dock és az oldalsáv ikonját.",
             "settings.title": "Beállítások",
-            "settings.reveal": "Megjelenítés",
+            "settings.reveal": "Megjelenítés a Finderben",
             "settings.fullDiskAccessHint": "A védett helyekhez való folyamatos hozzáféréshez add hozzá a Finder Plust az Adatvédelem és biztonság → Teljes lemezhozzáférés listához, majd zárd be és nyisd meg újra az alkalmazást. Ellenkező esetben csak a használt mappákhoz adj engedélyt. A hálózati felderítéshez és a csatlakoztatott eszközökhöz továbbra is külön engedélyekre lehet szükség.",
             "settings.openLastFolderSub": "A Kezdőlap kihagyása a Finder Plus indításakor",
             "settings.restoreTabsSub": "Lapok, panel-elrendezések és mappák visszaállítása",

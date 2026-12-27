@@ -46,7 +46,7 @@ struct PreviewContent: View {
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Theme.text)
                         .textSelection(.enabled)
-                    Text(item.kind)
+                    Text(L10n.ui(item.kind))
                         .font(.system(size: 11.5))
                         .foregroundStyle(Theme.secondary)
                 }
@@ -97,7 +97,7 @@ struct PreviewContent: View {
 
     private func row(_ label: String, _ value: String) -> some View {
         GridRow {
-            Text(label)
+            Text(L10n.ui(label))
                 .foregroundStyle(Theme.tertiary)
                 .frame(width: 66, alignment: .leading)
             Text(value)
@@ -340,7 +340,7 @@ struct CurrentFolderInspector: View {
                                     Circle()
                                         .fill(entry.color)
                                         .frame(width: 7, height: 7)
-                                    Text(entry.label)
+                                    Text(L10n.ui(entry.label))
                                         .font(.system(size: 11.5, weight: .medium))
                                         .foregroundStyle(Theme.text)
                                         .lineLimit(1)

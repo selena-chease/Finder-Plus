@@ -721,20 +721,31 @@ final class WindowState: ObservableObject {
         openFolder(dir, with: app, named: name)
     }
 
+    /// Opens files in the editor chosen in Settings (TextEdit when there is none),
+    /// for files whose normal "open" does something else, such as running a script.
+    func editFiles(_ urls: [URL]) {
+        let installed = store?.installedApps(named: AppStore.editorCandidates) ?? []
+        let name = store?.editorApp ?? installed.first
+        let app = name.flatMap { store?.appURL(named: $0) } ?? URL(fileURLWithPath: "/System/Applications/TextEdit.app")
+        NSWorkspace.shared.open(urls, withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+            if error != nil { Task { @MainActor in NSSound.beep() } }
+        }
+    }
+
     // MARK: - File operations
 
     func copySelection() {
         let urls = Array(focusedBrowser.selection)
         guard !urls.isEmpty else { return }
         clipboard = (urls, false)
-        statusMessage = "Copied \(urls.count) item\(L10n.s(urls.count))"
+        statusMessage = L("Copied \(urls.count) item\(L10n.s(urls.count))")
     }
 
     func cutSelection() {
         let urls = Array(focusedBrowser.selection)
         guard !urls.isEmpty else { return }
         clipboard = (urls, true)
-        statusMessage = "Cut \(urls.count) item\(L10n.s(urls.count))"
+        statusMessage = L("Cut \(urls.count) item\(L10n.s(urls.count))")
     }
 
     func paste(into folder: URL? = nil) {
@@ -753,7 +764,7 @@ final class WindowState: ObservableObject {
         perform {
             do {
                 let journal = try FileOps.trash(urls)
-                let message = "Moved \(journal.count) item(s) to Trash"
+                let message = L("Moved \(journal.count) item\(L10n.s(journal.count)) to Trash")
                 if !journal.isEmpty {
                     await MainActor.run { self.undoJournal = journal; self.undoableMessage = message }
                 }
@@ -782,7 +793,7 @@ final class WindowState: ObservableObject {
                 throw partial
             }
             await MainActor.run { self.restoreNotes(journal) }
-            return "Undid last action (\(journal.itemCount) item\(L10n.s(journal.itemCount)))"
+            return L("Undid last action (\(journal.itemCount) item\(L10n.s(journal.itemCount)))")
         }
     }
 
@@ -794,14 +805,14 @@ final class WindowState: ObservableObject {
         guard !urls.isEmpty else { return }
         perform {
             let archives = try FileOps.compress(urls)
-            return "Created \(archives.count) archive\(L10n.s(archives.count))"
+            return L("Created \(archives.count) archive\(L10n.s(archives.count))")
         }
     }
 
     func copyToClipboard(urls: [URL], cut: Bool) {
         guard !urls.isEmpty else { return }
         clipboard = (urls, cut)
-        statusMessage = "\(cut ? "Cut" : "Copied") \(urls.count) item\(L10n.s(urls.count))"
+        statusMessage = cut ? L("Cut \(urls.count) item\(L10n.s(urls.count))") : L("Copied \(urls.count) item\(L10n.s(urls.count))")
     }
 
     func extractSelection() {
@@ -809,7 +820,7 @@ final class WindowState: ObservableObject {
         guard !urls.isEmpty else { return }
         perform {
             for url in urls { _ = try FileOps.extract(url) }
-            return "Extracted \(urls.count) archive\(L10n.s(urls.count))"
+            return L("Extracted \(urls.count) archive\(L10n.s(urls.count))")
         }
     }
 
@@ -845,7 +856,7 @@ final class WindowState: ObservableObject {
             return
         }
         let cancelFlag = CancellationFlag()
-        let label = copy ? "Copying to \(destination.labelName)" : "Moving to \(destination.labelName)"
+        let label = copy ? L("Copying to \(destination.labelName)") : L("Moving to \(destination.labelName)")
         transferProgress = TransferProgress(label: label, current: 0, total: urls.count, fileName: "", cancelFlag: cancelFlag)
 
         let throttle = ProgressThrottle()
@@ -875,12 +886,12 @@ final class WindowState: ObservableObject {
                     }
                     if copy {
                         let journal = try FileOps.copy(urls, to: destination, resolution: chosen, cancelFlag: cancelFlag, onProgress: onProgress)
-                        let message = "Copied \(journal.itemCount) item\(L10n.s(journal.itemCount)) to \(destination.displayName)"
+                        let message = L("Copied \(journal.itemCount) item\(L10n.s(journal.itemCount)) to \(destination.displayName)")
                         await record(journal, message)
                         return message
                     } else {
                         let journal = try FileOps.move(urls, to: destination, resolution: chosen, cancelFlag: cancelFlag, onProgress: onProgress)
-                        let message = "Moved \(journal.itemCount) item\(L10n.s(journal.itemCount)) to \(destination.displayName)"
+                        let message = L("Moved \(journal.itemCount) item\(L10n.s(journal.itemCount)) to \(destination.displayName)")
                         await record(journal, message)
                         return message
                     }
@@ -896,7 +907,7 @@ final class WindowState: ObservableObject {
                 finish()
                 if partial.isCancellation {
                     let count = partial.journal.itemCount
-                    let message = "Transfer cancelled after \(count) item\(L10n.s(count))"
+                    let message = L("Transfer cancelled after \(count) item\(L10n.s(count))")
                     record(partial.journal, message)
                     statusMessage = message
                 } else {
@@ -909,6 +920,12 @@ final class WindowState: ObservableObject {
                 errorMessage = error.localizedDescription
                 await reloadAllPanes()
             }
+        }
+    }
+
+    func languageChanged() {
+        for tab in tabs {
+            for browser in [tab.browser] + tab.extraPanes { browser.languageChanged() }
         }
     }
 

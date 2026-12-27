@@ -281,7 +281,7 @@ struct CollectionsVaultView: View {
                     Image(systemName: "lock.rectangle.stack.fill")
                         .font(.system(size: 44)).foregroundStyle(Theme.accent)
                         .frame(width: 92, height: 92).background(Theme.accentSoft, in: Circle())
-                    Text(collection.name).lineLimit(1).font(.largeTitle.bold())
+                    Text(L10n.ui(collection.name)).lineLimit(1).font(.largeTitle.bold())
                     Text("Encrypted files, notes and personal records on this Mac.")
                         .foregroundStyle(Theme.secondary)
                     if protection.configured {
@@ -305,9 +305,9 @@ struct CollectionsVaultView: View {
         .sheet(isPresented: $setup) {
             VStack { ProtectionSettingsTab(); Button("Done") { setup = false } }.padding().frame(width: 520, height: 510)
         }
-        .alert(collection.name, isPresented: Binding(get: { vault.error != nil }, set: { if !$0 { vault.error = nil } })) {
+        .alert(L10n.ui(collection.name), isPresented: Binding(get: { vault.error != nil }, set: { if !$0 { vault.error = nil } })) {
             Button("OK") { vault.error = nil }
-        } message: { Text(vault.error ?? "") }
+        } message: { Text(L10n.ui(vault.error ?? "")) }
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in vault.checkIdle(idle) }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification)) { _ in lock() }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.screensDidSleepNotification)) { _ in lock() }
@@ -354,14 +354,14 @@ private struct VaultLibrary: View {
             HStack(spacing: 12) {
                 Image(systemName: collection.encrypted ? "lock.open.fill" : "square.stack.3d.up").foregroundStyle(Theme.accent).font(.title2)
                 VStack(alignment: .leading) {
-                    Text(collection.name).lineLimit(1).font(.title2.bold())
+                    Text(L10n.ui(collection.name)).lineLimit(1).font(.title2.bold())
                     Text(collection.encrypted ? "\(vault.entries.count) items · Encrypted · Locks after \(idle) min idle" : "\(vault.entries.count) items · Unencrypted").font(.caption).foregroundStyle(Theme.secondary)
                 }
                 Spacer()
                 Button("Import…", action: choose)
                 Menu("New") {
                     ForEach(VaultKind.allCases.filter { $0 != .file }, id: \.self) { kind in
-                        Button(kind.rawValue) { draft = VaultEntry(kind: kind, folder: folder) }
+                        Button(L10n.ui(kind.rawValue)) { draft = VaultEntry(kind: kind, folder: folder) }
                     }
                 }.fixedSize()
                 Menu {
@@ -384,7 +384,7 @@ private struct VaultLibrary: View {
             HStack {
                 TextField("Search names, folders and tags", text: $query).textFieldStyle(.roundedBorder)
                 Picker("", selection: $filter) {
-                    ForEach(["All", "Favorites", "Expiring"] + VaultKind.allCases.map(\.rawValue), id: \.self) { Text($0).tag($0) }
+                    ForEach(["All", "Favorites", "Expiring"] + VaultKind.allCases.map(\.rawValue), id: \.self) { Text(L10n.ui($0)).tag($0) }
                 }.labelsHidden().frame(width: 132)
                 Picker("", selection: $folder) {
                     Text("All folders").tag("")
@@ -488,7 +488,7 @@ private struct VaultLibrary: View {
                         if !value.isEmpty {
                             HStack {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(field).font(.caption).foregroundStyle(Theme.secondary)
+                                    Text(L10n.ui(field)).font(.caption).foregroundStyle(Theme.secondary)
                                     Text(reveal ? value : "••••••••").fixedSize(horizontal: false, vertical: true)
                                 }
                                 Spacer()
@@ -574,13 +574,13 @@ private struct VaultEditor: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(item.kind.rawValue).font(.title2.bold())
+            Text(L10n.ui(item.kind.rawValue)).font(.title2.bold())
             Form {
                 TextField("Title", text: $item.title)
                 TextField("Folder", text: $item.folder)
                 TextField("Tags", text: $item.tags)
                 ForEach(item.kind.fields, id: \.self) { field in
-                    SecureField(field, text: Binding(get: { item.fields[field] ?? "" }, set: { item.fields[field] = $0 }))
+                    SecureField(L10n.ui(field), text: Binding(get: { item.fields[field] ?? "" }, set: { item.fields[field] = $0 }))
                 }
                 Toggle("Track expiration", isOn: Binding(get: { item.expiry != nil }, set: { item.expiry = $0 ? Date() : nil }))
                 if item.expiry != nil { DatePicker("Expires", selection: Binding(get: { item.expiry ?? Date() }, set: { item.expiry = $0 }), displayedComponents: .date) }
@@ -603,7 +603,7 @@ private struct VaultEditor: View {
                 }
                 if let name = item.filename { Text(name).font(.caption) }
             }
-            if let error { Text(error).foregroundStyle(Theme.red) }
+            if let error { Text(L10n.ui(error)).foregroundStyle(Theme.red) }
             Text(encrypted ? "Save before leaving. Locking discards unsaved edits." : "Unencrypted collection. Hidden fields are stored in readable form.").font(.caption).foregroundStyle(Theme.secondary)
             HStack {
                 Spacer()

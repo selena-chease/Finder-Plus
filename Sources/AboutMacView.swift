@@ -52,9 +52,9 @@ struct AboutMacView: View {
                         .font(.system(size: 12.5))
                         .foregroundStyle(Theme.secondary)
                     HStack(spacing: 8) {
-                        StatusPill(text: "Uptime \(info.uptime)", color: Theme.blue, symbol: "clock")
-                        StatusPill(text: "\(info.cores) cores", color: Theme.accent, symbol: "cpu")
-                        StatusPill(text: info.fileVault.lowercased().contains("on") ? "Encrypted" : "FileVault Off", color: info.fileVault.lowercased().contains("on") ? Theme.green : Theme.orange, symbol: "lock.shield.fill")
+                        StatusPill(text: L("Uptime \(info.uptime)"), color: Theme.blue, symbol: "clock")
+                        StatusPill(text: L("\(info.cores) cores"), color: Theme.accent, symbol: "cpu")
+                        StatusPill(text: info.fileVault == "On" ? "Encrypted" : "FileVault Off", color: info.fileVault == "On" ? Theme.green : Theme.orange, symbol: "lock.shield.fill")
                         if loading { ProgressView().controlSize(.small) }
                     }
                 }
@@ -156,12 +156,19 @@ struct AboutMacView: View {
         .task { load() }
     }
 
+    /// The tools report in English sentences; the page shows a short state.
+    nonisolated private static func state(_ output: String?, on: String, off: String) -> String {
+        guard let text = output?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return "Unknown" }
+        let lowered = text.lowercased()
+        return lowered.contains(on) ? "On" : lowered.contains(off) ? "Off" : text
+    }
+
     private func metric(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label)
+            Text(L10n.ui(label))
                 .font(.system(size: 10.5))
                 .foregroundStyle(Theme.tertiary)
-            Text(value)
+            Text(L10n.ui(value))
                 .font(.system(size: 18, weight: .bold, design: .rounded))
                 .foregroundStyle(Theme.text)
         }
@@ -169,9 +176,9 @@ struct AboutMacView: View {
 
     private func specRow(_ label: String, _ value: String) -> some View {
         HStack {
-            Text(label).font(.system(size: 11.5)).foregroundStyle(Theme.secondary)
+            Text(L10n.ui(label)).font(.system(size: 11.5)).foregroundStyle(Theme.secondary)
             Spacer()
-            Text(value).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.text).lineLimit(1)
+            Text(L10n.ui(value)).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.text).lineLimit(1)
         }
     }
 
@@ -223,14 +230,11 @@ struct AboutMacView: View {
                     }
                 }
                 m.lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled ? "On" : "Off"
-                m.fileVault = Shell.run("/usr/bin/fdesetup", ["status"])?
-                    .trimmingCharacters(in: .whitespacesAndNewlines) ?? "Unknown"
-                m.firewall = Shell.run("/usr/libexec/ApplicationFirewall/socketfilterfw", ["--getglobalstate"])?
-                    .trimmingCharacters(in: .whitespacesAndNewlines) ?? "Unknown"
-                m.sip = Shell.run("/usr/bin/csrutil", ["status"])?
-                    .trimmingCharacters(in: .whitespacesAndNewlines) ?? "Unknown"
+                m.fileVault = Self.state(Shell.run("/usr/bin/fdesetup", ["status"]), on: "is on", off: "is off")
+                m.firewall = Self.state(Shell.run("/usr/libexec/ApplicationFirewall/socketfilterfw", ["--getglobalstate"]), on: "is enabled", off: "is disabled")
+                m.sip = Self.state(Shell.run("/usr/bin/csrutil", ["status"]), on: "status: enabled", off: "status: disabled")
                 let up = ProcessInfo.processInfo.systemUptime
-                m.uptime = String(format: "%.0f d %.0f h", up / 86400, up.truncatingRemainder(dividingBy: 86400) / 3600)
+                m.uptime = L("\(Int(up / 86400)) d \(Int(up.truncatingRemainder(dividingBy: 86400) / 3600)) h")
                 return m
             }.value
             gathered.displays = displays

@@ -10,18 +10,18 @@ enum ProtectionError: LocalizedError {
     case emptyPassword, wrongPassword, masterExists, noMaster, invalidRecord, invalidArchive, unsupportedItem, archiveFailed, changedSource, unsafeOutput, busy, randomFailure, io(String)
     var errorDescription: String? {
         switch self {
-        case .emptyPassword: return "Enter a master password."
-        case .wrongPassword: return "The master password is incorrect, or the recovery record is damaged."
-        case .masterExists: return "A master password already exists. Change it with the current password instead."
-        case .noMaster: return "Set a master password or restore your recovery record in Settings → Protection first."
-        case .invalidRecord: return "This is not a valid Finder Plus recovery record."
-        case .invalidArchive: return "This protected item is damaged, incomplete, or belongs to a different master key."
-        case .unsupportedItem: return "Choose a regular file or folder. Symbolic links, volumes and already-protected items cannot be protected directly."
-        case .archiveFailed: return "The file or folder could not be archived completely. The original has not been removed."
-        case .changedSource: return "The original changed during encryption. Keep the original and protect a stable copy instead."
-        case .unsafeOutput: return "The protected archive could not be safely restored to the chosen folder."
-        case .busy: return "Another protection operation is already running."
-        case .randomFailure: return "macOS could not generate secure random bytes."
+        case .emptyPassword: return L("Enter a master password.")
+        case .wrongPassword: return L("The master password is incorrect, or the recovery record is damaged.")
+        case .masterExists: return L("A master password already exists. Change it with the current password instead.")
+        case .noMaster: return L("Set a master password or restore your recovery record in Settings → Protection first.")
+        case .invalidRecord: return L("This is not a valid Finder Plus recovery record.")
+        case .invalidArchive: return L("This protected item is damaged, incomplete, or belongs to a different master key.")
+        case .unsupportedItem: return L("Choose a regular file or folder. Symbolic links, volumes and already-protected items cannot be protected directly.")
+        case .archiveFailed: return L("The file or folder could not be archived completely. The original has not been removed.")
+        case .changedSource: return L("The original changed during encryption. Keep the original and protect a stable copy instead.")
+        case .unsafeOutput: return L("The protected archive could not be safely restored to the chosen folder.")
+        case .busy: return L("Another protection operation is already running.")
+        case .randomFailure: return L("macOS could not generate secure random bytes.")
         case .io(let message): return message
         }
     }
@@ -319,7 +319,7 @@ enum ProtectedArchive {
                 try fm.trashItem(at: source, resultingItemURL: nil)
                 return ProtectedResult(archive: destination, originalTrashed: true, warning: nil)
             } catch {
-                return ProtectedResult(archive: destination, originalTrashed: false, warning: "Encrypted copy saved; original not moved to Trash: \(error.localizedDescription)")
+                return ProtectedResult(archive: destination, originalTrashed: false, warning: L("Encrypted copy saved; original not moved to Trash: \(error.localizedDescription)"))
             }
         }
         return ProtectedResult(archive: destination, originalTrashed: false, warning: nil)

@@ -393,7 +393,7 @@ enum BubbleLayout {
         let rest = sized.dropFirst(maxBubbles)
         if !rest.isEmpty {
             let otherSize = rest.reduce(Int64(0)) { $0 + $1.size }
-            result.append(BubbleItem(id: "__other__", entry: nil, title: "Other items", size: otherSize,
+            result.append(BubbleItem(id: "__other__", entry: nil, title: L("Other items"), size: otherSize,
                                      unitRadius: radius(otherSize, cap: 0.55)))
         }
         return result
@@ -848,14 +848,18 @@ struct SpaceLensView: View {
         }
     }
 
+    private func locationButton(_ url: URL) -> some View {
+        Button(url.labelName) { model.open(url) }
+    }
+
     private var locationMenu: some View {
         Menu {
             Button("\(URL.startupDiskName)") { model.open(URL(fileURLWithPath: "/")) }
-            Button("Home") { model.open(FileManager.default.homeDirectoryForCurrentUser) }
-            Button("Desktop") { model.open(home("Desktop")) }
-            Button("Documents") { model.open(home("Documents")) }
-            Button("Downloads") { model.open(store.downloadsURL) }
-            Button("Applications") { model.open(URL(fileURLWithPath: "/Applications")) }
+            locationButton(FileManager.default.homeDirectoryForCurrentUser)
+            locationButton(home("Desktop"))
+            locationButton(home("Documents"))
+            locationButton(store.downloadsURL)
+            locationButton(URL(fileURLWithPath: "/Applications"))
             let volumes = mountedVolumes()
             if !volumes.isEmpty {
                 Divider()
@@ -927,7 +931,7 @@ struct SpaceLensView: View {
             do {
                 let journal = try await Task.detached(priority: .userInitiated) { try FileOps.trash(urls) }.value
                 window.undoJournal = journal
-                window.statusMessage = "Moved \(journal.count) item\(L10n.s(journal.count)) to Trash"
+                window.statusMessage = L("Moved \(journal.count) item\(L10n.s(journal.count)) to Trash")
                 model.removeEntries(journal.map(\.from))
             } catch let partial as TrashBatchError {
                 if !partial.journal.isEmpty {
@@ -966,7 +970,7 @@ struct SpaceListRow: View {
                 .foregroundStyle(.white.opacity(entry.skipped ? 0.5 : 0.95))
                 .lineLimit(1)
             Spacer(minLength: 4)
-            Text(entry.skipped ? "Skipped" : spaceSizeText(entry.size))
+            Text(entry.skipped ? L("Skipped") : spaceSizeText(entry.size))
                 .font(.system(size: 11))
                 .foregroundStyle(.white.opacity(0.65))
         }

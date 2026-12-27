@@ -75,7 +75,7 @@
 "Another protection operation is already running." = "Já está a decorrer outra operação de proteção.";
 "Anyone with access to the files can read the contents and backups. Avoid sensitive records." = "Qualquer pessoa com acesso aos ficheiros pode ler o conteúdo e as cópias de segurança. Evite registos sensíveis.";
 "App" = "App";
-"Applications" = "Aplicações";
+"Applications" = "Aplicativos";
 "Archives" = "Arquivos";
 "Attach File…" = "Anexar ficheiro…";
 "Audio" = "Áudio";
@@ -172,7 +172,7 @@
 "Delete the sync “%@”?" = "Eliminar a sincronização “%@”?";
 "Delete this item from this collection?" = "Eliminar este elemento desta coleção?";
 "Deselect" = "Desselecionar";
-"Desktop" = "Secretária";
+"Desktop" = "Mesa";
 "Details" = "Detalhes";
 "Details on demand" = "Detalhes a pedido";
 "Disconnect" = "Desligar";
@@ -183,7 +183,7 @@
 "Document" = "Documento";
 "Documents" = "Documentos";
 "Done" = "OK";
-"Downloads" = "Transferências";
+"Downloads" = "Downloads";
 "Drag or use arrows to reorder." = "Arraste ou use as setas para reordenar.";
 "Drives" = "Unidades";
 "Drizzle" = "Chuvisco";
@@ -228,6 +228,7 @@
 "Extract" = "Extrair";
 "Extracted %@" = "%@ extraído";
 "FILE" = "FICHEIRO";
+"Folder Hierarchy" = "Hierarquia de pastas";
 "FOLDERS & PERMISSIONS" = "PASTAS E PERMISSÕES";
 "Favorites" = "Favoritos";
 "File" = "Ficheiro";
@@ -691,3 +692,12 @@
 "How folders look throughout the app" = "Aspeto das pastas em toda a app";
 "Liquid Glass" = "Liquid Glass";
 "Traditional Finder" = "Finder tradicional";
+"Run in Terminal" = "Executar no Terminal";
+"Edit Script" = "Editar script";
+"Run" = "Executar";
+"FILES & FOLDERS" = "ARQUIVOS E PASTAS";
+"Item backgrounds" = "Fundos dos itens";
+"Draw a card with a border behind each file and folder in icon view" = "Desenhar um cartão com borda atrás de cada arquivo e pasta na visualização por ícones";
+"Seven sizes for files and folders in icon view" = "Sete tamanhos para arquivos e pastas na visualização por ícones";
+"“%@” was downloaded from the Internet. Are you sure you want to run it?" = "“%@” foi baixado da Internet. Tem certeza de que deseja executá-lo?";
+"Scripts can change or delete your files. Run it only if you trust where it came from." = "Scripts podem alterar ou apagar seus arquivos. Execute apenas se confiar na origem.";

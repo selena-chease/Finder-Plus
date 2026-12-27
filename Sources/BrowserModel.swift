@@ -70,9 +70,13 @@ final class BrowserModel: ObservableObject {
     }
 
     var title: String {
-        if directory.path == "/" { return URL.startupDiskName }
-        let name = directory.lastPathComponent
-        return URL.friendlySpecialName(for: name, parent: directory.deletingLastPathComponent().lastPathComponent) ?? name
+        directory.locationName ?? directory.lastPathComponent
+    }
+
+    /// Redraws titles and rereads item names after the app's language changed.
+    func languageChanged() {
+        objectWillChange.send()
+        if hasLoadedOnce { Task { await reload() } }
     }
     var canGoBack: Bool { !backStack.isEmpty }
     var canGoForward: Bool { !forwardStack.isEmpty }
@@ -163,7 +167,7 @@ final class BrowserModel: ObservableObject {
         let tag: String?
         let items: [FileItem]
         var id: String { tag.map { "tag:" + $0 } ?? "untagged" }
-        var label: String { tag ?? "Untagged" }
+        var label: String { tag ?? L("Untagged") }
     }
 
     nonisolated private static func tags(_ items: [FileItem]) -> [TagGroup] {

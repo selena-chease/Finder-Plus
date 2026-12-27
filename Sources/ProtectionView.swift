@@ -43,7 +43,7 @@ final class ProtectionController: ObservableObject {
                     }
                     let result = try ProtectedArchive.protect(url, master: master, trashOriginal: trashOriginal)
                     return Outcome(source: url, output: result.archive,
-                        message: result.warning ?? (result.originalTrashed ? "Encrypted; original moved to Trash" : "Encrypted copy created; original unchanged"),
+                        message: result.warning ?? (result.originalTrashed ? L("Encrypted; original moved to Trash") : L("Encrypted copy created; original unchanged")),
                         isWarning: result.warning != nil)
                 } catch { return Outcome(source: url, output: nil, message: error.localizedDescription, isWarning: true) }
             }
@@ -56,7 +56,7 @@ final class ProtectionController: ObservableObject {
             return urls.map { url in
                 do {
                     let output = try ProtectedArchive.restore(url, into: destination, master: master)
-                    return Outcome(source: url, output: output, message: "Decrypted copy created; encrypted item retained", isWarning: false)
+                    return Outcome(source: url, output: output, message: L("Decrypted copy created; encrypted item retained"), isWarning: false)
                 } catch { return Outcome(source: url, output: nil, message: error.localizedDescription, isWarning: true) }
             }
         }
@@ -144,7 +144,7 @@ struct ProtectionSettingsTab: View {
             do {
                 if change { try await protection.change(current: current, new: new) }
                 else { try await protection.create(new) }
-                failed = false; status = change ? "Master password changed. Existing protected items still work." : "Master password set. Back up your recovery record."
+                failed = false; status = change ? L("Master password changed. Existing protected items still work.") : L("Master password set. Back up your recovery record.")
             } catch { failed = true; status = error.localizedDescription }
         }
     }
@@ -155,7 +155,7 @@ struct ProtectionSettingsTab: View {
         panel.prompt = L("Back Up")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         Task {
-            do { try await protection.backup(to: url); failed = false; status = "Recovery record saved." }
+            do { try await protection.backup(to: url); failed = false; status = L("Recovery record saved.") }
             catch { failed = true; status = error.localizedDescription }
         }
     }
@@ -167,7 +167,7 @@ struct ProtectionSettingsTab: View {
     private func restore(_ url: URL) {
         let password = recoveryPassword; recoveryPassword = ""
         Task {
-            do { try await protection.recover(from: url, password: password); recoveryURL = nil; failed = false; status = "Recovery record restored." }
+            do { try await protection.recover(from: url, password: password); recoveryURL = nil; failed = false; status = L("Recovery record restored.") }
             catch { failed = true; status = error.localizedDescription }
         }
     }
@@ -189,7 +189,7 @@ struct ProtectionActionSheet: View {
     @State private var confirmTrash = false
 
     private var isProtecting: Bool { action == .protect }
-    private var title: String { isProtecting ? "Protect Files & Folders" : "Unlock Protected Items" }
+    private var title: String { isProtecting ? L("Protect Files & Folders") : L("Unlock Protected Items") }
     private var firstOutput: URL? { outcomes?.compactMap(\.output).first }
 
     var body: some View {
@@ -199,7 +199,7 @@ struct ProtectionActionSheet: View {
                     .font(.system(size: 30)).foregroundStyle(Theme.accent)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title).font(.title2.bold())
-                    Text(urls.count == 1 ? urls[0].lastPathComponent : "\(urls.count) selected items")
+                    Text(urls.count == 1 ? urls[0].lastPathComponent : L("\(urls.count) selected items"))
                         .font(.subheadline).foregroundStyle(Theme.secondary).lineLimit(1)
                 }
                 Spacer()
@@ -240,7 +240,7 @@ struct ProtectionActionSheet: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
                             Text("Restore to").font(.caption).foregroundStyle(Theme.secondary)
-                            Text(destination?.path ?? urls.first?.deletingLastPathComponent().path ?? "Choose a folder")
+                            Text(destination?.path ?? urls.first?.deletingLastPathComponent().path ?? L("Choose a folder"))
                                 .font(.system(size: 12)).lineLimit(2)
                         }
                         Spacer()
@@ -310,7 +310,7 @@ struct ProtectionActionSheet: View {
     }
     private func chooseDestination() {
         let panel = NSOpenPanel(); panel.canChooseDirectories = true; panel.canChooseFiles = false
-        panel.canCreateDirectories = true; panel.prompt = "Restore Here"
+        panel.canCreateDirectories = true; panel.prompt = L("Restore Here")
         if panel.runModal() == .OK { destination = panel.url }
     }
     private func perform() {

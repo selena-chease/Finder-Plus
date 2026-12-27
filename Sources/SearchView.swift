@@ -7,15 +7,15 @@ enum SearchScope: String, CaseIterable, Hashable {
 
     var title: String {
         switch self {
-        case .currentFolder: return "Current folder"
-        case .all: return "All files"
-        case .addedThisWeek: return "This week"
-        case .largeFiles: return "Large files"
-        case .screenshots: return "Screenshots"
-        case .pdfs: return "PDFs"
-        case .images: return "Images"
-        case .videos: return "Videos"
-        case .trashed: return "Trashed"
+        case .currentFolder: return L("Current folder")
+        case .all: return L("All files")
+        case .addedThisWeek: return L("This week")
+        case .largeFiles: return L("Large files")
+        case .screenshots: return L("Screenshots")
+        case .pdfs: return L("PDFs")
+        case .images: return L("Images")
+        case .videos: return L("Videos")
+        case .trashed: return L("Trashed")
         }
     }
 
@@ -145,7 +145,7 @@ final class SearchModel: NSObject, ObservableObject {
                 let url = URL(fileURLWithPath: bm.path)
                 localMatches.append(SearchResult(
                     id: "bm-\(bm.id)", kind: .bookmark, url: url,
-                    title: bm.name, subtitle: url.deletingLastPathComponent().shortPath, bookmarkID: bm.id
+                    title: bm.displayName, subtitle: url.deletingLastPathComponent().shortPath, bookmarkID: bm.id
                 ))
             }
         }
@@ -693,7 +693,7 @@ struct InlineSearchView: View {
                 ForEach([SearchResult.Kind.workspace, .bookmark, .folder, .image, .video, .document, .music], id: \.self) { kind in
                     let items = shown.filter { $0.kind == kind }
                     if !items.isEmpty {
-                        Text(kind.rawValue.uppercased())
+                        Text(L10n.ui(kind.rawValue).uppercased())
                             .font(.system(size: 10, weight: .bold))
                             .foregroundStyle(Theme.tertiary)
                             .padding(.horizontal, 14)
@@ -774,7 +774,7 @@ struct SearchFolderCard: View {
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
-                Text(itemCount.map { "\(result.subtitle) · \($0) items" } ?? result.subtitle)
+                Text(itemCount.map { L("\(result.subtitle) · \($0) items") } ?? result.subtitle)
                     .font(.system(size: 10.5))
                     .foregroundStyle(Theme.secondary)
                     .lineLimit(1)

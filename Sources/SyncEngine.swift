@@ -79,12 +79,12 @@ final class SyncJob: @unchecked Sendable {
         let source = automation.sourceURL.resolvingSymlinksInPath()
         let target = automation.targetURL.resolvingSymlinksInPath()
         guard isDirectory(source) else {
-            return L("The source folder “\(source.lastPathComponent)” isn’t available.")
+            return L("The source folder “\(source.labelName)” isn’t available.")
         }
         // An unplugged drive must not be mistaken for a leftover folder in
         // /Volumes, which would fill the startup disk.
         guard isDirectory(target), !isUnmountedVolumePath(target) else {
-            return L("The target folder “\(target.lastPathComponent)” isn’t available. Check that its drive is connected.")
+            return L("The target folder “\(target.labelName)” isn’t available. Check that its drive is connected.")
         }
         let sourceID = fileID(source)
         if !automation.contentsOnly, fileID(source.deletingLastPathComponent()) == fileID(target) {
@@ -154,11 +154,11 @@ final class SyncJob: @unchecked Sendable {
 
     private static func failureMessage(_ output: String, status: Int32) -> String {
         let lines = output.split(separator: "\n").map(String.init).filter { !$0.isEmpty }
-        guard let first = lines.first else { return "rsync stopped with code \(status)." }
+        guard let first = lines.first else { return L("rsync stopped with code \(status).") }
         let detail = first.replacingOccurrences(of: #"^rsync(\(\d+\))?: (error: )?"#, with: "", options: .regularExpression)
-        let more = lines.count > 1 ? " (and \(lines.count - 1) more)" : ""
+        let more = lines.count > 1 ? " " + L("(and \(lines.count - 1) more)") : ""
         // 23 and 24: rsync finished but had to leave some files out.
-        let prefix = status == 23 || status == 24 ? "Some files were not copied: " : "Sync failed: "
+        let prefix = status == 23 || status == 24 ? L("Some files were not copied: ") : L("Sync failed: ")
         return prefix + String(detail.prefix(300)) + more
     }
 
@@ -209,7 +209,7 @@ final class SyncRunner: ObservableObject {
             case .success(let copied):
                 store.syncAutomations[index].lastResult = SyncResult(date: .now, copied: copied)
             case .failure(let error):
-                let message = error is CancellationError ? "Stopped before finishing." : error.localizedDescription
+                let message = error is CancellationError ? L("Stopped before finishing.") : error.localizedDescription
                 store.syncAutomations[index].lastResult = SyncResult(date: .now, copied: 0, error: message)
             }
         }

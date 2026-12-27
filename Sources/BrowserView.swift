@@ -160,7 +160,7 @@ struct AppHeaderBar: View {
         if window.showSearch { return store.t("sidebar.search") }
         switch window.selection {
         case .home: return store.t("sidebar.home")
-        case .smartDownloads: return "Smart Downloads"
+        case .smartDownloads: return L("Smart Downloads")
         case .smartClean: return store.t("sidebar.freeUpSpace")
         case .packages: return store.t("sidebar.installed")
         case .aiAgents: return store.t("sidebar.aiAgents")
@@ -169,10 +169,10 @@ struct AppHeaderBar: View {
         case .aboutMac: return store.t("sidebar.aboutMac")
         case .iphone: return store.t("sidebar.yourIPhone")
         case .trash: return store.t("sidebar.trash")
-        case .vault(let id): return store.collections.first { $0.id == id }?.name ?? "Collections"
+        case .vault(let id): return store.collections.first { $0.id == id }.map { L10n.ui($0.name) } ?? L("Collections")
         case .workspace(let id):
             return store.workspaces.first(where: { $0.id == id })?.name ?? store.t("sidebar.workspaces")
-        case .allTags: return "All Tags"
+        case .allTags: return L("All Tags")
         case .tag(let name):
             return name
         case .markdown(let url):
@@ -180,6 +180,17 @@ struct AppHeaderBar: View {
         case .folder, .location, .network, .none:
             return browser.title
         }
+    }
+
+    /// What the tag and delete buttons act on: the selection of the folder shown.
+    private var selectedURLs: [URL] {
+        window.isBrowsingFolder && !window.showSearch ? browser.shareTargets : []
+    }
+
+    private var isInTrash: Bool {
+        let trash = store.trashURL.standardizedFileURL.path
+        let path = browser.directory.standardizedFileURL.path
+        return path == trash || path.hasPrefix(trash + "/")
     }
 
     private var currentLocationHelp: String {
@@ -210,7 +221,8 @@ struct AppHeaderBar: View {
                              active: window.showSidebar) {
                     window.showSidebar.toggle()
                 }
-                HStack(spacing: 1) {
+                .headerGroup()
+                HStack(spacing: 2) {
                     HeaderButton(symbol: "house", title: "Home", active: window.selection == .home && !window.showSearch) {
                         window.closeSearch()
                         window.selection = .home
@@ -221,9 +233,12 @@ struct AppHeaderBar: View {
                         .disabled(!browser.canGoForward)
                     HeaderButton(symbol: "chevron.up", title: "Enclosing Folder") { navigate { browser.goUp() } }
                         .disabled(!browser.canGoUp)
+                    HeaderMenu(symbol: "folder", title: "Folder Hierarchy") {
+                        FolderHierarchyMenuItems(browser: browser)
+                    }
+                    .disabled(!window.isBrowsingFolder || window.showSearch)
                 }
-                .padding(2)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
+                .headerGroup()
 
                 Spacer(minLength: 0).layoutPriority(-1)
                 // The widest arrangement that fits. As the window narrows, labels
@@ -241,9 +256,17 @@ struct AppHeaderBar: View {
                 }
                 .layoutPriority(1)
                 // Outside the alternatives above, so that a large selection is
-                // handed to the share menu once rather than once per layout.
-                FileShareToolbarButton(urls: FileShareTargets.toolbar(in: window), title: store.t("browser.share"))
-                    .headerGroup()
+                // handed to these menus once rather than once per layout.
+                HStack(spacing: 2) {
+                    HeaderMenu(symbol: "tag", title: "Tags") {
+                        FinderTagMenuItems(urls: selectedURLs, browser: browser)
+                    }
+                    .disabled(selectedURLs.isEmpty)
+                    FileShareToolbarButton(urls: FileShareTargets.toolbar(in: window), title: store.t("browser.share"))
+                    HeaderButton(symbol: "trash", title: "Move to Trash") { window.trash(urls: selectedURLs) }
+                        .disabled(selectedURLs.isEmpty || isInTrash)
+                }
+                .headerGroup()
                 Spacer(minLength: 0).layoutPriority(-1)
 
                 UniversalSearchField(compact: true, receivesShortcut: true)
@@ -303,13 +326,89 @@ private struct WindowTitlebarMetricsReader: NSViewRepresentable {
     }
 }
 
+/// The folder shown and every folder above it, nearest first as in Finder.
+private struct FolderHierarchyMenuItems: View {
+    @ObservedObject var browser: BrowserModel
+
+    var body: some View {
+        let folders = Array(browser.directory.folderHierarchy.reversed())
+        Picker("Folder Hierarchy", selection: Binding(
+            get: { folders.first?.path ?? "" },
+            set: { path in
+                guard path != folders.first?.path, let url = folders.first(where: { $0.path == path }) else { return }
+                browser.navigate(to: url)
+            })) {
+            ForEach(folders, id: \.path) { url in
+                Label(url.labelName, systemImage: symbol(for: url)).tag(url.path)
+            }
+        }
+        .pickerStyle(.inline)
+        .labelsHidden()
+    }
+
+    private func symbol(for url: URL) -> String {
+        if url.path == "/" { return "internaldrive" }
+        if url.path == FileManager.default.homeDirectoryForCurrentUser.path { return "house" }
+        if url.lastPathComponent == "com~apple~CloudDocs" { return "cloud" }
+        return url.deletingLastPathComponent().path == "/Volumes" ? "externaldrive" : "folder"
+    }
+}
+
+/// Finder's tags with their state on the given items. Choosing one adds it to
+/// all of them, or removes it when all of them have it.
+struct FinderTagMenuItems: View {
+    let urls: [URL]
+    var browser: BrowserModel?
+    @EnvironmentObject var window: WindowState
+    @ObservedObject private var tagCatalog = FinderTagCatalog.shared
+
+    private var tagCounts: [String: Int] {
+        let listing = browser ?? window.focusedBrowser
+        var counts: [String: Int] = [:]
+        for url in urls {
+            // The listing already knows these; only items from elsewhere need the disk.
+            for name in Set(listing.item(for: url)?.tags ?? FinderTag.names(on: url)) { counts[name, default: 0] += 1 }
+        }
+        return counts
+    }
+
+    var body: some View {
+        let counts = tagCounts
+        ForEach(tagCatalog.tags) { tag in
+            let assigned = counts[tag.name] ?? 0
+            let allAssigned = !urls.isEmpty && assigned == urls.count
+            Button {
+                window.perform {
+                    for url in urls { try FinderTag.set(tag, enabled: !allAssigned, on: url) }
+                    return L("Updated tags on \(urls.count) item\(L10n.s(urls.count))")
+                }
+            } label: {
+                Label { Text(tag.name) } icon: {
+                    Image(systemName: allAssigned ? "checkmark.circle.fill" : assigned > 0 ? "minus.circle.fill" : "circle.fill")
+                        .foregroundStyle(tag.color)
+                }
+            }
+            .disabled(urls.isEmpty)
+        }
+        if tagCatalog.tags.isEmpty {
+            Text("No Finder tags found")
+        }
+        Divider()
+        Button("Remove All Tags") {
+            window.perform {
+                for url in urls { try FinderTag.removeAll(on: url) }
+                return L("Removed tags")
+            }
+        }
+        .disabled(urls.isEmpty)
+    }
+}
+
 /// How much the top bar is condensed, from the roomiest to the tightest.
 enum HeaderDensity: Int, CaseIterable, Identifiable {
-    /// Sort by and Group by are written out.
-    case labels
     /// Every command is an icon.
     case icons
-    /// Rarely combined commands share a menu: New, Open In, More.
+    /// Rarely combined commands share a menu: Open In, More.
     case groups
     /// The view controls are grouped as well.
     case compact
@@ -323,18 +422,15 @@ enum HeaderDensity: Int, CaseIterable, Identifiable {
 struct HeaderMenu<Content: View>: View {
     let symbol: String
     let title: String
-    var label: String?
     var active = false
     @ViewBuilder let content: () -> Content
     @Environment(\.locale) private var locale
 
     var body: some View {
         Menu(content: content) {
-            HStack(spacing: 5) {
-                Image(systemName: symbol).font(.system(size: 12.5, weight: .medium))
-                if let label { Text(label).font(.system(size: 11, weight: .medium)).lineLimit(1) }
-            }
-            .foregroundStyle(active ? Theme.accent : Theme.secondary)
+            Image(systemName: symbol)
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(active ? Theme.accent : Theme.secondary)
         }
         .menuStyle(.borderlessButton)
         .tint(active ? Theme.accent : Theme.secondary)
@@ -376,9 +472,6 @@ struct HeaderActions: View {
     private var newFolder: Command {
         Command(symbol: "folder.badge.plus", title: L("New Folder in \(browser.title)")) { window.sheet = .newFolder(browser.directory) }
     }
-    private var newTab: Command {
-        Command(symbol: "plus.square", title: "New Tab") { window.newTab(directory: browser.directory) }
-    }
     private var tidy: Command {
         Command(symbol: "wand.and.stars", title: L("Tidy \(browser.title)")) { window.tidyFolder(browser.directory) }
     }
@@ -414,16 +507,16 @@ struct HeaderActions: View {
     var body: some View {
         HStack(spacing: 2) {
             switch density {
-            case .labels, .icons:
-                ForEach([newFolder, newTab, tidy, terminal, editor, favorite, hidden, refresh], content: button)
+            case .icons:
+                ForEach([newFolder, tidy, terminal, editor, favorite, hidden, refresh], content: button)
             case .groups, .compact:
-                menu("plus", "New", [newFolder, newTab])
+                button(newFolder)
                 menu("terminal", "Open In", [terminal, editor])
                 button(favorite)
                 menu("ellipsis.circle", "More", [tidy, hidden, refresh], active: browser.showHidden)
             case .menus:
                 HeaderMenu(symbol: "ellipsis.circle", title: "Actions") {
-                    entries([newFolder, newTab])
+                    entries([newFolder])
                     Divider()
                     entries([terminal, editor])
                     Divider()
@@ -459,7 +552,7 @@ struct BrowserTopBar: View {
     var body: some View {
         HStack(spacing: 5) {
             switch density {
-            case .labels, .icons, .groups:
+            case .icons, .groups:
                 HStack(spacing: 2) {
                     ForEach(ViewMode.allCases) { mode in
                         HeaderButton(symbol: mode.symbol, title: mode.label, active: browser.viewMode == mode) { select(mode) }
@@ -467,14 +560,12 @@ struct BrowserTopBar: View {
                 }
                 .headerGroup()
                 HStack(spacing: 2) {
-                    HeaderMenu(symbol: "arrow.up.arrow.down", title: L10n.ui("Sort by") + " · " + sortTitle(browser.sortKey),
-                               label: density == .labels ? L10n.ui("Sort by") + ": " + sortTitle(browser.sortKey) : nil) { sortPicker }
+                    HeaderMenu(symbol: "arrow.up.arrow.down", title: L10n.ui("Sort by") + " · " + sortTitle(browser.sortKey)) { sortPicker }
                     HeaderButton(symbol: browser.sortAscending ? "arrow.up" : "arrow.down",
                                  title: browser.sortAscending ? "Sort Descending" : "Sort Ascending") {
                         browser.sortAscending.toggle()
                     }
                     HeaderMenu(symbol: "rectangle.3.group", title: L10n.ui("Group by") + " · " + groupTitle(browser.grouping),
-                               label: density == .labels ? L10n.ui("Group by") + ": " + groupTitle(browser.grouping) : nil,
                                active: browser.grouping != .none) { groupPicker }
                 }
                 .headerGroup()
@@ -559,15 +650,14 @@ struct BrowserTopBar: View {
     }
 
     @ViewBuilder private var layoutItems: some View {
-        ForEach(PaneLayout.allCases) { layout in
-            Button {
-                window.setPaneLayout(layout)
-            } label: {
-                if window.paneLayout == layout { Label(L10n.ui(layout.label), systemImage: "checkmark") }
-                else { Label(L10n.ui(layout.label), systemImage: layout.symbol) }
+        Picker("Pane layout", selection: Binding(get: { window.paneLayout }, set: { window.setPaneLayout($0) })) {
+            ForEach(PaneLayout.allCases) { layout in
+                Label(L10n.ui(layout.label), systemImage: layout.symbol).tag(layout)
             }
         }
-        if window.paneLayout != .single {
+        .pickerStyle(.inline)
+        .labelsHidden()
+        if window.paneLayout.paneCount == 2 {
             Divider()
             Button("Swap Panes") { window.swapPanes() }
         }
@@ -728,7 +818,7 @@ struct TabChip: View {
             Menu("Color") {
                 Button("None") { tab.colorName = nil; window.persistTabs() }
                 ForEach(TabColor.names, id: \.self) { name in
-                    Button(name) { tab.colorName = name; window.persistTabs() }
+                    Button(L10n.ui(name)) { tab.colorName = name; window.persistTabs() }
                 }
             }
             Divider()
@@ -758,42 +848,7 @@ struct PathBreadcrumbsView: View {
     @ObservedObject var browser: BrowserModel
     var compact = false
 
-    private var crumbs: [URL] {
-        let std = browser.directory.standardizedFileURL
-        let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
-        let cloudDocsPrefix = home + "/Library/Mobile Documents/com~apple~CloudDocs"
-        let mobileDocsPrefix = home + "/Library/Mobile Documents"
-        let cloudStoragePrefix = home + "/Library/CloudStorage"
-
-        let components = std.pathComponents
-        var chain: [URL] = []
-        var current = URL(fileURLWithPath: "/")
-        for (idx, comp) in components.enumerated() {
-            if idx == 0 && comp == "/" {
-                chain.append(current)
-            } else {
-                current = current.appendingPathComponent(comp, isDirectory: true)
-                chain.append(current)
-            }
-        }
-        if chain.isEmpty { return [URL(fileURLWithPath: "/")] }
-
-        // Collapse internal ~/Library/Mobile Documents/com~apple~CloudDocs prefix to start at "iCloud Drive".
-        if std.path == cloudDocsPrefix || std.path.hasPrefix(cloudDocsPrefix + "/") {
-            if let idx = chain.firstIndex(where: { $0.path == cloudDocsPrefix }) {
-                return Array(chain[idx...])
-            }
-        } else if std.path == mobileDocsPrefix || std.path.hasPrefix(mobileDocsPrefix + "/") {
-            if let idx = chain.firstIndex(where: { $0.path == mobileDocsPrefix }) {
-                return Array(chain[idx...])
-            }
-        } else if std.path.hasPrefix(cloudStoragePrefix + "/") {
-            if let idx = chain.firstIndex(where: { $0.path == cloudStoragePrefix }), idx + 1 < chain.count {
-                return Array(chain[(idx + 1)...])
-            }
-        }
-        return chain
-    }
+    private var crumbs: [URL] { browser.directory.folderHierarchy }
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -993,7 +1048,7 @@ struct StatusBar: View {
     }
 }
 
-/// Five-step icon size slider shared by the status bar and Settings.
+/// Seven-step icon size slider shared by the status bar and Settings.
 struct IconSizeSlider: View {
     @EnvironmentObject var store: AppStore
     var width: CGFloat = 120
@@ -1036,39 +1091,30 @@ struct DualPaneActionBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Button {
-                window.copyToOtherPane(move: false)
-            } label: {
-                Text("Copy to “\(otherBrowser.title)”")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .lineLimit(1)
-                .foregroundStyle(.white)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Capsule().fill(Theme.accent))
-            }
-            .buttonStyle(.plain)
-            .disabled(browser.selection.isEmpty)
-
-            Button {
-                window.copyToOtherPane(move: true)
-            } label: {
-                Text("Move to “\(otherBrowser.title)”")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .lineLimit(1)
-                .foregroundStyle(Theme.text)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Capsule().fill(Theme.subtleFill))
-            }
-            .buttonStyle(.plain)
-            .disabled(browser.selection.isEmpty)
+            transferButton("Copy to “\(otherBrowser.title)”", move: false)
+            transferButton("Move to “\(otherBrowser.title)”", move: true)
 
             Spacer()
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
         .background(Theme.sidebarBG.opacity(0.7))
+    }
+
+    private func transferButton(_ title: LocalizedStringKey, move: Bool) -> some View {
+        Button {
+            window.copyToOtherPane(move: move)
+        } label: {
+            Text(title)
+                .font(.system(size: 11.5, weight: .semibold))
+                .lineLimit(1)
+                .foregroundStyle(Theme.text)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(Theme.subtleFill))
+        }
+        .buttonStyle(.plain)
+        .disabled(browser.selection.isEmpty)
     }
 }
 
@@ -1173,13 +1219,10 @@ struct BrowserPane: View {
     var body: some View {
         ZStack {
             Theme.windowBG
-                .onTapGesture {
-                    browser.selection = []
-                    window.focusedPaneIndex = paneIndex
-                }
+                .onTapGesture(perform: deselect)
             switch browser.viewMode {
             case .icons:
-                CardGridView(browser: browser, select: select, renamingURL: $renamingURL, renameText: $renameText, commitRename: commitRename)
+                CardGridView(browser: browser, select: select, deselect: deselect, renamingURL: $renamingURL, renameText: $renameText, commitRename: commitRename)
             case .list:
                 FileListView(browser: browser)
             case .columns:
@@ -1275,6 +1318,12 @@ struct BrowserPane: View {
         }
     }
 
+    private func deselect() {
+        if renamingURL != nil { commitRename() }
+        browser.selection = []
+        window.focusedPaneIndex = paneIndex
+    }
+
     private func select(_ item: FileItem) {
         let flags = NSEvent.modifierFlags
         if flags.contains(.command) {
@@ -1312,7 +1361,7 @@ struct ColumnBrowserView: View {
                 HStack(spacing: 0) {
                     ForEach(Array(columnChain.enumerated()), id: \.element.path) { idx, dirURL in
                         let items = idx == 0 ? browser.items : (columnItems[dirURL] ?? [])
-                        VStack(spacing: 0) {
+                        GeometryReader { column in
                             ScrollView {
                                 LazyVStack(spacing: 1) {
                                     ForEach(items) { item in
@@ -1354,6 +1403,15 @@ struct ColumnBrowserView: View {
                                     }
                                 }
                                 .padding(.vertical, 6)
+                                // Empty space in a column: nothing selected, deeper columns closed.
+                                .frame(minHeight: column.size.height, alignment: .top)
+                                .contentShape(Rectangle())
+                                .onTapGesture {
+                                    window.focusedPaneIndex = paneIndex
+                                    browser.selection = []
+                                    browser.columnFolder = nil
+                                    columnChain = Array(columnChain.prefix(idx + 1))
+                                }
                             }
                         }
                         .frame(width: 235)
@@ -1417,6 +1475,7 @@ struct ColumnBrowserView: View {
 struct CardGridView: View {
     @ObservedObject var browser: BrowserModel
     let select: (FileItem) -> Void
+    var deselect: () -> Void = {}
     @Binding var renamingURL: URL?
     @Binding var renameText: String
     let commitRename: () -> Void
@@ -1429,6 +1488,7 @@ struct CardGridView: View {
     }
 
     var body: some View {
+        GeometryReader { viewport in
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 if let kind = browser.kindFilter {
@@ -1522,6 +1582,12 @@ struct CardGridView: View {
                 }
             }
             .padding(16)
+            // The scroll view covers the pane, so the empty space between and
+            // below the cards has to clear the selection itself.
+            .frame(maxWidth: .infinity, minHeight: viewport.size.height, alignment: .topLeading)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: deselect)
+        }
         }
     }
 
@@ -1586,6 +1652,7 @@ struct FolderCard: View {
     var commitRename: () -> Void = {}
     var cancelRename: () -> Void = {}
     var showInfo: () -> Void = {}
+    @EnvironmentObject var store: AppStore
     @FocusState private var renameFocused: Bool
 
     private var tint: Color { stat?.dominant.color ?? Theme.accent }
@@ -1597,7 +1664,7 @@ struct FolderCard: View {
                 url: item.url,
                 color: tint,
                 symbol: symbol,
-                countText: stat.map { "\($0.count) items" },
+                countText: stat.map { L("\($0.count) items") },
                 sizeText: stat.map { ByteCountFormatter.string(fromByteCount: $0.size, countStyle: .file) },
                 infoAction: showInfo,
                 width: width
@@ -1640,7 +1707,7 @@ struct FolderCard: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
         .padding(.horizontal, 8)
-        .fileOSCard(selected: selected)
+        .fileOSCard(selected: selected, chrome: store.showItemCards)
         .opacity(item.isHidden ? 0.55 : 1)
         .contentShape(Rectangle())
     }
@@ -1650,6 +1717,7 @@ struct KindFolderCard: View {
     let kind: FileKindGroup
     let items: [FileItem]
     let open: () -> Void
+    @EnvironmentObject var store: AppStore
 
     private var totalSize: Int64 { items.reduce(0) { $0 + $1.size } }
 
@@ -1658,11 +1726,11 @@ struct KindFolderCard: View {
             FolderIcon(
                 color: kind.color,
                 symbol: kind.symbol,
-                countText: "\(items.count) files",
+                countText: L("\(items.count) files"),
                 sizeText: ByteCountFormatter.string(fromByteCount: totalSize, countStyle: .file),
                 width: 138
             )
-            Text(kind.rawValue)
+            Text(L10n.ui(kind.rawValue))
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Theme.text)
             Text("\(items.count) files · \(ByteCountFormatter.string(fromByteCount: totalSize, countStyle: .file))")
@@ -1672,7 +1740,7 @@ struct KindFolderCard: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
         .padding(.horizontal, 8)
-        .fileOSCard()
+        .fileOSCard(chrome: store.showItemCards)
         .contentShape(Rectangle())
         .onTapGesture(count: 2, perform: open)
     }
@@ -1687,6 +1755,7 @@ struct FileCard: View {
     var commitRename: () -> Void = {}
     var cancelRename: () -> Void = {}
     @State private var duration: String?
+    @EnvironmentObject var store: AppStore
     @FocusState private var renameFocused: Bool
 
     private var badge: String {
@@ -1744,7 +1813,7 @@ struct FileCard: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
-                Text("\(item.kind) · \(Formatters.size(item.size))")
+                Text("\(L10n.ui(item.kind)) · \(Formatters.size(item.size))")
                     .font(.system(size: 10.5))
                     .foregroundStyle(Theme.secondary)
                     .lineLimit(1)
@@ -1753,7 +1822,7 @@ struct FileCard: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
         .padding(.horizontal, 8)
-        .fileOSCard(selected: selected)
+        .fileOSCard(selected: selected, chrome: store.showItemCards)
         .opacity(item.isHidden ? 0.55 : 1)
         .contentShape(Rectangle())
         .task(id: item.url) {
@@ -1811,7 +1880,7 @@ struct FileListView: View {
             }
             .width(min: 70, ideal: 90)
             TableColumn(store.t("browser.kind")) { item in
-                Text(item.kind)
+                Text(L10n.ui(item.kind))
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.secondary)
             }
@@ -1929,7 +1998,6 @@ struct ItemContextMenu: View {
     var browser: BrowserModel? = nil
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
-    @ObservedObject private var tagCatalog = FinderTagCatalog.shared
 
     private var shareURLs: [URL] {
         if urls.count == 1, let clicked = urls.first, let browser {
@@ -1945,17 +2013,13 @@ struct ItemContextMenu: View {
     private func item(_ url: URL) -> FileItem? { (browser ?? window.focusedBrowser).item(for: url) }
     private func isFolder(_ url: URL) -> Bool { item(url)?.isBrowsable ?? url.isBrowsableDirectory }
 
-    private var tagCounts: [String: Int] {
-        var counts: [String: Int] = [:]
-        for url in urls {
-            for name in Set(item(url)?.tags ?? FinderTag.names(on: url)) { counts[name, default: 0] += 1 }
-        }
-        return counts
-    }
-
     var body: some View {
         let shareURLs = shareURLs
-        Button("Open") { window.open(urls, in: browser) }
+        let scripts = urls.filter(ScriptRunner.isScript)
+        Button(L10n.ui(!scripts.isEmpty && scripts.count == urls.count ? "Run in Terminal" : "Open", store.locale)) { window.open(urls, in: browser) }
+        if !scripts.isEmpty {
+            Button("Edit Script") { window.editFiles(scripts) }
+        }
         Button("Peek") {
             if let url = urls.first { window.peek(url: url, in: browser ?? window.focusedBrowser) }
         }
@@ -1973,36 +2037,7 @@ struct ItemContextMenu: View {
         Button("Paste into Folder") { window.paste(into: urls.first) }
             .disabled(urls.first.map(isFolder) != true)
         Button("Move to Trash") { window.trash(urls: urls) }
-        Menu("Tags") {
-            let counts = tagCounts
-            ForEach(tagCatalog.tags) { tag in
-                let assigned = counts[tag.name] ?? 0
-                let allAssigned = !urls.isEmpty && assigned == urls.count
-                Button {
-                    window.perform {
-                        for url in urls { try FinderTag.set(tag, enabled: !allAssigned, on: url) }
-                        return "Updated tags on \(urls.count) item\(L10n.s(urls.count))"
-                    }
-                } label: {
-                    Label { Text(tag.name) } icon: {
-                        Image(systemName: allAssigned ? "checkmark.circle.fill" : assigned > 0 ? "minus.circle.fill" : "circle.fill")
-                            .foregroundStyle(tag.color)
-                    }
-                }
-                .disabled(urls.isEmpty)
-            }
-            if tagCatalog.tags.isEmpty {
-                Text("No Finder tags found")
-            }
-            Divider()
-            Button("Remove All Tags") {
-                window.perform {
-                    for url in urls { try FinderTag.removeAll(on: url) }
-                    return L("Removed tags")
-                }
-            }
-            .disabled(urls.isEmpty)
-        }
+        Menu("Tags") { FinderTagMenuItems(urls: urls, browser: browser) }
         let allBookmarked = !urls.isEmpty && urls.allSatisfy { store.isBookmarked($0) }
         Button(allBookmarked ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) {
             for url in urls {
@@ -2075,7 +2110,7 @@ struct NewFolderSheet: View {
     let parent: URL
     @EnvironmentObject var window: WindowState
     @Environment(\.dismiss) private var dismiss
-    @State private var name = "untitled folder"
+    @State private var name = L("untitled folder")
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {

@@ -242,7 +242,7 @@ struct AIAgentsView: View {
                             Spacer()
                             HStack(spacing: 1) {
                                 ForEach(UsageRange.allCases) { r in
-                                    Button(r.rawValue) {
+                                    Button(L10n.ui(r.rawValue)) {
                                         range = r
                                         refreshUsage()
                                     }
@@ -267,7 +267,7 @@ struct AIAgentsView: View {
                                     .font(.system(size: 11.5))
                                     .foregroundStyle(Theme.secondary)
                             }
-                            Text(String(format: "About $%.0f at API prices", estCost))
+                            Text("About $\(String(format: "%.0f", estCost)) at API prices")
                                 .font(.system(size: 11))
                                 .foregroundStyle(Theme.tertiary)
                         }
@@ -294,7 +294,7 @@ struct AIAgentsView: View {
                                             }
                                         }
                                     }
-                                    Text(bucket.label)
+                                    Text(L10n.ui(bucket.label))
                                         .font(.system(size: 9.5))
                                         .foregroundStyle(Theme.tertiary)
                                 }

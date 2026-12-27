@@ -111,9 +111,9 @@ struct SyncView: View {
 
     private func optionLabels(_ item: SyncAutomation) -> [String] {
         var labels: [String] = []
-        if !item.excludes.isEmpty { labels.append("Skips " + item.excludes.joined(separator: ", ")) }
-        if item.contentsOnly { labels.append("Contents only") }
-        if item.keepNewer { labels.append("Keeps newer files in target") }
+        if !item.excludes.isEmpty { labels.append(L("Skips \(item.excludes.joined(separator: ", "))")) }
+        if item.contentsOnly { labels.append(L("Contents only")) }
+        if item.keepNewer { labels.append(L("Keeps newer files in target")) }
         return labels
     }
 
@@ -138,7 +138,7 @@ private struct SyncFolderLabel: View {
                 Text(title)
                     .font(.system(size: 9, weight: .bold))
                     .foregroundStyle(Theme.tertiary)
-                Text(path.isEmpty ? "Choose or drop a folder" : URL(fileURLWithPath: path).displayName)
+                Text(path.isEmpty ? L("Choose or drop a folder") : URL(fileURLWithPath: path).displayName)
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(path.isEmpty ? Theme.secondary : Theme.text)
                     .lineLimit(1)
@@ -174,10 +174,10 @@ struct SyncStatusText: View {
     }
 
     private var text: String {
-        if running { return "Syncing…" }
+        if running { return L("Syncing…") }
         guard let result = automation.lastResult else { return L("Never run") }
         if let error = result.error { return error }
-        let copied = result.copied == 0 ? "Up to date" : "\(result.copied) file\(L10n.s(result.copied)) copied"
+        let copied = result.copied == 0 ? L("Up to date") : L("\(result.copied) file\(L10n.s(result.copied)) copied")
         return "\(copied) · \(RelativeDate.string(result.date))"
     }
 }

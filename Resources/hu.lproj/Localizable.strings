@@ -172,7 +172,7 @@
 "Delete the sync “%@”?" = "Törli a(z) „%@” szinkront?";
 "Delete this item from this collection?" = "Törli ezt az elemet a gyűjteményből?";
 "Deselect" = "Kijelölés megszüntetése";
-"Desktop" = "Asztal";
+"Desktop" = "Íróasztal";
 "Details" = "Részletek";
 "Details on demand" = "Részletek igény szerint";
 "Disconnect" = "Lecsatlakozás";
@@ -228,6 +228,7 @@
 "Extract" = "Kicsomagolás";
 "Extracted %@" = "Kicsomagolva: %@";
 "FILE" = "FÁJL";
+"Folder Hierarchy" = "Mappahierarchia";
 "FOLDERS & PERMISSIONS" = "MAPPÁK ÉS ENGEDÉLYEK";
 "Favorites" = "Kedvencek";
 "File" = "Fájl";
@@ -691,3 +692,12 @@
 "How folders look throughout the app" = "A mappák megjelenése az egész appban";
 "Liquid Glass" = "Liquid Glass";
 "Traditional Finder" = "Hagyományos Finder";
+"Run in Terminal" = "Futtatás a Terminalban";
+"Edit Script" = "Szkript szerkesztése";
+"Run" = "Futtatás";
+"FILES & FOLDERS" = "FÁJLOK ÉS MAPPÁK";
+"Item backgrounds" = "Elemek háttere";
+"Draw a card with a border behind each file and folder in icon view" = "Kártya és keret rajzolása minden fájl és mappa mögé ikonnézetben";
+"Seven sizes for files and folders in icon view" = "Hét méret a fájlokhoz és mappákhoz ikonnézetben";
+"“%@” was downloaded from the Internet. Are you sure you want to run it?" = "A(z) „%@” az internetről lett letöltve. Biztosan futtatni szeretnéd?";
+"Scripts can change or delete your files. Run it only if you trust where it came from." = "A szkriptek módosíthatják vagy törölhetik a fájljaidat. Csak akkor futtasd, ha megbízol a forrásában.";

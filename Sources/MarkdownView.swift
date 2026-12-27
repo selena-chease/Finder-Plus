@@ -374,7 +374,7 @@ struct MarkdownPageView: View {
 
                 HStack(spacing: 1) {
                     ForEach([(0, "Preview"), (1, "Edit"), (2, "Split")], id: \.0) { idx, label in
-                        Button(label) { mode = idx }
+                        Button(L10n.ui(label)) { mode = idx }
                             .buttonStyle(.plain)
                             .font(.system(size: 11, weight: mode == idx ? .semibold : .medium))
                             .foregroundStyle(mode == idx ? Theme.text : Theme.secondary)

@@ -649,7 +649,7 @@ struct FlowLegend: View {
                     RoundedRectangle(cornerRadius: 2.5)
                         .fill(seg.color)
                         .frame(width: 9, height: 9)
-                    Text(seg.label)
+                    Text(L10n.ui(seg.label))
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
@@ -842,7 +842,7 @@ struct ToolPageHeader: View {
                 Text(L10n.ui(title, locale))
                     .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(Theme.text)
-                Text(subtitle)
+                Text(L10n.ui(subtitle, locale))
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -901,7 +901,7 @@ struct RelativeDate {
         guard let date else { return "—" }
         let cal = Calendar.current
         if cal.isDateInToday(date) { return L("Today, \(time.string(from: date))") }
-        if cal.isDateInYesterday(date) { return "Yesterday" }
+        if cal.isDateInYesterday(date) { return L("Yesterday") }
         let days = cal.dateComponents([.day], from: date, to: .now).day ?? 0
         if days < 7 { return weekday.string(from: date) }
         return medium.string(from: date)
@@ -909,15 +909,17 @@ struct RelativeDate {
 }
 
 extension View {
-    func fileOSCard(selected: Bool = false) -> some View {
+    /// `chrome: false` leaves an unselected item bare, as in Finder's icon view;
+    /// the selection highlight stays either way.
+    func fileOSCard(selected: Bool = false, chrome: Bool = true) -> some View {
         self
             .background(
                 RoundedRectangle(cornerRadius: Theme.cardRadius)
-                    .fill(selected ? Theme.accentSoft : Theme.card)
+                    .fill(selected ? Theme.accentSoft : (chrome ? Theme.card : Color.clear))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: Theme.cardRadius)
-                    .strokeBorder(selected ? Theme.accent.opacity(0.75) : Theme.stroke, lineWidth: selected ? 1.5 : 1)
+                    .strokeBorder(selected ? Theme.accent.opacity(0.75) : (chrome ? Theme.stroke : Color.clear), lineWidth: selected ? 1.5 : 1)
             )
     }
 }

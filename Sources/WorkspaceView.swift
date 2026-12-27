@@ -122,12 +122,12 @@ struct WorkspaceView: View {
                                         .foregroundStyle(Theme.text)
                                     let summaryParts = [
                                         ws.note.isEmpty ? nil : ws.note,
-                                        "\(folders.count) folder\(L10n.s(folders.count))",
-                                        "\(images.count + docs.count) file\(L10n.s(images.count + docs.count))",
-                                        "\(notes.count) notes",
-                                        "\(webpages.count) webpages",
+                                        L("\(folders.count) folder\(L10n.s(folders.count))"),
+                                        L("\(images.count + docs.count) file\(L10n.s(images.count + docs.count))"),
+                                        L("\(notes.count) notes"),
+                                        L("\(webpages.count) webpages"),
                                         totalSize > 0 ? ByteCountFormatter.string(fromByteCount: totalSize, countStyle: .file) : nil,
-                                        lastModified.map { "changed \(RelativeDate.string($0))" }
+                                        lastModified.map { L("changed \(RelativeDate.string($0))") }
                                     ].compactMap { $0 }
                                     Text(summaryParts.joined(separator: " · "))
                                         .font(.system(size: 12))
@@ -159,7 +159,7 @@ struct WorkspaceView: View {
                                         Button("Edit Description…") { noteText = ws.note; showEditNote = true }
                                         Menu("Cover Color") {
                                             ForEach(WorkspaceCover.names, id: \.self) { name in
-                                                Button(name) {
+                                                Button(L10n.ui(name)) {
                                                     if let idx = store.workspaces.firstIndex(where: { $0.id == ws.id }) {
                                                         store.workspaces[idx].cover = name
                                                     }
@@ -216,7 +216,7 @@ struct WorkspaceView: View {
                             } else {
                                 if (activeTab == .overview || activeTab == .folders) && !folders.isEmpty {
                                     SectionHeader(title: "Folders", count: folders.count)
-                                    LazyVGrid(columns: [GridItem(.adaptive(minimum: [180, 210, 250, 310, 370][sizeStep]), spacing: 12)], spacing: 12) {
+                                    LazyVGrid(columns: [GridItem(.adaptive(minimum: [160, 180, 210, 250, 310, 370, 440][sizeStep]), spacing: 12)], spacing: 12) {
                                         ForEach(folders) { item in
                                             workspaceFolderCard(item, accent: accent, wsID: ws.id)
                                         }
@@ -225,7 +225,7 @@ struct WorkspaceView: View {
 
                                 if (activeTab == .overview || activeTab == .images) && !images.isEmpty {
                                     SectionHeader(title: "Images", count: images.count)
-                                    LazyVGrid(columns: [GridItem(.adaptive(minimum: [140, 170, 220, 280, 340][sizeStep]), spacing: 12)], spacing: 12) {
+                                    LazyVGrid(columns: [GridItem(.adaptive(minimum: [115, 140, 170, 220, 280, 340, 410][sizeStep]), spacing: 12)], spacing: 12) {
                                         ForEach(images) { item in
                                             workspaceImageCard(item, wsID: ws.id)
                                         }
@@ -272,7 +272,7 @@ struct WorkspaceView: View {
             .background(Theme.windowBG)
             .dropDestination(for: URL.self) { urls, _ in
                 let added = urls.filter { store.addWorkspaceURL($0, to: ws.id) }.count
-                if added > 0 { window.statusMessage = "Added \(added) item\(L10n.s(added)) to \(ws.name)" }
+                if added > 0 { window.statusMessage = L("Added \(added) item\(L10n.s(added)) to \(ws.name)") }
                 return added > 0
             }
             .sheet(item: $draftResource) { resource in
@@ -591,9 +591,9 @@ private struct WorkspaceResourceEditor: View {
                     updated.title = updated.title.trimmingCharacters(in: .whitespacesAndNewlines)
                     if let url = validatedURL, updated.kind == .webpage {
                         updated.value = url.absoluteString
-                        if updated.title.isEmpty { updated.title = url.host ?? "Webpage" }
+                        if updated.title.isEmpty { updated.title = url.host ?? L("Webpage") }
                     } else if updated.title.isEmpty {
-                        updated.title = updated.value.split(separator: "\n").first.map { String($0.prefix(65)) } ?? "Note"
+                        updated.title = updated.value.split(separator: "\n").first.map { String($0.prefix(65)) } ?? L("Note")
                     }
                     save(updated)
                     dismiss()

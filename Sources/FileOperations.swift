@@ -19,13 +19,13 @@ enum FileOpsError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .destinationExists(let name): return "An item named “\(name)” already exists at the destination."
-        case .invalidName: return "That name can’t be used."
-        case .archiveFailed(let name): return "Couldn’t process the archive for “\(name)”."
-        case .trashLocationUnavailable(let name): return "macOS did not report the Trash location for \(name). Restore it manually from Trash."
-        case .cancelled: return "Transfer cancelled."
-        case .wouldReplaceSource(let name): return "“\(name)” can’t replace a folder that contains it."
-        case .intoItself(let name): return "“\(name)” can’t be copied or moved into itself."
+        case .destinationExists(let name): return L("An item named “\(name)” already exists at the destination.")
+        case .invalidName: return L("That name can’t be used.")
+        case .archiveFailed(let name): return L("Couldn’t process the archive for “\(name)”.")
+        case .trashLocationUnavailable(let name): return L("macOS did not report the Trash location for \(name). Restore it manually from Trash.")
+        case .cancelled: return L("Transfer cancelled.")
+        case .wouldReplaceSource(let name): return L("“\(name)” can’t replace a folder that contains it.")
+        case .intoItself(let name): return L("“\(name)” can’t be copied or moved into itself.")
         }
     }
 }
@@ -78,7 +78,7 @@ struct TrashBatchError: LocalizedError {
     let cause: Error
     var errorDescription: String? {
         journal.isEmpty ? cause.localizedDescription :
-            "Moved \(journal.count) item(s) to Trash before stopping. Undo is available. \(cause.localizedDescription)"
+            L("Moved \(journal.count) item\(L10n.s(journal.count)) to Trash before stopping. Undo is available. \(cause.localizedDescription)")
     }
 }
 
@@ -94,7 +94,7 @@ struct TransferBatchError: LocalizedError {
 
     var errorDescription: String? {
         journal.isEmpty ? cause.localizedDescription :
-            "\(journal.itemCount) item(s) finished before stopping. Undo is available. \(cause.localizedDescription)"
+            L("\(journal.itemCount) item\(L10n.s(journal.itemCount)) finished before stopping. Undo is available. \(cause.localizedDescription)")
     }
 }
 
