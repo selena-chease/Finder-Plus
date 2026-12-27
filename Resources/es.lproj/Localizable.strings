@@ -882,3 +882,11 @@
 "SIDEBAR" = "BARRA LATERAL";
 "Drop Shelf in sidebar" = "Estante en la barra lateral";
 "Show an area at the top of the sidebar that holds files you drop on it" = "Muestra un área en la parte superior de la barra lateral que guarda los archivos que sueltes en ella";
+"Calendar" = "Calendario";
+"Countdown" = "Cuenta atrás";
+"To-Do" = "Tareas";
+"Local Servers" = "Servidores locales";
+"Next" = "Siguiente";
+"Click to choose a date to count down to." = "Haz clic para elegir la fecha de la cuenta atrás.";
+"Start a line with “- [ ]” in the Quick Note or a folder note to see it here." = "Empieza una línea con «- [ ]» en la nota rápida o en la nota de una carpeta para verla aquí.";
+"No servers are running from your folders." = "No hay servidores en ejecución desde tus carpetas.";

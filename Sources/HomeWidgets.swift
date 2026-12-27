@@ -9,10 +9,14 @@ enum HomeWidgets {
         ("pinned", "Pinned Folder"), ("sync", "Synchronization"),
         ("note", "Quick Note"), ("status", "Mac Status"), ("tags", "Tags"),
         ("shelf", "Drop Shelf"), ("usage", "AI Usage"),
+        ("calendar", "Calendar"), ("countdown", "Countdown"), ("todo", "To-Do"),
+        ("favorites", "Favorites"), ("servers", "Local Servers"),
     ]
 
-    /// AI Usage reads the agents' logs, so it runs only once the user adds it.
-    static let defaults = all.map(\.id).filter { $0 != "usage" }
+    /// Added by the user: AI Usage reads the agents' logs, Local Servers lists
+    /// processes, and the others would crowd a new Home.
+    private static let optional: Set = ["usage", "calendar", "countdown", "todo", "favorites", "servers"]
+    static let defaults = all.map(\.id).filter { !optional.contains($0) }
 }
 
 // MARK: - Quick Note
@@ -364,6 +368,389 @@ struct AgentUsageWidget: View {
                 .foregroundStyle(Theme.secondary)
                 .lineLimit(1)
         }
+    }
+}
+
+// MARK: - Calendar
+
+enum MonthGrid {
+    /// The app's language with the week start chosen in System Settings.
+    static var calendar: Calendar {
+        var calendar = Calendar.current
+        let firstWeekday = calendar.firstWeekday
+        calendar.locale = L10n.locale
+        calendar.firstWeekday = firstWeekday
+        return calendar
+    }
+
+    /// The days of the month holding `date`, after a nil for each weekday before the 1st.
+    static func days(of date: Date, calendar: Calendar) -> [Date?] {
+        guard let month = calendar.dateInterval(of: .month, for: date),
+              let count = calendar.range(of: .day, in: .month, for: date)?.count else { return [] }
+        let blanks = (calendar.component(.weekday, from: month.start) - calendar.firstWeekday + 7) % 7
+        return Array(repeating: nil, count: blanks)
+            + (0..<count).map { calendar.date(byAdding: .day, value: $0, to: month.start) }
+    }
+}
+
+struct CalendarWidget: View {
+    let translucent: Bool
+    let editingWidgets: Bool
+    let openCalendar: () -> Void
+    @State private var monthOffset = 0
+
+    var body: some View {
+        WidgetCard("Calendar", symbol: "calendar", translucent: translucent, onTap: editingWidgets ? nil : openCalendar) {
+            // Redrawn every minute, so the marked day changes at midnight.
+            TimelineView(.everyMinute) { context in month(today: context.date) }
+        }
+    }
+
+    private func month(today: Date) -> some View {
+        let calendar = MonthGrid.calendar
+        let shown = calendar.date(byAdding: .month, value: monthOffset, to: today) ?? today
+        let symbols = calendar.veryShortStandaloneWeekdaySymbols
+        let first = calendar.firstWeekday - 1
+        return VStack(spacing: 5) {
+            HStack(spacing: 2) {
+                Button { monthOffset = 0 } label: {
+                    Text(shown.formatted(Date.FormatStyle(locale: L10n.locale).month(.wide).year()))
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(1)
+                }
+                .help("Today")
+                Spacer(minLength: 4)
+                step("chevron.left", "Previous", -1)
+                step("chevron.right", "Next", 1)
+            }
+            .buttonStyle(.plain)
+            .disabled(editingWidgets)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 1) {
+                ForEach(0..<7, id: \.self) { index in
+                    Text(verbatim: symbols[(first + index) % 7])
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(Theme.tertiary)
+                }
+                ForEach(Array(MonthGrid.days(of: shown, calendar: calendar).enumerated()), id: \.offset) { _, day in
+                    if let day {
+                        let isToday = calendar.isDate(day, inSameDayAs: today)
+                        Text(verbatim: "\(calendar.component(.day, from: day))")
+                            .font(.system(size: 10, weight: isToday ? .bold : .regular).monospacedDigit())
+                            .foregroundStyle(isToday ? Color.white : calendar.isDateInWeekend(day) ? Theme.tertiary : Theme.secondary)
+                            .frame(width: 17, height: 17)
+                            .background(Circle().fill(isToday ? Theme.accent : .clear))
+                    } else {
+                        Color.clear.frame(height: 17)
+                    }
+                }
+            }
+        }
+    }
+
+    private func step(_ symbol: String, _ label: LocalizedStringKey, _ months: Int) -> some View {
+        Button { monthOffset += months } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(Theme.secondary)
+                .frame(width: 18, height: 16)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(label))
+    }
+}
+
+// MARK: - Countdown
+
+struct Countdown: Codable, Equatable {
+    var name = ""
+    var date = Date()
+
+    func days(from now: Date = .now, calendar: Calendar = .current) -> Int {
+        calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
+    }
+
+    /// "In 12 days", "Tomorrow" or "3 days ago", in the app's language.
+    static func text(days: Int) -> String {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = L10n.locale
+        formatter.dateTimeStyle = .named
+        formatter.formattingContext = .beginningOfSentence
+        return formatter.localizedString(from: DateComponents(day: days))
+    }
+}
+
+struct CountdownWidget: View {
+    let translucent: Bool
+    @EnvironmentObject var store: AppStore
+    @State private var choosing = false
+
+    var body: some View {
+        WidgetCard("Countdown", symbol: "hourglass", translucent: translucent, onTap: { choosing = true }) {
+            if let countdown = store.countdown {
+                TimelineView(.everyMinute) { context in
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(Countdown.text(days: countdown.days(from: context.date)))
+                            .font(.system(size: 24, weight: .bold, design: .rounded))
+                            .foregroundStyle(Theme.text)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.7)
+                        if !countdown.name.isEmpty {
+                            Text(verbatim: countdown.name)
+                                .font(.system(size: 12.5, weight: .semibold))
+                                .foregroundStyle(Theme.text)
+                                .lineLimit(1)
+                        }
+                        Text(countdown.date.formatted(Date.FormatStyle(date: .long, time: .omitted, locale: L10n.locale)))
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(Theme.secondary)
+                    }
+                }
+            } else {
+                Text("Click to choose a date to count down to.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.tertiary)
+            }
+        }
+        .popover(isPresented: $choosing) { editor }
+    }
+
+    private var editor: some View {
+        let value = Binding(get: { store.countdown ?? Countdown() }, set: { store.countdown = $0 })
+        return VStack(alignment: .leading, spacing: 10) {
+            TextField("Name", text: value.name)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit { choosing = false }
+            DatePicker("Date", selection: value.date, displayedComponents: .date)
+                .datePickerStyle(.graphical)
+                .labelsHidden()
+            HStack {
+                if store.countdown != nil {
+                    Button("Remove") { store.countdown = nil; choosing = false }
+                }
+                Spacer()
+                Button("Done") {
+                    // Today is a valid choice even if nothing was changed.
+                    store.countdown = value.wrappedValue
+                    choosing = false
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(14)
+        .frame(width: 240)
+    }
+}
+
+// MARK: - To-Do
+
+/// Open "- [ ]" lines from the Quick Note and from every folder note.
+struct TodoWidget: View {
+    struct Item: Identifiable, Equatable {
+        /// The folder whose note holds the line; nil for the Quick Note.
+        let folder: String?
+        let index: Int
+        let title: String
+        var id: String { "\(folder ?? "")#\(index)" }
+    }
+
+    let translucent: Bool
+    let editingWidgets: Bool
+    @EnvironmentObject var store: AppStore
+    @EnvironmentObject var window: WindowState
+    private let limit = 5
+
+    static func items(homeNote: String, folderNotes: [String: String]) -> [Item] {
+        func open(_ text: String, _ folder: String?) -> [Item] {
+            FolderNote(text: text).todos.enumerated().compactMap { index, todo in
+                todo.done || todo.title.isEmpty ? nil : Item(folder: folder, index: index, title: todo.title)
+            }
+        }
+        return open(homeNote, nil) + folderNotes.sorted { $0.key < $1.key }.flatMap { open($0.value, $0.key) }
+    }
+
+    var body: some View {
+        let items = Self.items(homeNote: store.homeNote, folderNotes: store.folderNotes)
+        WidgetCard("To-Do", symbol: "checklist", translucent: translucent) {
+            if items.isEmpty {
+                Text("Start a line with “- [ ]” in the Quick Note or a folder note to see it here.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.tertiary)
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(items.prefix(limit)) { row($0) }
+                    if items.count > limit {
+                        Text("\(items.count - limit) more")
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(Theme.tertiary)
+                    }
+                }
+                .disabled(editingWidgets)
+            }
+        }
+    }
+
+    private func row(_ item: Item) -> some View {
+        HStack(spacing: 7) {
+            Button { complete(item) } label: {
+                Image(systemName: "circle")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.accent)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(Text(verbatim: item.title))
+            Text(verbatim: item.title)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.text)
+                .lineLimit(1)
+                .help(item.title)
+            Spacer(minLength: 4)
+            if let folder = item.folder {
+                let url = URL(fileURLWithPath: folder)
+                Button { window.openFolder(url) } label: {
+                    Text(verbatim: url.labelName)
+                        .font(.system(size: 10))
+                        .foregroundStyle(Theme.tertiary)
+                        .lineLimit(1)
+                        .frame(maxWidth: 70, alignment: .trailing)
+                        .contentShape(Rectangle())
+                }
+                .help(url.shortPath)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func complete(_ item: Item) {
+        if let folder = item.folder {
+            let url = URL(fileURLWithPath: folder)
+            guard let text = store.note(for: url) else { return }
+            store.setNote(FolderNote(text: text).toggling(item.index), for: url)
+        } else {
+            store.homeNote = FolderNote(text: store.homeNote).toggling(item.index)
+        }
+    }
+}
+
+// MARK: - Favorites
+
+/// The sidebar's favorites. Home handles files dropped on the card.
+struct FavoritesWidget: View {
+    let translucent: Bool
+    let editingWidgets: Bool
+    @EnvironmentObject var store: AppStore
+    @EnvironmentObject var window: WindowState
+    private let limit = 5
+
+    var body: some View {
+        let order = store.sidebarOrder("favorites", ids: store.folderBookmarks.map { "bookmark:" + $0.id.uuidString })
+        let marks = order.compactMap { id in store.folderBookmarks.first { "bookmark:" + $0.id.uuidString == id } }
+        WidgetCard("Favorites", symbol: "star", translucent: translucent) {
+            if marks.isEmpty {
+                Text("Drop files or folders here")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.tertiary)
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(marks.prefix(limit)) { mark in
+                        let url = URL(fileURLWithPath: mark.path)
+                        Button { window.open([url]) } label: {
+                            HStack(spacing: 7) {
+                                AsyncFileIcon(url: url)
+                                    .aspectRatio(contentMode: .fit)
+                                    .frame(width: 16, height: 16)
+                                Text(verbatim: mark.displayName)
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundStyle(Theme.text)
+                                    .lineLimit(1)
+                                Spacer(minLength: 0)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(url.shortPath)
+                    }
+                    if marks.count > limit {
+                        Text("\(marks.count - limit) more")
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(Theme.tertiary)
+                    }
+                }
+                .disabled(editingWidgets)
+            }
+        }
+    }
+}
+
+// MARK: - Local Servers
+
+struct LocalServersWidget: View {
+    let translucent: Bool
+    let editingWidgets: Bool
+    @EnvironmentObject var window: WindowState
+    @State private var servers: [LocalServer]?
+    private let limit = 4
+
+    var body: some View {
+        WidgetCard("Local Servers", symbol: "dot.radiowaves.left.and.right", translucent: translucent, onTap: editingWidgets ? nil : {
+            window.selection = .aiAgents
+        }) {
+            if let servers {
+                if servers.isEmpty {
+                    Text("No servers are running from your folders.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.tertiary)
+                } else {
+                    VStack(alignment: .leading, spacing: 5) {
+                        ForEach(servers.prefix(limit)) { row($0) }
+                        if servers.count > limit {
+                            Text("\(servers.count - limit) more")
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(Theme.tertiary)
+                        }
+                    }
+                }
+            } else {
+                ProgressView().controlSize(.small)
+            }
+        }
+        .task {
+            while !Task.isCancelled {
+                // System services and apps run from "/"; a dev server runs from its project.
+                servers = await Task.detached(priority: .utility) {
+                    AgentScanner.servers().filter { !$0.cwd.isEmpty && $0.cwd != "/" }
+                }.value
+                try? await Task.sleep(for: .seconds(30))
+            }
+        }
+    }
+
+    private func row(_ server: LocalServer) -> some View {
+        Button {
+            if let url = URL(string: "http://localhost:\(server.port)") { NSWorkspace.shared.openInBackground(url) }
+        } label: {
+            HStack(spacing: 7) {
+                Text(verbatim: ":\(server.port)")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundStyle(Theme.green)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(RoundedRectangle(cornerRadius: 4).fill(Theme.green.opacity(0.14)))
+                Text(verbatim: URL(fileURLWithPath: server.cwd).lastPathComponent)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Text(verbatim: server.command)
+                    .font(.system(size: 10))
+                    .foregroundStyle(Theme.tertiary)
+                    .lineLimit(1)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(editingWidgets)
+        .help("Open in browser")
     }
 }
 

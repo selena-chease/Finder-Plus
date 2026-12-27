@@ -857,10 +857,13 @@ struct FinderPlusRegressions {
         store.showSidebarShelf = false
         store.homeNote = "Buy milk\n– é"
         store.enabledWidgets = ["note", "today"]
+        let countdown = Countdown(name: "Trip", date: Date(timeIntervalSince1970: 1_800_000_000))
+        store.countdown = countdown
         store.flushState()
         let reopened = AppStore()
         precondition(reopened.homeNote == "Buy milk\n– é" && reopened.enabledWidgets == ["note", "today"])
-        precondition(!reopened.showSidebarShelf)
+        precondition(!reopened.showSidebarShelf && reopened.countdown == countdown)
+        store.countdown = nil
         store.showSidebarShelf = true
         // A store saved before the note existed still opens.
         var old = try JSONSerialization.jsonObject(with: JSONEncoder().encode(PersistedState())) as! [String: Any]
@@ -880,7 +883,36 @@ struct FinderPlusRegressions {
         precondition(shelf.holding.count == 2, "A file is held once and webpages are not held")
         shelf.holding = []
         precondition(AgentScanner.formatTokens(999) == "999" && AgentScanner.formatTokens(1_500_000) == "1.5M")
-        print("PASS: Home widget list, note persistence, Mac status and shelf holding")
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Budapest")!
+        func date(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 12) -> Date {
+            calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour))!
+        }
+        // February 2027 starts on a Monday, August 2026 on a Saturday.
+        for (first, year, month, blanks, count) in [(2, 2027, 2, 0, 28), (1, 2027, 2, 1, 28), (2, 2026, 8, 5, 31), (2, 2028, 2, 1, 29)] {
+            calendar.firstWeekday = first
+            let days = MonthGrid.days(of: date(year, month, 15), calendar: calendar)
+            precondition(days.prefix { $0 == nil }.count == blanks && days.compactMap { $0 }.count == count)
+            precondition(calendar.component(.day, from: days.last!!) == count)
+        }
+        // Whole days, whatever the time of day and across a clock change.
+        precondition(Countdown(date: date(2027, 3, 29, 1)).days(from: date(2027, 3, 27, 23), calendar: calendar) == 2)
+        precondition(Countdown(date: date(2027, 3, 1, 1)).days(from: date(2027, 3, 1, 23), calendar: calendar) == 0)
+        precondition(Countdown(date: date(2026, 12, 31)).days(from: date(2027, 1, 1), calendar: calendar) == -1)
+        let language = L10n.active
+        L10n.setActive(language: "en")
+        precondition(Countdown.text(days: 12) == "In 12 days" && Countdown.text(days: 1) == "Tomorrow")
+        L10n.setActive(language: language)
+
+        let note = "Plans\n- [x] done\n  - [ ] first - [ ] literal\n- [ ] \n- [X] old\n- [ ] last"
+        let todos = TodoWidget.items(homeNote: note, folderNotes: ["/b": "- [ ] b", "/a": "- [ ] a\n- [x] no"])
+        precondition(todos.map(\.title) == ["first - [ ] literal", "last", "a", "b"] && todos.map(\.folder) == [nil, nil, "/a", "/b"])
+        let ticked = FolderNote(text: note).toggling(todos[0].index)
+        precondition(ticked == note.replacingOccurrences(of: "  - [ ] first", with: "  - [x] first"))
+        precondition(FolderNote(text: ticked).toggling(todos[0].index) == note && FolderNote(text: note).toggling(9) == note)
+        precondition(AgentScanner.workingFolders("p12\nfcwd\nn/Users/a b\np7\nfcwd\nn/\n") == [12: "/Users/a b", 7: "/"])
+        print("PASS: Home widget list, note persistence, Mac status, shelf holding, calendar, countdown, to-dos and server folders")
     }
 
     private static func syncRegressions(in root: URL) throws {

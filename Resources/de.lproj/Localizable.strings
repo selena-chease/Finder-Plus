@@ -882,3 +882,11 @@
 "SIDEBAR" = "SEITENLEISTE";
 "Drop Shelf in sidebar" = "Ablagefach in der Seitenleiste";
 "Show an area at the top of the sidebar that holds files you drop on it" = "Bereich oben in der Seitenleiste, der dort abgelegte Dateien bereithält";
+"Calendar" = "Kalender";
+"Countdown" = "Countdown";
+"To-Do" = "Aufgaben";
+"Local Servers" = "Lokale Server";
+"Next" = "Weiter";
+"Click to choose a date to count down to." = "Klicken, um ein Datum für den Countdown zu wählen.";
+"Start a line with “- [ ]” in the Quick Note or a folder note to see it here." = "Beginnen Sie eine Zeile in der Schnellnotiz oder einer Ordnernotiz mit „- [ ]“, um sie hier zu sehen.";
+"No servers are running from your folders." = "Aus Ihren Ordnern laufen keine Server.";

@@ -882,3 +882,11 @@
 "SIDEBAR" = "OLDALSÁV";
 "Drop Shelf in sidebar" = "Ejtőpolc az oldalsávon";
 "Show an area at the top of the sidebar that holds files you drop on it" = "Terület az oldalsáv tetején, amely megőrzi a ráejtett fájlokat";
+"Calendar" = "Naptár";
+"Countdown" = "Visszaszámlálás";
+"To-Do" = "Teendők";
+"Local Servers" = "Helyi szerverek";
+"Next" = "Következő";
+"Click to choose a date to count down to." = "Kattintson egy dátum kiválasztásához, ameddig visszaszámol.";
+"Start a line with “- [ ]” in the Quick Note or a folder note to see it here." = "Kezdjen egy sort a „- [ ]” jelöléssel a gyorsjegyzetben vagy egy mappajegyzetben, és itt megjelenik.";
+"No servers are running from your folders." = "Nem fut szerver a mappáiból.";

@@ -136,11 +136,11 @@ struct HomeView: View {
                                                 draggedWidgetID = id
                                                 return NSItemProvider(object: id as NSString)
                                             }
-                                            .onDrop(of: id == "shelf" ? [.plainText, .fileURL] : [.plainText], delegate: WidgetReorderDropDelegate(
+                                            .onDrop(of: fileDrop(id) != nil ? [.plainText, .fileURL] : [.plainText], delegate: WidgetReorderDropDelegate(
                                                 targetID: id,
                                                 items: $store.enabledWidgets,
                                                 draggedID: $draggedWidgetID,
-                                                onFiles: id == "shelf" ? { ShelfController.shared.hold($0) } : nil
+                                                onFiles: fileDrop(id)
                                             ))
                                     }
                                 }
@@ -445,6 +445,15 @@ struct HomeView: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
+    /// What a widget does with files dropped on it; nil when it takes none.
+    private func fileDrop(_ id: String) -> (([URL]) -> Void)? {
+        switch id {
+        case "shelf": return { ShelfController.shared.hold($0) }
+        case "favorites": return { $0.forEach(store.bookmarkFolder) }
+        default: return nil
+        }
+    }
+
     @ViewBuilder
     private func widget(_ id: String) -> some View {
         ZStack(alignment: .topTrailing) {
@@ -462,6 +471,13 @@ struct HomeView: View {
             case "tags": TagsWidget(translucent: hasWallpaper, editingWidgets: editingWidgets)
             case "shelf": ShelfWidget(translucent: hasWallpaper, editingWidgets: editingWidgets)
             case "usage": AgentUsageWidget(translucent: hasWallpaper, editingWidgets: editingWidgets)
+            case "calendar": CalendarWidget(translucent: hasWallpaper, editingWidgets: editingWidgets) {
+                openSystemApp(["/System/Applications/Calendar.app", "/Applications/Calendar.app"])
+            }
+            case "countdown": CountdownWidget(translucent: hasWallpaper)
+            case "todo": TodoWidget(translucent: hasWallpaper, editingWidgets: editingWidgets)
+            case "favorites": FavoritesWidget(translucent: hasWallpaper, editingWidgets: editingWidgets)
+            case "servers": LocalServersWidget(translucent: hasWallpaper, editingWidgets: editingWidgets)
             default: EmptyView()
             }
             if editingWidgets {
