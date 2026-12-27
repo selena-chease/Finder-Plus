@@ -34,21 +34,21 @@ Every item should keep the promises the app already makes:
 - [x] **Keep Undo after an interrupted move** (S). Items already moved or copied stay undoable when a transfer is cancelled or fails partway.
 - [x] **Make Replace undoable** (S). Undo returns the replaced file from Trash.
 - [x] **Undo for copy** (S). Undo sends the new copies to Trash.
-- [ ] **Undo for rename, new folder, compress and extract** (M). **Gap:** these are not recorded for Undo.
-- [ ] **Multi-step Undo and Redo** (M). **Gap:** only the most recent recorded action is kept.
+- [x] **Undo for rename, new folder, compress and extract** (M). Undo restores the old name or sends what was created to Trash.
+- [x] **Multi-step Undo and Redo** (M). Each window keeps its last 50 operations; `⇧⌘Z` redoes them.
 - [x] **Keep cut items until the move succeeds** (S). Dismissing the conflict prompt no longer loses the cut items.
 - [ ] **Byte-level progress** (M). **Gap:** progress counts top-level items, so one large file or folder shows no movement and cannot be cancelled midway.
 
 ### Everyday expectations
 
-- [ ] **Shared clipboard with Finder** (S). **Gap:** copied files stay inside a Finder Plus window and cannot be pasted into other apps, or from them.
-- [ ] **Standard `⌘C` / `⌘X` / `⌘V` for files** (M). **Gap:** file commands use `⇧⌘C`, `⇧⌘X` and `⇧⌘V`. Text fields must keep their normal behaviour.
+- [x] **Shared clipboard with Finder** (S). Copied files can be pasted into other apps and windows, and the other way round.
+- [x] **Standard `⌘C` / `⌘X` / `⌘V` for files** (M). The Edit menu acts on text while typing and on files otherwise.
 - [ ] **Keyboard navigation** (M). **Gap:** the browser views have no arrow-key handler. Add arrows, `⇧` to extend the selection, type-to-select, and Home/End.
 - [ ] **Explain unreadable folders** (S). **Gap:** a folder that cannot be read looks empty. Show the reason and a link to the relevant permission.
 - [ ] **Say when search results are incomplete** (S). **Gap:** folder search silently stops after 50,000 items or 300 matches, and Spotlight results stop at 500.
 - [ ] **Find screenshots in any language** (S). **Gap:** the filter only matches names starting with "Screenshot".
-- [ ] **Trash actions** (M). Add Put Back and a confirmed Empty Trash.
-- [ ] **Merge folders** (M). **Gap:** when a folder name already exists, the choices are Keep Both, Replace or Skip. Add Merge, which combines the contents and asks only about files that clash.
+- [x] **Trash actions** (M). Put Back, also for items Finder trashed, and a confirmed Empty Trash.
+- [x] **Merge folders** (M). Combines folders of the same name and asks only about files that clash.
 - [ ] **Reopen closed tab** (S). `⇧⌘T` brings back the last closed tab with its folder, panes and view.
 - [ ] **Check free space first** (S). Warn before a transfer starts if the destination is too small.
 - [ ] **Open folders from other apps** (S). **Gap:** the app only registers for `.finderlock` files, so folders cannot be opened with Finder Plus or dropped on its Dock icon.
@@ -61,13 +61,13 @@ Every item should keep the promises the app already makes:
 - [ ] **More batch rename rules** (S). Dates in names, letter case and regular expressions.
 - [ ] **Transfer queue** (L). Pause, resume, retry and per-file errors. **Gap:** simultaneous transfers share one progress banner and overwrite each other's status.
 - [ ] **Per-file conflict choices** (M). Compare size, date and preview, then decide one by one or apply to all.
-- [ ] **Get Info panel** (M). Permissions, dates, tags, default app, checksum and combined size for multiple items.
-- [ ] **More file actions** (S). Duplicate, Make Alias, New File, New Folder with Selection.
-- [ ] **More archive formats** (M). Extract TAR, GZ and 7z, browse archives before extracting, and combine a selection into one ZIP. **Gap:** only ZIP is supported, with one archive per item.
+- [x] **Get Info panel** (M). Permissions, dates, tags, default app, checksum and combined size for multiple items.
+- [x] **More file actions** (S). Duplicate, Make Alias, New File, New Folder with Selection.
+- [x] **More archive formats** (M). Extract TAR, GZ, BZ2, XZ and 7z, browse archives before extracting, and combine a selection into one ZIP.
 - [ ] **Verified copy** (M). Optionally compare checksums after copying, for camera cards, backups and network drives.
 - [ ] **Paste as new file** (S). Turn a copied image or text into a file in the current folder.
 - [ ] **Copy path formats** (S). Copy the name, a `~` path, a shell-escaped path, a `file://` link or a Markdown link.
-- [ ] **Locked files and permissions** (M). Lock or unlock items and edit permissions, with a preview before applying to a folder's contents.
+- [x] **Locked files and permissions** (M). Lock or unlock items and edit permissions, with a preview before applying to a folder's contents.
 - [ ] **Split and join files** (S). Split a large file into parts, then join and verify them.
 - [ ] **Folder templates** (S). Save a folder structure and create it again with a new project name.
 - [ ] **Clean up folder structure** (M). Flatten nested folders, or remove empty ones, with a preview and Undo.

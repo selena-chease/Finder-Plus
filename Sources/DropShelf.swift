@@ -75,8 +75,12 @@ final class ShelfController: NSObject, ObservableObject {
         holding.append(contentsOf: urls.filter { $0.isFileURL && !holding.contains($0) })
     }
 
-    func dropOnPinned(_ urls: [URL], folder: URL, copy: Bool) {
+    func dropOnPinned(_ urls: [URL], folder: URL, copy option: Bool) {
+        let command = NSEvent.modifierFlags.contains(.command)
         Task {
+            let copy = await Task.detached(priority: .userInitiated) {
+                FileOps.dropCopies(urls, to: folder, option: option, command: command)
+            }.value
             do {
                 if copy {
                     let journal = try await Task.detached(priority: .userInitiated) {
@@ -107,7 +111,7 @@ final class ShelfController: NSObject, ObservableObject {
         Task {
             do {
                 try await Task.detached(priority: .userInitiated) {
-                    try FileOps.undo(journal)
+                    _ = try FileOps.undo(journal)
                 }.value
                 status = L("Undid last action")
             } catch {

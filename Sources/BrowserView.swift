@@ -1106,10 +1106,15 @@ struct TransferProgressBanner: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            ProgressView(value: Double(max(1, progress.current)), total: Double(max(1, progress.total)))
-                .frame(width: 110)
+            // Without a total, only the number of items looked at is known.
+            if progress.total > 0 {
+                ProgressView(value: Double(max(1, progress.current)), total: Double(max(1, progress.total)))
+                    .frame(width: 110)
+            } else {
+                ProgressView().controlSize(.small)
+            }
             VStack(alignment: .leading, spacing: 1) {
-                Text("\(progress.label) (\(progress.current)/\(progress.total))")
+                Text(progress.total > 0 ? "\(progress.label) (\(progress.current)/\(progress.total))" : "\(progress.label) (\(progress.current))")
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(Theme.text)
                 if !progress.fileName.isEmpty {
@@ -1145,7 +1150,7 @@ struct FileConflictSheet: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(Theme.orange)
                     .font(.system(size: 18))
-                Text(prompt.conflicts.count == 1
+                Text(prompt.merging ? "\(prompt.conflicts.count) items inside the folders already exist" : prompt.conflicts.count == 1
                      ? "“\(prompt.conflicts[0].displayName)” already exists"
                      : "\(prompt.conflicts.count) items already exist")
                     .font(.system(size: 15, weight: .bold))
@@ -1166,6 +1171,10 @@ struct FileConflictSheet: View {
                     resolve(.keepBoth)
                 }
                 .keyboardShortcut(.defaultAction)
+                if prompt.canMerge {
+                    Button("Merge") { resolve(nil, merge: true) }
+                        .help("Combines folders of the same name. You are asked again if files inside them clash.")
+                }
                 Button("Replace") {
                     resolve(.replace)
                 }
@@ -1173,14 +1182,14 @@ struct FileConflictSheet: View {
             }
         }
         .padding(20)
-        .frame(width: 440)
+        .frame(width: prompt.canMerge ? 500 : 440)
         .background(Theme.card)
     }
 
-    private func resolve(_ resolution: ConflictResolution) {
+    private func resolve(_ resolution: ConflictResolution?, merge: Bool = false) {
         let p = prompt
         dismiss()
-        window.transfer(p.urls, to: p.destination, copy: p.copy, resolution: resolution)
+        window.transfer(p.urls, to: p.destination, copy: p.copy, resolution: resolution, merge: merge || p.merging)
     }
 }
 
@@ -1194,6 +1203,8 @@ struct BrowserPane: View {
     @State private var anchor: URL?
     @State private var renamingURL: URL?
     @State private var renameText = ""
+    /// Clicking an item must end typing elsewhere, so `⌘C` copies the file.
+    @FocusState private var hasKeyboard: Bool
 
     private var isFocused: Bool {
         window.focusedPaneIndex == paneIndex
@@ -1229,12 +1240,21 @@ struct BrowserPane: View {
         // Items have their own menu; this one is for the empty space around them.
         .contentShape(Rectangle())
         .contextMenu { FolderContextMenu(directory: browser.directory) }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if window.isTrash(browser.directory) { TrashBar(isEmpty: browser.items.isEmpty) }
+        }
         .overlay(alignment: .top) {
             if window.paneLayout != .single && isFocused {
                 Rectangle().fill(Theme.accent).frame(height: 2)
             }
         }
         .focusable()
+        .focused($hasKeyboard)
+        .onChange(of: browser.selection) { _, selection in
+            // The list takes the keyboard by itself; icons do it on a click.
+            guard isFocused, !selection.isEmpty, browser.viewMode == .columns || browser.viewMode == .gallery else { return }
+            hasKeyboard = true
+        }
         .focusEffectDisabled()
         .onKeyPress(.space) {
             guard isFocused, window.peekState == nil, !window.showSearch, renamingURL == nil, let url = browser.selection.first else { return .ignored }
@@ -1268,7 +1288,8 @@ struct BrowserPane: View {
         }
         .onKeyPress(keys: [.delete]) { press in
             guard isFocused, press.modifiers.contains(.command) else { return .ignored }
-            window.trash(urls: Array(browser.selection))
+            if window.isTrash(browser.directory) { window.putBack(Array(browser.selection)) }
+            else { window.trash(urls: Array(browser.selection)) }
             return .handled
         }
         .onKeyPress(keys: [.tab]) { press in
@@ -1291,20 +1312,14 @@ struct BrowserPane: View {
         let newName = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
         renamingURL = nil
         guard !newName.isEmpty, newName != url.lastPathComponent else { return }
-        let oldPath = url.path
-        window.perform {
-            let newURL = try FileOps.rename(url, to: newName)
-            await MainActor.run {
-                store.moveNote(from: oldPath, to: newURL.path)
-            }
-            return L("Renamed to “\(newURL.displayName)”")
-        }
+        window.rename(url, to: newName)
     }
 
     private func deselect() {
         if renamingURL != nil { commitRename() }
         browser.selection = []
         window.focusedPaneIndex = paneIndex
+        hasKeyboard = true
     }
 
     private func select(_ item: FileItem) {
@@ -1326,6 +1341,7 @@ struct BrowserPane: View {
         }
         anchor = item.url
         window.focusedPaneIndex = paneIndex
+        hasKeyboard = true
     }
 }
 
@@ -1382,6 +1398,7 @@ struct ColumnBrowserView: View {
                                                 }
                                             }
                                         }
+                                        .fileDragSource(item.url, in: browser)
                                         .contextMenu { ItemContextMenu(urls: [item.url], browser: browser) }
                                     }
                                 }
@@ -1593,13 +1610,13 @@ struct CardGridView: View {
         )
         .onTapGesture(count: 2) { window.open([item.url], in: browser) }
         .onTapGesture { select(item) }
-        .draggable(item.url)
+        .fileDragSource(item.url, in: browser)
         .dropDestination(for: URL.self) { urls, _ in
             let copy = NSEvent.modifierFlags.contains(.option)
             window.drop(urls, onto: item.url, copy: copy)
             return true
         }
-        .contextMenu { ItemContextMenu(urls: [item.url], browser: browser) }
+        .contextMenu { ItemContextMenu(urls: browser.targets(clicked: item.url), browser: browser) }
     }
 
     @ViewBuilder
@@ -1615,8 +1632,8 @@ struct CardGridView: View {
         )
         .onTapGesture(count: 2) { window.open([item.url], in: browser) }
         .onTapGesture { select(item) }
-        .draggable(item.url)
-        .contextMenu { ItemContextMenu(urls: [item.url], browser: browser) }
+        .fileDragSource(item.url, in: browser)
+        .contextMenu { ItemContextMenu(urls: browser.targets(clicked: item.url), browser: browser) }
     }
 }
 
@@ -1857,7 +1874,7 @@ struct FileListView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        Table(browser.items, selection: $browser.selection) {
+        Table(of: FileItem.self, selection: $browser.selection) {
             TableColumn(store.t("browser.name")) { item in
                 NameCell(item: item)
                     .background {
@@ -1865,7 +1882,6 @@ struct FileListView: View {
                             alternate: browser.alternateRows.contains(item.id), dark: colorScheme == .dark))
                             .allowsHitTesting(false)
                     }
-                    .onDrag { NSItemProvider(object: item.url as NSURL) }
                     .dropDestination(for: URL.self) { urls, _ in
                         guard item.isBrowsable else { return false }
                         let copy = NSEvent.modifierFlags.contains(.option)
@@ -1896,6 +1912,11 @@ struct FileListView: View {
                     .foregroundStyle(Theme.secondary)
             }
             .width(min: 90, ideal: 130)
+        } rows: {
+            // Dragging a selected row takes the whole selection along.
+            ForEach(browser.items) { item in
+                TableRow(item).itemProvider { NSItemProvider(object: item.url as NSURL) }
+            }
         }
         // The custom colors belong only to real file rows, not AppKit's
         // synthetic empty stripes beneath the last item.
@@ -1996,8 +2017,14 @@ struct FolderContextMenu: View {
     @EnvironmentObject var window: WindowState
 
     var body: some View {
+        if window.isTrash(directory) {
+            Button("Empty Trash…") { window.confirmEmptyTrash() }
+            Divider()
+        }
         Button("New Folder…") { window.sheet = .newFolder(directory) }
+        Button("New File") { window.newFile(in: directory) }
         Button("Paste") { window.paste(into: directory) }
+        Button("Get Info") { window.sheet = .info([directory]) }
         Divider()
         Button("Open in Terminal") { window.openInTerminal(directory: directory) }
         Button("Open in Editor") { window.openInEditor(directory: directory) }
@@ -2045,9 +2072,18 @@ struct ItemContextMenu: View {
         Divider()
         Button("Copy") { window.copyToClipboard(urls: urls, cut: false) }
         Button("Cut") { window.copyToClipboard(urls: urls, cut: true) }
+        FolderSetMenuItems(urls: urls, isFolder: isFolder)
         Button("Paste into Folder") { window.paste(into: urls.first) }
             .disabled(urls.first.map(isFolder) != true)
-        Button("Move to Trash") { window.trash(urls: urls) }
+        if urls.allSatisfy({ window.isTrash($0.deletingLastPathComponent()) }) {
+            Button("Put Back") { window.putBack(urls) }
+        } else {
+            Button("Duplicate") { window.duplicate(urls) }
+            Button("Make Alias") { window.makeAliases(urls) }
+            Button("New Folder with Selection…") { window.newFolderWithSelection(urls) }
+            Button("Move to Trash") { window.trash(urls: urls) }
+        }
+        Button("Get Info") { window.sheet = .info(urls) }
         Menu("Tags") { FinderTagMenuItems(urls: urls, browser: browser) }
         let allBookmarked = !urls.isEmpty && urls.allSatisfy { store.isBookmarked($0) }
         Button(allBookmarked ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) {
@@ -2082,14 +2118,6 @@ struct ItemContextMenu: View {
                 Button("Open in Terminal") { window.openInTerminal(directory: url) }
                 Button("Open in Editor") { window.openInEditor(directory: url) }
             }
-            if url.pathExtension.lowercased() == "zip" {
-                Button("Extract") {
-                    window.perform {
-                        _ = try FileOps.extract(url)
-                        return L("Extracted \(url.lastPathComponent)")
-                    }
-                }
-            }
             Button("Copy Path") {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(url.path, forType: .string)
@@ -2108,6 +2136,11 @@ struct ItemContextMenu: View {
         // Like Share, these act on the whole selection when it was right-clicked.
         FileToolMenuItems(urls: shareURLs, window: window, store: store)
         Button("Compress") { window.compress(urls: urls) }
+        let archives = urls.filter(ArchiveFormat.isArchive)
+        if !archives.isEmpty {
+            Button("Extract") { window.extract(archives) }
+            if urls.count == 1 { Button("Show Archive Contents…") { window.sheet = .archiveContents(archives[0]) } }
+        }
         Divider()
         Button("Show in Finder") {
             NSWorkspace.shared.activateFileViewerSelecting(urls)
@@ -2119,6 +2152,8 @@ struct ItemContextMenu: View {
 
 struct NewFolderSheet: View {
     let parent: URL
+    /// Items to move into the new folder.
+    var items: [URL] = []
     @EnvironmentObject var window: WindowState
     @Environment(\.dismiss) private var dismiss
     @State private var name = L("untitled folder")
@@ -2144,10 +2179,7 @@ struct NewFolderSheet: View {
 
     private func create() {
         let folderName = name
-        window.perform {
-            let url = try FileOps.newFolder(in: parent, named: folderName)
-            return L("Created “\(url.displayName)”")
-        }
+        window.newFolder(in: parent, named: folderName, containing: items)
         dismiss()
     }
 }
@@ -2180,15 +2212,7 @@ struct RenameSheet: View {
     }
 
     private func rename() {
-        let newName = name
-        let old = item.url
-        window.perform {
-            let url = try FileOps.rename(old, to: newName)
-            await MainActor.run {
-                store.moveNote(from: old.path, to: url.path)
-            }
-            return L("Renamed to “\(url.displayName)”")
-        }
+        window.rename(item.url, to: name)
         dismiss()
     }
 }

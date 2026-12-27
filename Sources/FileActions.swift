@@ -1,0 +1,365 @@
+import SwiftUI
+import AppKit
+
+// MARK: - Clipboard
+
+/// Files on the system clipboard, shared with Finder, other apps and other
+/// Finder Plus windows.
+enum FileClipboard {
+    /// Marks files that Paste should move. Other apps ignore it and copy.
+    private static let cutType = NSPasteboard.PasteboardType("com.kristof.finderplus.cut")
+
+    static func write(_ urls: [URL], cut: Bool, to board: NSPasteboard = .general) {
+        let files = urls.filter(\.isFileURL)
+        guard !files.isEmpty else { return }
+        board.clearContents()
+        board.writeObjects(files as [NSURL])
+        if cut {
+            board.addTypes([cutType], owner: nil)
+            board.setString("1", forType: cutType)
+        }
+    }
+
+    static func read(from board: NSPasteboard = .general) -> (urls: [URL], cut: Bool)? {
+        let found = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        // Finder may hand over references by file number instead of by path.
+        let urls = found.compactMap { ($0 as NSURL).filePathURL }
+        guard !urls.isEmpty else { return nil }
+        return (urls, board.string(forType: cutType) != nil)
+    }
+
+    /// Cut files that have been moved can't be pasted a second time.
+    static func clearCut(_ moved: [URL], in board: NSPasteboard = .general) {
+        guard let clip = read(from: board), clip.cut,
+              Set(clip.urls.map(\.standardizedFileURL.path)) == Set(moved.map(\.standardizedFileURL.path)) else { return }
+        board.clearContents()
+    }
+}
+
+// MARK: - Edit menu
+
+/// The Edit menu acts on text while the user is typing, and on files otherwise.
+@MainActor
+enum EditCommand {
+    case undo, redo, cut, copy, paste, selectAll
+
+    private var textAction: Selector {
+        switch self {
+        case .undo: return Selector(("undo:"))
+        case .redo: return Selector(("redo:"))
+        case .cut: return #selector(NSText.cut(_:))
+        case .copy: return #selector(NSText.copy(_:))
+        case .paste: return #selector(NSText.paste(_:))
+        case .selectAll: return #selector(NSText.selectAll(_:))
+        }
+    }
+
+    func run(_ window: WindowState?) {
+        let key = NSApp.keyWindow
+        guard !(key?.firstResponder is NSText), key?.attachedSheet == nil, key?.sheetParent == nil,
+              let window, window.handlesFileCommands, window.isBrowsingFolder || self == .undo || self == .redo else {
+            NSApp.sendAction(textAction, to: nil, from: nil)
+            return
+        }
+        switch self {
+        case .undo: window.undoLast()
+        case .redo: window.redoLast()
+        case .cut: window.cutSelection()
+        case .copy: window.copySelection()
+        case .paste: window.paste()
+        case .selectAll: window.focusedBrowser.selectAll()
+        }
+    }
+}
+
+extension BrowserModel {
+    /// What a command on an item applies to: the whole selection when the item
+    /// is part of it, otherwise that item alone. In the order shown.
+    func targets(clicked url: URL) -> [URL] {
+        guard selection.count > 1, selection.contains(url) else { return [url] }
+        let listed = selectedItems.map(\.url)
+        return listed.count == selection.count ? listed : Array(selection)
+    }
+
+    func selectAll() {
+        // In column view the selection can be in a deeper folder than this listing.
+        if viewMode == .columns, let first = selection.first, item(for: first) == nil { return }
+        selection = Set((kindFilter.map { kind in files.filter { $0.group == kind } } ?? items).map(\.url))
+    }
+}
+
+// MARK: - Actions
+
+extension WindowState {
+    /// Whether file commands act on a folder the user can see.
+    var handlesFileCommands: Bool { !showSearch && peekState == nil }
+
+    /// The selection of the folder on screen; empty when another page is shown.
+    var selectedFiles: [URL] {
+        guard isBrowsingFolder, handlesFileCommands else { return [] }
+        let browser = focusedBrowser
+        return browser.selection.first.map(browser.targets(clicked:)) ?? []
+    }
+
+    func isTrash(_ folder: URL) -> Bool {
+        let path = folder.standardizedFileURL.path
+        if path == store?.trashURL.standardizedFileURL.path { return true }
+        return path.hasSuffix("/com~apple~CloudDocs/.Trash") || (path.hasPrefix("/Volumes/") && path.hasSuffix("/.Trashes/\(getuid())"))
+    }
+
+    /// Runs a file operation in the background and adds it to the Undo history,
+    /// including the finished part of one that failed. Items named in `select`
+    /// are selected afterwards.
+    func performRecorded(select: @escaping ([FileJournalEntry]) -> [URL] = { _ in [] },
+                         then: @escaping @MainActor ([URL]) -> Void = { _ in },
+                         _ operation: @escaping () throws -> ([FileJournalEntry], String)) {
+        Task {
+            let result = await Task.detached(priority: .userInitiated) { Result { try operation() } }.value
+            switch result {
+            case .success(let (journal, message)):
+                moveNotes(journal)
+                recordUndo(journal, message: message)
+                statusMessage = message
+                await reloadAllPanes()
+                // Compared by path: a listing writes folders with a trailing slash.
+                let paths = Set(select(journal).map(\.standardizedFileURL.path))
+                let made = paths.isEmpty ? [] : focusedBrowser.items.map(\.url).filter { paths.contains($0.standardizedFileURL.path) }
+                if !made.isEmpty { focusedBrowser.selection = Set(made) }
+                then(made)
+            case .failure(let error):
+                let finished = (error as? TransferBatchError)?.journal ?? (error as? TrashBatchError)?.journal ?? []
+                moveNotes(finished)
+                recordUndo(finished)
+                errorMessage = error.localizedDescription
+                await reloadAllPanes()
+            }
+        }
+    }
+
+    func duplicate(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        performRecorded(select: { $0.map(\.to) }) {
+            let journal = try FileOps.duplicate(urls)
+            return (journal, L("Duplicated \(journal.count) item\(L10n.s(journal.count))"))
+        }
+    }
+
+    func makeAliases(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        performRecorded(select: { $0.map(\.to) }) {
+            let journal = try FileOps.makeAliases(urls)
+            return (journal, L("Created \(journal.count) alias\(["en"].contains(L10n.active) && journal.count != 1 ? "es" : "")"))
+        }
+    }
+
+    func rename(_ url: URL, to name: String) {
+        performRecorded(select: { $0.map(\.to) }) {
+            let renamed = try FileOps.rename(url, to: name)
+            return (renamed == url ? [] : [FileJournalEntry(from: url, to: renamed)], L("Renamed to “\(renamed.displayName)”"))
+        }
+    }
+
+    func newFolderWithSelection(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        sheet = .newFolderWithItems(urls)
+    }
+
+    func newFolder(in parent: URL, named name: String, containing items: [URL] = []) {
+        performRecorded(select: { $0.first.map { [$0.to] } ?? [] }) {
+            if items.isEmpty {
+                let url = try FileOps.newFolder(in: parent, named: name)
+                return ([FileJournalEntry(from: url, to: url, kind: .created)], L("Created “\(url.displayName)”"))
+            }
+            let journal = try FileOps.newFolder(containing: items, named: name)
+            return (journal, L("Moved \(journal.itemCount) item\(L10n.s(journal.itemCount)) to \(journal[0].to.displayName)"))
+        }
+    }
+
+    /// Creates an empty text file and asks for its name.
+    func newFile(in folder: URL) {
+        performRecorded(select: { $0.map(\.to) }, then: { made in
+            if let url = made.first, let item = self.focusedBrowser.item(for: url) { self.sheet = .rename(item) }
+        }) {
+            let entry = try FileOps.newFile(in: folder, named: L("untitled") + ".txt")
+            return ([entry], L("Created “\(entry.to.displayName)”"))
+        }
+    }
+
+    func extract(_ urls: [URL]) {
+        let archives = urls.filter(ArchiveFormat.isArchive)
+        guard !archives.isEmpty else { return }
+        performRecorded(select: { $0.map(\.to) }) {
+            var journal: [FileJournalEntry] = []
+            for url in archives {
+                do {
+                    let output = try FileOps.extract(url)
+                    journal.append(FileJournalEntry(from: output, to: output, kind: .created))
+                } catch { throw TransferBatchError(journal: journal, cause: error) }
+            }
+            let name = archives[0].lastPathComponent
+            return (journal, archives.count == 1 ? L("Extracted \(name)") : L("Extracted \(archives.count) archive\(L10n.s(archives.count))"))
+        }
+    }
+
+    func showInfo() {
+        let urls = selectedFiles
+        if !urls.isEmpty { sheet = .info(urls) }
+        else if isBrowsingFolder, handlesFileCommands { sheet = .info([focusedBrowser.directory]) }
+    }
+
+    /// An alias to a folder opens here rather than in Finder.
+    func openFile(_ url: URL) {
+        Task {
+            let folder = await Task.detached(priority: .userInitiated) {
+                FileOps.aliasTarget(url).flatMap { $0.isBrowsableDirectory ? $0 : nil }
+            }.value
+            if let folder { openFolder(folder) } else { NSWorkspace.shared.openInBackground(url) }
+        }
+    }
+
+    // MARK: Trash
+
+    func putBack(_ urls: [URL]) {
+        let trashed = urls.filter { isTrash($0.deletingLastPathComponent()) }
+        guard !trashed.isEmpty else { return }
+        performRecorded {
+            let journal = try FileOps.putBack(trashed)
+            return (journal, L("Put back \(journal.count) item\(L10n.s(journal.count))"))
+        }
+    }
+
+    func confirmEmptyTrash() {
+        let folders = SearchModel.trashFolders(volumes: store?.volumes ?? [])
+        Task {
+            let items = await Task.detached(priority: .userInitiated) { FileOps.trashContents(folders) }.value
+            if let items {
+                if items.isEmpty { statusMessage = L("The Trash is already empty") } else { emptyTrashItems = items }
+            } else {
+                errorMessage = L("macOS doesn’t let Finder Plus look into the Trash. Allow it under System Settings → Privacy & Security → Full Disk Access.")
+            }
+        }
+    }
+
+    func emptyTrash(_ items: [URL]) {
+        Task {
+            statusMessage = L("Emptying the Trash…")
+            let result = await Task.detached(priority: .userInitiated) { FileOps.deleteForever(items) }.value
+            await forgetMissingUndoSteps()
+            statusMessage = L("Deleted \(result.deleted) item\(L10n.s(result.deleted)) from the Trash")
+            if !result.failed.isEmpty {
+                let names = result.failed.prefix(5).joined(separator: "\n") + (result.failed.count > 5 ? "\n… +\(result.failed.count - 5)" : "")
+                errorMessage = L("Some items could not be deleted. They may be locked or in use:") + "\n" + names
+            }
+            await reloadAllPanes()
+        }
+    }
+}
+
+struct EmptyTrashAlert: ViewModifier {
+    @ObservedObject var window: WindowState
+
+    func body(content: Content) -> some View {
+        let count = window.emptyTrashItems?.count ?? 0
+        content.alert("Permanently delete everything in the Trash?", isPresented: Binding(
+            get: { window.emptyTrashItems != nil }, set: { if !$0 { window.emptyTrashItems = nil } }
+        ), presenting: window.emptyTrashItems) { items in
+            Button("Empty Trash", role: .destructive) { window.emptyTrash(items) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("\(count) item\(L10n.s(count)) will be deleted, including those on connected drives. This can’t be undone.")
+        }
+    }
+}
+
+/// The strip above the Trash, as in Finder.
+struct TrashBar: View {
+    let isEmpty: Bool
+    @EnvironmentObject var window: WindowState
+    @EnvironmentObject var store: AppStore
+
+    var body: some View {
+        HStack {
+            Text(store.t("sidebar.trash"))
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.text)
+            Spacer()
+            FileOSPillButton(title: "Empty Trash…", symbol: "trash") { window.confirmEmptyTrash() }
+                .disabled(isEmpty)
+                .opacity(isEmpty ? 0.5 : 1)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .background(Theme.sidebarBG)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.stroke).frame(height: 1) }
+    }
+}
+
+// MARK: - Dragging several items
+
+/// SwiftUI's `draggable` carries one item. This starts a system drag with every
+/// selected file, so Finder, Mail and other apps receive all of them.
+private struct FileDragSource: ViewModifier {
+    let url: URL
+    let browser: BrowserModel
+    @State private var source = DragSourceView()
+    @State private var dragging = false
+
+    func body(content: Content) -> some View {
+        content
+            .background(DragSourceHost(view: source))
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 5)
+                    .onChanged { _ in
+                        guard !dragging else { return }
+                        dragging = true
+                        source.beginDrag(of: browser.targets(clicked: url)) { dragging = false }
+                    }
+                    .onEnded { _ in dragging = false }
+            )
+    }
+}
+
+extension View {
+    func fileDragSource(_ url: URL, in browser: BrowserModel) -> some View {
+        modifier(FileDragSource(url: url, browser: browser))
+    }
+}
+
+private struct DragSourceHost: NSViewRepresentable {
+    let view: DragSourceView
+    func makeNSView(context: Context) -> DragSourceView { view }
+    func updateNSView(_ nsView: DragSourceView, context: Context) {}
+}
+
+private final class DragSourceView: NSView, NSDraggingSource {
+    private var ended: (() -> Void)?
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func beginDrag(of urls: [URL], ended: @escaping () -> Void) {
+        guard let window, let event = NSApp.currentEvent,
+              event.type == .leftMouseDragged || event.type == .leftMouseDown else { ended(); return }
+        self.ended = ended
+        let start = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        let items = urls.enumerated().map { index, url in
+            let item = NSDraggingItem(pasteboardWriter: url as NSURL)
+            // Only the first few are drawn; the badge shows how many there are.
+            let offset = CGFloat(min(index, 4)) * 4
+            let frame = NSRect(x: start.x - 24 + offset, y: start.y - 24 - offset, width: 48, height: 48)
+            item.setDraggingFrame(frame, contents: index < 5 ? NSWorkspace.shared.icon(forFile: url.path) : nil)
+            return item
+        }
+        let session = beginDraggingSession(with: items, event: event, source: self)
+        session.draggingFormation = .none
+        session.animatesToStartingPositionsOnCancelOrFail = true
+    }
+
+    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+        [.copy, .move, .link, .generic]
+    }
+
+    func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        ended?()
+        ended = nil
+    }
+}

@@ -123,6 +123,9 @@ struct RootView: View {
             case .batchRename(let urls): BatchRenameSheet(urls: urls)
             case .convertImages(let urls): ConvertImagesSheet(urls: urls)
             case .reduceFileSize(let urls): ReduceFileSizeSheet(urls: urls)
+            case .newFolderWithItems(let urls): NewFolderSheet(parent: urls[0].deletingLastPathComponent(), items: urls)
+            case .info(let urls): FileInfoSheet(urls: urls)
+            case .archiveContents(let url): ArchiveContentsSheet(url: url)
             }
         }
         .overlay(alignment: .bottom) {
@@ -131,7 +134,7 @@ struct RootView: View {
                 if let message = window.statusMessage {
                     HStack(spacing: 10) {
                         Text(L10n.ui(message, store.locale)).font(.system(size: 12, weight: .medium))
-                        if !window.undoJournal.isEmpty, window.undoableMessage == message {
+                        if window.canUndo, window.undoableMessage == message {
                             Button("Undo") { window.undoLast() }
                                 .buttonStyle(.plain)
                                 .foregroundStyle(Theme.accent)
@@ -182,6 +185,7 @@ struct RootView: View {
         } message: {
             Text(L10n.ui(window.errorMessage ?? "", store.locale))
         }
+        .modifier(EmptyTrashAlert(window: window))
         .quickLookPreview($window.quickLookURL, in: window.quickLookItems)
     }
 
@@ -502,6 +506,9 @@ struct FilesCommands: Commands {
                 if let window { window.sheet = .newFolder(window.focusedBrowser.directory) }
             }
             .keyboardShortcut("n", modifiers: [.command, .shift])
+            Button("New Folder with Selection…") { window?.newFolderWithSelection(window?.selectedFiles ?? []) }
+                .keyboardShortcut("n", modifiers: [.command, .control])
+            Button("New File") { if let window { window.newFile(in: window.currentToolFolder) } }
             Button("New Workspace…") { window?.showNewWorkspace = true }
                 .keyboardShortcut("n", modifiers: [.command, .option])
             Divider()
@@ -514,6 +521,23 @@ struct FilesCommands: Commands {
                 .keyboardShortcut(.tab, modifiers: [.control, .shift])
             Button("Close Window") { NSApp.keyWindow?.performClose(nil) }
                 .keyboardShortcut("w", modifiers: [.command, .shift])
+        }
+        // Text fields keep their own editing; anywhere else these act on files.
+        CommandGroup(replacing: .undoRedo) {
+            Button("Undo") { EditCommand.undo.run(window) }
+                .keyboardShortcut("z")
+            Button("Redo") { EditCommand.redo.run(window) }
+                .keyboardShortcut("z", modifiers: [.command, .shift])
+        }
+        CommandGroup(replacing: .pasteboard) {
+            Button("Cut") { EditCommand.cut.run(window) }
+                .keyboardShortcut("x")
+            Button("Copy") { EditCommand.copy.run(window) }
+                .keyboardShortcut("c")
+            Button("Paste") { EditCommand.paste.run(window) }
+                .keyboardShortcut("v")
+            Button("Select All") { EditCommand.selectAll.run(window) }
+                .keyboardShortcut("a")
         }
         CommandMenu("Go") {
             Button("Back") { window?.focusedBrowser.goBack() }
@@ -616,15 +640,16 @@ struct FilesCommands: Commands {
                 FileToolMenuItems(urls: Array(window.focusedBrowser.selection), window: window, store: store)
             }
             Divider()
-            Button("Copy") { window?.copySelection() }
-                .keyboardShortcut("c", modifiers: [.command, .shift])
-            Button("Cut") { window?.cutSelection() }
-                .keyboardShortcut("x", modifiers: [.command, .shift])
-            Button("Paste") { window?.paste() }
-                .keyboardShortcut("v", modifiers: [.command, .shift])
+            Button("Get Info") { window?.showInfo() }
+                .keyboardShortcut("i")
+            Button("Duplicate") { window?.duplicate(window?.selectedFiles ?? []) }
+                .keyboardShortcut("d", modifiers: [.command, .shift])
+            Button("Make Alias") { window?.makeAliases(window?.selectedFiles ?? []) }
+                .keyboardShortcut("a", modifiers: [.command, .control])
             Button("Move to Trash") { window?.trashSelection() }
-            Button("Undo") { window?.undoLast() }
-                .keyboardShortcut("z")
+            Button("Put Back") { window?.putBack(window?.selectedFiles ?? []) }
+            Button("Empty Trash…") { window?.confirmEmptyTrash() }
+                .keyboardShortcut(.delete, modifiers: [.command, .shift])
             Divider()
             Button("Compress") { window?.compressSelection() }
             Button("Extract") { window?.extractSelection() }

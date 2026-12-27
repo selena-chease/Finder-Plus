@@ -338,7 +338,7 @@ struct SmartCleanView: View {
                             FileOSPillButton(title: "Look Again", symbol: "arrow.clockwise") {
                                 scan()
                             }
-                            if !window.undoJournal.isEmpty {
+                            if window.canUndo {
                                 FileOSPillButton(title: "Undo", symbol: "arrow.uturn.backward") {
                                     undo()
                                 }
@@ -457,8 +457,8 @@ struct SmartCleanView: View {
         } message: {
             Text(hasPermanent ? "Emptying the Trash cannot be undone. Other items go to the Trash and can be restored." : "Items are moved to the Trash. You can undo afterwards.")
         }
-        .onChange(of: window.undoJournal.isEmpty) { _, empty in
-            if empty, rescanAfterUndo { rescanAfterUndo = false; scan() }
+        .onChange(of: window.redoSteps.count) { before, after in
+            if after > before, rescanAfterUndo { rescanAfterUndo = false; scan() }
         }
         .task {
             scan()
@@ -576,15 +576,16 @@ struct SmartCleanView: View {
                 }
                 let recoveredJournal = done
                 await MainActor.run {
-                    if !recoveredJournal.isEmpty { window.undoJournal = recoveredJournal }
+                    window.recordUndo(recoveredJournal)
                     categories = []
                     selected = []
                 }
                 throw TrashBatchError(journal: recoveredJournal, cause: underlying)
             }
             let completedJournal = done
+            if targets.contains(where: { $0.mode == .empty }) { await window.forgetMissingUndoSteps() }
             await MainActor.run {
-                if !completedJournal.isEmpty { window.undoJournal = completedJournal }
+                window.recordUndo(completedJournal)
                 categories = []
                 selected = []
                 store.freeableHint = 0
@@ -594,7 +595,7 @@ struct SmartCleanView: View {
     }
 
     private func undo() {
-        // Undo runs asynchronously; the rescan follows once the journal empties.
+        // Undo runs asynchronously; the rescan follows once it is done.
         rescanAfterUndo = true
         window.undoLast()
     }

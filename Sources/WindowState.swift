@@ -135,6 +135,9 @@ enum BrowserSheet: Identifiable {
     case batchRename([URL])
     case convertImages([URL])
     case reduceFileSize([URL])
+    case newFolderWithItems([URL])
+    case info([URL])
+    case archiveContents(URL)
 
     var id: String {
         switch self {
@@ -145,6 +148,9 @@ enum BrowserSheet: Identifiable {
         case .batchRename(let urls): return "batchRename-" + urls.map(\.path).joined(separator: "|")
         case .convertImages(let urls): return "convertImages-" + urls.map(\.path).joined(separator: "|")
         case .reduceFileSize(let urls): return "reduceFileSize-" + urls.map(\.path).joined(separator: "|")
+        case .newFolderWithItems(let urls): return "newFolderWithItems-" + urls.map(\.path).joined(separator: "|")
+        case .info(let urls): return "info-" + urls.map(\.path).joined(separator: "|")
+        case .archiveContents(let url): return "archiveContents-" + url.path
         }
     }
 }
@@ -161,6 +167,10 @@ struct FileConflictPrompt: Identifiable {
     let conflicts: [URL]
     let destination: URL
     let copy: Bool
+    /// Some conflicts are folders whose contents can be combined.
+    var canMerge = false
+    /// Merge was chosen; `conflicts` are the clashing items inside the folders.
+    var merging = false
 }
 
 /// Limits progress callbacks from a file loop to about ten per second.
@@ -212,9 +222,16 @@ final class WindowState: ObservableObject {
     @Published var quickLookItems: [URL] = []
     @Published var peekState: PeekState?
     @Published var errorMessage: String?
-    @Published var undoJournal: [FileJournalEntry] = []
+    /// Finished operations, oldest first. `undoLast` takes the newest.
+    @Published private(set) var undoSteps: [[FileJournalEntry]] = []
+    /// Undone operations, the next one to redo last.
+    @Published private(set) var redoSteps: [[RedoEntry]] = []
+    private var isReplaying = false
+    private static let undoLimit = 50
+    var canUndo: Bool { !undoSteps.isEmpty }
+    var canRedo: Bool { !redoSteps.isEmpty }
     @Published var statusMessage: String?
-    /// The status message whose operation `undoJournal` can undo; the toast
+    /// The status message whose operation `undoLast` can undo; the toast
     /// offers Undo only for that message.
     @Published var undoableMessage: String?
     @Published var searchTerm = ""
@@ -224,6 +241,8 @@ final class WindowState: ObservableObject {
     @Published var showNewWorkspace = false
     @Published var tidyTargetURL: URL?
     @Published var pendingConflict: FileConflictPrompt?
+    /// Items waiting for the user to confirm Empty Trash.
+    @Published var emptyTrashItems: [URL]?
     @Published var transferProgress: TransferProgress?
 
     // Used only by the header when the last tab has been closed.
@@ -242,7 +261,6 @@ final class WindowState: ObservableObject {
         }
     }
     weak var store: AppStore?
-    private var clipboard: (urls: [URL], cut: Bool)?
     private var restored = false
 
     init(initialDirectory: URL = FileManager.default.homeDirectoryForCurrentUser, autoLoad: Bool = true) {
@@ -363,6 +381,8 @@ final class WindowState: ObservableObject {
         for tab in tabs { configureTab(tab) }
         fallbackBrowser.store = store
         restoreTabsIfNeeded()
+        // A day-old copy made for the clipboard is no longer needed.
+        Task.detached(priority: .background) { FolderSets.removeStages(olderThan: 86_400) }
     }
 
     // MARK: - Persistence
@@ -620,7 +640,7 @@ final class WindowState: ObservableObject {
             } else if url.pathExtension.lowercased() == "md" || url.pathExtension.lowercased() == "markdown" {
                 openMarkdown(url)
             } else {
-                NSWorkspace.shared.openInBackground(url)
+                openFile(url)
                 store?.addRecent(url)
             }
         }
@@ -735,23 +755,17 @@ final class WindowState: ObservableObject {
     // MARK: - File operations
 
     func copySelection() {
-        let urls = Array(focusedBrowser.selection)
-        guard !urls.isEmpty else { return }
-        clipboard = (urls, false)
-        statusMessage = L("Copied \(urls.count) item\(L10n.s(urls.count))")
+        copyToClipboard(urls: Array(focusedBrowser.selection), cut: false)
     }
 
     func cutSelection() {
-        let urls = Array(focusedBrowser.selection)
-        guard !urls.isEmpty else { return }
-        clipboard = (urls, true)
-        statusMessage = L("Cut \(urls.count) item\(L10n.s(urls.count))")
+        copyToClipboard(urls: Array(focusedBrowser.selection), cut: true)
     }
 
     func paste(into folder: URL? = nil) {
-        guard let clip = clipboard else { return }
-        // A cut clipboard is cleared by `transfer` once the move has happened,
-        // so cancelling a conflict prompt keeps it.
+        guard let clip = FileClipboard.read() else { return }
+        // Cut items are cleared from the clipboard by `transfer` once the move
+        // has happened, so cancelling a conflict prompt keeps them.
         transfer(clip.urls, to: folder ?? focusedBrowser.directory, copy: !clip.cut)
     }
 
@@ -761,40 +775,90 @@ final class WindowState: ObservableObject {
 
     func trash(urls: [URL]) {
         guard !urls.isEmpty else { return }
-        perform {
-            do {
-                let journal = try FileOps.trash(urls)
-                let message = L("Moved \(journal.count) item\(L10n.s(journal.count)) to Trash")
-                if !journal.isEmpty {
-                    await MainActor.run { self.undoJournal = journal; self.undoableMessage = message }
-                }
-                return message
-            } catch let partial as TrashBatchError {
-                if !partial.journal.isEmpty { await MainActor.run { self.undoJournal = partial.journal } }
-                throw partial
-            }
+        performRecorded {
+            let journal = try FileOps.trash(urls)
+            return (journal, L("Moved \(journal.count) item\(L10n.s(journal.count)) to Trash"))
         }
     }
 
-    func undoLast() {
-        let journal = undoJournal
+    // MARK: Undo and Redo
+
+    /// Adds a finished operation to the Undo history. `message` is the status
+    /// text that offers Undo; without one, only the menu and `⌘Z` do.
+    func recordUndo(_ journal: [FileJournalEntry], message: String? = nil) {
         guard !journal.isEmpty else { return }
-        // Claim the journal first so a second Undo cannot replay the same steps.
-        undoJournal = []
+        undoSteps.append(journal)
+        if undoSteps.count > Self.undoLimit { undoSteps.removeFirst(undoSteps.count - Self.undoLimit) }
+        // A new operation starts a new history from here.
+        redoSteps = []
+        undoableMessage = message
+    }
+
+    func undoLast() {
+        // Undoing two steps at once could run them in the wrong order.
+        guard !isReplaying, let journal = undoSteps.popLast() else { return }
+        isReplaying = true
         undoableMessage = nil
         perform {
             do {
-                try FileOps.undo(journal)
-            } catch let partial as UndoBatchError {
+                let redo = try FileOps.undo(journal)
                 await MainActor.run {
-                    self.restoreNotes(partial.undone)
-                    if self.undoJournal.isEmpty { self.undoJournal = partial.remaining }
+                    self.restoreNotes(journal)
+                    if !redo.isEmpty { self.redoSteps.append(redo) }
+                    self.isReplaying = false
                 }
-                throw partial
+            } catch {
+                await MainActor.run {
+                    if let partial = error as? UndoBatchError {
+                        self.restoreNotes(partial.undone)
+                        self.undoSteps.append(partial.remaining)
+                        if !partial.redo.isEmpty { self.redoSteps.append(partial.redo) }
+                    }
+                    self.isReplaying = false
+                }
+                throw error
             }
-            await MainActor.run { self.restoreNotes(journal) }
             return L("Undid last action (\(journal.itemCount) item\(L10n.s(journal.itemCount)))")
         }
+    }
+
+    func redoLast() {
+        guard !isReplaying, let step = redoSteps.popLast() else { return }
+        isReplaying = true
+        perform {
+            let journal: [FileJournalEntry]
+            do {
+                journal = try FileOps.redo(step)
+                await MainActor.run {
+                    self.moveNotes(journal)
+                    self.undoSteps.append(journal)
+                    self.isReplaying = false
+                }
+            } catch {
+                await MainActor.run {
+                    if let partial = error as? RedoBatchError {
+                        self.moveNotes(partial.journal)
+                        if !partial.journal.isEmpty { self.undoSteps.append(partial.journal) }
+                        self.redoSteps.append(partial.remaining)
+                    }
+                    self.isReplaying = false
+                }
+                throw error
+            }
+            return L("Redid last action (\(journal.itemCount) item\(L10n.s(journal.itemCount)))")
+        }
+    }
+
+    /// Forgets steps that need items the Trash no longer holds.
+    func forgetMissingUndoSteps() async {
+        let undo = undoSteps, redo = redoSteps
+        let (keptUndo, keptRedo) = await Task.detached(priority: .userInitiated) {
+            (undo.map { $0.filter { $0.kind != .trashed || FileOps.itemExists($0.to) } },
+             redo.map { step in step.allSatisfy { $0.trashedAt.map(FileOps.itemExists) ?? true } ? step : [] })
+        }.value
+        // Leave the history alone if it moved on in the meantime.
+        if undoSteps.count == undo.count { undoSteps = keptUndo.filter { !$0.isEmpty } }
+        if redoSteps.count == redo.count { redoSteps = keptRedo.filter { !$0.isEmpty } }
     }
 
     func compressSelection() {
@@ -803,25 +867,21 @@ final class WindowState: ObservableObject {
 
     func compress(urls: [URL]) {
         guard !urls.isEmpty else { return }
-        perform {
+        performRecorded {
             let archives = try FileOps.compress(urls)
-            return L("Created \(archives.count) archive\(L10n.s(archives.count))")
+            return (archives.map { FileJournalEntry(from: $0, to: $0, kind: .created) },
+                    L("Created \(archives.count) archive\(L10n.s(archives.count))"))
         }
     }
 
     func copyToClipboard(urls: [URL], cut: Bool) {
         guard !urls.isEmpty else { return }
-        clipboard = (urls, cut)
+        FileClipboard.write(urls, cut: cut)
         statusMessage = cut ? L("Cut \(urls.count) item\(L10n.s(urls.count))") : L("Copied \(urls.count) item\(L10n.s(urls.count))")
     }
 
     func extractSelection() {
-        let urls = focusedBrowser.selectedItems.filter { $0.ext == "zip" }.map(\.url)
-        guard !urls.isEmpty else { return }
-        perform {
-            for url in urls { _ = try FileOps.extract(url) }
-            return L("Extracted \(urls.count) archive\(L10n.s(urls.count))")
-        }
+        extract(Array(focusedBrowser.selection))
     }
 
     func copyToOtherPane(move: Bool) {
@@ -832,26 +892,36 @@ final class WindowState: ObservableObject {
         transfer(urls, to: dest, copy: !move)
     }
 
-    func drop(_ urls: [URL], onto destination: URL, copy: Bool = false) {
+    /// `copy` is true while `⌥` is held. Otherwise items move within a drive and
+    /// are copied to another one, unless `⌘` asks to move them.
+    func drop(_ urls: [URL], onto destination: URL, copy: Bool = false,
+              forceMove: Bool = NSEvent.modifierFlags.contains(.command)) {
         Task {
-            let (dir, sources) = await Task.detached(priority: .userInitiated) { () -> (URL, [URL]) in
+            let (dir, sources, copies) = await Task.detached(priority: .userInitiated) { () -> (URL, [URL], Bool) in
                 let dir = destination.isBrowsableDirectory ? destination : destination.deletingLastPathComponent()
                 let target = dir.standardizedFileURL
-                return (dir, urls.filter { $0.deletingLastPathComponent().standardizedFileURL != target })
+                let sources = urls.filter { $0.deletingLastPathComponent().standardizedFileURL != target }
+                return (dir, sources, FileOps.dropCopies(sources, to: dir, option: copy, command: forceMove))
             }.value
             guard !sources.isEmpty else { return }
-            transfer(sources, to: dir, copy: copy)
+            transfer(sources, to: dir, copy: copies)
         }
     }
 
-    func transfer(_ urls: [URL], to destination: URL, copy: Bool, resolution: ConflictResolution? = nil) {
+    func transfer(_ urls: [URL], to destination: URL, copy: Bool, resolution: ConflictResolution? = nil, merge: Bool = false) {
         guard let chosen = resolution else {
             Task {
-                let conflicts = await Task.detached(priority: .userInitiated) {
-                    FileOps.detectConflicts(urls: urls, destination: destination)
+                // After choosing Merge, only files that clash inside the folders still need an answer.
+                let (conflicts, canMerge) = await Task.detached(priority: .userInitiated) { () -> ([URL], Bool) in
+                    if merge { return (FileOps.mergeClashes(urls, destination: destination), false) }
+                    let found = FileOps.detectConflicts(urls: urls, destination: destination)
+                    return (found, FileOps.canMerge(found, into: destination))
                 }.value
-                if conflicts.isEmpty { transfer(urls, to: destination, copy: copy, resolution: .keepBoth) }
-                else { pendingConflict = FileConflictPrompt(urls: urls, conflicts: conflicts, destination: destination, copy: copy) }
+                if conflicts.isEmpty { transfer(urls, to: destination, copy: copy, resolution: .keepBoth, merge: merge) }
+                else {
+                    pendingConflict = FileConflictPrompt(urls: urls, conflicts: conflicts, destination: destination,
+                                                         copy: copy, canMerge: canMerge, merging: merge)
+                }
             }
             return
         }
@@ -865,11 +935,10 @@ final class WindowState: ObservableObject {
             let finish = { if self.transferProgress?.cancelFlag === cancelFlag { self.transferProgress = nil } }
             let record: @MainActor ([FileJournalEntry], String?) -> Void = { journal, message in
                 guard !journal.isEmpty else { return }
-                self.undoJournal = journal
-                self.undoableMessage = message
+                self.recordUndo(journal, message: message)
                 guard !copy else { return }
                 self.moveNotes(journal)
-                if let clip = self.clipboard, clip.cut, Set(clip.urls) == Set(urls) { self.clipboard = nil }
+                FileClipboard.clearCut(urls)
             }
             do {
                 let message = try await Task.detached(priority: .userInitiated) { () -> String in
@@ -885,12 +954,12 @@ final class WindowState: ObservableObject {
                         }
                     }
                     if copy {
-                        let journal = try FileOps.copy(urls, to: destination, resolution: chosen, cancelFlag: cancelFlag, onProgress: onProgress)
+                        let journal = try FileOps.copy(urls, to: destination, resolution: chosen, cancelFlag: cancelFlag, merge: merge, onProgress: onProgress)
                         let message = L("Copied \(journal.itemCount) item\(L10n.s(journal.itemCount)) to \(destination.displayName)")
                         await record(journal, message)
                         return message
                     } else {
-                        let journal = try FileOps.move(urls, to: destination, resolution: chosen, cancelFlag: cancelFlag, onProgress: onProgress)
+                        let journal = try FileOps.move(urls, to: destination, resolution: chosen, cancelFlag: cancelFlag, merge: merge, onProgress: onProgress)
                         let message = L("Moved \(journal.itemCount) item\(L10n.s(journal.itemCount)) to \(destination.displayName)")
                         await record(journal, message)
                         return message
@@ -935,9 +1004,10 @@ final class WindowState: ObservableObject {
         for browser in browsers { await browser.reload() }
     }
 
-    private func moveNotes(_ journal: [FileJournalEntry]) {
-        guard let store else { return }
-        for entry in journal {
+    func moveNotes(_ journal: [FileJournalEntry]) {
+        // Notes and favorites stay behind when items are only thrown away.
+        guard let store, !journal.allSatisfy({ $0.kind == .trashed }) else { return }
+        for entry in journal where entry.kind != .copied && entry.kind != .created {
             store.moveNote(from: entry.from.path, to: entry.to.path)
         }
     }
@@ -945,7 +1015,7 @@ final class WindowState: ObservableObject {
     /// Newest first, so a moved folder's note leaves before the replaced one returns.
     private func restoreNotes(_ journal: [FileJournalEntry]) {
         guard let store else { return }
-        for entry in journal.reversed() where entry.kind != .copied {
+        for entry in journal.reversed() where entry.kind != .copied && entry.kind != .created {
             store.moveNote(from: entry.to.path, to: entry.from.path)
         }
     }

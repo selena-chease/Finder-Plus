@@ -16,6 +16,9 @@ enum FileOpsError: LocalizedError {
     case cancelled
     case wouldReplaceSource(String)
     case intoItself(String)
+    case noLongerInTrash(String)
+    case originUnknown(String)
+    case originMissing(String)
 
     var errorDescription: String? {
         switch self {
@@ -26,6 +29,9 @@ enum FileOpsError: LocalizedError {
         case .cancelled: return L("Transfer cancelled.")
         case .wouldReplaceSource(let name): return L("“\(name)” can’t replace a folder that contains it.")
         case .intoItself(let name): return L("“\(name)” can’t be copied or moved into itself.")
+        case .noLongerInTrash(let name): return L("“\(name)” is no longer in the Trash.")
+        case .originUnknown(let name): return L("The original location of “\(name)” isn’t known. Drag it out of the Trash instead.")
+        case .originMissing(let name): return L("The folder “\(name)” was in no longer exists.")
         }
     }
 }
@@ -53,6 +59,8 @@ struct FileJournalEntry: Sendable {
         case moved
         /// `to` is a new copy: Undo sends it to Trash and leaves `from` alone.
         case copied
+        /// `to` was made from scratch (a folder, alias or archive); Undo sends it to Trash.
+        case created
         /// `from` was sent to Trash and now lives at `to`.
         case trashed
         /// `from` stepped aside to `to` during a batch rename.
@@ -98,10 +106,27 @@ struct TransferBatchError: LocalizedError {
     }
 }
 
+/// A step that was undone, with what is needed to do it again.
+struct RedoEntry: Sendable {
+    let entry: FileJournalEntry
+    /// Where Undo put a copied or created item in the Trash.
+    var trashedAt: URL?
+}
+
 /// An Undo that stopped early. `remaining` can be undone again later.
 struct UndoBatchError: LocalizedError {
     let undone: [FileJournalEntry]
     let remaining: [FileJournalEntry]
+    /// Redoes the steps in `undone`.
+    var redo: [RedoEntry] = []
+    let cause: Error
+    var errorDescription: String? { cause.localizedDescription }
+}
+
+/// A Redo that stopped early: `journal` can be undone, `remaining` redone later.
+struct RedoBatchError: LocalizedError {
+    let journal: [FileJournalEntry]
+    let remaining: [RedoEntry]
     let cause: Error
     var errorDescription: String? { cause.localizedDescription }
 }
@@ -152,9 +177,8 @@ enum ArchiveQuarantine {
 
 enum FileOps {
     static func uniqueDestination(for url: URL, in dir: URL) -> URL {
-        let fm = FileManager.default
         var dest = dir.appendingPathComponent(url.lastPathComponent)
-        guard fm.fileExists(atPath: dest.path) else { return dest }
+        guard itemExists(dest) else { return dest }
         let base = url.deletingPathExtension().lastPathComponent
         let ext = url.pathExtension
         var i = 2
@@ -162,16 +186,15 @@ enum FileOps {
             let name = ext.isEmpty ? "\(base) \(i)" : "\(base) \(i).\(ext)"
             dest = dir.appendingPathComponent(name)
             i += 1
-        } while fm.fileExists(atPath: dest.path)
+        } while itemExists(dest)
         return dest
     }
 
     static func detectConflicts(urls: [URL], destination dir: URL) -> [URL] {
-        let fm = FileManager.default
         return urls.filter { url in
             guard url.deletingLastPathComponent().standardizedFileURL != dir.standardizedFileURL else { return false }
             let dest = dir.appendingPathComponent(url.lastPathComponent)
-            return fm.fileExists(atPath: dest.path)
+            return itemExists(dest)
         }
     }
 
@@ -182,10 +205,11 @@ enum FileOps {
         to dir: URL,
         resolution: ConflictResolution = .keepBoth,
         cancelFlag: CancellationFlag? = nil,
+        merge: Bool = false,
         moveToTrash: (URL) throws -> URL = trashOne,
         onProgress: ((Int, Int, String) -> Void)? = nil
     ) throws -> [FileJournalEntry] {
-        try transfer(urls, to: dir, kind: .copied, resolution: resolution, cancelFlag: cancelFlag,
+        try transfer(urls, to: dir, kind: .copied, resolution: resolution, merge: merge, cancelFlag: cancelFlag,
                      moveToTrash: moveToTrash, onProgress: onProgress)
     }
 
@@ -197,10 +221,11 @@ enum FileOps {
         to dir: URL,
         resolution: ConflictResolution = .keepBoth,
         cancelFlag: CancellationFlag? = nil,
+        merge: Bool = false,
         moveToTrash: (URL) throws -> URL = trashOne,
         onProgress: ((Int, Int, String) -> Void)? = nil
     ) throws -> [FileJournalEntry] {
-        try transfer(urls, to: dir, kind: .moved, resolution: resolution, cancelFlag: cancelFlag,
+        try transfer(urls, to: dir, kind: .moved, resolution: resolution, merge: merge, cancelFlag: cancelFlag,
                      moveToTrash: moveToTrash, onProgress: onProgress)
     }
 
@@ -209,47 +234,18 @@ enum FileOps {
         to dir: URL,
         kind: FileJournalEntry.Kind,
         resolution: ConflictResolution,
+        merge: Bool,
         cancelFlag: CancellationFlag?,
         moveToTrash: (URL) throws -> URL,
         onProgress: ((Int, Int, String) -> Void)?
     ) throws -> [FileJournalEntry] {
-        let fm = FileManager.default
         var journal: [FileJournalEntry] = []
         do {
             for (idx, url) in urls.enumerated() {
                 if cancelFlag?.isCancelled == true { throw FileOpsError.cancelled }
                 onProgress?(idx + 1, urls.count, url.displayName)
-                let sameFolder = url.deletingLastPathComponent().standardizedFileURL == dir.standardizedFileURL
-                if kind == .moved && sameFolder { continue }
-                try checkNotIntoItself(url, destination: dir)
-                var dest = dir.appendingPathComponent(url.lastPathComponent)
-                var replaced: FileJournalEntry?
-                if fm.fileExists(atPath: dest.path) {
-                    switch resolution {
-                    case .skip:
-                        continue
-                    case .replace where !sameFolder:
-                        try checkReplaceable(dest, source: url)
-                        replaced = FileJournalEntry(from: dest, to: try moveToTrash(dest), kind: .trashed)
-                    case .replace, .keepBoth:
-                        // Replacing an item with itself would trash the source.
-                        dest = uniqueDestination(for: url, in: dir)
-                    }
-                }
-                do {
-                    if kind == .copied { try fm.copyItem(at: url, to: dest) }
-                    else { try fm.moveItem(at: url, to: dest) }
-                } catch {
-                    // Put the replaced item back now. If a partial result is in
-                    // the way, leave both in place rather than lose either one.
-                    if let replaced, !itemExists(dest) {
-                        do { try fm.moveItem(at: replaced.to, to: replaced.from) }
-                        catch { journal.append(replaced) }
-                    }
-                    throw error
-                }
-                if let replaced { journal.append(replaced) }
-                journal.append(FileJournalEntry(from: url, to: dest, kind: kind))
+                try transferItem(url, to: dir, kind: kind, resolution: resolution, merge: merge,
+                                 cancelFlag: cancelFlag, moveToTrash: moveToTrash, journal: &journal)
             }
         } catch {
             if journal.isEmpty { throw error }
@@ -257,6 +253,110 @@ enum FileOps {
         }
         return journal
     }
+
+    private static func transferItem(
+        _ url: URL,
+        to dir: URL,
+        kind: FileJournalEntry.Kind,
+        resolution: ConflictResolution,
+        merge: Bool,
+        cancelFlag: CancellationFlag?,
+        moveToTrash: (URL) throws -> URL,
+        journal: inout [FileJournalEntry]
+    ) throws {
+        let fm = FileManager.default
+        let sameFolder = url.deletingLastPathComponent().standardizedFileURL == dir.standardizedFileURL
+        if kind == .moved && sameFolder { return }
+        try checkNotIntoItself(url, destination: dir)
+        var dest = dir.appendingPathComponent(url.lastPathComponent)
+        var replaced: FileJournalEntry?
+        if itemExists(dest) {
+            if merge, !sameFolder, isPlainFolder(url), isPlainFolder(dest) {
+                try mergeFolder(url, into: dest, kind: kind, resolution: resolution, cancelFlag: cancelFlag,
+                                moveToTrash: moveToTrash, journal: &journal)
+                return
+            }
+            switch resolution {
+            case .skip:
+                return
+            case .replace where !sameFolder:
+                try checkReplaceable(dest, source: url)
+                replaced = FileJournalEntry(from: dest, to: try moveToTrash(dest), kind: .trashed)
+            case .replace, .keepBoth:
+                // Replacing an item with itself would trash the source.
+                dest = uniqueDestination(for: url, in: dir)
+            }
+        }
+        do {
+            if kind == .copied { try fm.copyItem(at: url, to: dest) }
+            else { try fm.moveItem(at: url, to: dest) }
+        } catch {
+            // Put the replaced item back now. If a partial result is in
+            // the way, leave both in place rather than lose either one.
+            if let replaced, !itemExists(dest) {
+                do { try fm.moveItem(at: replaced.to, to: replaced.from) }
+                catch { journal.append(replaced) }
+            }
+            throw error
+        }
+        if let replaced { journal.append(replaced) }
+        journal.append(FileJournalEntry(from: url, to: dest, kind: kind))
+    }
+
+    // MARK: Merging folders
+
+    /// Finder's own view settings; they never take part in a merge.
+    private static let folderSettings = ".DS_Store"
+
+    /// A real folder: not a package such as an app, and not a link to a folder.
+    static func isPlainFolder(_ url: URL) -> Bool {
+        let rv = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .isSymbolicLinkKey])
+        return rv?.isDirectory == true && rv?.isPackage != true && rv?.isSymbolicLink != true
+    }
+
+    private static func mergeFolder(
+        _ source: URL,
+        into target: URL,
+        kind: FileJournalEntry.Kind,
+        resolution: ConflictResolution,
+        cancelFlag: CancellationFlag?,
+        moveToTrash: (URL) throws -> URL,
+        journal: inout [FileJournalEntry]
+    ) throws {
+        let fm = FileManager.default
+        // Merging a folder into one inside it, or around it, has no sensible result.
+        if isSameOrAncestor(target, of: source) { throw FileOpsError.wouldReplaceSource(source.lastPathComponent) }
+        for child in try fm.contentsOfDirectory(at: source, includingPropertiesForKeys: nil).sorted(by: { $0.path < $1.path })
+        where child.lastPathComponent != folderSettings {
+            if cancelFlag?.isCancelled == true { throw FileOpsError.cancelled }
+            try transferItem(child, to: target, kind: kind, resolution: resolution, merge: true,
+                             cancelFlag: cancelFlag, moveToTrash: moveToTrash, journal: &journal)
+        }
+        guard kind == .moved else { return }
+        // Skipped items keep their folder; an emptied one goes to Trash, so Undo can bring it back.
+        let left = try fm.contentsOfDirectory(atPath: source.path).filter { $0 != folderSettings }
+        if left.isEmpty { journal.append(FileJournalEntry(from: source, to: try moveToTrash(source), kind: .trashed)) }
+    }
+
+    /// Whether any conflict is between two folders, which can be merged.
+    static func canMerge(_ conflicts: [URL], into dir: URL) -> Bool {
+        conflicts.contains { isPlainFolder($0) && isPlainFolder(dir.appendingPathComponent($0.lastPathComponent)) }
+    }
+
+    /// The items that still clash once folders of the same name are merged.
+    static func mergeClashes(_ urls: [URL], destination dir: URL) -> [URL] {
+        var clashes: [URL] = []
+        for url in urls where url.deletingLastPathComponent().standardizedFileURL != dir.standardizedFileURL {
+            let dest = dir.appendingPathComponent(url.lastPathComponent)
+            guard itemExists(dest) else { continue }
+            guard isPlainFolder(url), isPlainFolder(dest) else { clashes.append(url); continue }
+            let children = (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)) ?? []
+            clashes += mergeClashes(children.filter { $0.lastPathComponent != folderSettings }, destination: dest)
+        }
+        return clashes
+    }
+
+    // MARK: Checks
 
     private static func isSameOrAncestor(_ candidate: URL, of url: URL) -> Bool {
         let a = candidate.standardizedFileURL.path, b = url.standardizedFileURL.path
@@ -279,7 +379,7 @@ enum FileOps {
     }
 
     /// Like `fileExists`, but also true for a symlink whose target is missing.
-    private static func itemExists(_ url: URL) -> Bool {
+    static func itemExists(_ url: URL) -> Bool {
         (try? FileManager.default.attributesOfItem(atPath: url.path)) != nil
     }
 
@@ -303,22 +403,56 @@ enum FileOps {
         guard let dest = resulting as URL? else {
             throw FileOpsError.trashLocationUnavailable(url.lastPathComponent)
         }
+        TrashOrigins.shared.record(original: url, trashed: dest)
         return dest
     }
 
-    /// Reverses a journal, newest step first. Throws `UndoBatchError` with the
-    /// steps that are still outstanding.
-    static func undo(_ journal: [FileJournalEntry], moveToTrash: (URL) throws -> URL = trashOne) throws {
+    /// Reverses a journal, newest step first, and returns what `redo` needs.
+    /// Throws `UndoBatchError` with the steps that are still outstanding.
+    @discardableResult
+    static func undo(_ journal: [FileJournalEntry], moveToTrash: (URL) throws -> URL = trashOne) throws -> [RedoEntry] {
+        var redo: [RedoEntry] = []
         for (index, entry) in journal.enumerated().reversed() {
             guard itemExists(entry.to) else { continue }
             do {
-                if entry.kind == .copied { _ = try moveToTrash(entry.to) }
-                else { try FileManager.default.moveItem(at: entry.to, to: entry.from) }
+                if entry.kind == .copied || entry.kind == .created {
+                    redo.insert(RedoEntry(entry: entry, trashedAt: try moveToTrash(entry.to)), at: 0)
+                } else {
+                    try FileManager.default.moveItem(at: entry.to, to: entry.from)
+                    redo.insert(RedoEntry(entry: entry), at: 0)
+                }
             } catch {
                 throw UndoBatchError(undone: Array(journal[(index + 1)...]),
-                                     remaining: Array(journal[...index]), cause: error)
+                                     remaining: Array(journal[...index]), redo: redo, cause: error)
             }
         }
+        return redo
+    }
+
+    /// Does undone steps again, in their original order. Nothing is overwritten:
+    /// if something new took an item's place, Redo stops there.
+    static func redo(_ entries: [RedoEntry], moveToTrash: (URL) throws -> URL = trashOne) throws -> [FileJournalEntry] {
+        var journal: [FileJournalEntry] = []
+        for (index, step) in entries.enumerated() {
+            let entry = step.entry
+            do {
+                switch entry.kind {
+                case .trashed:
+                    journal.append(FileJournalEntry(from: entry.from, to: try moveToTrash(entry.from), kind: .trashed))
+                case .copied, .created:
+                    // The Trash may have been emptied since.
+                    guard let trashed = step.trashedAt, itemExists(trashed) else { throw FileOpsError.noLongerInTrash(entry.to.lastPathComponent) }
+                    try FileManager.default.moveItem(at: trashed, to: entry.to)
+                    journal.append(entry)
+                case .moved, .staged:
+                    try FileManager.default.moveItem(at: entry.from, to: entry.to)
+                    journal.append(entry)
+                }
+            } catch {
+                throw RedoBatchError(journal: journal, remaining: Array(entries[index...]), cause: error)
+            }
+        }
+        return journal
     }
 
     static func rename(_ url: URL, to newName: String) throws -> URL {
@@ -351,41 +485,90 @@ enum FileOps {
         return dest
     }
 
-    static func compress(_ urls: [URL]) throws -> [URL] {
-        var archives: [URL] = []
-        for url in urls {
-            let baseName = url.deletingPathExtension().lastPathComponent + ".zip"
-            let probe = url.deletingLastPathComponent().appendingPathComponent(baseName)
-            let dest = uniqueDestination(for: probe, in: url.deletingLastPathComponent())
-            guard Shell.run("/usr/bin/ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", url.path, dest.path]) != nil else {
-                throw FileOpsError.archiveFailed(url.lastPathComponent)
-            }
-            archives.append(dest)
+    /// Copies items next to themselves, named the way Finder does: “Report copy”, “Report copy 2”.
+    static func duplicate(_ urls: [URL]) throws -> [FileJournalEntry] {
+        try each(urls) { url in
+            let dest = derivedDestination(for: url, suffix: L("copy"))
+            try FileManager.default.copyItem(at: url, to: dest)
+            return FileJournalEntry(from: url, to: dest, kind: .copied)
         }
-        return archives
     }
 
-    @discardableResult
-    static func extract(_ url: URL) throws -> URL {
-        let dir = url.deletingLastPathComponent()
-            .appendingPathComponent(url.deletingPathExtension().lastPathComponent, isDirectory: true)
-        let dest = uniqueDestination(for: dir, in: url.deletingLastPathComponent())
-        let source = url.resolvingSymlinksInPath()
-        let quarantine = try ArchiveQuarantine.read(from: url) ?? ArchiveQuarantine.read(from: source)
-        let fm = FileManager.default
-        // Do not publish the extracted tree until quarantine propagation has
-        // succeeded. The private stage is removed on success or failure.
-        let stage = dir.deletingLastPathComponent().appendingPathComponent(".finderplus-extract-\(UUID().uuidString)", isDirectory: true)
-        try fm.createDirectory(at: stage, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
-        defer { try? fm.removeItem(at: stage) }
-        let output = stage.appendingPathComponent("contents", isDirectory: true)
-        try fm.createDirectory(at: output, withIntermediateDirectories: false)
-        guard Shell.run("/usr/bin/ditto", ["-x", "-k", source.path, output.path]) != nil else {
-            throw FileOpsError.archiveFailed(url.lastPathComponent)
+    /// Makes Finder aliases, which keep pointing at an item after it moves.
+    static func makeAliases(_ urls: [URL]) throws -> [FileJournalEntry] {
+        try each(urls) { url in
+            let data = try url.bookmarkData(options: .suitableForBookmarkFile, includingResourceValuesForKeys: nil, relativeTo: nil)
+            let dest = derivedDestination(for: url, suffix: L("alias"))
+            try URL.writeBookmarkData(data, to: dest)
+            return FileJournalEntry(from: dest, to: dest, kind: .created)
         }
-        if let quarantine { try ArchiveQuarantine.propagate(quarantine, to: output) }
-        try fm.moveItem(at: output, to: dest)
+    }
+
+    /// Where an alias or symbolic link leads; nil for anything else. A missing
+    /// target or an unmounted drive never prompts or mounts.
+    static func aliasTarget(_ url: URL) -> URL? {
+        guard (try? url.resourceValues(forKeys: [.isAliasFileKey]))?.isAliasFile == true else { return nil }
+        return try? URL(resolvingAliasFileAt: url, options: [.withoutUI, .withoutMounting])
+    }
+
+    /// Puts the items into a new folder beside the first one.
+    static func newFolder(containing urls: [URL], named name: String) throws -> [FileJournalEntry] {
+        guard let first = urls.first else { return [] }
+        let parent = first.deletingLastPathComponent()
+        let folder = uniqueDestination(for: parent.appendingPathComponent(name, isDirectory: true), in: parent)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        let created = FileJournalEntry(from: folder, to: folder, kind: .created)
+        do { return [created] + (try move(urls, to: folder)) }
+        catch let partial as TransferBatchError { throw TransferBatchError(journal: [created] + partial.journal, cause: partial.cause) }
+        catch { throw TransferBatchError(journal: [created], cause: error) }
+    }
+
+    /// Creates an empty file under a name nothing else in the folder has.
+    static func newFile(in dir: URL, named name: String) throws -> FileJournalEntry {
+        let dest = uniqueDestination(for: dir.appendingPathComponent(name), in: dir)
+        try Data().write(to: dest, options: .withoutOverwriting)
+        return FileJournalEntry(from: dest, to: dest, kind: .created)
+    }
+
+    /// Runs one step per item. If an item fails, the finished ones stay undoable.
+    private static func each(_ urls: [URL], _ step: (URL) throws -> FileJournalEntry) throws -> [FileJournalEntry] {
+        var journal: [FileJournalEntry] = []
+        for url in urls {
+            do { journal.append(try step(url)) }
+            catch {
+                if journal.isEmpty { throw error }
+                throw TransferBatchError(journal: journal, cause: error)
+            }
+        }
+        return journal
+    }
+
+    private static func derivedDestination(for url: URL, suffix: String) -> URL {
+        let dir = url.deletingLastPathComponent()
+        // A folder's name may contain dots that are not an extension.
+        let ext = isPlainFolder(url) ? "" : url.pathExtension
+        let base = ext.isEmpty ? url.lastPathComponent : url.deletingPathExtension().lastPathComponent
+        let name = "\(base) \(suffix)" + (ext.isEmpty ? "" : ".\(ext)")
+        var dest = dir.appendingPathComponent(name)
+        var i = 2
+        while itemExists(dest) {
+            dest = dir.appendingPathComponent("\(base) \(suffix) \(i)" + (ext.isEmpty ? "" : ".\(ext)"))
+            i += 1
+        }
         return dest
+    }
+
+    /// Dropping copies between drives and moves within one, like Finder.
+    /// `⌥` always copies and `⌘` always moves.
+    static func dropCopies(_ urls: [URL], to dir: URL, option: Bool, command: Bool) -> Bool {
+        if option { return true }
+        if command { return false }
+        guard let target = volume(of: dir) else { return false }
+        return urls.contains { url in volume(of: url).map { !$0.isEqual(target) } ?? false }
+    }
+
+    private static func volume(of url: URL) -> NSObjectProtocol? {
+        (try? url.resourceValues(forKeys: [.volumeIdentifierKey]))?.volumeIdentifier
     }
 
     static func directorySize(_ url: URL, maxFiles: Int = 50_000) -> Int64 {

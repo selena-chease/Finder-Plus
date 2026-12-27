@@ -440,6 +440,10 @@ struct SidebarView: View {
             Button(store.isPinned(url) ? store.t("sidebar.unpinFromHome") : store.t("sidebar.pinToHome")) { store.togglePin(url) }
             Divider()
         }
+        if id == "trash" {
+            Button("Empty Trash…") { window.confirmEmptyTrash() }
+            Divider()
+        }
         Button("Rename…") { beginRename("locations", id, label("locations", id, locationName(id))) }
         if id.hasPrefix("custom:") {
             let path = String(id.dropFirst(7))

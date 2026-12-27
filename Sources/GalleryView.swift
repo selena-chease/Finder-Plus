@@ -49,8 +49,8 @@ struct GalleryView: View {
                         .contentShape(Rectangle())
                         .onTapGesture(count: 2) { window.open([item.url], in: browser) }
                         .onTapGesture { browser.selection = [item.url] }
-                        .draggable(item.url)
-                        .contextMenu { ItemContextMenu(urls: [item.url], browser: browser) }
+                        .fileDragSource(item.url, in: browser)
+                        .contextMenu { ItemContextMenu(urls: browser.targets(clicked: item.url), browser: browser) }
                     }
                 }
                 .padding(.horizontal, 14)

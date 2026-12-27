@@ -377,6 +377,15 @@ struct SettingsView: View {
                 shortcutRow("⌃Tab / ⌃⇧Tab", store.t("settings.sc.nextPrevTab"))
             }
 
+            SettingsCard(title: "FILES") {
+                shortcutRow("⌘C / ⌘X / ⌘V", store.t("Copy / Cut / Paste"))
+                shortcutRow("⌘Z / ⇧⌘Z", store.t("Undo / Redo"))
+                shortcutRow("⇧⌘D / ⌃⌘A", store.t("Duplicate / Make Alias"))
+                shortcutRow("⌃⌘N", store.t("New Folder with Selection…"))
+                shortcutRow("⌘I", store.t("Get Info"))
+                shortcutRow("⌘⌫ / ⇧⌘⌫", store.t("Move to Trash or Put Back / Empty Trash"))
+            }
+
             SettingsCard(title: "PANES & VIEWS") {
                 shortcutRow("⌘D / ⌘U", store.t("settings.sc.dualPane"))
                 shortcutRow("F5 / F6", store.t("settings.sc.copyMove"))

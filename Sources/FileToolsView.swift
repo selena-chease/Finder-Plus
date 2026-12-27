@@ -32,8 +32,7 @@ extension WindowState {
         perform {
             let record: @MainActor ([FileJournalEntry], String?) -> Void = { journal, message in
                 guard !journal.isEmpty else { return }
-                self.undoJournal = journal
-                self.undoableMessage = message
+                self.recordUndo(journal, message: message)
                 for entry in journal { store.moveNote(from: entry.from.path, to: entry.to.path) }
             }
             do {
@@ -82,8 +81,7 @@ extension WindowState {
             if !result.skipped.isEmpty { parts.append(String(format: store.t("no change needed: %d"), result.skipped.count)) }
             let message = parts.joined(separator: " · ")
             if !result.journal.isEmpty {
-                undoJournal = result.journal
-                undoableMessage = message
+                recordUndo(result.journal, message: message)
             }
             if !message.isEmpty { statusMessage = message }
             if !result.failures.isEmpty {
