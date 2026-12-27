@@ -667,17 +667,17 @@ struct FinderPlusRegressions {
         try Data("mine".utf8).write(to: target.appendingPathComponent("unrelated.txt"))
 
         var sync = SyncAutomation(name: "Backup", source: source.path, target: target.path)
-        precondition(try SyncJob().run(sync) == 2)
+        precondition(try! SyncJob().run(sync) == 2)
         let copy = sync.destinationURL
         precondition(copy.deletingLastPathComponent().path == target.path)
-        precondition(try String(contentsOf: copy.appendingPathComponent("nested/b $(x).txt"), encoding: .utf8) == "two")
+        precondition(try! String(contentsOf: copy.appendingPathComponent("nested/b $(x).txt"), encoding: .utf8) == "two")
         precondition(!fm.fileExists(atPath: copy.appendingPathComponent(".git").path))
-        precondition(try SyncJob().run(sync) == 0, "An unchanged folder must not be copied again")
+        precondition(try! SyncJob().run(sync) == 0, "An unchanged folder must not be copied again")
 
         // Removing a source file must not remove its copy.
         try fm.removeItem(at: source.appendingPathComponent("nested/b $(x).txt"))
         try Data("changed".utf8).write(to: file)
-        precondition(try SyncJob().run(sync) == 1)
+        precondition(try! SyncJob().run(sync) == 1)
         precondition(fm.fileExists(atPath: copy.appendingPathComponent("nested/b $(x).txt").path))
         precondition(fm.fileExists(atPath: target.appendingPathComponent("unrelated.txt").path))
 
@@ -685,12 +685,12 @@ struct FinderPlusRegressions {
         let copied = copy.appendingPathComponent("a.txt")
         try Data("edited in target".utf8).write(to: copied)
         try fm.setAttributes([.modificationDate: Date().addingTimeInterval(3600)], ofItemAtPath: copied.path)
-        precondition(try SyncJob().run(sync) == 0)
+        precondition(try! SyncJob().run(sync) == 0)
         sync.keepNewer = false
-        precondition(try SyncJob().run(sync) == 1)
+        precondition(try! SyncJob().run(sync) == 1)
 
         sync.contentsOnly = true
-        precondition(try SyncJob().run(sync) >= 1)
+        precondition(try! SyncJob().run(sync) >= 1)
         precondition(fm.fileExists(atPath: target.appendingPathComponent("a.txt").path))
 
         // Unreadable files are reported rather than silently skipped.
