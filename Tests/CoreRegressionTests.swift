@@ -6,6 +6,7 @@ import CryptoKit
 @main
 struct FinderPlusRegressions {
     @MainActor static func main() async throws {
+        try await securityRegressions()
         let vaultMaster = SymmetricKey(size: .bits256)
         let vaultKey = VaultDisk.key(vaultMaster)
         let record = VaultEntry(kind: .login, title: "Hidden title", folder: "Example", tags: "Sensitive",
@@ -395,4 +396,101 @@ struct FinderPlusRegressions {
         precondition(search.results.isEmpty && !search.isSearching)
         print("PASS: repeated Spotlight query replacement, Unicode input, file bookmark matches, cancellation")
     }
+    @MainActor static func securityRegressions() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("finder-plus-security-" + UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: root) }
+
+        let denied = await GitStatus.info(for: root, approvedDirectory: nil)
+        let mismatched = await GitStatus.info(for: root, approvedDirectory: root.appendingPathComponent("other"))
+        precondition(denied == nil && mismatched == nil)
+        let git = root.appendingPathComponent(".git")
+        try fm.createDirectory(at: git, withIntermediateDirectories: false)
+        try Data("ref: refs/heads/test-branch\n".utf8).write(to: git.appendingPathComponent("HEAD"))
+        precondition(GitStatus.localBranch(for: root) == "test-branch")
+        print("PASS: Git checks reject absent/mismatched authorization and local branch read")
+
+        let payload = root.appendingPathComponent("quarantined")
+        let nested = payload.appendingPathComponent("Demo.app/Contents/MacOS", isDirectory: true)
+        try fm.createDirectory(at: nested, withIntermediateDirectories: true)
+        let executable = nested.appendingPathComponent("Demo")
+        try Data("test".utf8).write(to: executable)
+        let external = root.appendingPathComponent("outside.txt")
+        try Data("unmodified".utf8).write(to: external)
+        try fm.createSymbolicLink(at: payload.appendingPathComponent("outside-link"), withDestinationURL: external)
+        let archive = try FileOps.compress([payload])[0]
+        let quarantine = Data("0081;00000000;FinderPlusTest;00000000-0000-0000-0000-000000000000".utf8)
+        try ArchiveQuarantine.apply(quarantine, to: archive)
+        let extracted = try FileOps.extract(archive)
+        for relative in ["", "quarantined", "quarantined/Demo.app", "quarantined/Demo.app/Contents/MacOS/Demo", "quarantined/outside-link"] {
+            let item = relative.isEmpty ? extracted : extracted.appendingPathComponent(relative)
+            let actual = try ArchiveQuarantine.read(from: item)
+            // macOS may normalize the agent and timestamp for executable files.
+            let fields = actual.map { String(decoding: $0, as: UTF8.self).split(separator: ";", omittingEmptySubsequences: false) }
+            precondition(fields?.first == "0081" && fields?.last == "00000000-0000-0000-0000-000000000000",
+                         "Missing quarantine flags/event on \(relative)")
+        }
+        let externalMark = try ArchiveQuarantine.read(from: external)
+        precondition(externalMark == nil)
+        print("PASS: quarantined ZIP propagates to root, app bundle and executable without following symlinks")
+
+        let duplicates = root.appendingPathComponent("duplicates", isDirectory: true)
+        try fm.createDirectory(at: duplicates, withIntermediateDirectories: false)
+        let a = duplicates.appendingPathComponent("a").standardizedFileURL
+        let b = duplicates.appendingPathComponent("b").standardizedFileURL
+        let c = duplicates.appendingPathComponent("c").standardizedFileURL
+        let bytes = Data(repeating: 7, count: 4 * 1024 * 1024)
+        try (bytes + Data([1])).write(to: a)
+        try (bytes + Data([2])).write(to: b)
+        try (bytes + Data([1])).write(to: c)
+        let matches = CleanScanner.findDuplicates(in: [duplicates])
+        precondition(matches == [c: a], "Files with same prefix and different tail must not match")
+        precondition(CleanScanner.revalidatedDuplicates(matches, excluding: [a,c]).isEmpty)
+        precondition(CleanScanner.revalidatedDuplicates(matches, excluding: [c]) == [c])
+        try (bytes + Data([3])).write(to: c)
+        precondition(CleanScanner.revalidatedDuplicates(matches, excluding: [c]).isEmpty)
+        let linked = duplicates.appendingPathComponent("hard-link")
+        try fm.linkItem(at: a, to: linked)
+        precondition(CleanScanner.fullSHA256(a) == nil && CleanScanner.fullSHA256(linked) == nil)
+        print("PASS: full-file duplicate detection rejects equal prefixes, changed copies, selected keepers and hard links")
+
+        let original = root.appendingPathComponent("undo-original")
+        let trashed = root.appendingPathComponent("mock-trash")
+        let absent = root.appendingPathComponent("absent")
+        try Data("undo".utf8).write(to: original)
+        do {
+            _ = try FileOps.trash([original, absent]) { url in
+                try fm.moveItem(at: url, to: trashed)
+                return trashed
+            }
+            preconditionFailure("Expected partial failure")
+        } catch let partial as TrashBatchError {
+            precondition(partial.journal.count == 1 && partial.journal[0].from == original)
+            try FileOps.undo(partial.journal)
+        }
+        precondition(fm.fileExists(atPath: original.path) && !fm.fileExists(atPath: trashed.path))
+        print("PASS: partial Trash failure retains Undo for completed moves")
+
+        precondition(NetworkEndpoint("smb://user:secret@example.invalid/share") == nil)
+        precondition(NetworkEndpoint("smb://user@example.invalid/share") == nil)
+        precondition(NetworkEndpoint("smb://example.invalid/share?password=secret") == nil)
+        let plain = NetworkEndpoint("smb://example.invalid/share")!
+        precondition(plain.keychainService != NetworkEndpoint("smb://other.invalid/share")!.keychainService)
+        precondition(plain.keychainService != NetworkEndpoint("smb://example.invalid:1445/share")!.keychainService)
+        let legacy = ["id": UUID().uuidString, "name": "Test", "address": "smb://user:secret@example.invalid/share", "username": "user"]
+        let network = try JSONDecoder().decode(NetworkServer.self, from: JSONEncoder().encode(legacy))
+        precondition(network.needsCredentialCleanup && network.address == plain.address)
+        let encoded = try JSONEncoder().encode(network)
+        precondition(!String(decoding: encoded, as: UTF8.self).contains("secret"))
+        print("PASS: network URL credential rejection, legacy sanitization and endpoint scope")
+
+        for source in ["https://example.invalid/pixel", "HTTP://example.invalid/logo", "//example.invalid/pixel"] {
+            precondition(MarkdownImageSource.remoteURL(source) != nil && !MarkdownImageSource.isLocalPath(source))
+        }
+        precondition(MarkdownImageSource.isLocalPath("images/logo.png"))
+        precondition(!MarkdownImageSource.isLocalPath("ftp://example.invalid/file"))
+        print("PASS: Markdown classifies remote images and leaves local image paths available")
+    }
+
 }

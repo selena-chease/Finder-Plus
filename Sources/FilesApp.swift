@@ -242,7 +242,7 @@ struct GoToFolderSheet: View {
             HStack {
                 Image(systemName: "arrow.right.circle.fill")
                     .foregroundStyle(Theme.accent)
-                Text("Go to Folder or Run Command")
+                Text("Go to Folder")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.text)
                 Spacer()
@@ -250,7 +250,7 @@ struct GoToFolderSheet: View {
                     .font(.system(size: 10.5))
                     .foregroundStyle(Theme.tertiary)
             }
-            TextField("/path/to/folder, a folder name, or `code .` / `cursor .` / `zed`", text: $path)
+            TextField("/path/to/folder or a folder name", text: $path)
                 .textFieldStyle(.plain)
                 .font(.system(size: 13.5))
                 .padding(.horizontal, 12)
@@ -266,6 +266,7 @@ struct GoToFolderSheet: View {
                 .onChange(of: path) { _, new in
                     notFound = false
                     searchTask?.cancel()
+                    nameMatches = []
                     let input = new.trimmingCharacters(in: .whitespaces)
                     if input.hasPrefix("/") || input.hasPrefix("~") {
                         nameMatches = []
@@ -273,7 +274,7 @@ struct GoToFolderSheet: View {
                         return
                     }
                     completions = []
-                    guard !input.isEmpty, !input.contains(" ") else {
+                    guard !input.isEmpty else {
                         nameMatches = []
                         return
                     }
@@ -346,13 +347,10 @@ struct GoToFolderSheet: View {
                 .frame(maxHeight: 160)
             }
             if notFound {
-                Text("That folder doesn’t exist and the command couldn’t be run.")
+                Text("That folder doesn’t exist.")
                     .font(.caption)
                     .foregroundStyle(Theme.red)
             }
-            Text("Commands in current folder: code ., cursor ., xed ., zed, warp, terminal, open .")
-                .font(.system(size: 11))
-                .foregroundStyle(Theme.tertiary)
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }
@@ -377,29 +375,8 @@ struct GoToFolderSheet: View {
 
     private func go() {
         let input = path.trimmingCharacters(in: .whitespacesAndNewlines)
-        let lowered = input.lowercased()
-        let dir = window.focusedBrowser.directory
-
-        // Quick developer shortcuts
-        if lowered == "terminal" || lowered == "warp" {
-            if lowered == "warp", let warpURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "dev.warp.Warp-Stable") {
-                NSWorkspace.shared.open([dir], withApplicationAt: warpURL, configuration: NSWorkspace.OpenConfiguration())
-            } else {
-                window.openInTerminal(directory: dir)
-            }
-            dismiss()
-            return
-        }
-        if lowered == "zed" || lowered == "zed ." {
-            if let zedURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "dev.zed.Zed") {
-                NSWorkspace.shared.open([dir], withApplicationAt: zedURL, configuration: NSWorkspace.OpenConfiguration())
-                dismiss()
-                return
-            }
-        }
-
         let expanded = (input as NSString).expandingTildeInPath
-        let url = URL(fileURLWithPath: expanded)
+        let url = URL(fileURLWithPath: expanded, relativeTo: URL(fileURLWithPath: window.focusedBrowser.directory.path, isDirectory: true)).standardizedFileURL
         if url.isBrowsableDirectory {
             window.openFolder(url)
             dismiss()
@@ -410,22 +387,7 @@ struct GoToFolderSheet: View {
             dismiss()
             return
         }
-        let firstWord = input.split(separator: " ").first.map(String.init) ?? ""
-        let looksLikeCommand = input.contains(" ")
-            && !input.hasPrefix("/") && !input.hasPrefix("~")
-            && Shell.run("/bin/zsh", ["-lc", "command -v \(firstWord)"]) != nil
-        if looksLikeCommand {
-            Task.detached(priority: .userInitiated) {
-                let process = Process()
-                process.executableURL = URL(fileURLWithPath: "/bin/zsh")
-                process.arguments = ["-lc", input]
-                process.currentDirectoryURL = dir
-                try? process.run()
-            }
-            dismiss()
-        } else {
-            notFound = true
-        }
+        notFound = true
     }
 
     static func pathCompletions(for raw: String) -> [String] {

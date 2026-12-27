@@ -53,6 +53,40 @@ struct NetworkServer: Identifiable, Codable, Hashable {
     var address: String
     var username: String = ""
     var mountPath: String?
+    // Transient indicator that the on-disk record must be rewritten.
+    private(set) var needsCredentialCleanup = false
+
+    enum CodingKeys: String, CodingKey { case id, name, address, username, mountPath }
+
+    init(name: String, address: String, username: String = "") {
+        self.name = name
+        self.address = NetworkEndpoint.sanitizedAddress(address)
+        self.username = username
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        let raw = try c.decode(String.self, forKey: .address)
+        address = NetworkEndpoint.sanitizedAddress(raw)
+        needsCredentialCleanup = address != raw
+        username = try c.decodeIfPresent(String.self, forKey: .username) ?? ""
+        mountPath = try c.decodeIfPresent(String.self, forKey: .mountPath)
+        if needsCredentialCleanup {
+            if name == raw { name = NetworkEndpoint(address)?.host ?? "Server" }
+            mountPath = nil
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(name == address ? NetworkEndpoint.sanitizedAddress(name) : name, forKey: .name)
+        try c.encode(NetworkEndpoint.sanitizedAddress(address), forKey: .address)
+        try c.encode(username, forKey: .username)
+        try c.encodeIfPresent(mountPath, forKey: .mountPath)
+    }
 }
 
 struct PersistedTab: Codable, Hashable {
@@ -281,7 +315,8 @@ final class AppStore: ObservableObject {
         }
         Theme.setAccent(themeAccent)
         isLoading = false
-        if shouldMigrate { save() }
+        if networkServers.contains(where: \.needsCredentialCleanup) { save(immediately: true) }
+        else if shouldMigrate { save() }
         applyAppIcon()
         refreshSystemLocations()
         let nc = NSWorkspace.shared.notificationCenter

@@ -59,6 +59,41 @@ final class BonjourBrowser: NSObject, ObservableObject, NetServiceBrowserDelegat
     }
 }
 
+// Do not accept credentials in a URL. User/password have dedicated fields.
+struct NetworkEndpoint {
+    let url: URL
+    let host: String
+    let scheme: String
+    let port: Int?
+    var address: String { url.absoluteString }
+    var keychainService: String { "com.finderplus.network.\(scheme)://\(host.lowercased()):\(port ?? 0)" }
+
+    init?(_ raw: String) {
+        guard let parts = URLComponents(string: raw.trimmingCharacters(in: .whitespacesAndNewlines)),
+              let scheme = parts.scheme?.lowercased(), ["smb", "afp", "nfs"].contains(scheme),
+              let host = parts.host, !host.isEmpty,
+              parts.user == nil, parts.password == nil, parts.query == nil, parts.fragment == nil,
+              let url = parts.url else { return nil }
+        self.url = url
+        self.host = host
+        self.scheme = scheme
+        self.port = parts.port
+    }
+
+    // Strip secrets from older persisted records, including malformed addresses.
+    // The password must be entered again if it was previously stored in a URL.
+    static func sanitizedAddress(_ raw: String) -> String {
+        if raw == "smb://" { return raw }
+        if let endpoint = NetworkEndpoint(raw) { return endpoint.address }
+        guard var parts = URLComponents(string: raw) else { return "smb://" }
+        parts.user = nil
+        parts.password = nil
+        parts.query = nil
+        parts.fragment = nil
+        return parts.string.flatMap { NetworkEndpoint($0)?.address } ?? "smb://"
+    }
+}
+
 enum NetworkMount {
     struct MountError: LocalizedError {
         let message: String
@@ -67,12 +102,10 @@ enum NetworkMount {
 
     static func mount(address: String, user: String, password: String) async -> Result<String, MountError> {
         await Task.detached(priority: .userInitiated) {
-            guard let url = URL(string: address),
-                  let scheme = url.scheme?.lowercased(),
-                  ["smb", "afp", "nfs"].contains(scheme),
-                  url.host != nil else {
-                return .failure(MountError(message: "Enter a valid server address, e.g. smb://server.local/share"))
+            guard let endpoint = NetworkEndpoint(address) else {
+                return .failure(MountError(message: "Enter a server address without credentials, e.g. smb://server.local/share. Use the User and Password fields."))
             }
+            let url = endpoint.url
             var mountpoints: Unmanaged<CFArray>?
             let status = NetFSMountURLSync(
                 url as CFURL,
@@ -95,29 +128,42 @@ enum NetworkMount {
 }
 
 enum KeychainHelper {
-    static func save(password: String, server: String, account: String) {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassInternetPassword,
-            kSecAttrServer as String: server,
-            kSecAttrAccount as String: account,
-            kSecAttrProtocol as String: kSecAttrProtocolSMB,
-            kSecValueData as String: Data(password.utf8),
-        ]
-        SecItemDelete(query as CFDictionary)
-        SecItemAdd(query as CFDictionary, nil)
+    private static func query(endpoint: NetworkEndpoint, account: String) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: endpoint.keychainService,
+         kSecAttrAccount as String: account]
+    }
+    static func save(password: String, endpoint: NetworkEndpoint, account: String) {
+        let q = query(endpoint: endpoint, account: account)
+        let data = Data(password.utf8)
+        let status = SecItemUpdate(q as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if status == errSecItemNotFound {
+            var entry = q
+            entry[kSecValueData as String] = data
+            SecItemAdd(entry as CFDictionary, nil)
+        }
     }
 
-    static func load(server: String, account: String) -> String? {
-        let query: [String: Any] = [
+    static func load(endpoint: NetworkEndpoint, account: String) -> String? {
+        var q = query(endpoint: endpoint, account: account)
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: AnyObject?
+        if SecItemCopyMatching(q as CFDictionary, &result) == errSecSuccess, let data = result as? Data {
+            return String(data: data, encoding: .utf8)
+        }
+        // Compatibility with the previous SMB-only keychain entry, but never
+        // use it for another protocol or nonstandard port.
+        guard endpoint.scheme == "smb", endpoint.port == nil || endpoint.port == 445 else { return nil }
+        let legacy: [String: Any] = [
             kSecClass as String: kSecClassInternetPassword,
-            kSecAttrServer as String: server,
+            kSecAttrServer as String: endpoint.host,
             kSecAttrAccount as String: account,
             kSecAttrProtocol as String: kSecAttrProtocolSMB,
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,
         ]
-        var result: AnyObject?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+        guard SecItemCopyMatching(legacy as CFDictionary, &result) == errSecSuccess,
               let data = result as? Data else { return nil }
         return String(data: data, encoding: .utf8)
     }
@@ -169,19 +215,20 @@ struct ConnectServerSheet: View {
                         HStack(spacing: 6) {
                             ForEach(bonjour.servers) { found in
                                 Chip(label: found.name, active: address == found.address, symbol: "externaldrive.connected.to.line.below") {
+                                    updateAddress(found.address)
                                     name = found.name
-                                    address = found.address
                                 }
                             }
                         }
                     }
+                    .disabled(connecting)
                 }
             }
 
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 9) {
                 GridRow {
                     Text("Address").font(.system(size: 12)).foregroundStyle(Theme.secondary)
-                    TextField("smb://server.local/share", text: $address)
+                    TextField("smb://server.local/share", text: Binding(get: { address }, set: updateAddress))
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 340)
                 }
@@ -192,7 +239,10 @@ struct ConnectServerSheet: View {
                 }
                 GridRow {
                     Text("User").font(.system(size: 12)).foregroundStyle(Theme.secondary)
-                    TextField("Optional (blank for Guest)", text: $username)
+                    TextField("Optional (blank for Guest)", text: Binding(get: { username }, set: { value in
+                        if value != username { password = "" }
+                        username = value
+                    }))
                         .textFieldStyle(.roundedBorder)
                 }
                 GridRow {
@@ -202,10 +252,13 @@ struct ConnectServerSheet: View {
                 }
             }
 
+            .disabled(connecting)
+
             Toggle("Remember password in Keychain", isOn: $rememberPassword)
                 .toggleStyle(.checkbox)
                 .font(.caption)
                 .foregroundStyle(Theme.secondary)
+                .disabled(connecting)
 
             if let error {
                 Text(error).font(.caption).foregroundStyle(Theme.red)
@@ -229,19 +282,32 @@ struct ConnectServerSheet: View {
             name = server.name
             address = server.address == "smb://" ? "" : server.address
             username = server.username
-            if let host = URL(string: server.address)?.host, !server.username.isEmpty {
-                password = KeychainHelper.load(server: host, account: server.username) ?? ""
+            if let endpoint = NetworkEndpoint(server.address), !server.username.isEmpty {
+                password = KeychainHelper.load(endpoint: endpoint, account: server.username) ?? ""
             }
         }
     }
 
-    private func saveServer() {
-        let addr = address.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: addr), let scheme = url.scheme?.lowercased(),
-              ["smb", "afp", "nfs"].contains(scheme), let host = url.host, !host.isEmpty else {
-            error = "Enter a valid server address, e.g. smb://server.local/share"
-            return
+    private func updateAddress(_ value: String) {
+        if value != address {
+            password = ""
+            username = ""
         }
+        address = value
+    }
+
+    private func validatedEndpoint() -> NetworkEndpoint? {
+        guard let endpoint = NetworkEndpoint(address) else {
+            error = "Enter a server address without credentials. Use the User and Password fields."
+            return nil
+        }
+        return endpoint
+    }
+
+    private func saveServer() {
+        guard let endpoint = validatedEndpoint() else { return }
+        let addr = endpoint.address
+        let host = endpoint.host
         let display = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let user = username.trimmingCharacters(in: .whitespacesAndNewlines)
         if let idx = store.networkServers.firstIndex(where: { $0.id == server.id || $0.address == addr }) {
@@ -252,25 +318,27 @@ struct ConnectServerSheet: View {
         } else {
             store.networkServers.append(NetworkServer(name: display.isEmpty ? host : display, address: addr, username: user))
         }
-        if rememberPassword && !password.isEmpty && !user.isEmpty { KeychainHelper.save(password: password, server: host, account: user) }
+        if rememberPassword && !password.isEmpty && !user.isEmpty { KeychainHelper.save(password: password, endpoint: endpoint, account: user) }
         dismiss()
     }
 
     private func connect() {
+        guard let endpoint = validatedEndpoint() else { return }
         connecting = true
         error = nil
-        let addr = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        let addr = endpoint.address
         let user = username
         let pass = password
+        let remember = rememberPassword
+        let displayName = name.isEmpty ? endpoint.host : name
         Task {
             let result = await NetworkMount.mount(address: addr, user: user, password: pass)
             connecting = false
             switch result {
             case .success(let mountPath):
-                if rememberPassword, !pass.isEmpty, !user.isEmpty, let host = URL(string: addr)?.host {
-                    KeychainHelper.save(password: pass, server: host, account: user)
+                if remember, !pass.isEmpty, !user.isEmpty {
+                    KeychainHelper.save(password: pass, endpoint: endpoint, account: user)
                 }
-                let displayName = name.isEmpty ? (URL(string: addr)?.host ?? addr) : name
                 if let idx = store.networkServers.firstIndex(where: { $0.id == server.id }) {
                     store.networkServers[idx].name = displayName
                     store.networkServers[idx].address = addr

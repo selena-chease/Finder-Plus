@@ -667,9 +667,14 @@ final class WindowState: ObservableObject {
     func trash(urls: [URL]) {
         guard !urls.isEmpty else { return }
         perform {
-            let journal = try FileOps.trash(urls)
-            await MainActor.run { self.undoJournal = journal }
-            return "Moved \(journal.count) item\(journal.count == 1 ? "" : "s") to Trash"
+            do {
+                let journal = try FileOps.trash(urls)
+                if !journal.isEmpty { await MainActor.run { self.undoJournal = journal } }
+                return "Moved \(journal.count) item(s) to Trash"
+            } catch let partial as TrashBatchError {
+                if !partial.journal.isEmpty { await MainActor.run { self.undoJournal = partial.journal } }
+                throw partial
+            }
         }
     }
 

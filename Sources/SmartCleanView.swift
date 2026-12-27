@@ -13,6 +13,7 @@ struct CleanCategory: Identifiable {
     let urls: [URL]
     let mode: Mode
     let safe: Bool
+    var duplicateKeepers: [URL: URL] = [:]
 }
 
 enum CleanScanner {
@@ -56,20 +57,21 @@ enum CleanScanner {
         }
 
         // 2. Duplicates (size bucket + SHA256 hash on Downloads/Desktop/Documents, >= 1 MB)
-        let dupURLs = findDuplicates(in: [
+        let matches = findDuplicates(in: [
             home.appendingPathComponent("Downloads"),
             home.appendingPathComponent("Desktop"),
             home.appendingPathComponent("Documents"),
         ])
+        let dupURLs = matches.keys.sorted { $0.path < $1.path }
         if !dupURLs.isEmpty {
             let dupSize = dupURLs.reduce(Int64(0)) {
                 $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
             }
             categories.append(CleanCategory(
                 id: "duplicates", name: "Duplicates",
-                note: "\(dupURLs.count) spare cop\(dupURLs.count == 1 ? "y" : "ies") with identical contents.",
+                note: "\(dupURLs.count) matching data copies. Review before deleting.",
                 color: Theme.pink, symbol: "doc.on.doc.fill",
-                size: dupSize, urls: dupURLs, mode: .trash, safe: true
+                size: dupSize, urls: dupURLs, mode: .trash, safe: false, duplicateKeepers: matches
             ))
         }
 
@@ -194,7 +196,7 @@ enum CleanScanner {
         return categories
     }
 
-    private static func findDuplicates(in roots: [URL]) -> [URL] {
+    static func findDuplicates(in roots: [URL]) -> [URL: URL] {
         let fm = FileManager.default
         var bySize: [Int64: [URL]] = [:]
         var scanned = 0
@@ -210,32 +212,81 @@ enum CleanScanner {
                 guard let rv = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
                       rv.isRegularFile == true,
                       let sz = rv.fileSize, sz >= 1_000_000 else { continue }
-                bySize[Int64(sz), default: []].append(url)
+                bySize[Int64(sz), default: []].append(url.standardizedFileURL)
             }
         }
-        var spares: [URL] = []
+        var spares: [URL: URL] = [:]
         for (_, candidates) in bySize where candidates.count >= 2 {
-            var seen: Set<String> = []
-            for url in candidates.prefix(20) {
-                if let hash = quickSHA256(url) {
-                    if seen.contains(hash) {
-                        spares.append(url)
-                    } else {
-                        seen.insert(hash)
-                    }
+            var seen: [SHA256.Digest: URL] = [:]
+            for url in candidates.sorted(by: { $0.path < $1.path }).prefix(20) {
+                guard let hash = fullSHA256(url) else { continue }
+                if let keeper = seen[hash] {
+                    guard url != keeper else { continue }
+                    spares[url] = keeper
+                } else {
+                    seen[hash] = url
                 }
             }
         }
         return spares
     }
 
-    private static func quickSHA256(_ url: URL) -> String? {
-        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+    // Stream the entire data fork, including the tail. Reject special files,
+    // symlinks, short reads, and files that change while being hashed.
+    static func fullSHA256(_ url: URL) -> SHA256.Digest? {
+        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+        guard fd >= 0 else { return nil }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         defer { try? handle.close() }
-        guard let chunk = try? handle.read(upToCount: 4 * 1024 * 1024), !chunk.isEmpty else { return nil }
-        let digest = SHA256.hash(data: chunk)
-        return digest.map { String(format: "%02x", $0) }.joined()
+        var before = stat(), after = stat(), current = stat()
+        guard fstat(fd, &before) == 0, (before.st_mode & S_IFMT) == S_IFREG,
+              before.st_nlink == 1, hasNoResourceFork(fd) else { return nil }
+        var digest = SHA256()
+        var bytes: Int64 = 0
+        do {
+            while let chunk = try handle.read(upToCount: 1024 * 1024), !chunk.isEmpty {
+                guard !Task.isCancelled else { return nil }
+                digest.update(data: chunk)
+                bytes += Int64(chunk.count)
+            }
+        } catch { return nil }
+        guard fstat(fd, &after) == 0, lstat(url.path, &current) == 0,
+              bytes == before.st_size, sameFile(before, after), sameFile(after, current),
+              after.st_nlink == 1, hasNoResourceFork(fd) else { return nil }
+        return digest.finalize()
     }
+
+    // A data-fork match alone is insufficient for files that carry resource
+    // fork content. Hard links also do not represent separately stored copies.
+    private static func hasNoResourceFork(_ fd: Int32) -> Bool {
+        let size = fgetxattr(fd, "com.apple.ResourceFork", nil, 0, 0, 0)
+        if size == 0 { return true }
+        return size < 0 && (errno == ENOATTR || errno == ENOTSUP || errno == EOPNOTSUPP)
+    }
+
+    private static func sameFile(_ a: stat, _ b: stat) -> Bool {
+        a.st_dev == b.st_dev && a.st_ino == b.st_ino && a.st_size == b.st_size &&
+        a.st_mtimespec.tv_sec == b.st_mtimespec.tv_sec && a.st_mtimespec.tv_nsec == b.st_mtimespec.tv_nsec &&
+        a.st_ctimespec.tv_sec == b.st_ctimespec.tv_sec && a.st_ctimespec.tv_nsec == b.st_ctimespec.tv_nsec
+    }
+
+    static func revalidatedDuplicates(_ matches: [URL: URL], excluding targets: Set<URL>) -> [URL] {
+        let paths = targets.map { $0.resolvingSymlinksInPath().standardizedFileURL.path }
+        return matches.keys.sorted { $0.path < $1.path }.filter { candidate in
+            guard let keeper = matches[candidate], keeper != candidate else { return false }
+            let keeperPath = keeper.resolvingSymlinksInPath().standardizedFileURL.path
+            guard !paths.contains(where: { keeperPath == $0 || keeperPath.hasPrefix($0 + "/") }) else { return false }
+            var keeperBefore = stat(), candidateBefore = stat(), keeperAfter = stat(), candidateAfter = stat()
+            guard lstat(keeper.path, &keeperBefore) == 0, lstat(candidate.path, &candidateBefore) == 0,
+                  (keeperBefore.st_mode & S_IFMT) == S_IFREG, (candidateBefore.st_mode & S_IFMT) == S_IFREG,
+                  keeperBefore.st_dev != candidateBefore.st_dev || keeperBefore.st_ino != candidateBefore.st_ino,
+                  let original = fullSHA256(keeper), let copy = fullSHA256(candidate),
+                  lstat(keeper.path, &keeperAfter) == 0, lstat(candidate.path, &candidateAfter) == 0,
+                  sameFile(keeperBefore, keeperAfter), sameFile(candidateBefore, candidateAfter) else { return false }
+            return original == copy
+        }
+    }
+
 }
 
 struct SmartCleanView: View {
@@ -245,7 +296,6 @@ struct SmartCleanView: View {
     @State private var selected: Set<String> = []
     @State private var scanning = false
     @State private var showConfirm = false
-    @State private var journal: [(from: URL, to: URL)] = []
     @State private var diskTotal: Int64 = 0
     @State private var diskFree: Int64 = 0
     @State private var inspected: CleanCategory?
@@ -278,7 +328,7 @@ struct SmartCleanView: View {
                             FileOSPillButton(title: "Look Again", symbol: "arrow.clockwise") {
                                 scan()
                             }
-                            if !journal.isEmpty {
+                            if !window.undoJournal.isEmpty {
                                 FileOSPillButton(title: "Undo", symbol: "arrow.uturn.backward") {
                                     undo()
                                 }
@@ -469,34 +519,64 @@ struct SmartCleanView: View {
         window.perform {
             var done: [(from: URL, to: URL)] = []
             var freed: Int64 = 0
-            for category in targets {
-                switch category.mode {
-                case .trash:
-                    done.append(contentsOf: try FileOps.trash(category.urls))
-                case .empty:
-                    for url in category.urls {
-                        try? FileManager.default.removeItem(at: url)
+            var skippedDuplicates = 0
+            let deleting = Set(targets.flatMap(\.urls))
+            do {
+                for category in targets {
+                    switch category.mode {
+                    case .trash:
+                        if category.id == "duplicates" {
+                            // Check each pair immediately before its move, so a
+                            // long batch does not use earlier hash results.
+                            for url in category.urls {
+                                guard let keeper = category.duplicateKeepers[url],
+                                      CleanScanner.revalidatedDuplicates([url: keeper], excluding: deleting) == [url] else {
+                                    skippedDuplicates += 1
+                                    continue
+                                }
+                                done.append(contentsOf: try FileOps.trash([url]))
+                            }
+                            if skippedDuplicates == 0 { freed += category.size }
+                        } else {
+                            done.append(contentsOf: try FileOps.trash(category.urls))
+                            freed += category.size
+                        }
+                    case .empty:
+                        for url in category.urls {
+                            try FileManager.default.removeItem(at: url)
+                        }
+                        freed += category.size
                     }
                 }
-                freed += category.size
+            } catch {
+                let underlying: Error
+                if let partial = error as? TrashBatchError {
+                    done.append(contentsOf: partial.journal)
+                    underlying = partial.cause
+                } else {
+                    underlying = error
+                }
+                let recoveredJournal = done
+                await MainActor.run {
+                    if !recoveredJournal.isEmpty { window.undoJournal = recoveredJournal }
+                    categories = []
+                    selected = []
+                }
+                throw TrashBatchError(journal: recoveredJournal, cause: underlying)
             }
+            let completedJournal = done
             await MainActor.run {
-                journal = done
+                if !completedJournal.isEmpty { window.undoJournal = completedJournal }
                 categories = []
                 selected = []
                 store.freeableHint = 0
             }
-            return "Freed about \(ByteCountFormatter.string(fromByteCount: freed, countStyle: .file))"
+            return "Freed about \(ByteCountFormatter.string(fromByteCount: freed, countStyle: .file))" + (skippedDuplicates == 0 ? "" : " · \(skippedDuplicates) changed or unsafe duplicates skipped")
         }
     }
 
     private func undo() {
-        let entries = journal
-        window.perform {
-            try FileOps.undo(entries)
-            await MainActor.run { journal = [] }
-            return "Restored \(entries.count) item\(entries.count == 1 ? "" : "s") from Trash"
-        }
+        window.undoLast()
         scan()
     }
 }

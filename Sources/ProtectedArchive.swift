@@ -290,18 +290,20 @@ enum ProtectedArchive {
         let archiveKey = key(for: header, master: master)
         try output.write(contentsOf: header)
         let pipe = Pipe()
-        let process = try tar(["-c", "--acls", "--xattrs", "--mac-metadata", "-f", "-", "-C", parent.path, "--", source.lastPathComponent], output: pipe)
+        let process = try tar(["-c", "--acls", "--xattrs", "--mac-metadata", "-f", "-", "-C", parent.path, "--", "./" + source.lastPathComponent], output: pipe)
         try? pipe.fileHandleForWriting.close()
         defer { try? pipe.fileHandleForReading.close(); if process.isRunning { process.terminate(); process.waitUntilExit() } }
         var index: UInt64 = 0
         var digest = SHA256()
+        var containsEntry = false
         while let chunk = try pipe.fileHandleForReading.read(upToCount: chunkSize), !chunk.isEmpty {
+            containsEntry = containsEntry || chunk.contains { $0 != 0 }
             digest.update(data: chunk)
             try writeRecord(chunk, index: index, key: archiveKey, header: header, output: output)
             index += 1
         }
         process.waitUntilExit()
-        guard process.terminationStatus == 0 else { throw ProtectionError.archiveFailed }
+        guard process.terminationStatus == 0, containsEntry else { throw ProtectionError.archiveFailed }
         try writeRecord(Data(), index: index, key: archiveKey, header: header, output: output)
         try output.synchronize()
         try output.close()

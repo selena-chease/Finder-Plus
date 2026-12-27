@@ -463,8 +463,12 @@ private struct MarkdownImageView: View {
     let maxWidth: CGFloat?
     let baseURL: URL?
 
+    @State private var approvedRemoteURL: URL?
+
+    private var remoteURL: URL? { MarkdownImageSource.remoteURL(src) }
+
     private var resolvedLocalURL: URL? {
-        if src.hasPrefix("http://") || src.hasPrefix("https://") { return nil }
+        guard MarkdownImageSource.isLocalPath(src) else { return nil }
         let decoded = src.removingPercentEncoding ?? src
         if decoded.hasPrefix("/") {
             return URL(fileURLWithPath: decoded)
@@ -484,7 +488,7 @@ private struct MarkdownImageView: View {
                     .frame(maxWidth: maxWidth ?? .infinity, alignment: .leading)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.stroke))
-            } else if let remote = URL(string: src), src.hasPrefix("http://") || src.hasPrefix("https://") {
+            } else if let remote = remoteURL, approvedRemoteURL == remote {
                 AsyncImage(url: remote) { phase in
                     switch phase {
                     case .success(let image):
@@ -496,6 +500,14 @@ private struct MarkdownImageView: View {
                     default:
                         placeholder
                     }
+                }
+            } else if let remote = remoteURL {
+                VStack(alignment: .leading, spacing: 6) {
+                    placeholder
+                    Text("Remote image from \(remote.host ?? "an external server") blocked for privacy.")
+                        .font(.caption).foregroundStyle(Theme.secondary)
+                    Button("Load Remote Image") { approvedRemoteURL = remote }
+                        .help("Loading this image contacts the external server.")
                 }
             } else {
                 placeholder
@@ -516,5 +528,19 @@ private struct MarkdownImageView: View {
         .padding(.vertical, 8)
         .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.stroke))
+    }
+}
+
+
+// Classify source URLs without initiating any network request.
+enum MarkdownImageSource {
+    static func remoteURL(_ source: String) -> URL? {
+        let input = source.hasPrefix("//") ? "https:" + source : source
+        guard let url = URL(string: input), let scheme = url.scheme?.lowercased(),
+              ["http", "https"].contains(scheme), url.host != nil else { return nil }
+        return url
+    }
+    static func isLocalPath(_ source: String) -> Bool {
+        remoteURL(source) == nil && URLComponents(string: source)?.scheme == nil && !source.hasPrefix("//")
     }
 }

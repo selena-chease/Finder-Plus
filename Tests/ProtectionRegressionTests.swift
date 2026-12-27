@@ -33,6 +33,21 @@ import CryptoKit
         let nested = try Data(contentsOf: restoredFolder.appendingPathComponent(".hidden"))
         precondition(nested == Data("nested".utf8))
         precondition(fm.fileExists(atPath: restoredFolder.appendingPathComponent("empty").path))
+        for name in ["-C", "-C folder", "@example", "--help"] {
+            let item = tmp.appendingPathComponent(name)
+            try bytes.write(to: item)
+            let locked = try ProtectedArchive.protect(item, master: key).archive
+            let restored = try ProtectedArchive.restore(locked, into: tmp, master: key)
+            let roundTrip = try Data(contentsOf: restored)
+            precondition(roundTrip == bytes && fm.fileExists(atPath: item.path))
+        }
+        let specialFolder = tmp.appendingPathComponent("@folder")
+        try fm.createDirectory(at: specialFolder, withIntermediateDirectories: false)
+        try bytes.write(to: specialFolder.appendingPathComponent("-C"))
+        let specialArchive = try ProtectedArchive.protect(specialFolder, master: key).archive
+        let restoredSpecial = try ProtectedArchive.restore(specialArchive, into: tmp, master: key)
+        let specialBytes = try Data(contentsOf: restoredSpecial.appendingPathComponent("-C"))
+        precondition(specialBytes == bytes)
         try keyStore.change(current: old, new: new)
         do { _ = try keyStore.unlock(password: old); fatalError("Old password still works") } catch ProtectionError.wrongPassword {}
         let newKey = try keyStore.unlock(password: new)

@@ -182,10 +182,9 @@ enum AgentScanner {
             if files.contains("AGENTS.md") { agents.append("Codex") }
             if files.contains(".cursor/rules") { agents.append("Cursor") }
             if files.contains(".gemini/settings.json") { agents.append("Gemini") }
-            var branch: String?
-            if let br = Shell.run("/usr/bin/git", ["-C", dir.path, "rev-parse", "--abbrev-ref", "HEAD"]) {
-                branch = br.trimmingCharacters(in: .whitespacesAndNewlines)
-            }
+            // Read only a bounded local HEAD file, without running Git or following
+            // repository-controlled gitdir pointers.
+            let branch = GitStatus.localBranch(for: dir)
             let port = servers.first { !$0.cwd.isEmpty && $0.cwd.hasPrefix(dir.path) }?.port
             return AgentProject(
                 id: dir.path,

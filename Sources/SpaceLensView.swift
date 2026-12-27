@@ -835,7 +835,13 @@ struct SpaceLensView: View {
                 let journal = try await Task.detached(priority: .userInitiated) { try FileOps.trash(urls) }.value
                 window.undoJournal = journal
                 window.statusMessage = "Moved \(journal.count) item\(journal.count == 1 ? "" : "s") to Trash"
-                model.removeEntries(urls)
+                model.removeEntries(journal.map(\.from))
+            } catch let partial as TrashBatchError {
+                if !partial.journal.isEmpty {
+                    window.undoJournal = partial.journal
+                    model.removeEntries(partial.journal.map(\.from))
+                }
+                window.errorMessage = partial.localizedDescription
             } catch {
                 window.errorMessage = error.localizedDescription
             }

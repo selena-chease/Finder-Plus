@@ -50,7 +50,8 @@ cp "${SCRIPT_DIR}/Resources/Info.plist" "${CONTENTS_DIR}/Info.plist"
 
 # 4. Strip extended attributes and ad-hoc sign in clean staging dir (avoids external-drive xattr issues)
 xattr -cr "${STAGE_APP}"
-codesign --force --deep --sign - "${STAGE_APP}"
+codesign --force --deep --options runtime --sign - "${STAGE_APP}"
+codesign --verify --deep --strict "${STAGE_APP}"
 
 # 5. Copy signed bundle into project directory
 rm -rf "${APP_BUNDLE}"

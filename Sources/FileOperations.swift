@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import Darwin
 
 enum ConflictResolution: String, CaseIterable {
     case keepBoth
@@ -11,6 +12,7 @@ enum FileOpsError: LocalizedError {
     case destinationExists(String)
     case invalidName
     case archiveFailed(String)
+    case trashLocationUnavailable(String)
     case cancelled
 
     var errorDescription: String? {
@@ -18,6 +20,7 @@ enum FileOpsError: LocalizedError {
         case .destinationExists(let name): return "An item named “\(name)” already exists at the destination."
         case .invalidName: return "That name can’t be used."
         case .archiveFailed(let name): return "Couldn’t process the archive for “\(name)”."
+        case .trashLocationUnavailable(let name): return "macOS did not report the Trash location for \(name). Restore it manually from Trash."
         case .cancelled: return "Transfer cancelled."
         }
     }
@@ -37,6 +40,59 @@ final class CancellationFlag: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return cancelled
+    }
+}
+
+struct TrashBatchError: LocalizedError {
+    let journal: [(from: URL, to: URL)]
+    let cause: Error
+    var errorDescription: String? {
+        journal.isEmpty ? cause.localizedDescription :
+            "Moved \(journal.count) item(s) to Trash before stopping. Undo is available. \(cause.localizedDescription)"
+    }
+}
+
+enum ArchiveQuarantine {
+    static let attribute = "com.apple.quarantine"
+
+    static func read(from url: URL) throws -> Data? {
+        let size = getxattr(url.path, attribute, nil, 0, 0, XATTR_NOFOLLOW)
+        if size < 0 {
+            if errno == ENOATTR { return nil }
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        var data = Data(count: size)
+        let count = data.withUnsafeMutableBytes {
+            getxattr(url.path, attribute, $0.baseAddress, $0.count, 0, XATTR_NOFOLLOW)
+        }
+        guard count == size else { throw POSIXError(.EIO) }
+        return data
+    }
+
+    static func apply(_ data: Data, to url: URL) throws {
+        let result = data.withUnsafeBytes {
+            setxattr(url.path, attribute, $0.baseAddress, $0.count, 0, XATTR_NOFOLLOW)
+        }
+        guard result == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+    }
+
+    static func propagate(_ data: Data, to root: URL) throws {
+        try apply(data, to: root)
+        var traversalError: Error?
+        let keys: Set<URLResourceKey> = [.isSymbolicLinkKey]
+        guard let entries = FileManager.default.enumerator(at: root, includingPropertiesForKeys: Array(keys),
+            options: [], errorHandler: { _, error in traversalError = error; return false }) else {
+            throw POSIXError(.EIO)
+        }
+        for case let file as URL in entries {
+            // The no-follow write also marks the symlink itself without
+            // touching a potentially external target.
+            try apply(data, to: file)
+            if (try file.resourceValues(forKeys: keys)).isSymbolicLink == true {
+                entries.skipDescendants()
+            }
+        }
+        if let traversalError { throw traversalError }
     }
 }
 
@@ -136,16 +192,26 @@ enum FileOps {
     }
 
     @discardableResult
-    static func trash(_ urls: [URL]) throws -> [(from: URL, to: URL)] {
+    static func trash(_ urls: [URL], moveToTrash: (URL) throws -> URL = trashOne) throws -> [(from: URL, to: URL)] {
         var trashed: [(from: URL, to: URL)] = []
         for url in urls {
-            var resulting: NSURL?
-            try FileManager.default.trashItem(at: url, resultingItemURL: &resulting)
-            if let dest = resulting as URL? {
+            do {
+                let dest = try moveToTrash(url)
                 trashed.append((url, dest))
+            } catch {
+                throw TrashBatchError(journal: trashed, cause: error)
             }
         }
         return trashed
+    }
+
+    private static func trashOne(_ url: URL) throws -> URL {
+        var resulting: NSURL?
+        try FileManager.default.trashItem(at: url, resultingItemURL: &resulting)
+        guard let dest = resulting as URL? else {
+            throw FileOpsError.trashLocationUnavailable(url.lastPathComponent)
+        }
+        return dest
     }
 
     static func undo(_ journal: [(from: URL, to: URL)]) throws {
@@ -202,10 +268,21 @@ enum FileOps {
         let dir = url.deletingLastPathComponent()
             .appendingPathComponent(url.deletingPathExtension().lastPathComponent, isDirectory: true)
         let dest = uniqueDestination(for: dir, in: url.deletingLastPathComponent())
-        try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
-        guard Shell.run("/usr/bin/ditto", ["-x", "-k", url.path, dest.path]) != nil else {
+        let source = url.resolvingSymlinksInPath()
+        let quarantine = try ArchiveQuarantine.read(from: url) ?? ArchiveQuarantine.read(from: source)
+        let fm = FileManager.default
+        // Do not publish the extracted tree until quarantine propagation has
+        // succeeded. The private stage is removed on success or failure.
+        let stage = dir.deletingLastPathComponent().appendingPathComponent(".finderplus-extract-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: stage, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? fm.removeItem(at: stage) }
+        let output = stage.appendingPathComponent("contents", isDirectory: true)
+        try fm.createDirectory(at: output, withIntermediateDirectories: false)
+        guard Shell.run("/usr/bin/ditto", ["-x", "-k", source.path, output.path]) != nil else {
             throw FileOpsError.archiveFailed(url.lastPathComponent)
         }
+        if let quarantine { try ArchiveQuarantine.propagate(quarantine, to: output) }
+        try fm.moveItem(at: output, to: dest)
         return dest
     }
 
