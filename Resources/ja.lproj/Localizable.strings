@@ -826,7 +826,6 @@
 "in all" = "合計";
 "smb://server.local/share" = "smb://server.local/share";
 "tokens in the last %lld day%@" = "直近%lld日間%@のトークン";
-"v1.2 · macOS" = "v1.2 · macOS";
 "“%@” already exists" = "“%@”はすでに存在します";
 "“%@” and its stored items will be removed. Original files are unchanged." = "“%@”と保存されている項目は削除されます。オリジナルのファイルは変更されません。";
 "“%@” can only be recovered from a backup." = "“%@”はバックアップからのみ復元できます。";

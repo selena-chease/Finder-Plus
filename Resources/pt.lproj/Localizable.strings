@@ -826,7 +826,6 @@
 "in all" = "no total";
 "smb://server.local/share" = "smb://server.local/share";
 "tokens in the last %lld day%@" = "tokens nos últimos %lld dia%@";
-"v1.2 · macOS" = "v1.2 · macOS";
 "“%@” already exists" = "“%@” já existe";
 "“%@” and its stored items will be removed. Original files are unchanged." = "“%@” e os elementos guardados serão removidos. Os ficheiros originais permanecem inalterados.";
 "“%@” can only be recovered from a backup." = "“%@” só pode ser recuperado a partir de uma cópia de segurança.";

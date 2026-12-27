@@ -1130,7 +1130,7 @@ struct SettingsMock: View {
                 navRow("Shortcuts", symbol: "keyboard", active: false)
 
                 Spacer()
-                Text("v1.2 · macOS")
+                Text("v1.3 · macOS")
                     .font(.system(size: 10.5))
                     .foregroundStyle(Color(hex: 0x6E6E7A))
             }

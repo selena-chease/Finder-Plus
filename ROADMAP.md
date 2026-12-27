@@ -1,6 +1,6 @@
 # Finder Plus Roadmap
 
-What to build next, in priority order. The baseline is v1.2; see the [README](README.md) for what already ships.
+What to build next, in priority order. The baseline is v1.3; see the [README](README.md) for what already ships.
 
 This is a proposal, not a commitment: version numbers show order, not dates. Items marked **Gap** describe current behaviour found in the source code.
 
@@ -71,7 +71,7 @@ Every item should keep the promises the app already makes:
 - [ ] **Update checks** (M). Opt-in, with signed updates and release notes.
 - [ ] **Continuous integration** (S). Build and run both regression suites on every pull request.
 - [ ] **Wider test coverage** (M). Prioritise interrupted transfers, conflicts, Undo, full disks and disconnected drives.
-- [ ] **Project housekeeping** (S). Add a license, changelog and contribution guide, and align version labels: the commit history mentions v1.9 while the app reports 1.2.0.
+- [ ] **Project housekeeping** (S). Add a license, changelog and contribution guide, and align version labels: the commit history mentions v1.9 while the app reports 1.3.0.
 
 ### Experience
 

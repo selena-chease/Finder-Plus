@@ -826,7 +826,6 @@
 "in all" = "összesen";
 "smb://server.local/share" = "smb://server.local/share";
 "tokens in the last %lld day%@" = "token az elmúlt %lld napban%@";
-"v1.2 · macOS" = "v1.2 · macOS";
 "“%@” already exists" = "A(z) „%@” már létezik";
 "“%@” and its stored items will be removed. Original files are unchanged." = "A(z) „%@” és a benne tárolt elemek törlődnek. Az eredeti fájlok változatlanok.";
 "“%@” can only be recovered from a backup." = "A(z) „%@” csak biztonsági mentésből állítható helyre.";

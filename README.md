@@ -2,7 +2,7 @@
   <img src="Screenshots/app-icon.png" width="128" height="128" alt="Finder Plus Icon">
 </p>
 
-<h1 align="center">Finder Plus <sup style="font-size: 0.5em">v1.2</sup></h1>
+<h1 align="center">Finder Plus <sup style="font-size: 0.5em">v1.3</sup></h1>
 
 <p align="center">
   A native macOS file manager built with SwiftUI — combining the familiarity of macOS Finder with tabs, multi-pane layouts, workspaces, smart cleanup, package inventory, AI agent tracking, iPhone photo import, password-protected archives, and a notch Drop Shelf.
