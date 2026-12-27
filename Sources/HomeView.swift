@@ -388,6 +388,7 @@ struct HomeView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .contextMenu {
+                                    FileShareMenuItem(urls: [url], title: store.t("browser.share"))
                                     Button(store.isBookmarked(url) ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) {
                                         store.toggleBookmark(url)
                                     }

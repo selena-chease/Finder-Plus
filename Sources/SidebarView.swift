@@ -307,6 +307,7 @@ struct SidebarView: View {
                 let url = URL(fileURLWithPath: path)
                 nav(.location(path)) { SidebarLabel(url.displayName, symbol: "folder") }
                     .contextMenu {
+                        FileShareMenuItem(urls: [url], title: store.t("browser.share"))
                         Button(store.t("sidebar.removeLocation")) {
                             store.customLocationPaths.removeAll { $0 == path }
                             if window.selection == .location(path) { window.selection = .folder(path) }
@@ -341,6 +342,7 @@ struct SidebarView: View {
                     window.drop(urls, onto: url, copy: NSEvent.modifierFlags.contains(.option)); return true
                 }
                 .contextMenu {
+                    FileShareMenuItem(urls: [url], title: store.t("browser.share"))
                     Button(store.isBookmarked(url) ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) { store.toggleBookmark(url) }
                     Button(store.isPinned(url) ? store.t("sidebar.unpinFromHome") : store.t("sidebar.pinToHome")) { store.togglePin(url) }
                 }

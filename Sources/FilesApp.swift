@@ -73,6 +73,7 @@ struct RootView: View {
         .environmentObject(window)
         .focusedObject(window)
         .focusedObject(store)
+        .focusedObject(window.focusedBrowser)
         .tint(Theme.accent)
         .preferredColorScheme(store.colorScheme)
         .environment(\.locale, store.locale)
@@ -467,6 +468,7 @@ struct GoToFolderSheet: View {
 struct FilesCommands: Commands {
     @FocusedObject private var window: WindowState?
     @FocusedObject private var store: AppStore?
+    @FocusedObject private var shareBrowser: BrowserModel?
     @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
@@ -557,6 +559,12 @@ struct FilesCommands: Commands {
             .keyboardShortcut("o")
             Button("Quick Look") { window?.quickLookSelection() }
                 .keyboardShortcut("y")
+            if let window, let shareBrowser {
+                FileShareMenuItem(urls: FileShareTargets.toolbar(in: window, browser: shareBrowser),
+                                  title: store?.t("browser.share") ?? "Share")
+            } else {
+                Button(store?.t("browser.share") ?? "Share") {}.disabled(true)
+            }
             Button("Protect Selection…") {
                 if let window { window.protect(Array(window.focusedBrowser.selection)) }
             }

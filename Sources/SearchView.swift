@@ -654,6 +654,7 @@ struct InlineSearchView: View {
     @ViewBuilder private func resultMenu(_ item: SearchResult) -> some View {
         Button("Open") { open(item) }
         if let url = item.url, url.isFileURL {
+            FileShareMenuItem(urls: [url], title: store.t("browser.share"))
             Button("Show in Folder") { reveal(item) }
             Button(store.isBookmarked(url) ? "Remove from Bookmarks" : "Add to Bookmarks") {
                 store.toggleBookmark(url)

@@ -432,6 +432,7 @@ struct WorkspaceView: View {
         .onTapGesture(count: 2) { window.openFolder(item.url) }
         .contextMenu {
             Button("Open Folder") { window.openFolder(item.url) }
+            FileShareMenuItem(urls: [item.url], title: store.t("browser.share"))
             Button("Remove from Workspace") { removePath(item.url.path, from: wsID) }
         }
     }
@@ -463,6 +464,7 @@ struct WorkspaceView: View {
         .contextMenu {
             Button("Open") { window.open([item.url]) }
             Button("Peek") { window.peek(url: item.url, in: window.focusedBrowser) }
+            FileShareMenuItem(urls: [item.url], title: store.t("browser.share"))
             Button("Show in Folder") {
                 window.openFolder(item.url.deletingLastPathComponent())
                 window.focusedBrowser.selection = [item.url]
@@ -506,6 +508,7 @@ struct WorkspaceView: View {
         .contextMenu {
             Button("Open") { window.open([item.url]) }
             Button("Peek") { window.peek(url: item.url, in: window.focusedBrowser) }
+            FileShareMenuItem(urls: [item.url], title: store.t("browser.share"))
             Button("Remove from Workspace") { removePath(item.url.path, from: wsID) }
         }
     }

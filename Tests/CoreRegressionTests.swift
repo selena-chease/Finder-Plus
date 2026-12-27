@@ -255,6 +255,40 @@ struct FinderPlusRegressions {
         precondition(window.selection == window.sidebarItem(for: dir))
         print("PASS: active pane navigation, sidebar sync, independent history and focus restoration")
 
+        let shareWindow = WindowState(initialDirectory: dir, autoLoad: false)
+        shareWindow.selection = .folder(dir.path)
+        shareWindow.setPaneLayout(.dualHorizontal)
+        let primaryShare = shareWindow.browser(at: 0)
+        let secondaryShare = shareWindow.browser(at: 1)
+        primaryShare.selection = [tagged]
+        secondaryShare.selection = [secondFolder, untagged]
+        shareWindow.focusedPaneIndex = 1
+        precondition(Set(FileShareTargets.toolbar(in: shareWindow)) == [secondFolder, untagged])
+        precondition(FileShareTargets.toolbar(in: shareWindow, browser: primaryShare).isEmpty)
+        precondition(FileShareTargets.context(clicked: untagged, selection: secondaryShare.selection).count == 2)
+        precondition(FileShareTargets.context(clicked: tagged, selection: secondaryShare.selection) == [tagged])
+        precondition(FileShareTargets.files([tagged, tagged, URL(string: "https://example.invalid")!]) == [tagged])
+        shareWindow.focusedPaneIndex = 0
+        precondition(FileShareTargets.toolbar(in: shareWindow) == [tagged])
+        primaryShare.selection = []
+        precondition(FileShareTargets.toolbar(in: shareWindow).isEmpty)
+        primaryShare.selection = [tagged]
+        shareWindow.showSearch = true
+        precondition(FileShareTargets.toolbar(in: shareWindow).isEmpty)
+        shareWindow.peekState = PeekState(urls: [untagged, tagged], index: 0)
+        precondition(FileShareTargets.toolbar(in: shareWindow) == [untagged])
+        shareWindow.peekState = nil
+        shareWindow.closeSearch()
+        shareWindow.selection = .home
+        precondition(FileShareTargets.toolbar(in: shareWindow).isEmpty)
+        shareWindow.selection = .markdown(tagged)
+        precondition(FileShareTargets.toolbar(in: shareWindow) == [tagged])
+        precondition(AppLanguage.explicitLanguages.allSatisfy {
+            L10n.t("browser.share", language: $0.rawValue) != "browser.share"
+        })
+        print("PASS: file sharing uses explicit context targets, active-pane selections, previews and localized labels")
+
+
         var legacy = PersistedState()
         legacy.persistedTabs = [PersistedTab(path: dir.path), PersistedTab(path: thirdFolder.path)]
         legacy.activeTabIndex = 1

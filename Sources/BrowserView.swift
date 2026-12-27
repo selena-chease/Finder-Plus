@@ -237,6 +237,7 @@ struct AppHeaderBar: View {
                 }
 
                 HStack(spacing: 2) {
+                    FileShareToolbarButton(urls: FileShareTargets.toolbar(in: window), title: store.t("browser.share"))
                     HeaderButton(symbol: "folder.badge.plus", title: "New Folder in \(browser.title)") {
                         window.sheet = .newFolder(browser.directory)
                     }
@@ -1725,12 +1726,20 @@ struct ItemContextMenu: View {
     @EnvironmentObject var store: AppStore
     @ObservedObject private var tagCatalog = FinderTagCatalog.shared
 
+    private var shareURLs: [URL] {
+        if urls.count == 1, let clicked = urls.first, let browser {
+            return FileShareTargets.context(clicked: clicked, selection: browser.selection)
+        }
+        return FileShareTargets.files(urls)
+    }
+
     var body: some View {
         Button("Open") { window.open(urls, in: browser) }
         Button("Peek") {
             if let url = urls.first { window.peek(url: url, in: browser ?? window.focusedBrowser) }
         }
         Button("Quick Look") { if let url = urls.first { window.quickLook(url) } }
+        FileShareMenuItem(urls: shareURLs, title: store.t("browser.share"))
         if urls.contains(where: ProtectedArchive.isProtected) {
             Button("Unlock Protected Items…") { window.unlock(urls.filter(ProtectedArchive.isProtected)) }
         }

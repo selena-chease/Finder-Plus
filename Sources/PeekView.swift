@@ -97,12 +97,7 @@ struct PeekView: View {
             .fixedSize()
             .font(.system(size: 11.5))
 
-            ShareLink(item: url) {
-                Text("Share")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.secondary)
-            }
-            .buttonStyle(.plain)
+            FileShareToolbarButton(urls: [url], title: store.t("browser.share"))
 
             Menu("Add to Workspace") {
                 ForEach(store.workspaces) { ws in

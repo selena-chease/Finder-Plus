@@ -68,6 +68,7 @@ struct FileBookmarksView: View {
                             .onTapGesture(count: 2) { open(url) }
                             .contextMenu {
                                 Button("Open") { open(url) }
+                                FileShareMenuItem(urls: [url], title: store.t("browser.share"))
                                 Button("Show in Folder") { reveal(url) }
                                 Button("Rename Bookmark…") { renameText = bookmark.name; renameTarget = bookmark }
                                 Button("Remove Bookmark") { store.folderBookmarks.removeAll { $0.id == bookmark.id } }

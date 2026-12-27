@@ -473,6 +473,7 @@ struct TagResultItem: Identifiable, Hashable {
 struct TagResultsView: View {
     let tagName: String
     @EnvironmentObject var window: WindowState
+    @EnvironmentObject var store: AppStore
     @StateObject private var model = TagQueryModel()
     @ObservedObject private var tagCatalog = FinderTagCatalog.shared
     @AppStorage("tagResultsViewMode") private var viewModeRaw = TagViewMode.list.rawValue
@@ -817,6 +818,7 @@ struct TagResultsView: View {
     private func itemContextMenu(_ item: TagResultItem) -> some View {
         Button("Open") { openItem(item) }
         Button("Quick Look") { window.quickLook(item.url) }
+        FileShareMenuItem(urls: [item.url], title: store.t("browser.share"))
         Button("Show in Folder") { showInFolder(item) }
         Divider()
         Button("Remove “\(tagName)” Tag") {
