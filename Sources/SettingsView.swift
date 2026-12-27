@@ -180,6 +180,7 @@ struct SettingsView: View {
                     }
                     .labelsHidden()
                     .pickerStyle(.menu)
+                    .tint(nil)
                     .fixedSize()
                 }
 
@@ -194,6 +195,7 @@ struct SettingsView: View {
                     }
                     .labelsHidden()
                     .pickerStyle(.menu)
+                    .tint(nil)
                     .fixedSize()
                 }
 
@@ -208,6 +210,7 @@ struct SettingsView: View {
                     }
                     .labelsHidden()
                     .pickerStyle(.menu)
+                    .tint(nil)
                     .fixedSize()
                 }
             }
@@ -413,6 +416,8 @@ struct SettingsView: View {
         Button(title, action: action)
             .buttonStyle(.bordered)
             .controlSize(.regular)
+            // Standard push buttons carry primary-coloured titles, not the accent.
+            .tint(nil)
             .fixedSize()
     }
 

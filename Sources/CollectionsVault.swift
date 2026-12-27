@@ -13,6 +13,8 @@ enum VaultKind: String, Codable, CaseIterable {
         case .card: return ["Cardholder", "Card number", "Security code"]
         }
     }
+    /// The raw value is stored; this is the name shown. The menu's "File" is another word in some languages.
+    var label: String { self == .file ? L10n.t("vault.file", language: L10n.active) : L10n.ui(rawValue) }
     var symbol: String {
         switch self {
         case .file: return "doc.fill"
@@ -361,7 +363,7 @@ private struct VaultLibrary: View {
                 Button("Import…", action: choose)
                 Menu("New") {
                     ForEach(VaultKind.allCases.filter { $0 != .file }, id: \.self) { kind in
-                        Button(L10n.ui(kind.rawValue)) { draft = VaultEntry(kind: kind, folder: folder) }
+                        Button(kind.label) { draft = VaultEntry(kind: kind, folder: folder) }
                     }
                 }.fixedSize()
                 Menu {
@@ -384,7 +386,7 @@ private struct VaultLibrary: View {
             HStack {
                 TextField("Search names, folders and tags", text: $query).textFieldStyle(.roundedBorder)
                 Picker("", selection: $filter) {
-                    ForEach(["All", "Favorites", "Expiring"] + VaultKind.allCases.map(\.rawValue), id: \.self) { Text(L10n.ui($0)).tag($0) }
+                    ForEach(["All", "Favorites", "Expiring"] + VaultKind.allCases.map(\.rawValue), id: \.self) { Text(VaultKind(rawValue: $0)?.label ?? L10n.ui($0)).tag($0) }
                 }.labelsHidden().frame(width: 132)
                 Picker("", selection: $folder) {
                     Text("All folders").tag("")
@@ -574,7 +576,7 @@ private struct VaultEditor: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(L10n.ui(item.kind.rawValue)).font(.title2.bold())
+            Text(item.kind.label).font(.title2.bold())
             Form {
                 TextField("Title", text: $item.title)
                 TextField("Folder", text: $item.folder)

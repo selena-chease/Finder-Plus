@@ -34,9 +34,7 @@ struct HomeView: View {
     }
 
     private var todaySubtitle: String {
-        let f = DateFormatter()
-        f.dateFormat = "EEEE d MMMM"
-        let base = f.string(from: .now)
+        let base = Date.now.formatted(Date.FormatStyle(locale: L10n.locale).weekday(.wide).day().month(.wide))
         if newThisWeek > 0 {
             return L("\(base) · \(newThisWeek) new in Downloads")
         }
@@ -138,26 +136,29 @@ struct HomeView: View {
                                                 draggedWidgetID = id
                                                 return NSItemProvider(object: id as NSString)
                                             }
-                                            .onDrop(of: [.plainText], delegate: WidgetReorderDropDelegate(
+                                            .onDrop(of: id == "shelf" ? [.plainText, .fileURL] : [.plainText], delegate: WidgetReorderDropDelegate(
                                                 targetID: id,
                                                 items: $store.enabledWidgets,
-                                                draggedID: $draggedWidgetID
+                                                draggedID: $draggedWidgetID,
+                                                onFiles: id == "shelf" ? { ShelfController.shared.hold($0) } : nil
                                             ))
                                     }
                                 }
                                 if editingWidgets {
-                                    HStack(spacing: 6) {
+                                    HStack(alignment: .firstTextBaseline, spacing: 6) {
                                         Text(store.t("home.add"))
                                             .font(.system(size: 11))
                                             .foregroundStyle(Theme.secondary)
-                                        ForEach(allWidgets.filter { !store.enabledWidgets.contains($0.id) }, id: \.id) { w in
-                                            Chip(label: w.title) {
-                                                store.enabledWidgets.append(w.id)
+                                        FlowLayout(spacing: 6) {
+                                            ForEach(HomeWidgets.all.filter { !store.enabledWidgets.contains($0.id) }, id: \.id) { w in
+                                                Chip(label: w.title) {
+                                                    store.enabledWidgets.append(w.id)
+                                                }
                                             }
                                         }
-                                        Spacer()
+                                        Spacer(minLength: 6)
                                         Button(store.t("home.reset")) {
-                                            store.enabledWidgets = allWidgets.map(\.id)
+                                            store.enabledWidgets = HomeWidgets.defaults
                                         }
                                         .buttonStyle(.plain)
                                         .font(.system(size: 11))
@@ -444,14 +445,6 @@ struct HomeView: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private var allWidgets: [(id: String, title: String)] {
-        [
-            ("today", "Today"), ("weather", "Weather"), ("downloads", "Downloads Inbox"),
-            ("disk", "Disk Space"), ("clock", "World Clock"), ("photo", "Photo Frame"),
-            ("pinned", "Pinned Folder"), ("sync", "Synchronization"),
-        ]
-    }
-
     @ViewBuilder
     private func widget(_ id: String) -> some View {
         ZStack(alignment: .topTrailing) {
@@ -464,6 +457,11 @@ struct HomeView: View {
             case "photo": photoWidget
             case "pinned": pinnedWidget
             case "sync": syncWidget
+            case "note": QuickNoteWidget(translucent: hasWallpaper, editingWidgets: editingWidgets, draggedWidgetID: draggedWidgetID)
+            case "status": MacStatusWidget(translucent: hasWallpaper, editingWidgets: editingWidgets)
+            case "tags": TagsWidget(translucent: hasWallpaper, editingWidgets: editingWidgets)
+            case "shelf": ShelfWidget(translucent: hasWallpaper, editingWidgets: editingWidgets)
+            case "usage": AgentUsageWidget(translucent: hasWallpaper, editingWidgets: editingWidgets)
             default: EmptyView()
             }
             if editingWidgets {
@@ -497,13 +495,9 @@ struct HomeView: View {
     private var todayWidget: some View {
         let cal = Calendar.current
         let day = cal.component(.day, from: .now)
-        let weekday = DateFormatter().weekdaySymbols[cal.component(.weekday, from: .now) - 1]
-        let monthYear = DateFormatter.dateFormat(fromTemplate: "MMMM yyyy", options: 0, locale: .current)
-            .flatMap { template -> String? in
-                let f = DateFormatter()
-                f.dateFormat = template
-                return f.string(from: .now)
-            } ?? ""
+        let dateStyle = Date.FormatStyle(locale: L10n.locale)
+        let weekday = Date.now.formatted(dateStyle.weekday(.wide))
+        let monthYear = Date.now.formatted(dateStyle.month(.wide).year())
         let week = cal.component(.weekOfYear, from: .now)
         return WidgetCard("Today", symbol: "calendar", translucent: hasWallpaper, onTap: editingWidgets ? nil : {
             openSystemApp(["/System/Applications/Calendar.app", "/Applications/Calendar.app"])
@@ -1059,9 +1053,15 @@ struct WidgetReorderDropDelegate: DropDelegate {
     let targetID: String
     @Binding var items: [String]
     @Binding var draggedID: String?
+    /// Set on a target that also takes files.
+    var onFiles: (([URL]) -> Void)?
+
+    private func hasFiles(_ info: DropInfo) -> Bool {
+        onFiles != nil && info.hasItemsConforming(to: [.fileURL])
+    }
 
     func dropEntered(info: DropInfo) {
-        guard let dragged = draggedID,
+        guard !hasFiles(info), let dragged = draggedID,
               dragged != targetID,
               let from = items.firstIndex(of: dragged),
               let to = items.firstIndex(of: targetID) else { return }
@@ -1071,11 +1071,19 @@ struct WidgetReorderDropDelegate: DropDelegate {
     }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
-        DropProposal(operation: .move)
+        DropProposal(operation: hasFiles(info) ? .copy : .move)
     }
 
     func performDrop(info: DropInfo) -> Bool {
         draggedID = nil
+        if hasFiles(info), let onFiles {
+            for provider in info.itemProviders(for: [.fileURL]) {
+                _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                    guard let url else { return }
+                    DispatchQueue.main.async { onFiles([url]) }
+                }
+            }
+        }
         return true
     }
 }

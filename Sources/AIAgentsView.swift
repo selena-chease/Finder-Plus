@@ -45,6 +45,12 @@ struct AgentProject: Identifiable {
 }
 
 enum AgentScanner {
+    static func formatTokens(_ count: Int64) -> String {
+        if count >= 1_000_000 { return String(format: "%.1fM", Double(count) / 1_000_000.0) }
+        if count >= 1_000 { return String(format: "%.1fK", Double(count) / 1_000.0) }
+        return "\(count)"
+    }
+
     static func usageBuckets(days: Int) -> ([UsageBucket], Int64, Int64) {
         let fm = FileManager.default
         let home = fm.homeDirectoryForCurrentUser
@@ -100,6 +106,7 @@ enum AgentScanner {
         }
 
         let df = DateFormatter()
+        df.locale = L10n.locale
         df.dateFormat = days <= 7 ? "EEE" : "d"
         var buckets: [UsageBucket] = []
         var claudeSum: Int64 = 0
@@ -260,7 +267,7 @@ struct AIAgentsView: View {
 
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                Text(formatTokens(grandTotal))
+                                Text(AgentScanner.formatTokens(grandTotal))
                                     .font(.system(size: 26, weight: .bold, design: .rounded))
                                     .foregroundStyle(Theme.text)
                                 Text("tokens in the last \(range.days) day\(L10n.s(range.days))")
@@ -307,12 +314,12 @@ struct AIAgentsView: View {
                             HStack(spacing: 5) {
                                 Circle().fill(Theme.accent).frame(width: 7, height: 7)
                                 Text("Claude Code").font(.system(size: 10.5)).foregroundStyle(Theme.secondary)
-                                Text(formatTokens(claudeTotal)).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Theme.text)
+                                Text(AgentScanner.formatTokens(claudeTotal)).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Theme.text)
                             }
                             HStack(spacing: 5) {
                                 Circle().fill(Theme.orange).frame(width: 7, height: 7)
                                 Text("Codex").font(.system(size: 10.5)).foregroundStyle(Theme.secondary)
-                                Text(formatTokens(codexTotal)).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Theme.text)
+                                Text(AgentScanner.formatTokens(codexTotal)).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Theme.text)
                             }
                         }
                     }
@@ -464,12 +471,6 @@ struct AIAgentsView: View {
             Text("Sends SIGTERM. Unsaved work in that process may be lost.")
         }
         .task { scan() }
-    }
-
-    private func formatTokens(_ count: Int64) -> String {
-        if count >= 1_000_000 { return String(format: "%.1fM", Double(count) / 1_000_000.0) }
-        if count >= 1_000 { return String(format: "%.1fK", Double(count) / 1_000.0) }
-        return "\(count)"
     }
 
     private func addProject() {

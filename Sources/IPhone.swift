@@ -193,7 +193,7 @@ final class IPhoneManager: NSObject, ObservableObject, ICDeviceBrowserDelegate, 
         guard let files = device?.mediaFiles as? [ICCameraFile] else { return }
         var out: [PhoneMediaItem] = []
         for f in files {
-            let name = f.name ?? "Item"
+            let name = f.name ?? L("Item")
             let key = "\(name)|\(f.creationDate?.timeIntervalSince1970 ?? 0)"
             let lower = name.lowercased()
             let uti = f.uti ?? ""
@@ -281,22 +281,16 @@ struct IPhoneView: View {
         }
     }
 
-    private static let dayFormatter: DateFormatter = {
-        let df = DateFormatter()
-        df.dateFormat = "EEEE d MMMM"
-        return df
-    }()
-
     private var groupedByDay: [(label: String, items: [PhoneMediaItem])] {
         let cal = Calendar.current
-        let df = Self.dayFormatter
+        let day = Date.FormatStyle(locale: L10n.locale).weekday(.wide).day().month(.wide)
         var buckets: [String: [PhoneMediaItem]] = [:]
         var order: [String] = []
         for item in filteredItems {
             let label: String
             if cal.isDateInToday(item.date) { label = "Today" }
             else if cal.isDateInYesterday(item.date) { label = "Yesterday" }
-            else { label = df.string(from: item.date) }
+            else { label = item.date.formatted(day) }
             if buckets[label] == nil { order.append(label) }
             buckets[label, default: []].append(item)
         }

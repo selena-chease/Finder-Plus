@@ -85,6 +85,13 @@ enum L10n {
         return activeCode
     }
 
+    /// Dates follow the app's language; the region's own formats are kept when it is the Mac's language too.
+    static var locale: Locale {
+        let code = active
+        if Locale.current.language.languageCode?.identifier == code { return .current }
+        return Locale(identifier: code == "zh" ? "zh-Hans" : code)
+    }
+
     static func setActive(language: String) {
         let code = (AppLanguage(rawValue: language) ?? .system).resolvedCode
         bundleLock.lock()
@@ -126,11 +133,11 @@ enum L10n {
 
     private static let tables: [String: [String: String]] = [
         "en": [
+            "vault.file": "File",
             "sidebar.home": "Home",
             "sidebar.search": "Search everything",
             "sidebar.workspaces": "Workspaces",
             "sidebar.newWorkspace": "New Workspace…",
-            "sidebar.bookmarks": "Favorites",
             "sidebar.favorites": "Favorites",
             "sidebar.tools": "Tools",
             "sidebar.freeUpSpace": "Free Up Space",
@@ -142,7 +149,6 @@ enum L10n {
             "sidebar.locations": "Locations",
             "sidebar.iCloudDrive": "iCloud Drive",
             "sidebar.yourIPhone": "Your iPhone",
-            "sidebar.applications": "Applications",
             "sidebar.trash": "Trash",
             "sidebar.network": "Network",
             "sidebar.tags": "Tags",
@@ -264,11 +270,11 @@ enum L10n {
             "browser.size": "Size",
         ],
         "hu": [
+            "vault.file": "Fájl",
             "sidebar.home": "Kezdőlap",
             "sidebar.search": "Keresés mindenhol",
             "sidebar.workspaces": "Munkaterületek",
             "sidebar.newWorkspace": "Új munkaterület…",
-            "sidebar.bookmarks": "Kedvencek",
             "sidebar.favorites": "Kedvencek",
             "sidebar.tools": "Eszközök",
             "sidebar.freeUpSpace": "Tárhelytisztítás",
@@ -280,7 +286,6 @@ enum L10n {
             "sidebar.locations": "Helyek",
             "sidebar.iCloudDrive": "iCloud Drive",
             "sidebar.yourIPhone": "Saját iPhone",
-            "sidebar.applications": "Alkalmazások",
             "sidebar.trash": "Kuka",
             "sidebar.network": "Hálózat",
             "sidebar.tags": "Címkék",
@@ -402,11 +407,11 @@ enum L10n {
             "browser.size": "Méret",
         ],
         "de": [
+            "vault.file": "Datei",
             "sidebar.home": "Start",
             "sidebar.search": "Alles durchsuchen",
             "sidebar.workspaces": "Arbeitsbereiche",
             "sidebar.newWorkspace": "Neuer Arbeitsbereich…",
-            "sidebar.bookmarks": "Favoriten",
             "sidebar.favorites": "Favoriten",
             "sidebar.tools": "Werkzeuge",
             "sidebar.freeUpSpace": "Speicher freigeben",
@@ -418,7 +423,6 @@ enum L10n {
             "sidebar.locations": "Orte",
             "sidebar.iCloudDrive": "iCloud Drive",
             "sidebar.yourIPhone": "Dein iPhone",
-            "sidebar.applications": "Programme",
             "sidebar.trash": "Papierkorb",
             "sidebar.network": "Netzwerk",
             "sidebar.tags": "Tags",
@@ -540,11 +544,11 @@ enum L10n {
             "browser.size": "Größe",
         ],
         "es": [
+            "vault.file": "Archivo",
             "sidebar.home": "Inicio",
             "sidebar.search": "Buscar en todo",
             "sidebar.workspaces": "Espacios de trabajo",
             "sidebar.newWorkspace": "Nuevo espacio…",
-            "sidebar.bookmarks": "Favoritos",
             "sidebar.favorites": "Favoritos",
             "sidebar.tools": "Herramientas",
             "sidebar.freeUpSpace": "Liberar espacio",
@@ -556,7 +560,6 @@ enum L10n {
             "sidebar.locations": "Ubicaciones",
             "sidebar.iCloudDrive": "iCloud Drive",
             "sidebar.yourIPhone": "Tu iPhone",
-            "sidebar.applications": "Aplicaciones",
             "sidebar.trash": "Papelera",
             "sidebar.network": "Red",
             "sidebar.tags": "Etiquetas",
@@ -678,11 +681,11 @@ enum L10n {
             "browser.size": "Tamaño",
         ],
         "fr": [
+            "vault.file": "Fichier",
             "sidebar.home": "Accueil",
             "sidebar.search": "Tout rechercher",
             "sidebar.workspaces": "Espaces de travail",
             "sidebar.newWorkspace": "Nouvel espace…",
-            "sidebar.bookmarks": "Favoris",
             "sidebar.favorites": "Favoris",
             "sidebar.tools": "Outils",
             "sidebar.freeUpSpace": "Libérer de l’espace",
@@ -694,7 +697,6 @@ enum L10n {
             "sidebar.locations": "Emplacements",
             "sidebar.iCloudDrive": "iCloud Drive",
             "sidebar.yourIPhone": "Votre iPhone",
-            "sidebar.applications": "Applications",
             "sidebar.trash": "Corbeille",
             "sidebar.network": "Réseau",
             "sidebar.tags": "Tags",
@@ -816,11 +818,11 @@ enum L10n {
             "browser.size": "Taille",
         ],
         "it": [
+            "vault.file": "File",
             "sidebar.home": "Home",
             "sidebar.search": "Cerca ovunque",
             "sidebar.workspaces": "Spazi di lavoro",
             "sidebar.newWorkspace": "Nuovo spazio…",
-            "sidebar.bookmarks": "Preferiti",
             "sidebar.favorites": "Preferiti",
             "sidebar.tools": "Strumenti",
             "sidebar.freeUpSpace": "Libera spazio",
@@ -832,7 +834,6 @@ enum L10n {
             "sidebar.locations": "Posizioni",
             "sidebar.iCloudDrive": "iCloud Drive",
             "sidebar.yourIPhone": "Il tuo iPhone",
-            "sidebar.applications": "Applicazioni",
             "sidebar.trash": "Cestino",
             "sidebar.network": "Rete",
             "sidebar.tags": "Tag",
@@ -954,11 +955,11 @@ enum L10n {
             "browser.size": "Dimensione",
         ],
         "pt": [
+            "vault.file": "Ficheiro",
             "sidebar.home": "Início",
             "sidebar.search": "Buscar tudo",
             "sidebar.workspaces": "Espaços",
             "sidebar.newWorkspace": "Novo espaço…",
-            "sidebar.bookmarks": "Favoritos",
             "sidebar.favorites": "Favoritos",
             "sidebar.tools": "Ferramentas",
             "sidebar.freeUpSpace": "Liberar Espaço",
@@ -970,7 +971,6 @@ enum L10n {
             "sidebar.locations": "Locais",
             "sidebar.iCloudDrive": "iCloud Drive",
             "sidebar.yourIPhone": "Seu iPhone",
-            "sidebar.applications": "Aplicativos",
             "sidebar.trash": "Lixo",
             "sidebar.network": "Rede",
             "sidebar.tags": "Etiquetas",
@@ -1092,11 +1092,11 @@ enum L10n {
             "browser.size": "Tamanho",
         ],
         "pl": [
+            "vault.file": "Plik",
             "sidebar.home": "Start",
             "sidebar.search": "Szukaj wszędzie",
             "sidebar.workspaces": "Przestrzenie",
             "sidebar.newWorkspace": "Nowa przestrzeń…",
-            "sidebar.bookmarks": "Ulubione",
             "sidebar.favorites": "Ulubione",
             "sidebar.tools": "Narzędzia",
             "sidebar.freeUpSpace": "Zwolnij miejsce",
@@ -1108,7 +1108,6 @@ enum L10n {
             "sidebar.locations": "Miejsca",
             "sidebar.iCloudDrive": "iCloud Drive",
             "sidebar.yourIPhone": "Twój iPhone",
-            "sidebar.applications": "Aplikacje",
             "sidebar.trash": "Kosz",
             "sidebar.network": "Sieć",
             "sidebar.tags": "Tagi",
@@ -1230,11 +1229,11 @@ enum L10n {
             "browser.size": "Rozmiar",
         ],
         "ja": [
+            "vault.file": "ファイル",
             "sidebar.home": "ホーム",
             "sidebar.search": "すべてを検索",
             "sidebar.workspaces": "ワークスペース",
             "sidebar.newWorkspace": "新規ワークスペース…",
-            "sidebar.bookmarks": "よく使う項目",
             "sidebar.favorites": "よく使う項目",
             "sidebar.tools": "ツール",
             "sidebar.freeUpSpace": "空き容量を増やす",
@@ -1246,7 +1245,6 @@ enum L10n {
             "sidebar.locations": "場所",
             "sidebar.iCloudDrive": "iCloud Drive",
             "sidebar.yourIPhone": "iPhone",
-            "sidebar.applications": "アプリケーション",
             "sidebar.trash": "ゴミ箱",
             "sidebar.network": "ネットワーク",
             "sidebar.tags": "タグ",
@@ -1368,11 +1366,11 @@ enum L10n {
             "browser.size": "サイズ",
         ],
         "zh": [
+            "vault.file": "文件",
             "sidebar.home": "主页",
             "sidebar.search": "搜索所有内容",
             "sidebar.workspaces": "工作区",
             "sidebar.newWorkspace": "新建工作区…",
-            "sidebar.bookmarks": "个人收藏",
             "sidebar.favorites": "个人收藏",
             "sidebar.tools": "工具",
             "sidebar.freeUpSpace": "释放空间",
@@ -1384,7 +1382,6 @@ enum L10n {
             "sidebar.locations": "位置",
             "sidebar.iCloudDrive": "iCloud 云盘",
             "sidebar.yourIPhone": "你的 iPhone",
-            "sidebar.applications": "应用程序",
             "sidebar.trash": "废纸篓",
             "sidebar.network": "网络",
             "sidebar.tags": "标签",

@@ -43,7 +43,7 @@ enum FileShareTargets {
 struct FileShareMenuItem: View {
     /// One file, or a list already prepared by `FileShareTargets`.
     let urls: [URL]
-    var title = "Share"
+    let title: String
 
     var body: some View {
         let items = urls.filter(\.isFileURL)
@@ -60,7 +60,7 @@ struct FileShareMenuItem: View {
 struct FileShareToolbarButton: View {
     /// Already prepared by `FileShareTargets`: the toolbar redraws often.
     let urls: [URL]
-    var title = "Share"
+    let title: String
     @State private var hovering = false
 
     var body: some View {

@@ -107,7 +107,7 @@ struct MemoriesView: View {
                             }
                             ForEach(months) { month in
                                 VStack(alignment: .leading, spacing: 10) {
-                                    SectionHeader(title: month.id == .distantPast ? "Undated" : month.id.formatted(.dateTime.month(.wide).year()),
+                                    SectionHeader(title: month.id == .distantPast ? "Undated" : month.id.formatted(.dateTime.month(.wide).year().locale(L10n.locale)),
                                                   count: month.items.count)
                                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], alignment: .leading, spacing: 10) {
                                         ForEach(month.items) { item in tile(item) }

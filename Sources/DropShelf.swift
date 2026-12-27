@@ -71,6 +71,10 @@ final class ShelfController: NSObject, ObservableObject {
         panel?.makeKeyAndOrderFront(nil)
     }
 
+    func hold(_ urls: [URL]) {
+        holding.append(contentsOf: urls.filter { !holding.contains($0) })
+    }
+
     func dropOnPinned(_ urls: [URL], folder: URL, copy: Bool) {
         Task {
             do {
@@ -235,7 +239,7 @@ struct ShelfView: View {
         .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.06)))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.white.opacity(0.1), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
         .dropDestination(for: URL.self) { urls, _ in
-            shelf.holding.append(contentsOf: urls.filter { !shelf.holding.contains($0) })
+            shelf.hold(urls)
             return true
         }
     }

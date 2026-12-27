@@ -7,6 +7,7 @@ import CryptoKit
 struct FinderPlusRegressions {
     @MainActor static func main() async throws {
         try await securityRegressions()
+        try homeWidgetRegressions()
         let vaultMaster = SymmetricKey(size: .bits256)
         let vaultKey = VaultDisk.key(vaultMaster)
         let record = VaultEntry(kind: .login, title: "Hidden title", folder: "Example", tags: "Sensitive",
@@ -109,10 +110,11 @@ struct FinderPlusRegressions {
         let applications = URL(fileURLWithPath: "/Applications")
         let homeFolder = FileManager.default.homeDirectoryForCurrentUser
         let previousLanguage = L10n.active
+        let applicationsNames = ["en": "Applications", "hu": "Alkalmazások", "de": "Programme", "fr": "Applications"]
         for language in AppLanguage.explicitLanguages {
             L10n.setActive(language: language.rawValue)
             let name = applications.displayName
-            precondition(name == L10n.t("sidebar.applications", language: language.rawValue))
+            if let expected = applicationsNames[language.rawValue] { precondition(name == expected) }
             precondition(applications.labelName == name)
             precondition(BrowserModel(directory: applications, autoLoad: false).title == name)
             precondition(FolderBookmark(name: "Alkalmazások", path: "/Applications").displayName == name)
@@ -842,6 +844,39 @@ struct FinderPlusRegressions {
         precondition(SunburstLayout.hit(.zero, in: size, segments: segments) == .nothing)
         precondition(SunburstLayout.segments(from: []).isEmpty)
         print("PASS: sunburst sizes, packages, grouping, nesting and click targets")
+    }
+
+    @MainActor private static func homeWidgetRegressions() throws {
+        let ids = HomeWidgets.all.map(\.id)
+        precondition(Set(ids).count == ids.count && Set(HomeWidgets.defaults).isSubset(of: ids))
+        precondition(!HomeWidgets.defaults.contains("usage"), "Agent logs are read only when the user adds the widget")
+
+        let store = AppStore()
+        let previous = (store.homeNote, store.enabledWidgets)
+        store.homeNote = "Buy milk\n– é"
+        store.enabledWidgets = ["note", "today"]
+        store.flushState()
+        let reopened = AppStore()
+        precondition(reopened.homeNote == "Buy milk\n– é" && reopened.enabledWidgets == ["note", "today"])
+        // A store saved before the note existed still opens.
+        var old = try JSONSerialization.jsonObject(with: JSONEncoder().encode(PersistedState())) as! [String: Any]
+        old["homeNote"] = nil
+        _ = try JSONDecoder().decode(PersistedState.self, from: JSONSerialization.data(withJSONObject: old))
+        (store.homeNote, store.enabledWidgets) = previous
+        store.flushState()
+
+        let status = MacStatus.read()
+        precondition(status.memoryUsed > 0 && status.memoryUsed < status.memoryTotal)
+        precondition(status.battery.map { (0...100).contains($0) } ?? true)
+
+        let shelf = ShelfController.shared
+        let file = URL(fileURLWithPath: "/tmp/a")
+        shelf.hold([file])
+        shelf.hold([file, URL(fileURLWithPath: "/tmp/b")])
+        precondition(shelf.holding.count == 2, "A file is held once")
+        shelf.holding = []
+        precondition(AgentScanner.formatTokens(999) == "999" && AgentScanner.formatTokens(1_500_000) == "1.5M")
+        print("PASS: Home widget list, note persistence, Mac status and shelf holding")
     }
 
     private static func syncRegressions(in root: URL) throws {

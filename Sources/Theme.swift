@@ -889,13 +889,6 @@ struct DonutChart: View {
 struct RelativeDate {
     // Shared formatters: this runs once per visible row on every render.
     private static let time: DateFormatter = { let f = DateFormatter(); f.dateFormat = "HH:mm"; return f }()
-    private static let weekday: DateFormatter = { let f = DateFormatter(); f.dateFormat = "EEEE"; return f }()
-    private static let medium: DateFormatter = {
-        let f = DateFormatter()
-        f.dateStyle = .medium
-        f.timeStyle = .none
-        return f
-    }()
 
     static func string(_ date: Date?) -> String {
         guard let date else { return "—" }
@@ -903,8 +896,8 @@ struct RelativeDate {
         if cal.isDateInToday(date) { return L("Today, \(time.string(from: date))") }
         if cal.isDateInYesterday(date) { return L("Yesterday") }
         let days = cal.dateComponents([.day], from: date, to: .now).day ?? 0
-        if days < 7 { return weekday.string(from: date) }
-        return medium.string(from: date)
+        if days < 7 { return date.formatted(Date.FormatStyle(locale: L10n.locale).weekday(.wide)) }
+        return date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: L10n.locale))
     }
 }
 

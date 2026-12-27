@@ -135,7 +135,7 @@ private struct SyncFolderLabel: View {
             FolderGlyph(url: path.isEmpty ? nil : URL(fileURLWithPath: path), size: 15,
                         color: path.isEmpty ? Theme.tertiary : Theme.accent)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title)
+                Text(L10n.ui(title))
                     .font(.system(size: 9, weight: .bold))
                     .foregroundStyle(Theme.tertiary)
                 Text(path.isEmpty ? L("Choose or drop a folder") : URL(fileURLWithPath: path).displayName)

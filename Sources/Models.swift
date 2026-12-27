@@ -207,12 +207,9 @@ enum Formatters {
         return f
     }()
 
-    static let date: DateFormatter = {
-        let f = DateFormatter()
-        f.dateStyle = .medium
-        f.timeStyle = .short
-        return f
-    }()
+    static func date(_ date: Date) -> String {
+        date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: L10n.locale))
+    }
 
     static func size(_ bytes: Int64) -> String {
         bytes == 0 ? "--" : bytes.string

@@ -145,6 +145,7 @@ final class BrowserModel: ObservableObject {
         var buckets: [String: [FileItem]] = [:]
         var order: [String] = []
         let f = DateFormatter()
+        f.locale = L10n.locale
         f.dateStyle = .medium
         f.timeStyle = .none
         let today = cal.startOfDay(for: Date())

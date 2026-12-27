@@ -176,7 +176,7 @@ struct PeekView: View {
                     infoRow("Where from", whereFrom)
                 }
                 if let created = currentPayload?.created {
-                    infoRow("Created", Formatters.date.string(from: created))
+                    infoRow("Created", Formatters.date(created))
                 }
                 if let modified = facts?.modified {
                     infoRow("Modified", RelativeDate.string(modified))

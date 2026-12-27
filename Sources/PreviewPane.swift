@@ -69,7 +69,7 @@ struct PreviewContent: View {
                         row("Modified", RelativeDate.string(modified))
                     }
                     if let created = item.created {
-                        row("Created", Formatters.date.string(from: created))
+                        row("Created", Formatters.date(created))
                     }
                     if let dimensions = payload?.dimensions { row("Dimensions", dimensions) }
                     if let pageCount = payload?.pageCount { row("Pages", "\(pageCount)") }

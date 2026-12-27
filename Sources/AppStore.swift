@@ -80,7 +80,7 @@ struct NetworkServer: Identifiable, Codable, Hashable {
         username = try c.decodeIfPresent(String.self, forKey: .username) ?? ""
         mountPath = try c.decodeIfPresent(String.self, forKey: .mountPath)
         if needsCredentialCleanup {
-            if name == raw { name = NetworkEndpoint(address)?.host ?? "Server" }
+            if name == raw { name = NetworkEndpoint(address)?.host ?? L("Server") }
             mountPath = nil
         }
     }
@@ -151,6 +151,7 @@ struct PersistedState: Codable {
     var persistedTabs: [PersistedTab]?
     var activeTabIndex: Int?
     var enabledWidgets: [String]?
+    var homeNote: String?
     var stickers: [Sticker]?
     var editorApp: String?
     var terminalApp: String?
@@ -218,7 +219,9 @@ final class AppStore: ObservableObject {
     @Published var showItemCards = true { didSet { save() } }
     @Published var persistedTabs: [PersistedTab] = [] { didSet { save() } }
     @Published var activeTabIndex: Int? { didSet { save() } }
-    @Published var enabledWidgets = ["today", "weather", "downloads", "disk", "clock", "photo", "pinned", "sync"] { didSet { save() } }
+    @Published var enabledWidgets = HomeWidgets.defaults { didSet { save() } }
+    /// The text of the Quick Note widget.
+    @Published var homeNote = "" { didSet { save() } }
     @Published var stickers: [Sticker] = [] { didSet { save() } }
     @Published var editorApp: String? { didSet { save() } }
     @Published var terminalApp: String? { didSet { ScriptRunner.preferredTerminal = terminalApp; save() } }
@@ -326,7 +329,8 @@ final class AppStore: ObservableObject {
             showItemCards = state.showItemCards ?? true
             persistedTabs = state.persistedTabs ?? []
             activeTabIndex = state.activeTabIndex
-            enabledWidgets = state.enabledWidgets ?? ["today", "weather", "downloads", "disk", "clock", "photo", "pinned", "sync"]
+            enabledWidgets = state.enabledWidgets ?? HomeWidgets.defaults
+            homeNote = state.homeNote ?? ""
             stickers = state.stickers ?? []
             editorApp = state.editorApp
             terminalApp = state.terminalApp
@@ -350,7 +354,7 @@ final class AppStore: ObservableObject {
         if shouldMigrate {
             var archive = Workspace(name: L("Saved webpages"), note: L("Webpages imported from your previous bookmarks."), cover: "Blue")
             archive.content = webBookmarks.map { bookmark in
-                let details = ([bookmark.collection] + bookmark.tags + (bookmark.favourite ? ["Favourite"] : [])).joined(separator: " · ")
+                let details = ([bookmark.collection] + bookmark.tags + (bookmark.favourite ? [L("Favorite")] : [])).joined(separator: " · ")
                 return WorkspaceResource(id: bookmark.id, kind: .webpage, title: bookmark.title,
                                          value: bookmark.urlString, details: details, added: bookmark.added)
             }
@@ -422,6 +426,7 @@ final class AppStore: ObservableObject {
         state.persistedTabs = persistedTabs
         state.activeTabIndex = activeTabIndex
         state.enabledWidgets = enabledWidgets
+        state.homeNote = homeNote
         state.stickers = stickers
         state.editorApp = editorApp
         state.terminalApp = terminalApp

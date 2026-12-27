@@ -45,7 +45,7 @@ struct WeatherSnapshot: Equatable {
 
     var condition: String {
         switch code {
-        case 0: return "Clear"
+        case 0: return "Clear Sky"
         case 1: return "Mostly Clear"
         case 2: return "Partly Cloudy"
         case 3: return "Overcast"
