@@ -208,6 +208,7 @@ Source: `Sources/FileOperations.swift`, `FileCopier.swift`, `Archives.swift`, `B
 | FO-33 | Move a locked item, and one in a read-only folder, to another volume | `.fileWriteNoPermission` before anything is copied | ✓ |
 | FO-34 | Byte totals for a copy, a merge with a skipped file, and a rename on the same volume | Skipped bytes count as done; a rename reports no bytes | ✓ |
 | FO-35 | Copy a file larger than the free space | `.fileWriteOutOfSpace`; no partial file, no hang | ✓ |
+| FO-36 | Rename and move a locked file; an unrelated error on an unlocked one | “… is locked”, file stays; the other error is passed on | ✓ |
 | BR-01 | 255-byte name, 256-byte name | Valid / `.invalid` | ✓ |
 | BR-02 | Find and replace producing a leading dot | `.invalid` | ✓ |
 | BR-03 | Numbering from 998 with 3 digits, 4 items | `998, 999, 1000, 1001` | ✓ |

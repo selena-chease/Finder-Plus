@@ -933,6 +933,7 @@
 "Sunburst chart" = "Gráfico de anillos";
 "macOS only lets Finder Plus read the Trash with Full Disk Access." = "macOS solo permite que Finder Plus lea la Papelera con Acceso total al disco.";
 "“%@” is no longer in the Trash." = "“%@” ya no está en la Papelera.";
+"“%@” is locked. Unlock it in Get Info first." = "“%@” está bloqueado. Desbloquéalo primero en Obtener información.";
 "“%@” no longer exists." = "“%@” ya no existe.";
 "Couldn’t open “%@” in %@: %@" = "No se pudo abrir “%@” en %@: %@";
 "Open In" = "Abrir en";

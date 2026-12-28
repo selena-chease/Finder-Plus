@@ -933,6 +933,7 @@
 "Sunburst chart" = "Sunburst-Diagramm";
 "macOS only lets Finder Plus read the Trash with Full Disk Access." = "macOS lässt Finder Plus den Papierkorb nur mit Festplattenvollzugriff lesen.";
 "“%@” is no longer in the Trash." = "„%@“ ist nicht mehr im Papierkorb.";
+"“%@” is locked. Unlock it in Get Info first." = "„%@“ ist geschützt. Hebe zuerst unter „Informationen“ den Schutz auf.";
 "“%@” no longer exists." = "„%@“ existiert nicht mehr.";
 "Couldn’t open “%@” in %@: %@" = "„%@“ konnte nicht in %@ geöffnet werden: %@";
 "Open In" = "Öffnen in";

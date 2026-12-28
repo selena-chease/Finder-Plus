@@ -107,7 +107,9 @@ enum BatchRename {
     /// Renames everything or nothing: if one item fails, the finished ones get
     /// their old names back. Returns the journal that undoes the whole batch.
     static func apply(_ entries: [BatchRenameEntry],
-                      move: (URL, URL) throws -> Void = { try FileManager.default.moveItem(at: $0, to: $1) }) throws -> [FileJournalEntry] {
+                      move: (URL, URL) throws -> Void = { from, to in
+                          try FileOps.explainingLock(of: from) { try FileManager.default.moveItem(at: from, to: to) }
+                      }) throws -> [FileJournalEntry] {
         let changes = entries.filter(\.isChanged)
         if let bad = entries.first(where: { $0.problem != nil }) {
             throw bad.problem == .invalid ? FileOpsError.invalidName : FileOpsError.destinationExists(bad.newName)

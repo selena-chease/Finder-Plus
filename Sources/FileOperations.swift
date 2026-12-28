@@ -19,6 +19,7 @@ enum FileOpsError: LocalizedError {
     case noLongerInTrash(String)
     case originUnknown(String)
     case originMissing(String)
+    case locked(String)
 
     var errorDescription: String? {
         switch self {
@@ -32,6 +33,7 @@ enum FileOpsError: LocalizedError {
         case .noLongerInTrash(let name): return L("“\(name)” is no longer in the Trash.")
         case .originUnknown(let name): return L("The original location of “\(name)” isn’t known. Drag it out of the Trash instead.")
         case .originMissing(let name): return L("The folder “\(name)” was in no longer exists.")
+        case .locked(let name): return L("“\(name)” is locked. Unlock it in Get Info first.")
         }
     }
 }
@@ -419,7 +421,7 @@ enum FileOps {
 
     private static func trashOne(_ url: URL) throws -> URL {
         var resulting: NSURL?
-        try FileManager.default.trashItem(at: url, resultingItemURL: &resulting)
+        try explainingLock(of: url) { try FileManager.default.trashItem(at: url, resultingItemURL: &resulting) }
         guard let dest = resulting as URL? else {
             throw FileOpsError.trashLocationUnavailable(url.lastPathComponent)
         }
@@ -487,8 +489,16 @@ enum FileOps {
         if !caseOnly, FileManager.default.fileExists(atPath: dest.path) {
             throw FileOpsError.destinationExists(name)
         }
-        try FileManager.default.moveItem(at: url, to: dest)
+        try explainingLock(of: url) { try FileManager.default.moveItem(at: url, to: dest) }
         return dest
+    }
+
+    /// macOS blames the permissions of the folder when an item in it is locked.
+    static func explainingLock(of url: URL, _ change: () throws -> Void) throws {
+        do { try change() } catch {
+            let locked = try? URL(fileURLWithPath: url.path).resourceValues(forKeys: [.isUserImmutableKey]).isUserImmutable
+            throw locked == true ? FileOpsError.locked(url.lastPathComponent) : error
+        }
     }
 
     @discardableResult

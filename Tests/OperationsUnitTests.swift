@@ -92,6 +92,17 @@ import Foundation
         Unit.check("FO-11", trimmed.lastPathComponent == "z.txt" && made.lastPathComponent == "New", [trimmed, made])
         Unit.check("FO-12", isExisting(Unit.error { _ = try FileOps.newFolder(in: a, named: "New") }, "New"))
 
+        // macOS says that the folder can't be accessed, which sends people the wrong way.
+        let lockedDir = try folder("locked", in: root)
+        let kept = try file("kept.txt", in: lockedDir)
+        try FileInfo.setLocked(true, on: [kept])
+        let refused = [Unit.error { _ = try FileOps.rename(kept, to: "new.txt") },
+                       Unit.error { try FileOps.explainingLock(of: kept) { try fm.moveItem(at: kept, to: b.appendingPathComponent("kept.txt")) } }]
+        try FileInfo.setLocked(false, on: [kept])
+        let other = Unit.error { try FileOps.explainingLock(of: kept) { throw CocoaError(.fileWriteOutOfSpace) } }
+        Unit.check("FO-36", refused.allSatisfy { if case FileOpsError.locked("kept.txt")? = $0 { return true } else { return false } }
+            && names(lockedDir) == ["kept.txt"] && (other as? CocoaError)?.code == .fileWriteOutOfSpace, [refused, [other]])
+
         let dotted = try folder("Trip v1.2", in: folder("copies", in: root))
         let copies = try FileOps.duplicate([dotted, dotted]).map(\.to.lastPathComponent)
         Unit.check("FO-26", copies == ["Trip v1.2 copy", "Trip v1.2 copy 2"], copies)

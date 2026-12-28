@@ -933,6 +933,7 @@
 "Sunburst chart" = "サンバースト図";
 "macOS only lets Finder Plus read the Trash with Full Disk Access." = "Finder Plusがゴミ箱を読み取るには、macOSのフルディスクアクセスが必要です。";
 "“%@” is no longer in the Trash." = "“%@”はもうゴミ箱にありません。";
+"“%@” is locked. Unlock it in Get Info first." = "“%@”はロックされています。先に“情報を見る”でロックを解除してください。";
 "“%@” no longer exists." = "“%@”はもう存在しません。";
 "Couldn’t open “%@” in %@: %@" = "“%@”を%@で開けませんでした：%@";
 "Open In" = "アプリで開く";

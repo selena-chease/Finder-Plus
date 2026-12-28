@@ -42,7 +42,7 @@ struct FileCopier {
     /// a drive this is a rename.
     func move(_ source: URL, to dest: URL) throws {
         guard Self.crossesVolumes(source, to: dest.deletingLastPathComponent()) else {
-            try FileManager.default.moveItem(at: source, to: dest)
+            try FileOps.explainingLock(of: source) { try FileManager.default.moveItem(at: source, to: dest) }
             return
         }
         // Found out now rather than after copying gigabytes.
