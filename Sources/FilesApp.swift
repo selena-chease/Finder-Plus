@@ -132,20 +132,7 @@ struct RootView: View {
                 break
             }
         }
-        .sheet(item: $window.sheet) { sheet in
-            switch sheet {
-            case .newFolder(let parent): NewFolderSheet(parent: parent)
-            case .rename(let item): RenameSheet(item: item)
-            case .protect(let urls): ProtectionActionSheet(urls: urls, action: .protect)
-            case .unlock(let urls): ProtectionActionSheet(urls: urls, action: .unlock)
-            case .batchRename(let urls): BatchRenameSheet(urls: urls)
-            case .convertImages(let urls): ConvertImagesSheet(urls: urls)
-            case .reduceFileSize(let urls): ReduceFileSizeSheet(urls: urls)
-            case .newFolderWithItems(let urls): NewFolderSheet(parent: urls[0].deletingLastPathComponent(), items: urls)
-            case .info(let urls): FileInfoSheet(urls: urls)
-            case .archiveContents(let url): ArchiveContentsSheet(url: url)
-            }
-        }
+        .sheet(item: $window.sheet) { BrowserSheetView(sheet: $0, window: window) }
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
                 if let progress = window.transferProgress { TransferProgressBanner(progress: progress) }

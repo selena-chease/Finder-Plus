@@ -2391,6 +2391,32 @@ struct ItemContextMenu: View {
 
 // MARK: - Sheets
 
+/// A sheet doesn't get the window from the view that shows it: without
+/// passing it on, the sheet's buttons crash the app.
+struct BrowserSheetView: View {
+    let sheet: BrowserSheet
+    let window: WindowState
+
+    var body: some View {
+        content.environmentObject(window)
+    }
+
+    @ViewBuilder private var content: some View {
+        switch sheet {
+        case .newFolder(let parent): NewFolderSheet(parent: parent)
+        case .rename(let item): RenameSheet(item: item)
+        case .protect(let urls): ProtectionActionSheet(urls: urls, action: .protect)
+        case .unlock(let urls): ProtectionActionSheet(urls: urls, action: .unlock)
+        case .batchRename(let urls): BatchRenameSheet(urls: urls)
+        case .convertImages(let urls): ConvertImagesSheet(urls: urls)
+        case .reduceFileSize(let urls): ReduceFileSizeSheet(urls: urls)
+        case .newFolderWithItems(let urls): NewFolderSheet(parent: urls[0].deletingLastPathComponent(), items: urls)
+        case .info(let urls): FileInfoSheet(urls: urls)
+        case .archiveContents(let url): ArchiveContentsSheet(url: url)
+        }
+    }
+}
+
 struct NewFolderSheet: View {
     let parent: URL
     /// Items to move into the new folder.

@@ -31,6 +31,7 @@ import SwiftUI
         L10n.setActive(language: "en")
         try await fileActions(store, in: folder("actions", in: root))
         try pages(store, in: folder("pages", in: root))
+        try await sheets(store, in: folder("sheets", in: root))
         tabs(store, in: root)
         try places(store, in: folder("places", in: root))
         try await spaceLens(in: folder("lens", in: root))
@@ -166,6 +167,39 @@ import SwiftUI
         if case .info(let urls) = w.sheet { info = urls }
         Unit.check("PG-05", info.map(path) == [path(root)], info)
         Unit.check("PG-06", PeekState(urls: [plain], index: 1).url == nil && PeekState(urls: [], index: 0).url == nil && PeekState(urls: [plain], index: 0).url == plain)
+    }
+
+    /// Builds the sheet the app shows and presses its default button.
+    @MainActor static func confirm(_ sheet: BrowserSheet, in window: WindowState, _ store: AppStore) async {
+        _ = NSApplication.shared
+        let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400), styleMask: [.titled], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.contentView = NSHostingView(rootView: BrowserSheetView(sheet: sheet, window: window).environmentObject(store))
+        panel.contentView?.layoutSubtreeIfNeeded()
+        try? await Task.sleep(nanoseconds: 100_000_000)
+        let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
+                                   context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!
+        _ = panel.performKeyEquivalent(with: key)
+        panel.contentView = nil
+    }
+
+    /// These crashed the app when the sheet wasn't given its window.
+    @MainActor static func sheets(_ store: AppStore, in root: URL) async throws {
+        let one = try file("one.txt", in: root), two = try file("two.txt", in: root)
+        let w = await window(store, at: root)
+        await confirm(.newFolder(root), in: w, store)
+        let made = await Unit.settle { exists("untitled folder", in: root) }
+        Unit.check("SH-01", made)
+        try? fm.removeItem(at: root.appendingPathComponent("untitled folder"))
+        await confirm(.newFolderWithItems([one, two]), in: w, store)
+        let gathered = await Unit.settle { exists("untitled folder/one.txt", in: root) && exists("untitled folder/two.txt", in: root) }
+        Unit.check("SH-02", gathered)
+        let three = try file("three.txt", in: root)
+        w.focusedBrowser.selection = []
+        await w.focusedBrowser.reload()
+        guard let item = w.focusedBrowser.items.first(where: { $0.name == three.lastPathComponent }) else { return Unit.check("SH-03", false, "not listed") }
+        await confirm(.rename(item), in: w, store)
+        Unit.check("SH-03", exists("three.txt", in: root))
     }
 
     @MainActor static func tabs(_ store: AppStore, in root: URL) {

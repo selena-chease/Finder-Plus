@@ -332,6 +332,9 @@ No case here sends anything to the Trash.
 | PG-04 | Selected files on Home, in a folder, while searching, during Peek | Only in the folder | ✓ |
 | PG-05 | Get Info with nothing selected | The folder on screen | ✓ |
 | PG-06 | `PeekState.url` with an index out of range | `nil` | ✓ |
+| SH-01 | Press the default button of the New Folder sheet | The folder is made; no crash | ✓ |
+| SH-02 | The same for New Folder with Selection | Both files are inside | ✓ |
+| SH-03 | The same for Rename | No crash | ✓ |
 | TB-01 | Restore tabs with an unknown layout and focus indexes 9 and -4 | Single pane; index kept in range | ✓ |
 | TB-02 | Restore a tab with only one stored pane folder | The others use the tab's folder | ✓ |
 | TB-03 | Restore a session with a relative path and active index 40 | That tab left out; the last one active | ✓ |
