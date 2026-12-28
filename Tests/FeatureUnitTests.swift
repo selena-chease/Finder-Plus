@@ -33,6 +33,7 @@ import SwiftUI
         try pages(store, in: folder("pages", in: root))
         try await sheets(store, in: folder("sheets", in: root))
         try await renaming(store, in: folder("renaming", in: root))
+        try await tidy(store, in: folder("tidy", in: root))
         tabs(store, in: root)
         try places(store, in: folder("places", in: root))
         try await spaceLens(in: folder("lens", in: root))
@@ -245,6 +246,29 @@ import SwiftUI
         let ended = await Unit.settle { !(panel.firstResponder is NSTextView) }
         Unit.check("RN-04", second != nil && ended && exists("two.txt", in: root) && !exists("three.txt", in: root))
         panel.contentView = nil
+    }
+
+    @MainActor static func tidy(_ store: AppStore, in root: URL) async throws {
+        try file("early.txt", in: root)
+        let w = await window(store, at: root)
+        w.rename(root.appendingPathComponent("early.txt"), to: "notes.txt")
+        _ = await Unit.settle { w.undoSteps.count == 1 }
+        try file("photo.jpg", in: root)
+        let plans = DownloadClassifier.plan(for: root)
+        w.performRecorded { (try DownloadClassifier.apply(plans), "Sorted") }
+        _ = await Unit.settle { w.undoSteps.count == 2 }
+        let sorted = exists("Documents/notes.txt", in: root) && exists("Images/photo.jpg", in: root)
+        let marked = w.undoSteps.map { DownloadClassifier.isSort($0, of: root) }
+        Unit.check("TD-01", sorted && marked == [false, true], [sorted] + marked)
+        w.undoLast()
+        _ = await Unit.settle { w.undoSteps.count == 1 && exists("photo.jpg", in: root) && exists("notes.txt", in: root) }
+        Unit.check("TD-02", exists("photo.jpg", in: root) && exists("notes.txt", in: root) && !exists("early.txt", in: root))
+
+        // A name taken since the plan was made stops the rest, and the finished part can be undone.
+        try file("photo.jpg", in: folder("Images", in: root), "new")
+        let error = Unit.error { _ = try DownloadClassifier.apply(plans.sorted { $0.category < $1.category }) } as? TransferBatchError
+        let kept = try String(contentsOf: root.appendingPathComponent("Images/photo.jpg"), encoding: .utf8)
+        Unit.check("TD-03", error?.journal.map(\.from.lastPathComponent) == ["notes.txt"] && kept == "new" && exists("photo.jpg", in: root), error as Any)
     }
 
     @MainActor static func tabs(_ store: AppStore, in root: URL) {

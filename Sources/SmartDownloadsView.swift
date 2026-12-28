@@ -61,6 +61,31 @@ enum DownloadClassifier {
             }
             .sorted { $0.category < $1.category }
     }
+
+    /// Moves the files of a plan. The kind folders stay on Undo: other files may be in them by then.
+    static func apply(_ plans: [MovePlan]) throws -> [FileJournalEntry] {
+        var journal: [FileJournalEntry] = []
+        do {
+            for plan in plans {
+                try FileManager.default.createDirectory(at: plan.dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try FileManager.default.moveItem(at: plan.source, to: plan.dest)
+                journal.append(FileJournalEntry(from: plan.source, to: plan.dest))
+            }
+        } catch {
+            throw TransferBatchError(journal: journal, cause: error)
+        }
+        return journal
+    }
+
+    /// Whether a step of the Undo history sorted files of `folder`.
+    static func isSort(_ journal: [FileJournalEntry], of folder: URL) -> Bool {
+        let path = folder.standardizedFileURL.path
+        return !journal.isEmpty && journal.allSatisfy {
+            $0.kind == .moved && $0.from.deletingLastPathComponent().standardizedFileURL.path == path
+                && $0.to.deletingLastPathComponent().deletingLastPathComponent().standardizedFileURL.path == path
+                && $0.to.lastPathComponent == $0.from.lastPathComponent
+        }
+    }
 }
 
 struct SmartDownloadsView: View {
@@ -68,7 +93,6 @@ struct SmartDownloadsView: View {
     @EnvironmentObject var window: WindowState
     @State private var plans: [MovePlan] = []
     @State private var scanning = false
-    @State private var journal: [FileJournalEntry] = []
     @State private var showConfirm = false
     @State private var categoryFilter: String?
 
@@ -96,8 +120,8 @@ struct SmartDownloadsView: View {
                         HStack(spacing: 8) {
                             if scanning { ProgressView().controlSize(.small) }
                             FileOSPillButton(title: "Rescan", symbol: "arrow.clockwise") { scan() }
-                            if !journal.isEmpty {
-                                FileOSPillButton(title: "Undo Last Sort", symbol: "arrow.uturn.backward") { undo() }
+                            if let last = window.undoSteps.last, DownloadClassifier.isSort(last, of: targetFolder) {
+                                FileOSPillButton(title: "Undo Last Sort", symbol: "arrow.uturn.backward") { window.undoLast() }
                             }
                             if !movable.isEmpty {
                                 FileOSPillButton(title: L("Sort \(movable.count) Files"), symbol: "wand.and.stars", prominent: true) {
@@ -201,6 +225,8 @@ struct SmartDownloadsView: View {
             Text(conflicts.isEmpty ? "You can undo afterwards." : "\(conflicts.count) conflicting files will be left in place. You can undo afterwards.")
         }
         .task(id: targetFolder) { scan() }
+        // Sorting, Undo and Redo, also from the menu, change what is left to sort.
+        .onChange(of: window.undoSteps.count) { _, _ in scan() }
     }
 
     private func scan() {
@@ -216,46 +242,9 @@ struct SmartDownloadsView: View {
 
     private func apply() {
         let ops = movable
-        window.perform {
-            var done: [FileJournalEntry] = []
-            do {
-                for plan in ops {
-                    try FileManager.default.createDirectory(
-                        at: plan.dest.deletingLastPathComponent(),
-                        withIntermediateDirectories: true
-                    )
-                    try FileManager.default.moveItem(at: plan.source, to: plan.dest)
-                    done.append(FileJournalEntry(from: plan.source, to: plan.dest))
-                }
-            } catch {
-                let completed = done
-                await MainActor.run {
-                    if !completed.isEmpty { journal = completed }
-                    let moved = Set(completed.map(\.from))
-                    plans.removeAll { moved.contains($0.source) }
-                }
-                throw TransferBatchError(journal: completed, cause: error)
-            }
-            await MainActor.run {
-                journal = done
-                plans = []
-            }
-            return L("Sorted \(done.count) file\(L10n.s(done.count)) into kind folders")
+        window.performRecorded {
+            let journal = try DownloadClassifier.apply(ops)
+            return (journal, L("Sorted \(journal.count) file\(L10n.s(journal.count)) into kind folders"))
         }
-    }
-
-    private func undo() {
-        let entries = journal
-        window.perform {
-            do {
-                try FileOps.undo(entries)
-            } catch let partial as UndoBatchError {
-                await MainActor.run { journal = partial.remaining }
-                throw partial
-            }
-            await MainActor.run { journal = [] }
-            return L("Restored \(entries.count) file\(L10n.s(entries.count))")
-        }
-        scan()
     }
 }

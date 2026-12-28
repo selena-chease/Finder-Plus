@@ -341,6 +341,9 @@ No case here sends anything to the Trash.
 | RN-02 | Return on a selected icon | The name can be typed at once, without the extension | ✓ |
 | RN-03 | Type a name, Return | Renamed on disk | ✓ |
 | RN-04 | Type a name, Esc | Unchanged, and typing has ended | ✓ |
+| TD-01 | Rename a file, then sort the folder by kind | Both are in the Undo history; only the second counts as a sort | ✓ |
+| TD-02 | Undo once after sorting | The files are back; the rename stays | ✓ |
+| TD-03 | Sort when a name was taken after planning | Stops, overwrites nothing, and the finished part can be undone | ✓ |
 | TB-01 | Restore tabs with an unknown layout and focus indexes 9 and -4 | Single pane; index kept in range | ✓ |
 | TB-02 | Restore a tab with only one stored pane folder | The others use the tab's folder | ✓ |
 | TB-03 | Restore a session with a relative path and active index 40 | That tab left out; the last one active | ✓ |
