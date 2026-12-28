@@ -581,6 +581,7 @@ struct UniversalSearchField: View {
                 }
                 .buttonStyle(.plain)
                 .help("Close search")
+                .accessibilityLabel("Close search")
                 .transition(.opacity)
             } else {
                 Color.clear.frame(width: 24, height: 24).accessibilityHidden(true)
@@ -673,6 +674,7 @@ struct InlineSearchView: View {
                 }
                 .buttonStyle(.plain)
                 .help("Close search")
+                .accessibilityLabel("Close search")
             }
             .padding(14)
 

@@ -386,18 +386,24 @@ struct AIAgentsView: View {
                                                 Image(systemName: "arrow.up.right.square")
                                                     .font(.system(size: 12))
                                                     .foregroundStyle(Theme.secondary)
+                                                    .frame(minWidth: 20, minHeight: 20)
+                                                    .contentShape(Rectangle())
                                             }
                                             .buttonStyle(.plain)
                                             .help("Open in browser")
+                                            .accessibilityLabel("Open in browser")
                                             Button {
                                                 serverToStop = srv
                                             } label: {
                                                 Image(systemName: "stop.fill")
                                                     .font(.system(size: 10))
                                                     .foregroundStyle(Theme.secondary)
+                                                    .frame(minWidth: 20, minHeight: 20)
+                                                    .contentShape(Rectangle())
                                             }
                                             .buttonStyle(.plain)
                                             .help("Stop server (SIGTERM)")
+                                            .accessibilityLabel("Stop server (SIGTERM)")
                                         }
                                         .padding(.horizontal, 8)
                                         .padding(.vertical, 6)

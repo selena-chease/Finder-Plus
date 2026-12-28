@@ -101,6 +101,7 @@ struct AllTagsView: View {
             }
             .buttonStyle(.plain)
             .help(hidden ? "Show in Sidebar" : "Hide")
+            .accessibilityLabel(hidden ? "Show in Sidebar" : "Hide")
         }
         .padding(.horizontal, 14).padding(.vertical, 11)
         .fileOSCard()

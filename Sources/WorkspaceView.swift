@@ -380,6 +380,7 @@ struct WorkspaceView: View {
                 }
                 .buttonStyle(.plain)
                 .help("Remove from Workspace")
+                .accessibilityLabel("Remove from Workspace")
             }
         }
         .padding(12)

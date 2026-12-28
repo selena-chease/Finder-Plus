@@ -335,6 +335,7 @@ struct MarkdownPageView: View {
                 }
                 .buttonStyle(.plain)
                 .help("Back")
+                .accessibilityLabel("Back")
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(url.labelName)
@@ -397,6 +398,7 @@ struct MarkdownPageView: View {
                 }
                 .buttonStyle(.plain)
                 .help("On This Page")
+                .accessibilityLabel("On This Page")
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 9)

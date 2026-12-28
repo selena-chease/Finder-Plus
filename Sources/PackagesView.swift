@@ -434,9 +434,12 @@ struct PackagesView: View {
                 Image(systemName: "doc.on.doc")
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.secondary)
+                    .frame(minWidth: 20, minHeight: 20)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help("Copy cleanup command: \(entry.cleanup)")
+            .accessibilityLabel("Copy cleanup command: \(entry.cleanup)")
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)

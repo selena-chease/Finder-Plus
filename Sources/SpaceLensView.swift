@@ -772,9 +772,9 @@ struct SpaceLensView: View {
 
     private var topBar: some View {
         HStack(spacing: 8) {
-            navButton("chevron.left", enabled: model.canGoBack) { model.goBack() }
-            navButton("chevron.right", enabled: model.canGoForward) { model.goForward() }
-            navButton("chevron.up", enabled: model.canGoUp) { model.goUp() }
+            navButton("chevron.left", title: "Back", enabled: model.canGoBack) { model.goBack() }
+            navButton("chevron.right", title: "Forward", enabled: model.canGoForward) { model.goForward() }
+            navButton("chevron.up", title: "Enclosing Folder", enabled: model.canGoUp) { model.goUp() }
             breadcrumbs
             Spacer(minLength: 8)
             HStack(spacing: 2) {
@@ -784,7 +784,7 @@ struct SpaceLensView: View {
             .padding(2)
             .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.08)))
             locationMenu
-            navButton("arrow.clockwise", enabled: true) { model.rescan() }
+            navButton("arrow.clockwise", title: "Refresh", enabled: true) { model.rescan() }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -805,7 +805,7 @@ struct SpaceLensView: View {
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 
-    private func navButton(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+    private func navButton(_ symbol: String, title: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .semibold))
@@ -815,6 +815,8 @@ struct SpaceLensView: View {
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
+        .help(L10n.ui(title))
+        .accessibilityLabel(L10n.ui(title))
     }
 
     private var crumbs: [URL] {
@@ -979,6 +981,8 @@ struct SpaceListRow: View {
             }
             .buttonStyle(.plain)
             .disabled(entry.skipped)
+            .accessibilityLabel(entry.name)
+            .accessibilityAddTraits(selected ? .isSelected : [])
 
             icon.frame(width: 24, height: 24)
 

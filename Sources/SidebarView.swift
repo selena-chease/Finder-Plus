@@ -796,6 +796,7 @@ struct SidebarTabRow: View {
                         .frame(width: 24, height: 24).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).help("Close Tab")
+                .accessibilityLabel("Close Tab")
             }
         }
         .sidebarHighlight(isActive, outset: 6)
@@ -835,9 +836,12 @@ struct NetworkServerRow: View {
                         Image(systemName: "eject.fill")
                             .font(.system(size: 9))
                             .foregroundStyle(Theme.tertiary)
+                            .frame(minWidth: 20, minHeight: 20)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .help("Disconnect")
+                    .accessibilityLabel("Disconnect")
                 }
             }
             .task(id: mount) {

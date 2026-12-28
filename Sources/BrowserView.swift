@@ -420,9 +420,11 @@ struct HeaderMenu<Content: View>: View {
 
     var body: some View {
         Menu(content: content) {
+            // Without its own label, the menu takes the name of a new picture for its own.
             Image(systemName: symbol)
                 .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(active ? Theme.accentText : Theme.secondary)
+                .accessibilityLabel(L10n.ui(title, locale))
         }
         .menuStyle(.borderlessButton)
         .tint(active ? Theme.accentText : Theme.secondary)
@@ -849,6 +851,7 @@ struct TabChip: View {
                 }
                 .buttonStyle(.plain)
                 .help("Close Tab")
+                .accessibilityLabel("Close Tab")
             }
         }
         .padding(.leading, 10)
@@ -1056,6 +1059,7 @@ private struct FinderTab: View {
             }
             .buttonStyle(.plain)
             .help("Close Tab")
+            .accessibilityLabel("Close Tab")
         }
     }
 }
