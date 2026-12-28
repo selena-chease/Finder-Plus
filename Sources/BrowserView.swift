@@ -1394,7 +1394,7 @@ struct TransferProgressBanner: View {
                 ProgressView().controlSize(.small)
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text(progress.total > 0 ? "\(progress.label) (\(progress.current)/\(progress.total))" : "\(progress.label) (\(progress.current))")
+                Text("\(progress.label) (\(([progress.current] + (progress.total > 0 ? [progress.total] : [])).map { $0.formatted(.number.locale(L10n.locale)) }.joined(separator: "/")))")
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(Theme.text)
                 if !progress.fileName.isEmpty {
