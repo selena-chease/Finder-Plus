@@ -570,6 +570,9 @@ struct FilesCommands: Commands {
                 .keyboardShortcut("v")
             Button("Select All") { EditCommand.selectAll.run(window) }
                 .keyboardShortcut("a")
+            Divider()
+            Button("Find…") { window?.focusSearch() }
+                .keyboardShortcut("f")
         }
         // Added to the menus macOS makes; a menu of the same name would appear twice.
         CommandGroup(before: .sidebar) {

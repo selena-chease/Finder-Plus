@@ -489,7 +489,7 @@ struct SettingsView: View {
     private var shortcutsPane: some View {
         VStack(alignment: .leading, spacing: 16) {
             SettingsCard(title: "NAVIGATION & SEARCH") {
-                shortcutRow("⌘K", store.t("settings.sc.findAnything"))
+                shortcutRow("⌘F / ⌘K", store.t("settings.sc.findAnything"))
                 shortcutRow("⌘L", store.t("settings.sc.goToFolder"))
                 shortcutRow("Space / ⌘Y", store.t("settings.sc.peek"))
                 shortcutRow("⇧⌘H", store.t("settings.sc.goHome"))
