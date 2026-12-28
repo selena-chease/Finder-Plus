@@ -1077,22 +1077,31 @@ struct PathBreadcrumbsView: View {
     @ObservedObject var browser: BrowserModel
     var compact = false
 
+    private static let end = "end"
     private var crumbs: [URL] { browser.directory.folderHierarchy }
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 3) {
-                ForEach(Array(crumbs.enumerated()), id: \.element.path) { index, url in
-                    if index > 0 {
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 8, weight: .semibold))
-                            .foregroundStyle(Theme.tertiary)
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 3) {
+                    ForEach(Array(crumbs.enumerated()), id: \.element.path) { index, url in
+                        if index > 0 {
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 8, weight: .semibold))
+                                .foregroundStyle(Theme.tertiary)
+                        }
+                        Button(url.displayName) { browser.navigate(to: url) }
+                            .buttonStyle(.plain)
+                            .font(.system(size: compact ? 10.5 : 11, weight: index == crumbs.count - 1 ? .semibold : .regular))
+                            .foregroundStyle(index == crumbs.count - 1 ? Theme.text : Theme.secondary)
                     }
-                    Button(url.displayName) { browser.navigate(to: url) }
-                        .buttonStyle(.plain)
-                        .font(.system(size: compact ? 10.5 : 11, weight: index == crumbs.count - 1 ? .semibold : .regular))
-                        .foregroundStyle(index == crumbs.count - 1 ? Theme.text : Theme.secondary)
+                    Color.clear.frame(width: 1, height: 1).id(Self.end)
                 }
+            }
+            // The end of a long path says where you are; the start can be scrolled to.
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in proxy.scrollTo(Self.end, anchor: .trailing) }
+            .onChange(of: browser.directory) { _, _ in
+                Task { proxy.scrollTo(Self.end, anchor: .trailing) }
             }
         }
     }
