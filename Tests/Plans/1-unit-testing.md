@@ -242,12 +242,15 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | AS-14 | Decode a store with only the required keys | Loads with documented defaults | ✓ |
 | AS-15 | `resetToDefaults()` on the AS-13 store | Favorites, tags, network, workspaces, collections, notes, syncs and open tabs kept; every other field equals a first start | ✓ |
 | AS-16 | Load a store from before the Drives section | Drive order, names and removals move to `drives`; the old Locations order is dropped once | ✓ |
-| AS-17 | `locationRows` with and without a phone | Applications, AirDrop, (iCloud Drive), Downloads, Desktop, Pictures, Music, Documents, iPhone if connected, Trash, added folders | ✓ |
+| AS-17 | `locationRows` with and without a phone | Applications, (iCloud Drive), Downloads, Desktop, Pictures, Music, Documents, iPhone if connected, Trash, added folders | ✓ |
 | AS-18 | `quickPreview` on the same file three times, then on another twice, with Quick Look chosen | Opens, closes, opens, switches, closes | ✓ |
 | AS-19 | Load a store in which only the recents could be folded | They stay folded | ✓ |
 | AS-20 | `nearestEnd` for a sidebar row dropped over a group below, above, its own, and with no rows | End, start, `nil`, `nil` | ✓ |
 | AS-21 | `reorderSidebar` while some saved rows are away | They keep their place in the saved order | ✓ |
 | AS-22 | Rename a folder in `/tmp` that has a note; macOS reports it as `/private/tmp` | The note follows | ✓ |
+| AS-23 | Load a store that still has the AirDrop row under Locations | Its place, name and removal are dropped, the rest stays | ✓ |
+| AS-24 | Steps of the space between icons, and a stored step out of range | Seven, rising, 14 pt in the middle; the nearest valid step | ✓ |
+| AS-25 | Move a photo of a memories collection within its month and to another month; add one later | Moved, unchanged, at the end of its month | ✓ |
 | WS-01 | `transfer` onto a clash without a resolution | `pendingConflict` set; no file changed | ✓ |
 | WS-02 | `transfer` as a move with `.replace` | New content in place, `Moved 1 item to …` | ✓ |
 | WS-03 | `undoLast` after WS-02 | Both original files back; `Undid last action (1 item)`; `canRedo` is true | ✓ |

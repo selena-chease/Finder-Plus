@@ -606,6 +606,10 @@ struct FilesCommands: Commands {
             } else {
                 Button(store?.t("browser.share") ?? "Share") {}.disabled(true)
             }
+            // With nothing selected it opens the AirDrop window, to receive files.
+            Button("AirDrop…") {
+                AirDrop.start(window.map { FileShareTargets.toolbar(in: $0, browser: shareBrowser) } ?? [])
+            }
             Button("Protect Selection…") {
                 if let window { window.protect(window.selectedFiles) }
             }

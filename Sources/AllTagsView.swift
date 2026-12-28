@@ -8,13 +8,20 @@ struct AllTagsView: View {
     @State private var filter = ""
     @State private var showAddTag = false
     @State private var tagRequest: TagRequest?
+    @State private var drag = ReorderDrag()
 
-    private var tags: [FinderTagDefinition] {
+    /// Every tag, in the order of the sidebar.
+    private var order: [String] { store.sidebarOrder("tags", ids: catalog.tags.map(\.name)) }
+
+    private func shown(_ order: [String]) -> [FinderTagDefinition] {
         let query = filter.trimmingCharacters(in: .whitespaces)
-        return query.isEmpty ? catalog.tags : catalog.tags.filter { $0.name.localizedCaseInsensitiveContains(query) }
+        let known = Dictionary(catalog.tags.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+        return order.compactMap { known[$0] }.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
     }
 
     var body: some View {
+        let order = order
+        let tags = shown(order)
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Image(systemName: "tag.fill").font(.system(size: 22)).foregroundStyle(Theme.accent)
@@ -24,11 +31,20 @@ struct AllTagsView: View {
                         .font(.system(size: 12)).foregroundStyle(Theme.secondary)
                 }
                 Spacer()
-                TextField("Filter tags", text: $filter)
-                    .textFieldStyle(.roundedBorder)
+                // The field takes the height of the button next to it.
+                HStack(spacing: 8) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "magnifyingglass").font(.system(size: 10.5)).foregroundStyle(Theme.tertiary)
+                        TextField("Filter tags", text: $filter).textFieldStyle(.plain).font(.system(size: 11.5))
+                    }
+                    .padding(.horizontal, 10)
                     .frame(width: 170)
-                Button { showAddTag = true } label: { Label("New Tag", systemImage: "plus") }
-                    .controlSize(.large)
+                    .frame(maxHeight: .infinity)
+                    .background(Capsule().fill(Theme.subtleFill))
+                    .overlay(Capsule().strokeBorder(Theme.stroke, lineWidth: 1))
+                    FileOSPillButton(title: "New Tag", symbol: "plus", prominent: true) { showAddTag = true }
+                }
+                .fixedSize(horizontal: false, vertical: true)
             }
             .padding(20)
             Divider().overlay(Theme.hairline)
@@ -42,7 +58,11 @@ struct AllTagsView: View {
             } else {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 12)], alignment: .leading, spacing: 12) {
-                        ForEach(tags) { tag in card(tag) }
+                        ForEach(tags) { tag in
+                            card(tag).reorderable(tag.name, in: order, spacing: 12, drag: $drag) { source, target in
+                                store.reorderSidebar("tags", ids: order, source: source, target: target)
+                            }
+                        }
                     }
                     .padding(20)
                 }
@@ -52,7 +72,7 @@ struct AllTagsView: View {
         .background(Theme.windowBG)
         .modifier(TagRequestHandler(request: $tagRequest))
         .sheet(isPresented: $showAddTag) {
-            AddFinderTagSheet(initialURLs: []).environmentObject(store).environmentObject(window)
+            NewTagSheet().environmentObject(store)
         }
     }
 

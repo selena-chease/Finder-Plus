@@ -280,8 +280,7 @@ struct SidebarView: View {
         }
         .modifier(TagRequestHandler(request: $tagRequest))
         .sheet(isPresented: $showAddTag) {
-            AddFinderTagSheet(initialURLs: window.isBrowsingFolder ? Array(window.focusedBrowser.selection) : [])
-                .environmentObject(store).environmentObject(window)
+            NewTagSheet().environmentObject(store)
         }
         .sheet(item: $connectTarget) { server in
             ConnectServerSheet(server: server)
@@ -415,7 +414,6 @@ struct SidebarView: View {
     }
 
     private func dropAction(_ id: String) -> (([URL]) -> Void)? {
-        if id == "airdrop" { return AirDrop.send }
         guard id.hasPrefix("user:") else { return nil }
         return { urls in
             window.drop(urls, onto: URL(fileURLWithPath: String(id.dropFirst(5))), copy: NSEvent.modifierFlags.contains(.option))
@@ -425,7 +423,6 @@ struct SidebarView: View {
     private func locationName(_ id: String) -> String {
         switch id {
         case "icloud": return store.t("sidebar.iCloudDrive")
-        case "airdrop": return "AirDrop"
         case "iphone": return iphone.deviceName ?? store.t("sidebar.yourIPhone")
         case "applications": return URL(fileURLWithPath: "/Applications").displayName
         case "trash": return store.t("sidebar.trash")
@@ -439,7 +436,7 @@ struct SidebarView: View {
         switch id {
         case "icloud": return store.iCloudDrive
         case "applications": return URL(fileURLWithPath: "/Applications")
-        case "airdrop", "iphone", "trash": return nil
+        case "iphone", "trash": return nil
         default:
             guard let colon = id.firstIndex(of: ":") else { return nil }
             return URL(fileURLWithPath: String(id[id.index(after: colon)...]))
@@ -476,16 +473,6 @@ struct SidebarView: View {
         switch id {
         case "icloud":
             if let url = store.iCloudDrive { nav(.folder(url.path)) { SidebarLabel(name, symbol: "cloud") } }
-        case "airdrop":
-            // Finder owns the AirDrop window; this app can only open it.
-            Button(action: AirDrop.openWindow) {
-                SidebarLabel(name, symbol: "dot.radiowaves.up.forward")
-                    .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
-                    .padding(.horizontal, 4)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help(L("Opens AirDrop. Drop files here to send them."))
         case "iphone":
             nav(.iphone) {
                 HStack(spacing: 8) {
@@ -690,15 +677,22 @@ struct SidebarView: View {
 /// macOS's own AirDrop: its window in Finder, and its sheet for sending files.
 @MainActor
 enum AirDrop {
-    static func openWindow() {
+    /// Sends the files; without any, or if they can't be sent, opens the AirDrop window.
+    static func start(_ urls: [URL]) {
+        if !send(urls) { openWindow() }
+    }
+
+    // Finder owns the AirDrop window; this app can only open it.
+    private static func openWindow() {
         let app = URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app/Contents/Applications/AirDrop.app")
         NSWorkspace.shared.open(app)
     }
 
-    static func send(_ urls: [URL]) {
+    private static func send(_ urls: [URL]) -> Bool {
         let files = urls.filter(\.isFileURL)
-        guard !files.isEmpty, let service = NSSharingService(named: .sendViaAirDrop), service.canPerform(withItems: files) else { return }
+        guard !files.isEmpty, let service = NSSharingService(named: .sendViaAirDrop), service.canPerform(withItems: files) else { return false }
         service.perform(withItems: files)
+        return true
     }
 }
 
@@ -717,13 +711,21 @@ private struct SidebarNavigationButton<Label: View>: View {
             label
                 .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
                 .padding(.horizontal, 7)
-                // The highlight reaches past the label on both sides and fills the row's height.
-                .background(RoundedRectangle(cornerRadius: 6).fill(selected ? Theme.accentSoft : Color.clear))
+                .sidebarHighlight(selected, outset: 3)
                 .padding(.horizontal, -3)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+private extension View {
+    /// The highlight of a selected row, as large as Finder's: the full height of
+    /// the row, 4 points more than its content above and below.
+    func sidebarHighlight(_ selected: Bool, outset: CGFloat) -> some View {
+        background(RoundedRectangle(cornerRadius: 8).fill(selected ? Theme.accentSoft : Color.clear)
+            .padding(.horizontal, -outset).padding(.vertical, -4))
     }
 }
 
@@ -796,7 +798,7 @@ struct SidebarTabRow: View {
                 .buttonStyle(.plain).help("Close Tab")
             }
         }
-        .background(RoundedRectangle(cornerRadius: 5).fill(isActive ? Theme.accentSoft : Color.clear))
+        .sidebarHighlight(isActive, outset: 6)
         .contentShape(Rectangle())
         .accessibilityAddTraits(isActive ? .isSelected : [])
         .modifier(TabContextMenu(tab: tab))
@@ -890,10 +892,31 @@ private struct SidebarRename {
     let row: String
 }
 
-private struct SidebarRowDrag: Codable, Equatable {
+struct SidebarRowDrag: Codable, Equatable {
     let group: String
     let id: String
     static let type = UTType(exportedAs: "com.finderplus.sidebar-row")
+
+    var provider: NSItemProvider {
+        let provider = NSItemProvider()
+        if let data = try? JSONEncoder().encode(self) {
+            provider.registerDataRepresentation(forTypeIdentifier: Self.type.identifier, visibility: .ownProcess) { completion in
+                completion(data, nil); return nil
+            }
+        }
+        return provider
+    }
+
+    /// Runs once the mouse button is up and a drop has been handled. An item let
+    /// go where nothing takes it gets no drop, and its line would stay.
+    @MainActor static func afterDrag(_ action: @escaping @MainActor () -> Void) {
+        Task { @MainActor in
+            repeat { try? await Task.sleep(for: .milliseconds(200)) } while NSEvent.pressedMouseButtons & 1 != 0
+            // The drop itself comes first.
+            try? await Task.sleep(for: .milliseconds(300))
+            if NSEvent.pressedMouseButtons & 1 == 0 { action() }
+        }
+    }
 }
 
 /// The group and its order, the dragged row, and where it goes.
@@ -1029,17 +1052,6 @@ private struct SidebarReorderRow: ViewModifier {
         drag.hover?.group == group && drag.hover?.insertion == SidebarInsertion(row: id, edge: edge)
     }
 
-    /// A row let go outside the sidebar gets no drop, and its line would stay.
-    private func clearAfterDrag() {
-        let drag = $drag
-        Task { @MainActor in
-            repeat { try? await Task.sleep(for: .milliseconds(200)) } while NSEvent.pressedMouseButtons & 1 != 0
-            // The drop itself comes first.
-            try? await Task.sleep(for: .milliseconds(300))
-            if NSEvent.pressedMouseButtons & 1 == 0 { drag.wrappedValue = SidebarDragState() }
-        }
-    }
-
     func body(content: Content) -> some View {
         content
             .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
@@ -1060,14 +1072,9 @@ private struct SidebarReorderRow: ViewModifier {
             .onDrag {
                 let source = SidebarRowDrag(group: group, id: id)
                 drag = SidebarDragState(source: source, order: order)
-                clearAfterDrag()
-                let provider = NSItemProvider()
-                if let data = try? JSONEncoder().encode(source) {
-                    provider.registerDataRepresentation(forTypeIdentifier: SidebarRowDrag.type.identifier, visibility: .ownProcess) { completion in
-                        completion(data, nil); return nil
-                    }
-                }
-                return provider
+                let state = $drag
+                SidebarRowDrag.afterDrag { state.wrappedValue = SidebarDragState() }
+                return source.provider
             }
             .onDrop(of: onFiles == nil ? [SidebarRowDrag.type] : [SidebarRowDrag.type, .fileURL], delegate: SidebarInsertionDropDelegate(
                 owner: SidebarDropOwner(group: group, row: id, isHeader: false),

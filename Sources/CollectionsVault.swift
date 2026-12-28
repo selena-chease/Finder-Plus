@@ -342,6 +342,7 @@ private struct VaultLibrary: View {
     @State private var reveal = false
     @State private var copied = false
     @State private var copyID = UUID()
+    @State private var drag = ReorderDrag()
 
     private var visible: [VaultEntry] {
         vault.entries.filter { item in
@@ -407,6 +408,7 @@ private struct VaultLibrary: View {
                 HSplitView {
                     ScrollView {
                         LazyVStack(spacing: 5) {
+                            let shown = visible.map(\.id.uuidString)
                             ForEach(visible) { item in
                                 Button { selected = item.id } label: {
                                     HStack(spacing: 10) {
@@ -421,6 +423,7 @@ private struct VaultLibrary: View {
                                         if item.starred { Image(systemName: "star.fill").foregroundStyle(Theme.yellow) }
                                     }.padding(9).background((selected ?? visible.first?.id) == item.id ? Theme.accentSoft : Color.clear, in: RoundedRectangle(cornerRadius: 10)).contentShape(Rectangle())
                                 }.buttonStyle(.plain)
+                                .reorderable(item.id.uuidString, in: shown, axis: .vertical, spacing: 5, drag: $drag, onMove: move)
                             }
                         }.padding(6)
                     }.frame(minWidth: 200, idealWidth: 265, maxWidth: 350).fileOSCard()
@@ -518,6 +521,15 @@ private struct VaultLibrary: View {
                 }
             }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+    /// Items hidden by the search or a filter keep their places.
+    private func move(_ source: String, to target: SidebarInsertion) {
+        guard !vault.busy else { return }
+        let ids = vault.entries.map(\.id.uuidString)
+        let next = SidebarOrdering.insert(ids, source: source, at: target)
+        guard next != ids else { return }
+        let known = Dictionary(vault.entries.map { ($0.id.uuidString, $0) }, uniquingKeysWith: { first, _ in first })
+        save(next.compactMap { known[$0] })
     }
     private func save(_ items: [VaultEntry]) {
         Task { do { try await vault.commit(items) } catch { vault.error = error.localizedDescription } }

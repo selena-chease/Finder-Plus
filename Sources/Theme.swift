@@ -21,6 +21,30 @@ enum FolderIconStyle: String, CaseIterable {
     static let shared = FolderIconSettings()
 }
 
+/// How files look in icon view: filled previews, or drawn as Finder draws them.
+enum FilePreviewStyle: String, CaseIterable {
+    case filled, finder
+}
+
+/// Counts up when the app comes to the front, so icons on screen are checked
+/// again: an app's icon may have been replaced in Finder meanwhile.
+@MainActor @Observable final class IconRefresh {
+    static let shared = IconRefresh()
+    private(set) var generation = 0
+
+    private init() {
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.generation += 1 }
+        }
+    }
+}
+
+/// What an icon view loads: again for another file, and after `IconRefresh`.
+struct IconRequest: Equatable {
+    let url: URL?
+    let generation: Int
+}
+
 /// Window background palette options for Dark and Light modes.
 enum DarkWindowBackground: String, CaseIterable, Identifiable {
     case classic
@@ -261,7 +285,7 @@ struct FinderFolderImage: View {
             .resizable()
             .aspectRatio(contentMode: .fit)
             .frame(width: size, height: size)
-            .task(id: url) {
+            .task(id: IconRequest(url: url, generation: IconRefresh.shared.generation)) {
                 guard let url else { return }
                 let icon = await ThumbnailCache.shared.nativeIcon(for: url)
                 if !Task.isCancelled { loaded = (url, icon) }
@@ -452,7 +476,7 @@ struct GlassFolderIcon: View {
 final class ThumbnailCache {
     static let shared = ThumbnailCache()
     private let cache = NSCache<NSString, NSImage>()
-    private let icons = NSCache<NSURL, NSImage>()
+    private let icons = NSCache<NSURL, CachedIcon>()
     private var pending: [NSString: Task<NSImage?, Never>] = [:]
     private var durations: [String: String] = [:]
 
@@ -460,8 +484,18 @@ final class ThumbnailCache {
     /// is still current; `load` finds that out.
     private let latest = NSCache<NSString, NSImage>()
 
-    func image(for url: URL, size: CGFloat) -> NSImage? {
-        latest.object(forKey: "\(url.path)|\(Int(size))" as NSString)
+    func image(for url: URL, size: CGFloat, style: FilePreviewStyle = .filled) -> NSImage? {
+        latest.object(forKey: Self.shownKey(url, size, style))
+    }
+
+    private static func shownKey(_ url: URL, _ size: CGFloat, _ style: FilePreviewStyle) -> NSString {
+        "\(url.path)|\(Int(size))|\(style.rawValue)" as NSString
+    }
+
+    private final class CachedIcon {
+        let image: NSImage
+        let stamp: Date?
+        init(_ image: NSImage, stamp: Date?) { self.image = image; self.stamp = stamp }
     }
 
     /// Resolved alias info cached by path + mtime so views don't hit disk in `body`.
@@ -489,20 +523,24 @@ final class ThumbnailCache {
         return info
     }
 
-    func cachedIcon(for url: URL) -> NSImage? { icons.object(forKey: url as NSURL) }
+    /// The last icon shown for a file; `nativeIcon` finds out whether it is still current.
+    func cachedIcon(for url: URL) -> NSImage? { icons.object(forKey: url as NSURL)?.image }
 
     func nativeIcon(for url: URL) async -> NSImage {
-        if let hit = icons.object(forKey: url as NSURL) { return hit }
-        let icon = await Task.detached(priority: .utility) {
-            NativeFileIcon.resolveIcon(for: url)
+        let hit = icons.object(forKey: url as NSURL)
+        let known = hit?.stamp
+        let (stamp, icon) = await Task.detached(priority: .utility) { () -> (Date?, NSImage?) in
+            let stamp = NativeFileIcon.changed(url)
+            return (stamp, stamp != nil && stamp == known ? nil : NativeFileIcon.resolveIcon(for: url))
         }.value
-        icons.setObject(icon, forKey: url as NSURL)
+        guard let icon else { return hit?.image ?? NSWorkspace.shared.icon(forFile: url.path) }
+        icons.setObject(CachedIcon(icon, stamp: stamp), forKey: url as NSURL)
         return icon
     }
 
-    func load(_ url: URL, size: CGFloat) async -> NSImage? {
-        let k = await Task.detached(priority: .userInitiated) { Self.key(url, size) }.value as NSString
-        let shown = "\(url.path)|\(Int(size))" as NSString
+    func load(_ url: URL, size: CGFloat, style: FilePreviewStyle = .filled) async -> NSImage? {
+        let k = await Task.detached(priority: .userInitiated) { Self.key(url, size, style) }.value as NSString
+        let shown = Self.shownKey(url, size, style)
         if let hit = cache.object(forKey: k) { latest.setObject(hit, forKey: shown); return hit }
         if let existing = pending[k] { return await existing.value }
         let scale = NSScreen.main?.backingScaleFactor ?? 2
@@ -512,6 +550,8 @@ final class ThumbnailCache {
             scale: scale,
             representationTypes: .thumbnail
         )
+        // Finder's own look: the whole picture, with its frame and shadow.
+        request.iconMode = style == .finder
         let task = Task {
             await withCheckedContinuation { (cont: CheckedContinuation<NSImage?, Never>) in
                 QLThumbnailGenerator.shared.generateBestRepresentation(for: request) { rep, _ in
@@ -541,10 +581,10 @@ final class ThumbnailCache {
 
     // The modification time is part of the key, so a file overwritten in
     // place gets a fresh thumbnail instead of the cached one.
-    nonisolated private static func key(_ url: URL, _ size: CGFloat) -> String {
+    nonisolated private static func key(_ url: URL, _ size: CGFloat, _ style: FilePreviewStyle) -> String {
         var info = stat()
         let stamp = lstat(url.path, &info) == 0 ? info.st_mtimespec.tv_sec : 0
-        return "\(url.path)|\(Int(size))|\(stamp)"
+        return "\(url.path)|\(Int(size))|\(stamp)|\(style.rawValue)"
     }
 }
 
@@ -572,9 +612,9 @@ enum FileThumbnailStyle: Equatable {
     }
 }
 
-/// Read an app's original icon artwork without running the application or
-/// invoking Quick Look. Launch Services can return a blank or framed generic
-/// placeholder, so the declared bundle artwork is preferable when available.
+/// Icons as macOS draws them. The .icns file inside an app is not used: current
+/// apps keep only a leftover there (blank in Books, unmasked in Phone), and it
+/// misses an icon the user has put on the app.
 enum NativeFileIcon {
     /// macOS Finder's standard curved alias arrow badge (full-canvas 1:1 overlay).
     static let aliasBadge: NSImage? = NSImage(
@@ -586,6 +626,13 @@ enum NativeFileIcon {
         return rv.isAliasFile == true || rv.isSymbolicLink == true
     }
 
+    /// When an item last changed in any way. Replacing its icon counts, also for a folder or app.
+    static func changed(_ url: URL) -> Date? {
+        var info = stat()
+        guard lstat(url.path, &info) == 0 else { return nil }
+        return Date(timeIntervalSince1970: Double(info.st_ctimespec.tv_sec) + Double(info.st_ctimespec.tv_nsec) / 1e9)
+    }
+
     /// Resolves the icon for a file, app, folder, or alias. For Finder aliases and
     /// symlinks, NSWorkspace often returns a blank document icon (especially for
     /// folder or extensionless app aliases), so we resolve the target without UI
@@ -593,12 +640,11 @@ enum NativeFileIcon {
     static func resolveIcon(for url: URL) -> NSImage {
         if isAlias(url) {
             if let target = FileOps.aliasTarget(url) {
-                let targetIcon = bundledImage(for: target) ?? NSWorkspace.shared.icon(forFile: target.path)
-                return badgedAliasIcon(targetIcon)
+                return badgedAliasIcon(NSWorkspace.shared.icon(forFile: target.path))
             }
             return NSWorkspace.shared.icon(forFile: url.path)
         }
-        return bundledImage(for: url) ?? NSWorkspace.shared.icon(forFile: url.path)
+        return NSWorkspace.shared.icon(forFile: url.path)
     }
 
     /// Composites macOS's alias arrow badge onto `base` at crisp high resolution.
@@ -619,33 +665,6 @@ enum NativeFileIcon {
             }
             return true
         }
-    }
-
-    static func bundledImage(for url: URL) -> NSImage? {
-        guard FileThumbnailStyle.forURL(url) == .nativeIcon,
-              let bundle = Bundle(url: url), let resources = bundle.resourceURL else { return nil }
-
-        let names = [
-            bundle.object(forInfoDictionaryKey: "CFBundleIconFile") as? String,
-            bundle.object(forInfoDictionaryKey: "CFBundleIconName") as? String
-        ].compactMap { $0 }
-
-        for name in names where !name.isEmpty {
-            // Only resolve declared local resources, never arbitrary paths
-            // from an untrusted bundle's Info.plist.
-            guard (name as NSString).lastPathComponent == name, name != ".", name != ".." else { continue }
-            let candidate = URL(fileURLWithPath: name)
-            let filename = candidate.pathExtension.isEmpty ? name + ".icns" : name
-            let iconURL = resources.appendingPathComponent(filename)
-            let resolvedRoot = resources.resolvingSymlinksInPath().standardizedFileURL.path
-            let resolvedIcon = iconURL.resolvingSymlinksInPath().standardizedFileURL.path
-            guard resolvedIcon.hasPrefix(resolvedRoot + "/"),
-                  let size = (try? iconURL.resourceValues(forKeys: [.fileSizeKey]))?.fileSize,
-                  size > 0, size <= 32 * 1024 * 1024,
-                  let image = NSImage(contentsOf: iconURL), image.isValid else { continue }
-            return image
-        }
-        return nil
     }
 }
 
@@ -685,6 +704,7 @@ struct FileThumbnail: View {
     let url: URL
     var size: CGFloat = 120
     var corner: CGFloat = 8
+    var previews = FilePreviewStyle.filled
     @State private var image: NSImage?
     @State private var loadedRequest: Request?
     @State private var aliasInfo: ThumbnailCache.AliasInfo?
@@ -692,9 +712,10 @@ struct FileThumbnail: View {
     private struct Request: Hashable {
         let url: URL
         let size: CGFloat
+        let previews: FilePreviewStyle
     }
 
-    private var request: Request { Request(url: url, size: size) }
+    private var request: Request { Request(url: url, size: size, previews: previews) }
     private var resolvedAlias: ThumbnailCache.AliasInfo? { aliasInfo ?? ThumbnailCache.shared.cachedAliasInfo(for: url) }
     private var effectiveURL: URL { resolvedAlias?.target ?? url }
     private var isAlias: Bool { resolvedAlias?.isAlias == true }
@@ -711,7 +732,7 @@ struct FileThumbnail: View {
                     .overlay { AliasBadgeOverlay(size: size) }
             } else if style != .nativeIcon, loadedRequest == request, let image {
                 Group {
-                    if style == .media {
+                    if style == .media, previews == .filled {
                         Image(nsImage: image)
                             .resizable()
                             .aspectRatio(contentMode: .fill)
@@ -756,9 +777,9 @@ struct FileThumbnail: View {
                 loadedRequest = current
                 return
             }
-            image = ThumbnailCache.shared.image(for: targetURL, size: current.size)
+            image = ThumbnailCache.shared.image(for: targetURL, size: current.size, style: current.previews)
             loadedRequest = current
-            let loaded = await ThumbnailCache.shared.load(targetURL, size: current.size)
+            let loaded = await ThumbnailCache.shared.load(targetURL, size: current.size, style: current.previews)
             guard !Task.isCancelled else { return }
             image = loaded
             loadedRequest = current
@@ -1134,7 +1155,7 @@ struct AsyncFileIcon: View {
                 Image(systemName: "doc").resizable().foregroundStyle(.secondary)
             }
         }
-        .task(id: url) {
+        .task(id: IconRequest(url: url, generation: IconRefresh.shared.generation)) {
             let icon = await ThumbnailCache.shared.nativeIcon(for: url)
             if !Task.isCancelled { loaded = (url, icon) }
         }

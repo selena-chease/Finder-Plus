@@ -13,6 +13,8 @@ struct FileCollection: Identifiable, Codable, Hashable {
     var story: String? = nil
     var place: String? = nil
     var coverPath: String? = nil
+    /// Files of a memories collection put in another order within their month, by path.
+    var itemOrder: [String]? = nil
 
     var isMemories: Bool { kind == "memories" }
     var symbol: String { isMemories ? "photo.on.rectangle.angled" : (encrypted ? "lock.fill" : "square.stack.3d.up") }

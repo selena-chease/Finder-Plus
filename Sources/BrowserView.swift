@@ -1299,6 +1299,42 @@ struct IconSizeSlider: View {
     }
 }
 
+/// Seven-step slider for the space between items in icon view.
+struct IconSpacingSlider: View {
+    @EnvironmentObject var store: AppStore
+    var width: CGFloat = 170
+
+    var body: some View {
+        HStack(spacing: 7) {
+            stepButton("arrow.right.and.line.vertical.and.arrow.left", delta: -1)
+            Slider(value: Binding(get: { Double(store.iconSpacing) }, set: { set(Int($0.rounded())) }),
+                   in: 0...Double(AppStore.iconSpacings.count - 1), step: 1)
+                .controlSize(.small)
+                .frame(width: width)
+                .labelsHidden()
+                .accessibilityLabel(L("Space between icons"))
+            stepButton("arrow.left.and.line.vertical.and.arrow.right", delta: 1)
+        }
+        .fixedSize()
+        .help(L("Space between icons"))
+    }
+
+    private func set(_ step: Int) {
+        let step = min(max(step, 0), AppStore.iconSpacings.count - 1)
+        if step != store.iconSpacing { store.iconSpacing = step }
+    }
+
+    private func stepButton(_ symbol: String, delta: Int) -> some View {
+        Button { set(store.iconSpacing + delta) } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Theme.secondary)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 struct DualPaneActionBar: View {
     @ObservedObject var browser: BrowserModel
     @ObservedObject var otherBrowser: BrowserModel
@@ -1590,7 +1626,7 @@ struct BrowserPane: View {
         if let move = KeyMove(press.key) {
             let extend = press.modifiers.contains(.shift)
             if browser.viewMode == .columns { return columns.move(move, extend: extend, in: browser) ? .handled : .ignored }
-            let count = GridNavigation.columns(width: browser.gridWidth, minimum: store.iconGridMin, spacing: CardGridView.spacing)
+            let count = GridNavigation.columns(width: browser.gridWidth, minimum: store.iconGridMin, spacing: store.iconGridSpacing)
             return browser.moveSelection(move, extend: extend, columns: count) ? .handled : .ignored
         }
         // Space, Return, Tab and function keys have their own meaning.
@@ -1782,10 +1818,9 @@ struct CardGridView: View {
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
     @State private var marquee = Marquee()
-    static let spacing: CGFloat = 14
 
     private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: store.iconGridMin), spacing: Self.spacing)]
+        [GridItem(.adaptive(minimum: store.iconGridMin), spacing: store.iconGridSpacing)]
     }
 
     var body: some View {
@@ -1833,7 +1868,7 @@ struct CardGridView: View {
     private func grid(_ items: [FileItem]) -> some View {
         // Next to files, folder cards take the same height.
         let mixed = items.contains { !$0.isBrowsable }
-        return LazyVGrid(columns: columns, spacing: Self.spacing) {
+        return LazyVGrid(columns: columns, spacing: store.iconGridSpacing) {
             ForEach(items) { item in
                 cell(item, tall: mixed)
             }
@@ -1989,13 +2024,7 @@ struct FolderCard: View {
                 InlineRenameField(text: $renameText, isFolder: item.isDirectory, commit: commitRename, cancel: cancelRename)
                     .frame(maxWidth: width + 20)
             } else {
-                HStack(spacing: 4) {
-                    Text(item.name)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Theme.text)
-                        .lineLimit(1)
-                    if !item.tags.isEmpty { NativeTagDots(item: item, size: 8) }
-                }
+                CardName(item: item)
                 if let subtitle {
                     Text(subtitle)
                         .font(.system(size: 10.5))
@@ -2014,6 +2043,21 @@ struct FolderCard: View {
         .padding(.horizontal, 8)
         .fileOSCard(selected: selected, chrome: store.showItemCards)
         .opacity(item.isHidden ? 0.55 : 1)
+    }
+}
+
+/// The name under an icon, after its tag dots as in Finder.
+struct CardName: View {
+    let item: FileItem
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if !item.tags.isEmpty { NativeTagDots(item: item, size: 8) }
+            Text(item.name)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Theme.text)
+                .lineLimit(1)
+        }
     }
 }
 
@@ -2129,7 +2173,7 @@ struct FileCard: View {
     var body: some View {
         VStack(spacing: 8) {
             ZStack(alignment: .topLeading) {
-                FileThumbnail(url: item.url, size: width, corner: 8)
+                FileThumbnail(url: item.url, size: width, corner: 8, previews: store.filePreviewStyle)
                 if store.showFolderInfoButton && !(item.isAlias && item.ext.isEmpty) {
                     Text(badge)
                         .font(.system(size: 9, weight: .bold))
@@ -2139,7 +2183,7 @@ struct FileCard: View {
                         .background(RoundedRectangle(cornerRadius: 5).fill(item.group.color.opacity(0.92)))
                         .padding(6)
                 }
-                if let duration {
+                if let duration, store.filePreviewStyle == .filled {
                     HStack(spacing: 3) {
                         Image(systemName: "play.fill").font(.system(size: 7))
                         Text(duration).font(.system(size: 9.5, weight: .semibold))
@@ -2151,23 +2195,13 @@ struct FileCard: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .padding(6)
                 }
-                if !item.tags.isEmpty {
-                    NativeTagDots(item: item, size: 9)
-                        .padding(3)
-                        .background(Capsule().fill(Theme.card.opacity(0.85)))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                        .padding(8)
-                }
             }
             .frame(width: width, height: width)
             if renaming {
                 InlineRenameField(text: $renameText, isFolder: item.isDirectory, commit: commitRename, cancel: cancelRename)
                     .frame(maxWidth: width + 20)
             } else {
-                Text(item.name)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(1)
+                CardName(item: item)
                 // An empty file keeps the line, so the cards of a row stay level.
                 Text(item.size > 0 ? Formatters.size(item.size) : " ")
                     .font(.system(size: 10.5))

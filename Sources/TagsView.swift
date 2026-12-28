@@ -151,13 +151,16 @@ final class FinderTagCatalog: NSObject, ObservableObject {
     /// Tags deleted here. Finder may still list their names; they stay out of
     /// sight unless a file turns up that carries one again.
     private var deletedNames: Set<String> = []
+    /// Tags made in Finder Plus, listed whether or not a file carries them.
+    private var createdNames: Set<String> = []
     /// Called when a deleted tag is found on a file again.
     var onTagFound: ((String) -> Void)?
 
-    func configure(colors: [String: Int], deleted: Set<String>) {
+    func configure(colors: [String: Int], deleted: Set<String>, created: Set<String>) {
         if colors != customColors { customColors = colors }
-        if deleted != deletedNames {
+        if deleted != deletedNames || created != createdNames {
             deletedNames = deleted
+            createdNames = created
             publish()
         }
     }
@@ -344,7 +347,7 @@ final class FinderTagCatalog: NSObject, ObservableObject {
     }
 
     private func publish() {
-        let otherNames = indexedNames.subtracting(preferredNames)
+        let otherNames = indexedNames.union(createdNames).subtracting(preferredNames)
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         var seen = Set<String>()
         let next = (preferredNames + otherNames)
@@ -890,87 +893,51 @@ struct TagResultsView: View {
     }
 }
 
-// A Finder tag becomes a real system tag when it is applied to an item. Never
-// create a detached app-local label or modify Finder's private preferences.
-struct AddFinderTagSheet: View {
-    let initialURLs: [URL]
+/// Makes a tag without putting it on a file. Finder Plus keeps its name; it
+/// becomes a system tag once it is added to an item. Finder's private
+/// preferences are never modified.
+struct NewTagSheet: View {
     @EnvironmentObject var store: AppStore
-    @EnvironmentObject var window: WindowState
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var catalog = FinderTagCatalog.shared
     @State private var name = ""
     @State private var colorHex: Int?
-    @State private var urls: [URL] = []
-    @State private var loading = false
     @State private var error: String?
+
+    private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Add Finder Tag").font(.title2.bold())
+            Text("New Tag").font(.title2.bold())
             TextField("Tag name", text: $name).textFieldStyle(.roundedBorder)
             VStack(alignment: .leading, spacing: 8) {
                 Text("Color")
                 TagColorChoices(selection: $colorHex)
             }
-            HStack {
-                Text("\(urls.count) selected files or folders").foregroundStyle(Theme.secondary)
-                Spacer()
-                Button("Choose…") {
-                    let panel = NSOpenPanel()
-                    panel.canChooseDirectories = true
-                    panel.canChooseFiles = true
-                    panel.allowsMultipleSelection = true
-                    if panel.runModal() == .OK { urls = panel.urls }
-                }
-            }
-            Text("Tags are saved on the selected items and are available in Finder.")
+            Text("The tag appears in Finder once you add it to a file or folder.")
                 .font(.caption).foregroundStyle(Theme.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             if let error { Text(error).font(.caption).foregroundStyle(Theme.red) }
             HStack {
-                if loading { ProgressView().controlSize(.small) }
                 Spacer()
-                Button("Cancel") { dismiss() }.disabled(loading)
-                Button("Add Tag") { apply() }
-                    .disabled(loading || urls.isEmpty || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Create") { create() }
+                    .disabled(trimmed.isEmpty)
                     .keyboardShortcut(.defaultAction)
             }
         }
         .padding(22).frame(width: 420)
-        .onAppear { urls = initialURLs }
-        .onChange(of: name) { _, new in
-            // A tag that already has a colour shows it.
-            if let known = store.tagColors[new.trimmingCharacters(in: .whitespacesAndNewlines)] { colorHex = known }
-        }
+        .onChange(of: name) { error = nil }
     }
 
-    private func apply() {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    private func create() {
         guard FinderTag.isValidName(trimmed) else { error = L("Enter a valid tag name."); return }
-        let tag = FinderTagDefinition(name: trimmed, colorIndex: nil)
-        store.restoreTag(trimmed)
-        if let colorHex { store.setTagColor(trimmed, colorHex) }
-        let targets = urls
-        loading = true
-        Task {
-            let successes = await Task.detached(priority: .userInitiated) {
-                targets.filter { url in
-                    do { try FinderTag.set(tag, enabled: true, on: url); return true }
-                    catch { return false }
-                }
-            }.value
-            await catalog.registerURLs(successes)
-            for url in successes where !store.tagSeedPaths.contains(url.standardizedFileURL.path) {
-                store.tagSeedPaths.append(url.standardizedFileURL.path)
-            }
-            await window.reloadAllPanes()
-            loading = false
-            if successes.count == targets.count {
-                window.selection = .tag(tag.name)
-                dismiss()
-            } else {
-                error = L("Tagged \(successes.count) of \(targets.count) items. Check file permissions and retry.")
-            }
+        guard !catalog.tags.contains(where: { $0.name == trimmed }) else {
+            error = L("A tag with this name already exists.")
+            return
         }
+        store.createTag(trimmed, color: colorHex)
+        dismiss()
     }
 }
 

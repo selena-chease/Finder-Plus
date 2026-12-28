@@ -353,6 +353,25 @@ struct SettingsView: View {
 
                 Divider().overlay(Theme.hairline)
 
+                settingsRow(L("Space between icons"), subtitle: L("Seven steps for the gap between items in icon view")) {
+                    IconSpacingSlider(width: 170)
+                }
+
+                Divider().overlay(Theme.hairline)
+
+                settingsRow(L("File previews"), subtitle: L("How files look in icon view: filled previews, or drawn as in Finder")) {
+                    Picker("", selection: $store.filePreviewStyle) {
+                        Text(L("Filled")).tag(FilePreviewStyle.filled)
+                        Text(L("Finder")).tag(FilePreviewStyle.finder)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                    .accessibilityLabel(L("File previews"))
+                }
+
+                Divider().overlay(Theme.hairline)
+
                 settingsToggle(L("Item backgrounds"), subtitle: L("Draw a card with a border behind each file and folder in icon view"), isOn: $store.showItemCards)
 
                 Divider().overlay(Theme.hairline)

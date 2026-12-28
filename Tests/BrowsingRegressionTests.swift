@@ -745,6 +745,29 @@ struct FinderPlusBrowsingRegressions {
         await catalog.registerURLs([three])
         precondition(!store.deletedTags.contains("Studio") && catalog.tags.contains { $0.name == "Studio" })
         precondition(FinderTag.color(for: "Studio") == nil)
+
+        // A tag can be made without any file, and stays through a restart, a rename and a deletion of another.
+        func listed(_ name: String) -> Bool { catalog.tags.contains { $0.name == name } }
+        store.createTag("Someday", color: 0x30D158)
+        store.createTag("Someday", color: 0x30D158)
+        precondition(store.createdTags == ["Someday"] && listed("Someday") && FinderTag.color(for: "Someday") != nil)
+        precondition(catalog.registeredURLs(for: "Someday").isEmpty)
+        store.flushState()
+        precondition(AppStore().createdTags == ["Someday"] && listed("Someday"))
+        outcome = await TagActions.replace("Someday", with: "Later", store: store, window: nil)
+        precondition(outcome == TagActions.Outcome() && store.createdTags == ["Later"])
+        precondition(listed("Later") && !listed("Someday") && store.tagColors["Later"] == 0x30D158)
+        await TagActions.replace("Later", with: nil, store: store, window: nil)
+        precondition(store.createdTags.isEmpty && !listed("Later"))
+        store.createTag("Later", color: nil)
+        precondition(listed("Later") && !store.deletedTags.contains("Later") && FinderTag.color(for: "Later") == nil)
+        // Taking it off its last file leaves it listed.
+        try FinderTag.set(FinderTagDefinition(name: "Later", colorIndex: nil), enabled: true, on: one)
+        await catalog.registerURLs([one])
+        try FinderTag.set(FinderTagDefinition(name: "Later", colorIndex: nil), enabled: false, on: one)
+        await catalog.registerURLs([one])
+        precondition(listed("Later"))
+        print("PASS: tags made without a file, kept across restart, renamed, deleted and made again")
         print("PASS: tag colours kept in the app only, rename and delete across files, sidebar place and deleted tags returning")
     }
 

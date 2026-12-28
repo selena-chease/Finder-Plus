@@ -46,7 +46,7 @@ Az ablak négy részből áll: bal oldalon az oldalsáv, felül a lapok és a m�
 Az oldalsáv csoportjai: Kezdőlap, Helyek, Meghajtók, Munkaterületek, Gyűjtemények, Kedvencek, Címkék, Hálózat és Eszközök. A **⌥⌘S** elrejti vagy visszahozza.
 
 - A sorokat egy csoporton belül húzással rendezheti át.
-- Az **AirDrop** sor a Finder AirDrop-ablakát nyitja meg; a ráhúzott fájlokat elküldi.
+- Az AirDrop a **Fájl** menüben van: a kijelölt fájlokat elküldi, kijelölés nélkül a Finder AirDrop-ablakát nyitja meg.
 - Az iPhone csak akkor látszik a Helyek között, ha csatlakoztatva van.
 - Jobb kattintással átnevezheti vagy eltávolíthatja őket. Az átnevezés csak az oldalsáv feliratát érinti, a mappát nem.
 - Az eltávolított beépített sorokat a csoport fejlécén jobb kattintással, az **Eltávolított elemek megjelenítése** paranccsal hozhatja vissza.
@@ -433,9 +433,10 @@ A program nem indítja el a szinkront, ha a forrás hiányzik, a célmeghajtó n
 
 A Finder Plus a macOS saját címkéit használja, ezért a Finderben adott címke itt is látszik, és fordítva. Kivétel a szín: azt a Finder Plus külön tárolja, és a Finderben nem változik meg.
 
+- Új címkét az oldalsáv **Címkék** fejlécén vagy az **Összes címke** oldalon hozhat létre, fájl kijelölése nélkül is. A Finderben akkor jelenik meg, ha hozzáadja egy fájlhoz vagy mappához.
 - Címkét a fájl helyi menüjében, a **Címkék** pontban adhat vagy vehet el.
 - Az oldalsáv címkéjére kattintva a program minden ilyen fájlt felsorol. Ehhez a Spotlight indexét használja.
-- Az **Összes címke** oldalon az oldalsávról elrejtett címkék is megvannak.
+- Az **Összes címke** oldalon az oldalsávról elrejtett címkék is megvannak. A címkéket itt és a Kezdőlapon is átrendezheti húzással; a sorrend közös az oldalsávéval.
 - Az átnevezés és a törlés minden érintett fájlon végigmegy. A törlés csak a címkét veszi le, a fájl megmarad.
 
 Ha néhány fájlt nem sikerül módosítani, a címke megmarad, és a program kiírja, hány elem maradt ki.
@@ -449,6 +450,8 @@ A munkaterület egy projekt anyagait gyűjti egy oldalra: mappákat, fájlokat, 
 ## Gyűjtemények
 
 Kétféle gyűjtemény van: az Emlékek a fényképek hivatkozásait rendezi, a privát rekordok pedig a gyűjteményben tárolják az adatot.
+
+A privát rekordokat a listában, az emlékeket a saját hónapjukon belül húzással rendezheti át.
 
 ### Emlékek
 

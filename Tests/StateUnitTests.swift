@@ -118,7 +118,7 @@ import Foundation
     static func fullState() -> PersistedState {
         var state = PersistedState()
         state.folderBookmarks = [FolderBookmark(name: "B", path: "/b")]
-        state.collections = [.original, FileCollection(id: UUID(), name: "M", encrypted: false, kind: "memories", paths: ["/m"], story: "s", place: "p", coverPath: "/c")]
+        state.collections = [.original, FileCollection(id: UUID(), name: "M", encrypted: false, kind: "memories", paths: ["/m"], story: "s", place: "p", coverPath: "/c", itemOrder: ["/m/2", "/m/1"])]
         state.workspaces = [Workspace(name: "W", paths: ["/w"], note: "n", cover: "Blue", resources: [WorkspaceResource(kind: .note, title: "t", value: "v")])]
         state.webBookmarks = [WebBookmark(title: "T", urlString: "https://example.com")]
         state.networkServers = [NetworkServer(name: "S", address: "smb://host/share", username: "u")]
@@ -132,6 +132,8 @@ import Foundation
         state.lastFolder = "/last"
         state.openLastFolderOnLaunch = true
         state.iconDensity = "large"
+        state.iconSpacing = 6
+        state.filePreviewStyle = FilePreviewStyle.finder.rawValue
         state.appearance = "light"
         state.themeAccent = 0x123456
         state.folderIconStyle = FolderIconStyle.finder.rawValue
@@ -140,6 +142,7 @@ import Foundation
         state.tagSeedPaths = ["/seed"]
         state.tagColors = ["Work": 0xFF0000]
         state.deletedTags = ["qa-deleted"]
+        state.createdTags = ["qa-created"]
         state.tabBarPosition = "side"
         state.tabStyle = TabStyle.finder.rawValue
         state.restoreTabs = false
@@ -220,7 +223,7 @@ import Foundation
             && split.hiddenSidebarItems == ["drives/drive:/", "locations/trash"]
             && split.sidebarLabels == ["drives/drive:/": "Mac", "locations/trash": "Bin"], split.sidebarGroupOrders)
         let rows = split.locationRows(phoneConnected: true).filter { $0 != "icloud" }.map { ($0 as NSString).lastPathComponent }
-        Unit.check("AS-17", rows == ["applications", "airdrop", "Downloads", "Desktop", "Pictures", "Music", "Documents", "iphone", "trash", "custom"]
+        Unit.check("AS-17", rows == ["applications", "Downloads", "Desktop", "Pictures", "Music", "Documents", "iphone", "trash", "custom"]
             && !split.locationRows(phoneConnected: false).contains("iphone"), rows)
 
         // A row let go past its group goes to the nearer end of it.
@@ -235,6 +238,31 @@ import Foundation
         split.reorderSidebar("drives", ids: ["a", "b", "c"], source: "c", target: SidebarInsertion(row: "a", edge: .before))
         Unit.check("AS-21", split.sidebarGroupOrders["drives"] == ["x", "c", "a", "y", "b"], split.sidebarGroupOrders["drives"] as Any)
 
+        // AirDrop left Locations for the File menu; nothing of its row stays behind.
+        var airdrop = PersistedState()
+        airdrop.sidebarGroupOrders = ["locations": ["trash", "airdrop", "applications"]]
+        airdrop.hiddenSidebarItems = ["locations/airdrop", "locations/trash"]
+        airdrop.sidebarLabels = ["locations/airdrop": "Send"]
+        airdrop.iconSpacing = 99
+        try JSONEncoder().encode(airdrop).write(to: url)
+        let moved = AppStore()
+        Unit.check("AS-23", moved.sidebarGroupOrders["locations"] == ["trash", "applications"] && moved.hiddenSidebarItems == ["locations/trash"]
+            && moved.sidebarLabels.isEmpty, moved.sidebarGroupOrders)
+        // Seven steps, the middle one as before; a value out of range is taken back into it.
+        Unit.check("AS-24", AppStore.iconSpacings.count == 7 && AppStore.iconSpacings == AppStore.iconSpacings.sorted()
+            && AppStore.iconSpacings[AppStore.defaultIconSpacing] == 14 && moved.iconSpacing == 6 && moved.iconGridSpacing == 44, moved.iconSpacing)
+
+        // Memories keep their months; a file moves only within its own.
+        func memory(_ name: String, _ day: Double) -> MemoryItem {
+            MemoryItem(url: URL(fileURLWithPath: "/m/\(name)"), date: Date(timeIntervalSince1970: 1_700_000_000 + day * 86400), kind: .photo, source: "/m")
+        }
+        let memories = [memory("d", 60), memory("c", 2), memory("b", 1), memory("a", 0)]
+        let order = MemoryItem.moving("/m/a", to: SidebarInsertion(row: "/m/c", edge: .before), in: memories, order: [])
+        let names = MemoryItem.arrange(memories, by: order ?? []).map(\.url.lastPathComponent)
+        Unit.check("AS-25", names == ["d", "a", "c", "b"] && MemoryItem.arrange(memories, by: []) == memories
+            && MemoryItem.moving("/m/a", to: SidebarInsertion(row: "/m/d", edge: .before), in: memories, order: []) == nil
+            && MemoryItem.arrange(memories + [memory("new", -1)], by: order ?? []).last?.url.lastPathComponent == "new", names)
+
         var folded = PersistedState()
         folded.recentsCollapsed = true
         try JSONEncoder().encode(folded).write(to: url)
@@ -247,7 +275,7 @@ import Foundation
         try fm.removeItem(at: url)
         AppStore().flushState()
         let first = try fields(JSONDecoder().decode(PersistedState.self, from: Data(contentsOf: url)))
-        let keep: Set = ["folderBookmarks", "tagSeedPaths", "tagColors", "deletedTags", "networkServers", "workspaces", "collections",
+        let keep: Set = ["folderBookmarks", "tagSeedPaths", "tagColors", "deletedTags", "createdTags", "networkServers", "workspaces", "collections",
                          "folderNotes", "homeNote", "syncAutomations", "webBookmarks", "legacyWebBookmarksMigrated", "phoneCopies",
                          "fullDiskAccessDeclined", "persistedTabs", "activeTabIndex"]
         let wrong = all.filter { reset[$0] != (keep.contains($0) ? saved[$0] : first[$0]) }.sorted()

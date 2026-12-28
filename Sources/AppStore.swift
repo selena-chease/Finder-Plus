@@ -132,6 +132,8 @@ struct PersistedState: Codable {
     var lastFolder: String?
     var openLastFolderOnLaunch: Bool?
     var iconDensity: String?
+    var iconSpacing: Int?
+    var filePreviewStyle: String?
     var appearance: String?
     var darkBackground: String?
     var lightBackground: String?
@@ -142,6 +144,7 @@ struct PersistedState: Codable {
     var tagSeedPaths: [String]?
     var tagColors: [String: Int]?
     var deletedTags: [String]?
+    var createdTags: [String]?
     var tabBarPosition: String?
     var tabStyle: String?
     var restoreTabs: Bool?
@@ -208,6 +211,10 @@ final class AppStore: ObservableObject {
     @Published var lastFolder: String? { didSet { save() } }
     @Published var openLastFolderOnLaunch = false { didSet { save() } }
     @Published var iconDensity = "medium" { didSet { save() } }
+    /// Step of the space between items in icon view, an index into `iconSpacings`.
+    @Published var iconSpacing = AppStore.defaultIconSpacing { didSet { save() } }
+    /// How files look in icon view.
+    @Published var filePreviewStyle = FilePreviewStyle.filled { didSet { save() } }
     @Published var appearance = "dark" { didSet { save(); applyAppearance() } }
     @Published var darkBackground = DarkWindowBackground.classic {
         didSet { WindowBackgroundPalette.shared.dark = darkBackground; save() }
@@ -227,6 +234,8 @@ final class AppStore: ObservableObject {
     @Published var tagColors: [String: Int] = [:] { didSet { save(); syncTags() } }
     /// Tags deleted here, kept out of the lists even if Finder still names them.
     @Published var deletedTags: [String] = [] { didSet { save(); syncTags() } }
+    /// Tags made here, listed even while no file carries them.
+    @Published var createdTags: [String] = [] { didSet { save(); syncTags() } }
     @Published var tabBarPosition = "top" { didSet { save() } }
     @Published var tabStyle = TabStyle.glass { didSet { save() } }
     @Published var restoreTabs = true { didSet { save() } }
@@ -365,6 +374,8 @@ final class AppStore: ObservableObject {
         lastFolder = state.lastFolder
         openLastFolderOnLaunch = state.openLastFolderOnLaunch ?? false
         iconDensity = state.iconDensity ?? "medium"
+        iconSpacing = min(max(state.iconSpacing ?? Self.defaultIconSpacing, 0), Self.iconSpacings.count - 1)
+        filePreviewStyle = state.filePreviewStyle.flatMap(FilePreviewStyle.init) ?? .filled
         appearance = state.appearance ?? "dark"
         darkBackground = state.darkBackground.flatMap(DarkWindowBackground.init) ?? .classic
         lightBackground = state.lightBackground.flatMap(LightWindowBackground.init) ?? .classic
@@ -375,6 +386,7 @@ final class AppStore: ObservableObject {
         tagSeedPaths = state.tagSeedPaths ?? []
         tagColors = state.tagColors ?? [:]
         deletedTags = state.deletedTags ?? []
+        createdTags = state.createdTags ?? []
         tabBarPosition = state.tabBarPosition == "side" ? "side" : "top"
         tabStyle = state.tabStyle.flatMap(TabStyle.init) ?? .glass
         restoreTabs = state.restoreTabs ?? true
@@ -405,6 +417,7 @@ final class AppStore: ObservableObject {
         hiddenSidebarItems = state.hiddenSidebarItems ?? []
         sidebarLabels = state.sidebarLabels ?? [:]
         moveDrivesOutOfLocations()
+        removeAirDropFromLocations()
         language = state.language ?? "system"
         appIcon = state.appIcon ?? AppIconVariant.finderPlus.rawValue
         weatherCity = state.weatherCity ?? WeatherCity.presets[0]
@@ -425,6 +438,14 @@ final class AppStore: ObservableObject {
         sidebarLabels = Dictionary(sidebarLabels.map { (moved($0.key), $0.value) }, uniquingKeysWith: { first, _ in first })
     }
 
+    /// AirDrop used to be a row under Locations; it is in the File menu now. A
+    /// removed row would otherwise stay on offer in "Show Removed Items".
+    private func removeAirDropFromLocations() {
+        sidebarGroupOrders["locations"]?.removeAll { $0 == "airdrop" }
+        hiddenSidebarItems.removeAll { $0 == "locations/airdrop" }
+        sidebarLabels["locations/airdrop"] = nil
+    }
+
     /// Puts every setting, the recents, the Home page and the sidebar back to how
     /// they were on first start. What the user made or collected stays, and so do
     /// the open tabs. A setting added later is reset unless it is listed here.
@@ -435,6 +456,7 @@ final class AppStore: ObservableObject {
         state.tagSeedPaths = current.tagSeedPaths
         state.tagColors = current.tagColors
         state.deletedTags = current.deletedTags
+        state.createdTags = current.createdTags
         state.networkServers = current.networkServers
         state.workspaces = current.workspaces
         state.collections = current.collections
@@ -492,6 +514,8 @@ final class AppStore: ObservableObject {
         state.lastFolder = lastFolder
         state.openLastFolderOnLaunch = openLastFolderOnLaunch
         state.iconDensity = iconDensity
+        state.iconSpacing = iconSpacing
+        state.filePreviewStyle = filePreviewStyle.rawValue
         state.appearance = appearance
         state.darkBackground = darkBackground.rawValue
         state.lightBackground = lightBackground.rawValue
@@ -502,6 +526,7 @@ final class AppStore: ObservableObject {
         state.tagSeedPaths = tagSeedPaths
         state.tagColors = tagColors
         state.deletedTags = deletedTags
+        state.createdTags = createdTags
         state.tabBarPosition = tabBarPosition
         state.tabStyle = tabStyle.rawValue
         state.restoreTabs = restoreTabs
@@ -704,7 +729,7 @@ final class AppStore: ObservableObject {
 
     /// The rows under Locations in their default order. The iPhone is listed only while it is connected.
     func locationRows(phoneConnected: Bool) -> [String] {
-        ["applications", "airdrop"] + (iCloudDrive == nil ? [] : ["icloud"]) + userFolders.map { "user:" + $0.path }
+        ["applications"] + (iCloudDrive == nil ? [] : ["icloud"]) + userFolders.map { "user:" + $0.path }
             + (phoneConnected ? ["iphone"] : []) + ["trash"] + customLocationPaths.map { "custom:" + $0 }
     }
 
@@ -719,7 +744,14 @@ final class AppStore: ObservableObject {
     private func syncTags() {
         let catalog = FinderTagCatalog.shared
         catalog.onTagFound = { [weak self] name in self?.restoreTag(name) }
-        catalog.configure(colors: tagColors, deleted: Set(deletedTags))
+        catalog.configure(colors: tagColors, deleted: Set(deletedTags), created: Set(createdTags))
+    }
+
+    /// Lists a new tag without putting it on any file.
+    func createTag(_ name: String, color: Int?) {
+        restoreTag(name)
+        if !createdTags.contains(name) { createdTags.append(name) }
+        setTagColor(name, color)
     }
 
     /// `hex` is 0xRRGGBB; nil clears the colour.
@@ -740,6 +772,10 @@ final class AppStore: ObservableObject {
         if color != nil { tagColors[old] = nil }
         showSidebarItem("tags", old)
         if !deletedTags.contains(old) { deletedTags.append(old) }
+        if createdTags.contains(old) {
+            createdTags.removeAll { $0 == old }
+            if let new, !createdTags.contains(new) { createdTags.append(new) }
+        }
         if let new {
             restoreTag(new)
             if let color, tagColors[new] == nil { tagColors[new] = color }
@@ -828,6 +864,12 @@ final class AppStore: ObservableObject {
     }
 
     var iconGridMin: CGFloat { iconPx + 24 }
+
+    /// Points between items in icon view, tightest first.
+    static let iconSpacings: [CGFloat] = [2, 6, 10, 14, 22, 32, 44]
+    static let defaultIconSpacing = 3
+
+    var iconGridSpacing: CGFloat { Self.iconSpacings[min(max(iconSpacing, 0), Self.iconSpacings.count - 1)] }
 
     var iconPx: CGFloat { [72, 95, 121, 154, 201, 250, 320][iconSizeStep] }
 

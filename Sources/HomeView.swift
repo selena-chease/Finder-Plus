@@ -1051,6 +1051,7 @@ private struct HomeTagsSection: View {
     @EnvironmentObject var store: AppStore
     @EnvironmentObject var window: WindowState
     @ObservedObject private var catalog = FinderTagCatalog.shared
+    @State private var drag = ReorderDrag()
     let hasWallpaper: Bool
 
     var body: some View {
@@ -1067,7 +1068,11 @@ private struct HomeTagsSection: View {
                     .font(.system(size: 11)).foregroundStyle(hasWallpaper ? .white.opacity(0.75) : Theme.secondary)
             } else {
                 FlowLayout(spacing: 8) {
-                    ForEach(names, id: \.self) { name in chip(name) }
+                    ForEach(names, id: \.self) { name in
+                        chip(name).reorderable(name, in: names, spacing: 8, drag: $drag) { source, target in
+                            store.reorderSidebar("tags", ids: names, source: source, target: target)
+                        }
+                    }
                 }
             }
         }

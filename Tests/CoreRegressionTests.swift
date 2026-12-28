@@ -422,7 +422,32 @@ struct FinderPlusRegressions {
         let iconBitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 16, pixelsHigh: 16, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
         iconBitmap.setColor(NSColor(deviceRed: 1, green: 0, blue: 0, alpha: 1), atX: 8, y: 8)
         try iconBitmap.representation(using: .png, properties: [:])!.write(to: iconResources.appendingPathComponent("PreviewIcon.png"))
-        precondition(NativeFileIcon.bundledImage(for: exampleApp)?.isValid == true)
+
+        // Icons come from macOS, not from the leftover .icns in the app: that is
+        // blank in Books and an unmasked square in Phone. A replaced icon wins.
+        func pixel(_ icon: NSImage, _ x: Int, _ y: Int) -> NSColor {
+            let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 64, pixelsHigh: 64, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+            icon.draw(in: NSRect(x: 0, y: 0, width: 64, height: 64))
+            NSGraphicsContext.restoreGraphicsState()
+            return bitmap.colorAt(x: x, y: y)!
+        }
+        for name in ["Books", "Phone"] {
+            let app = URL(fileURLWithPath: "/System/Applications/\(name).app")
+            guard FileManager.default.fileExists(atPath: app.path) else { continue }
+            let icon = NativeFileIcon.resolveIcon(for: app)
+            precondition(pixel(icon, 32, 32).alphaComponent > 0.9 && pixel(icon, 1, 1).alphaComponent < 0.1, "\(name) icon")
+        }
+        let replaced = dir.appendingPathComponent("Replaced.app", isDirectory: true)
+        try FileManager.default.copyItem(at: exampleApp, to: replaced)
+        let before = NativeFileIcon.changed(replaced)
+        let red = NSImage(size: NSSize(width: 128, height: 128), flipped: false) { rect in NSColor.red.setFill(); rect.fill(); return true }
+        precondition(NSWorkspace.shared.setIcon(red, forFile: replaced.path))
+        precondition(before != nil && NativeFileIcon.changed(replaced) != before, "a replaced icon must be noticed")
+        let shown = pixel(await ThumbnailCache.shared.nativeIcon(for: replaced), 32, 32)
+        precondition(shown.redComponent > 0.9 && shown.greenComponent < 0.1, "a replaced icon must be shown")
+        precondition(NativeFileIcon.changed(dir.appendingPathComponent("missing")) == nil)
 
         precondition(FileThumbnailStyle.forURL(dir.appendingPathComponent("Example.prefPane")) == .nativeIcon)
         precondition(FileThumbnailStyle.forURL(dir.appendingPathComponent("photo.jpg")) == .media)

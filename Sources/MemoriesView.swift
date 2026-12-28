@@ -46,6 +46,42 @@ struct MemoryItem: Identifiable, Hashable {
         }
         return (items.sorted { $0.date > $1.date }, missing)
     }
+
+    static func month(of date: Date) -> Date {
+        let calendar = Calendar.current
+        return calendar.date(from: calendar.dateComponents([.year, .month], from: date)) ?? .distantPast
+    }
+
+    /// Applies the order chosen by hand within each month. `items` are sorted by
+    /// date; those never moved follow in that order.
+    static func arrange(_ items: [MemoryItem], by order: [String]) -> [MemoryItem] {
+        guard !order.isEmpty else { return items }
+        let rank = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        var result: [MemoryItem] = [], group: [MemoryItem] = [], current: Date?
+        func close() {
+            let moved = group.compactMap { item in rank[item.url.path].map { ($0, item) } }.sorted { $0.0 < $1.0 }.map(\.1)
+            result += moved + group.filter { rank[$0.url.path] == nil }
+            group = []
+        }
+        for item in items {
+            let month = month(of: item.date)
+            if month != current { close(); current = month }
+            group.append(item)
+        }
+        close()
+        return result
+    }
+
+    /// The saved order after moving a file within its month; nil if nothing changes.
+    static func moving(_ source: String, to target: SidebarInsertion, in items: [MemoryItem], order: [String]) -> [String]? {
+        let arranged = arrange(items, by: order)
+        guard let date = items.first(where: { $0.url.path == source })?.date else { return nil }
+        let ids = arranged.filter { month(of: $0.date) == month(of: date) }.map(\.url.path)
+        let next = SidebarOrdering.insert(ids, source: source, at: target)
+        guard next != ids else { return nil }
+        let moved = Set(ids)
+        return order.filter { !moved.contains($0) } + next
+    }
 }
 
 struct MemoriesView: View {
@@ -60,10 +96,14 @@ struct MemoriesView: View {
     @State private var cover: NSImage?
     @State private var editing = false
     @State private var targeted = false
+    @State private var drag = ReorderDrag()
 
     private var collection: FileCollection? { store.collections.first { $0.id == collectionID } }
     private var paths: [String] { collection?.paths ?? [] }
-    private var visible: [MemoryItem] { filter.map { kind in items.filter { $0.kind == kind } } ?? items }
+    private var visible: [MemoryItem] {
+        let arranged = MemoryItem.arrange(items, by: collection?.itemOrder ?? [])
+        return filter.map { kind in arranged.filter { $0.kind == kind } } ?? arranged
+    }
     private var coverURL: URL? {
         if let path = collection?.coverPath { return URL(fileURLWithPath: path) }
         return items.first { $0.kind == .photo }?.url
@@ -75,11 +115,10 @@ struct MemoriesView: View {
     }
 
     private var months: [Month] {
-        let calendar = Calendar.current
         var order: [Date] = []
         var groups: [Date: [MemoryItem]] = [:]
         for item in visible {
-            let key = calendar.date(from: calendar.dateComponents([.year, .month], from: item.date)) ?? .distantPast
+            let key = MemoryItem.month(of: item.date)
             if groups[key] == nil { order.append(key) }
             groups[key, default: []].append(item)
         }
@@ -111,7 +150,10 @@ struct MemoriesView: View {
                                     SectionHeader(title: month.id == .distantPast ? "Undated" : month.id.formatted(.dateTime.month(.wide).year().locale(L10n.locale)),
                                                   count: month.items.count)
                                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], alignment: .leading, spacing: 10) {
-                                        ForEach(month.items) { item in tile(item) }
+                                        let ids = month.items.map(\.url.path)
+                                        ForEach(month.items) { item in
+                                            tile(item).reorderable(item.url.path, in: ids, spacing: 10, drag: $drag, onMove: move)
+                                        }
                                     }
                                 }
                             }
@@ -266,6 +308,11 @@ struct MemoriesView: View {
                 store.updateCollection(collectionID) { $0.paths?.removeAll { $0 == item.source } }
             }
         }
+    }
+
+    private func move(_ source: String, to target: SidebarInsertion) {
+        guard let order = MemoryItem.moving(source, to: target, in: items, order: collection?.itemOrder ?? []) else { return }
+        store.updateCollection(collectionID) { $0.itemOrder = order }
     }
 
     private func preview(_ item: MemoryItem) {
