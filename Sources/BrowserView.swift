@@ -1438,19 +1438,24 @@ struct FileConflictSheet: View {
     @EnvironmentObject var window: WindowState
     @Environment(\.dismiss) private var dismiss
 
+    /// While merging, a single clash is inside one of the folders.
+    private var folder: URL {
+        prompt.merging && prompt.conflicts.count == 1 ? prompt.conflicts[0].deletingLastPathComponent() : prompt.destination
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(Theme.orangeText)
                     .font(.system(size: 18))
-                Text(prompt.merging ? "\(prompt.conflicts.count) items inside the folders already exist" : prompt.conflicts.count == 1
-                     ? "“\(prompt.conflicts[0].displayName)” already exists"
+                Text(prompt.conflicts.count == 1 ? "“\(prompt.conflicts[0].displayName)” already exists"
+                     : prompt.merging ? "\(prompt.conflicts.count) items inside the folders already exist"
                      : "\(prompt.conflicts.count) items already exist")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(Theme.text)
             }
-            Text("A file or folder with the same name is already in “\(prompt.destination.displayName)”. What would you like to do?")
+            Text("A file or folder with the same name is already in “\(folder.displayName)”. What would you like to do?")
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
