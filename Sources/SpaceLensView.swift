@@ -826,9 +826,19 @@ struct SpaceLensView: View {
         return chain
     }
 
+    /// The last folders of the path: as many as fit with their whole names.
     private var breadcrumbs: some View {
+        ViewThatFits(in: .horizontal) {
+            trail(4)
+            trail(3)
+            trail(2)
+            trail(1)
+        }
+    }
+
+    private func trail(_ length: Int) -> some View {
         let chain = crumbs
-        let visible = Array(chain.suffix(4))
+        let visible = Array(chain.suffix(length))
         return HStack(spacing: 4) {
             if chain.count > visible.count {
                 Text("…").foregroundStyle(.white.opacity(0.6))
