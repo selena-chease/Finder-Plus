@@ -1164,9 +1164,9 @@ private struct HomeDrivesSection: View {
             let result = await Task.detached(priority: .utility) {
                 var result: [String: DriveDetails] = [:]
                 for url in urls {
-                    let rv = try? url.resourceValues(forKeys: [.volumeNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey, .volumeIsInternalKey])
-                    result[url.path] = DriveDetails(name: rv?.volumeName ?? url.displayName,
-                        total: Int64(rv?.volumeTotalCapacity ?? 0), free: Int64(rv?.volumeAvailableCapacity ?? 0), internalDrive: rv?.volumeIsInternal ?? false)
+                    let disk = DiskSpace.measure(url), rv = try? url.resourceValues(forKeys: [.volumeIsInternalKey])
+                    result[url.path] = DriveDetails(name: disk?.name ?? url.displayName, total: disk?.total ?? 0, free: disk?.free ?? 0,
+                                                    internalDrive: rv?.volumeIsInternal ?? false)
                 }
                 return result
             }.value
