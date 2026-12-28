@@ -1145,8 +1145,7 @@ struct FolderNoteButton: View {
                 Image(systemName: "note.text.badge.plus")
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.tertiary)
-                    .frame(width: 20, height: 20)
-                    .contentShape(Rectangle())
+                    .statusBarHitArea()
             }
         }
         .buttonStyle(.plain)
@@ -1301,12 +1300,21 @@ struct IconSizeSlider: View {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: .medium))
                 .foregroundStyle(Theme.secondary)
-                .frame(width: 20, height: 20)
-                .contentShape(Rectangle())
+                .statusBarHitArea(compact)
         }
         .buttonStyle(.plain)
         .help(label)
         .accessibilityLabel(label)
+    }
+}
+
+private extension View {
+    /// At least 20 points to hit. In the status bar that reaches into its margins,
+    /// so the bar doesn't get higher and take room from the files.
+    func statusBarHitArea(_ compact: Bool = true) -> some View {
+        frame(minWidth: 20, minHeight: 20)
+            .contentShape(Rectangle())
+            .padding(.vertical, compact ? -4 : 0)
     }
 }
 
@@ -2665,8 +2673,7 @@ private struct GitStatusButton: View {
             }
             .font(.system(size: 10.5))
             .foregroundStyle(Theme.secondary)
-            .frame(minWidth: 20, minHeight: 20)
-            .contentShape(Rectangle())
+            .statusBarHitArea()
         }
         .buttonStyle(.plain)
         .disabled(busy)
