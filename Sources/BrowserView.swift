@@ -1233,11 +1233,11 @@ struct StatusBar: View {
             Spacer(minLength: 8)
 
             HStack(spacing: 6) {
-                Text("\(browser.items.count) \(store.t("browser.items"))")
+                Text(L("\(browser.items.count) items"))
                 if !browser.selection.isEmpty {
                     let selected = browser.selectedItems
                     let total = selected.reduce(Int64(0)) { $0 + $1.size }
-                    Text("· \(selected.count) \(store.t("browser.selected"))" + (total > 0 ? " (\(ByteCountFormatter.string(fromByteCount: total, countStyle: .file)))" : ""))
+                    Text("· " + L("\(selected.count) selected") + (total > 0 ? " (\(ByteCountFormatter.string(fromByteCount: total, countStyle: .file)))" : ""))
                 }
                 if let free = freeSpace {
                     Text("· \(free) \(store.t("browser.available"))")

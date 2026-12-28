@@ -159,10 +159,36 @@ import Foundation
 
     static func languages() throws {
         let endings = [L10n.s(1), L10n.s(2)]
-        L10n.setActive(language: "hu")
-        let hungarian = L10n.s(2)
+        L10n.setActive(language: "es")
+        let spanish = L10n.s(2)
         L10n.setActive(language: "en")
-        Unit.check("LO-01", endings == ["", "s"] && hungarian == "", endings)
+        Unit.check("LO-01", endings == ["", "s"] && spanish == "", endings)
+
+        // Plural forms, read from the tables the app ships.
+        let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Resources")
+        func text(_ key: String.LocalizationValue, _ code: String) -> String {
+            Bundle(url: resources.appendingPathComponent("\(code).lproj")).map { String(localized: key, bundle: $0, locale: Locale(identifier: code)) } ?? ""
+        }
+        let none = ""
+        let counted = ["en", "de", "es", "fr", "it", "pt", "hu", "pl", "ja"].map { code in [1, 2].map { text("\($0) items", code) } }
+        Unit.check("LO-05", counted == [["1 item", "2 items"], ["1 Objekt", "2 Objekte"], ["1 elemento", "2 elementos"], ["1 élément", "2 éléments"],
+                                        ["1 elemento", "2 elementi"], ["1 elemento", "2 elementos"], ["1 elem", "2 elem"], ["Rzeczy: 1", "Rzeczy: 2"], ["1項目", "2項目"]], counted)
+        let messages = [text("Copied \(1) item\(none) to \("A")", "it"), text("Copied \(2) item\(none) to \("A")", "fr"),
+                        text("Moved \(1) item\(none) to Trash", "es"), text("Put back \(3) item\(none)", "es")]
+        Unit.check("LO-06", messages == ["1 elemento copiato in A", "2 éléments copiés vers A", "1 elemento trasladado a la Papelera", "Elementos devueltos: 3"], messages)
+        // The form for “more” is the text of the plain table.
+        let differing = try ["de", "es", "fr", "it", "pt"].flatMap { code in
+            func table(_ name: String) throws -> [String: Any] {
+                try PropertyListSerialization.propertyList(from: Data(contentsOf: resources.appendingPathComponent("\(code).lproj/\(name)")), format: nil) as? [String: Any] ?? [:]
+            }
+            let plain = try table("Localizable.strings")
+            return try table("Localizable.stringsdict").compactMap { key, value -> String? in
+                let entry = value as? [String: Any], forms = entry?["n"] as? [String: String]
+                let whole = (entry?["NSStringLocalizedFormatKey"] as? String)?.replacingOccurrences(of: "%#@n@", with: forms?["other"] ?? "")
+                return whole != nil && whole == plain[key] as? String ? nil : code + " " + key
+            }
+        }
+        Unit.check("LO-07", differing.isEmpty, differing)
 
         Unit.check("LO-02 codes", AppLanguage.allCases.allSatisfy { $0 == .system || $0.resolvedCode == $0.rawValue }
             && AppLanguage.allCases.map(\.rawValue).contains(AppLanguage.system.resolvedCode))

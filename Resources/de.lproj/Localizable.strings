@@ -20,7 +20,7 @@
 "%lld file%@ · %@" = "%lld Dateien%@ · %@";
 "%lld files" = "%lld Dateien";
 "%lld folder%@" = "%lld Ordner%@";
-"%lld item%@ finished before stopping. Undo is available. %@" = "%lld Objekte%@ waren vor dem Abbruch fertig. Widerrufen ist möglich. %@";
+"%lld item%@ finished before stopping. Undo is available. %@" = "%lld Objekte waren%@ vor dem Abbruch fertig. Widerrufen ist möglich. %@";
 "%lld Item%@ Selected" = "%lld Objekte%@ ausgewählt";
 "%lld added items are no longer available." = "%lld hinzugefügte Objekte sind nicht mehr verfügbar.";
 "%lld conflicting files will be left in place. You can undo afterwards." = "%lld Dateien mit Konflikten bleiben an ihrem Ort. Du kannst es danach widerrufen.";
@@ -29,7 +29,7 @@
 "%lld files · %lld MCP" = "%lld Dateien · %lld MCP";
 "%lld folders · %lld loose files" = "%lld Ordner · %lld lose Dateien";
 "%lld installer%@ · %@" = "%lld Installationsprogramme%@ · %@";
-"%lld item%@ will be deleted, including those on connected drives. This can’t be undone." = "%lld Objekte%@ werden gelöscht, auch auf angeschlossenen Laufwerken. Dies kann nicht widerrufen werden.";
+"%lld item%@ will be deleted, including those on connected drives. This can’t be undone." = "%lld Objekte werden%@ gelöscht, auch auf angeschlossenen Laufwerken. Dies kann nicht widerrufen werden.";
 "%lld items inside the folders already exist" = "%lld Objekte in den Ordnern sind bereits vorhanden";
 "%lld items" = "%lld Objekte";
 "%lld items already exist" = "%lld Objekte sind bereits vorhanden";
@@ -496,7 +496,7 @@
 "Move to Trash…" = "In den Papierkorb legen …";
 "Moved %lld item%@ to %@" = "%lld Objekte%@ nach „%@“ bewegt";
 "Moved %lld item%@ to Trash" = "%lld Objekte%@ in den Papierkorb gelegt";
-"Moved %lld item%@ to Trash before stopping. Undo is available. %@" = "%lld Objekte%@ wurden vor dem Abbruch in den Papierkorb gelegt. Widerrufen ist möglich. %@";
+"Moved %lld item%@ to Trash before stopping. Undo is available. %@" = "%lld Objekte wurden%@ vor dem Abbruch in den Papierkorb gelegt. Widerrufen ist möglich. %@";
 "Moving to %@" = "Bewegen nach %@";
 "Music" = "Musik";
 "NAVIGATION & SEARCH" = "NAVIGATION & SUCHE";

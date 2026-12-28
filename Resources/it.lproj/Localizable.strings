@@ -20,8 +20,8 @@
 "%lld file%@ · %@" = "%lld file%@ · %@";
 "%lld files" = "%lld file";
 "%lld folder%@" = "%lld cartelle%@";
-"%lld item%@ finished before stopping. Undo is available. %@" = "%lld elementi%@ completati prima dell’interruzione. Puoi annullare. %@";
-"%lld Item%@ Selected" = "%lld elementi%@ selezionati";
+"%lld item%@ finished before stopping. Undo is available. %@" = "%lld elementi completati%@ prima dell’interruzione. Puoi annullare. %@";
+"%lld Item%@ Selected" = "%lld elementi selezionati%@";
 "%lld added items are no longer available." = "%lld elementi aggiunti non sono più disponibili.";
 "%lld conflicting files will be left in place. You can undo afterwards." = "%lld file in conflitto resteranno dove sono. Puoi annullare in seguito.";
 "%lld file%@ older than 90 days" = "%lld file%@ più vecchi di 90 giorni";
@@ -29,7 +29,7 @@
 "%lld files · %lld MCP" = "%lld file · %lld MCP";
 "%lld folders · %lld loose files" = "%lld cartelle · %lld file sparsi";
 "%lld installer%@ · %@" = "%lld programmi di installazione%@ · %@";
-"%lld item%@ will be deleted, including those on connected drives. This can’t be undone." = "Verranno eliminati %lld elementi%@, inclusi quelli sui dischi collegati. L’operazione non può essere annullata.";
+"%lld item%@ will be deleted, including those on connected drives. This can’t be undone." = "Verranno eliminati %lld elementi%@, anche sui dischi collegati. L’operazione non può essere annullata.";
 "%lld items inside the folders already exist" = "%lld elementi nelle cartelle esistono già";
 "%lld items" = "%lld elementi";
 "%lld items already exist" = "%lld elementi esistono già";
@@ -68,7 +68,7 @@
 "About $%@ at API prices" = "Circa %@ $ ai prezzi API";
 "Accent color" = "Colore di contrasto";
 "ADD CITY" = "AGGIUNGI CITTÀ";
-"Added %lld item%@ to %@" = "%lld elementi%@ aggiunti a %@";
+"Added %lld item%@ to %@" = "%lld elementi aggiunti%@ a %@";
 "AI Agents" = "Agenti IA";
 "An item named “%@” already exists at the destination." = "Nella destinazione esiste già un elemento chiamato “%@”.";
 "API key" = "Chiave API";
@@ -143,11 +143,11 @@
 "Comparing folders…" = "Confronto delle cartelle…";
 "Copy / Cut / Paste" = "Copia / Taglia / Incolla";
 "Created %lld alias%@" = "Alias creati: %lld%@";
-"Deleted %lld item%@ from the Trash" = "%lld elementi%@ eliminati dal Cestino";
+"Deleted %lld item%@ from the Trash" = "%lld elementi eliminati%@ dal Cestino";
 "Difference: Only in “%@”" = "Differenza: solo in “%@”";
 "Duplicate / Make Alias" = "Duplica / Crea alias";
 "Duplicate" = "Duplica";
-"Duplicated %lld item%@" = "%lld elementi%@ duplicati";
+"Duplicated %lld item%@" = "%lld elementi duplicati%@";
 "Empty Trash" = "Svuota Cestino";
 "Empty Trash…" = "Svuota Cestino…";
 "Emptying the Trash…" = "Svuotamento del Cestino…";
@@ -248,8 +248,8 @@
 "Connect to Server…" = "Connessione al server…";
 "Contents only" = "Solo contenuto";
 "Contents use your master password. The collection name is visible in the sidebar." = "I contenuti usano la password principale. Il nome della raccolta è visibile nella barra laterale.";
-"Copied %lld item%@" = "%lld elementi%@ copiati";
-"Copied %lld item%@ to %@" = "%lld elementi%@ copiati in %@";
+"Copied %lld item%@" = "%lld elementi copiati%@";
+"Copied %lld item%@ to %@" = "%lld elementi copiati%@ in %@";
 "Copied cache command" = "Comando cache copiato";
 "Copied · clears in %llds" = "Copiato · si cancella tra %llds";
 "Copied “%@”" = "“%@” copiato";
@@ -282,7 +282,7 @@
 "Current folder" = "Cartella corrente";
 "Current password" = "Password attuale";
 "Cut" = "Taglia";
-"Cut %lld item%@" = "%lld elementi%@ tagliati";
+"Cut %lld item%@" = "%lld elementi tagliati%@";
 "Cycles" = "Cicli";
 "Decrypted copy created; encrypted item retained" = "Copia decrittografata creata; elemento crittografato conservato";
 "Developer caches" = "Cache di sviluppo";
@@ -494,9 +494,9 @@
 "Move to Other Pane" = "Sposta nell’altro riquadro";
 "Move to Trash" = "Sposta nel Cestino";
 "Move to Trash…" = "Sposta nel Cestino…";
-"Moved %lld item%@ to %@" = "%lld elementi%@ spostati in %@";
-"Moved %lld item%@ to Trash" = "%lld elementi%@ spostati nel Cestino";
-"Moved %lld item%@ to Trash before stopping. Undo is available. %@" = "%lld elementi%@ spostati nel Cestino prima dell’interruzione. Puoi annullare. %@";
+"Moved %lld item%@ to %@" = "%lld elementi spostati%@ in %@";
+"Moved %lld item%@ to Trash" = "%lld elementi spostati%@ nel Cestino";
+"Moved %lld item%@ to Trash before stopping. Undo is available. %@" = "%lld elementi spostati%@ nel Cestino prima dell’interruzione. Puoi annullare. %@";
 "Moving to %@" = "Spostamento in %@";
 "Music" = "Musica";
 "NAVIGATION & SEARCH" = "NAVIGAZIONE E RICERCA";

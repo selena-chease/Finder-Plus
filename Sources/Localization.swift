@@ -107,10 +107,10 @@ enum L10n {
         }
     }
 
-    /// The plural ending of an English noun. Languages that form plurals another
-    /// way get none: their translations already carry the right wording.
+    /// The plural ending of an English noun. Other languages get none: their
+    /// `Localizable.stringsdict` holds the whole sentence for one and for more.
     static func s(_ count: Int) -> String {
-        count != 1 && ["en", "es", "fr", "pt"].contains(active) ? "s" : ""
+        count != 1 && active == "en" ? "s" : ""
     }
 
     /// Translates a label the code holds as plain English text. Names of the
@@ -174,8 +174,6 @@ enum L10n {
             "browser.noAccess": "You don’t have permission to open this folder",
             "browser.missing": "This folder is no longer available",
             "browser.noMatches": "No matches",
-            "browser.items": "items",
-            "browser.selected": "selected",
             "browser.available": "available",
             "settings.general": "General",
             "settings.windowTabs": "Window & Tabs",
@@ -307,8 +305,6 @@ enum L10n {
             "browser.noAccess": "Nincs jogosultsága megnyitni ezt a mappát",
             "browser.missing": "Ez a mappa már nem érhető el",
             "browser.noMatches": "Nincs találat",
-            "browser.items": "elem",
-            "browser.selected": "kijelölve",
             "browser.available": "elérhető",
             "settings.general": "Általános",
             "settings.windowTabs": "Ablak és lapok",
@@ -440,8 +436,6 @@ enum L10n {
             "browser.noAccess": "Du hast keine Berechtigung, diesen Ordner zu öffnen",
             "browser.missing": "Dieser Ordner ist nicht mehr verfügbar",
             "browser.noMatches": "Keine Treffer",
-            "browser.items": "Objekte",
-            "browser.selected": "ausgewählt",
             "browser.available": "verfügbar",
             "settings.general": "Allgemein",
             "settings.windowTabs": "Fenster & Tabs",
@@ -573,8 +567,6 @@ enum L10n {
             "browser.noAccess": "No tienes permiso para abrir esta carpeta",
             "browser.missing": "Esta carpeta ya no está disponible",
             "browser.noMatches": "Sin coincidencias",
-            "browser.items": "elementos",
-            "browser.selected": "seleccionados",
             "browser.available": "disponibles",
             "settings.general": "General",
             "settings.windowTabs": "Ventana y pestañas",
@@ -706,8 +698,6 @@ enum L10n {
             "browser.noAccess": "Vous n’avez pas l’autorisation d’ouvrir ce dossier",
             "browser.missing": "Ce dossier n’est plus disponible",
             "browser.noMatches": "Aucun résultat",
-            "browser.items": "éléments",
-            "browser.selected": "sélectionnés",
             "browser.available": "disponibles",
             "settings.general": "Général",
             "settings.windowTabs": "Fenêtre et onglets",
@@ -839,8 +829,6 @@ enum L10n {
             "browser.noAccess": "Non hai il permesso di aprire questa cartella",
             "browser.missing": "Questa cartella non è più disponibile",
             "browser.noMatches": "Nessun risultato",
-            "browser.items": "elementi",
-            "browser.selected": "selezionati",
             "browser.available": "disponibili",
             "settings.general": "Generali",
             "settings.windowTabs": "Finestra e pannelli",
@@ -972,8 +960,6 @@ enum L10n {
             "browser.noAccess": "Não tem permissão para abrir esta pasta",
             "browser.missing": "Esta pasta já não está disponível",
             "browser.noMatches": "Sem resultados",
-            "browser.items": "itens",
-            "browser.selected": "selecionados",
             "browser.available": "disponíveis",
             "settings.general": "Geral",
             "settings.windowTabs": "Janela e Abas",
@@ -1105,8 +1091,6 @@ enum L10n {
             "browser.noAccess": "Nie masz uprawnień do otwarcia tego folderu",
             "browser.missing": "Ten folder nie jest już dostępny",
             "browser.noMatches": "Brak wyników",
-            "browser.items": "elementów",
-            "browser.selected": "zaznaczono",
             "browser.available": "dostępne",
             "settings.general": "Ogólne",
             "settings.windowTabs": "Okno i karty",
@@ -1238,8 +1222,6 @@ enum L10n {
             "browser.noAccess": "このフォルダを開く権限がありません",
             "browser.missing": "このフォルダは利用できなくなりました",
             "browser.noMatches": "一致なし",
-            "browser.items": "項目",
-            "browser.selected": "選択中",
             "browser.available": "利用可能",
             "settings.general": "一般",
             "settings.windowTabs": "ウィンドウとタブ",
@@ -1371,8 +1353,6 @@ enum L10n {
             "browser.noAccess": "你没有权限打开此文件夹",
             "browser.missing": "此文件夹已不可用",
             "browser.noMatches": "无匹配项",
-            "browser.items": "项",
-            "browser.selected": "已选",
             "browser.available": "可用",
             "settings.general": "通用",
             "settings.windowTabs": "窗口与标签页",

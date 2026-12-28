@@ -316,7 +316,10 @@ Source: `Sources/SmartCleanView.swift`, `SpaceLensView.swift`, `AIAgentsView.swi
 | DS-02 | Free space of the home folder; of a missing folder | Above 0, at most the total; `nil` | ✓ |
 | FN-01 | `FolderNote` with one open and two done items | `todos` 3, `doneCount` 2, chip `Trip plan · 2 of 3` | ✓ |
 | FN-02 | `toggling` first, second, out of range | Ticked, unticked, unchanged | ✓ |
-| LO-01 | `L10n.s` for 1 and 2 in `en`; 2 in `hu` | `""`, `"s"`, `""` | ✓ |
+| LO-05 | “%lld items” for 1 and 2 in every language | Singular and plural as the language needs | ✓ |
+| LO-06 | Messages about copied, moved and restored items | Verb and noun agree with the number; no stray “s” | ✓ |
+| LO-07 | Every entry of the plural tables | The form for “more” equals the plain table | ✓ |
+| LO-01 | `L10n.s` for 1 and 2 in `en`; 2 in `es` | `""`, `"s"`, `""` | ✓ |
 | LO-02 | Every `AppLanguage`; every key such as `sidebar.trash` that `Sources/` asks for | `resolvedCode` is a known language; no key is shown raw in any language | ✓ |
 
 ### 5.4 `Tests/FeatureUnitTests.swift`: window actions, Space Lens, search, previews and helpers
