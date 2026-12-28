@@ -70,15 +70,15 @@ import SwiftUI
         let w = await window(store, at: root)
         func selected() -> [String] { names(w.focusedBrowser.selection) }
 
-        store.setNote("n", for: old)
+        store.pinnedFolders = [old.path]
         w.rename(old, to: "new.txt")
         let renamed = await Unit.settle { selected() == ["new.txt"] }
         let new = root.appendingPathComponent("new.txt")
-        Unit.check("WA-01", renamed && w.statusMessage == "Renamed to “new.txt”" && w.canUndo && store.note(for: new) == "n" && store.note(for: old) == nil,
+        Unit.check("WA-01", renamed && w.statusMessage == "Renamed to “new.txt”" && w.canUndo && store.pinnedFolders == [new.path],
                    [w.statusMessage as Any, selected()])
         w.undoLast()
         let undone = await Unit.settle { w.canRedo }
-        Unit.check("WA-01 undo", undone && exists("old.txt", in: root) && !exists("new.txt", in: root) && store.note(for: old) == "n")
+        Unit.check("WA-01 undo", undone && exists("old.txt", in: root) && !exists("new.txt", in: root) && store.pinnedFolders == [old.path])
 
         w.rename(old, to: "taken.txt")
         let refused = await Unit.settle { w.errorMessage != nil }
@@ -202,6 +202,29 @@ import SwiftUI
         w.selection = .packages; w.goForward(); at(inner)
         w.selection = .packages; w.goUp(); at(root)
         Unit.check("PG-07", steps.count == 7 && steps.allSatisfy { $0 }, steps)
+
+        // Special-page navigation: All Tags -> Tag -> Back returns to All Tags, and Forward returns to Tag.
+        let navWin = WindowState(initialDirectory: root, autoLoad: false)
+        navWin.store = w.store
+        let freshCantBack = !navWin.canGoBack && !navWin.canGoForward
+        navWin.selection = .allTags
+        navWin.selection = .tag("Work")
+        navWin.goBack()
+        let backToAllTags = navWin.selection == .allTags && navWin.canGoForward
+        navWin.goForward()
+        let forwardToTag = navWin.selection == .tag("Work") && !navWin.canGoForward
+        navWin.selection = .smartClean
+        navWin.selection = .spaceLens
+        navWin.goBack()
+        let backToClean = navWin.selection == .smartClean
+        navWin.goBack()
+        let backToTagFromClean = navWin.selection == .tag("Work")
+        navWin.goBack()
+        navWin.goBack()
+        let backToHome = navWin.selection == .home && !navWin.canGoBack
+        Unit.check("PG-07b special-page back/forward",
+                   freshCantBack && backToAllTags && forwardToTag && backToClean && backToTagFromClean && backToHome,
+                   [freshCantBack, backToAllTags, forwardToTag, backToClean, backToTagFromClean, backToHome])
         let bare = Workspace(name: "A", paths: [plain.path]), written = Workspace(name: "B", resources: [WorkspaceResource(kind: .note, title: "t", value: "v")])
         w.store?.workspaces = [bare, written]
         w.selection = .workspace(written.id)

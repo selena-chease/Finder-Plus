@@ -111,9 +111,10 @@ struct HomeView: View {
                         } else {
                             recentsSection
                             HomeDrivesSection(hasWallpaper: hasWallpaper)
-                            HomeWorkspacesSection(hasWallpaper: hasWallpaper)
+                            if store.showWorkspaces { HomeWorkspacesSection(hasWallpaper: hasWallpaper) }
                             HomeTagsSection(hasWallpaper: hasWallpaper)
-                            HomeSection(id: "widgets", title: store.t("home.widgets"), count: store.enabledWidgets.count, hasWallpaper: hasWallpaper) {
+                            let visibleWidgets = store.enabledWidgets.filter { $0 != "favorites" || store.showFavorites }
+                            HomeSection(id: "widgets", title: store.t("home.widgets"), count: visibleWidgets.count, hasWallpaper: hasWallpaper) {
                                 Button(editingWidgets ? store.t("home.done") : store.t("home.edit")) {
                                     editingWidgets.toggle()
                                     if editingWidgets { store.collapsedHomeSections.remove("widgets") }
@@ -123,7 +124,7 @@ struct HomeView: View {
                                 .foregroundStyle(hasWallpaper ? Color.white : Theme.accentText)
                             } content: {
                                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 12)], spacing: 12) {
-                                    ForEach(store.enabledWidgets, id: \.self) { id in
+                                    ForEach(visibleWidgets, id: \.self) { id in
                                         widget(id)
                                             .opacity(draggedWidgetID == id ? 0.45 : 1)
                                             .onDrag {
@@ -144,7 +145,7 @@ struct HomeView: View {
                                             .font(.system(size: 11))
                                             .foregroundStyle(Theme.secondary)
                                         FlowLayout(spacing: 6) {
-                                            ForEach(HomeWidgets.all.filter { !store.enabledWidgets.contains($0.id) }, id: \.id) { w in
+                                            ForEach(HomeWidgets.all.filter { !store.enabledWidgets.contains($0.id) && ($0.id != "favorites" || store.showFavorites) }, id: \.id) { w in
                                                 Chip(label: w.title) {
                                                     store.enabledWidgets.append(w.id)
                                                 }
@@ -308,8 +309,10 @@ struct HomeView: View {
                             .buttonStyle(.plain)
                             .contextMenu {
                                 FileShareMenuItem(urls: [url], title: store.t("browser.share"))
-                                Button(store.isBookmarked(url) ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) {
-                                    store.toggleBookmark(url)
+                                if store.showFavorites {
+                                    Button(store.isBookmarked(url) ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) {
+                                        store.toggleBookmark(url)
+                                    }
                                 }
                                 Button(store.t("home.removeFromRecents")) { store.recentPaths.removeAll { $0 == path } }
                             }

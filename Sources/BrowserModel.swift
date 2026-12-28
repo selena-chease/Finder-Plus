@@ -60,8 +60,8 @@ final class BrowserModel: ObservableObject {
     /// Why the open folder shows nothing, when it isn't just empty.
     @Published private(set) var obstacle: DirectoryLoader.Obstacle?
 
-    private var backStack: [URL] = []
-    private var forwardStack: [URL] = []
+    private(set) var backStack: [URL] = []
+    private(set) var forwardStack: [URL] = []
     private var rawItems: [FileItem] = []
     /// Folders open in tree view, remembered while moving between folders.
     private var expandedFolders: Set<URL> = []

@@ -93,9 +93,13 @@ final class TabModel: ObservableObject, Identifiable {
     @Published var pinned = false
     @Published var customTitle: String?
     @Published var colorName: String?
+    @Published var tagName: String?
 
-    init(directory: URL, autoLoad: Bool = true, panePaths: [String] = []) {
-        browser = BrowserModel(directory: directory, autoLoad: autoLoad)
+    var isTagTab: Bool { tagName != nil }
+
+    init(directory: URL, autoLoad: Bool = true, panePaths: [String] = [], tagName: String? = nil) {
+        self.tagName = tagName
+        browser = BrowserModel(directory: directory, autoLoad: tagName == nil ? autoLoad : false)
         extraPanes = (0..<3).map { index in
             let url = panePaths.indices.contains(index)
                 ? URL(fileURLWithPath: panePaths[index], isDirectory: true) : directory
@@ -105,7 +109,7 @@ final class TabModel: ObservableObject, Identifiable {
 
     convenience init(persisted: PersistedTab) {
         self.init(directory: URL(fileURLWithPath: persisted.path, isDirectory: true),
-                  autoLoad: false, panePaths: persisted.panePaths ?? [])
+                  autoLoad: false, panePaths: persisted.panePaths ?? [], tagName: persisted.tagName)
         pinned = persisted.pinned
         customTitle = persisted.title
         colorName = persisted.color
@@ -123,12 +127,12 @@ final class TabModel: ObservableObject, Identifiable {
         for pane in extraPanes.prefix(paneLayout.paneCount - 1) { pane.ensureLoaded() }
     }
 
-    var title: String { customTitle ?? browser.title }
+    var title: String { customTitle ?? tagName ?? browser.title }
 
     var persisted: PersistedTab {
         PersistedTab(path: browser.directory.path, pinned: pinned, title: customTitle, color: colorName,
                      paneLayout: paneLayout.rawValue, panePaths: extraPanes.map(\.directory.path),
-                     focusedPaneIndex: focusedPaneIndex)
+                     focusedPaneIndex: focusedPaneIndex, tagName: tagName)
     }
 }
 
@@ -218,10 +222,19 @@ final class WindowState: ObservableObject {
             if oldValue != selection {
                 if showSearch { closeSearch() }
                 else { searchScope = isBrowsingFolder ? .currentFolder : .all }
+                if !isNavigatingHistory, let next = selection {
+                    recordNavigation(next)
+                }
+                if case .tag(let name) = selection {
+                    ensureTagTab(name)
+                }
             }
         }
     }
     @Published var previousSelection: SidebarItem = .home
+    @Published private(set) var navHistory: [SidebarItem] = [.home]
+    @Published private(set) var navIndex: Int = 0
+    private var isNavigatingHistory = false
     @Published var tabs: [TabModel] = []
     @Published var activeTabID: UUID?
     @Published var showSidebar = true
@@ -432,6 +445,7 @@ final class WindowState: ObservableObject {
         activeTabID = selectedID ?? restoredTabs[0].id
         if store.openLastFolderOnLaunch, let tab = activeTab {
             selection = sidebarItem(for: focusedBrowser.directory)
+            resetNavigationHistory()
             tab.ensureVisiblePanesLoaded()
         }
         persistTabs()
@@ -537,10 +551,30 @@ final class WindowState: ObservableObject {
         persistTabs()
     }
 
+    func ensureTagTab(_ name: String) {
+        if let existing = tabs.first(where: { $0.tagName == name }) {
+            if activeTabID != existing.id {
+                activeTabID = existing.id
+                persistTabs()
+            }
+            return
+        }
+        let tab = TabModel(directory: focusedBrowser.directory, autoLoad: false, tagName: name)
+        configureTab(tab)
+        tabs.append(tab)
+        activeTabID = tab.id
+        persistTabs()
+    }
+
     func activateTab(_ id: UUID) {
         guard let tab = tabs.first(where: { $0.id == id }) else { return }
         closeSearch()
         activeTabID = id
+        if let tag = tab.tagName {
+            selection = .tag(tag)
+            persistTabs()
+            return
+        }
         selection = sidebarItem(for: focusedBrowser.directory)
         tab.ensureVisiblePanesLoaded()
         store?.lastFolder = focusedBrowser.directory.path
@@ -610,17 +644,124 @@ final class WindowState: ObservableObject {
         }
     }
 
-    /// Leaves the search or page on screen first; only a folder has a history.
+    // MARK: - Window Navigation History
+
+    private func recordNavigation(_ item: SidebarItem) {
+        if navIndex < navHistory.count, navHistory[navIndex] == item { return }
+        if navIndex < navHistory.count - 1 {
+            navHistory = Array(navHistory.prefix(navIndex + 1))
+        }
+        navHistory.append(item)
+        if navHistory.count > 100 {
+            navHistory.removeFirst()
+        }
+        navIndex = navHistory.count - 1
+    }
+
+    private func resetNavigationHistory() {
+        let current = selection ?? .home
+        navHistory = [current]
+        navIndex = 0
+    }
+
+    private func isValidHistoryTarget(_ item: SidebarItem) -> Bool {
+        switch item {
+        case .workspace(let id):
+            return store?.showWorkspaces != false && (store?.workspaces.contains { $0.id == id } ?? true)
+        case .vault(let id):
+            return store?.showCollections != false && (store?.collections.contains { $0.id == id } ?? true)
+        default:
+            return true
+        }
+    }
+
+    private func previousValidHistoryIndex() -> Int? {
+        guard navIndex > 0 else { return nil }
+        var idx = navIndex - 1
+        while idx >= 0 {
+            if isValidHistoryTarget(navHistory[idx]) { return idx }
+            idx -= 1
+        }
+        return nil
+    }
+
+    private func nextValidHistoryIndex() -> Int? {
+        guard navIndex + 1 < navHistory.count else { return nil }
+        var idx = navIndex + 1
+        while idx < navHistory.count {
+            if isValidHistoryTarget(navHistory[idx]) { return idx }
+            idx += 1
+        }
+        return nil
+    }
+
+    private func folderURL(for item: SidebarItem) -> URL? {
+        switch item {
+        case .folder(let path), .location(let path):
+            return URL(fileURLWithPath: path)
+        case .trash:
+            return store?.trashURL
+        case .network(let id):
+            return store?.networkServers.first(where: { $0.id == id })?.mountPath.map { URL(fileURLWithPath: $0) }
+        default:
+            return nil
+        }
+    }
+
+    private func restoreHistoryItem(at idx: Int, goingBack: Bool) {
+        let target = navHistory[idx]
+        navIndex = idx
+        isNavigatingHistory = true
+        defer { isNavigatingHistory = false }
+        if let url = folderURL(for: target) {
+            if activeBrowser == nil { newTab(directory: url) }
+            if focusedBrowser.directory.standardizedFileURL != url.standardizedFileURL {
+                if goingBack, focusedBrowser.backStack.last?.standardizedFileURL == url.standardizedFileURL {
+                    focusedBrowser.goBack()
+                } else if !goingBack, focusedBrowser.forwardStack.last?.standardizedFileURL == url.standardizedFileURL {
+                    focusedBrowser.goForward()
+                } else {
+                    focusedBrowser.navigate(to: url, recordHistory: false)
+                }
+            }
+            activeTab?.ensureVisiblePanesLoaded()
+        }
+        selection = target
+    }
+
+    var canGoBack: Bool {
+        showSearch || previousValidHistoryIndex() != nil || (isBrowsingFolder && focusedBrowser.canGoBack)
+    }
+
+    var canGoForward: Bool {
+        nextValidHistoryIndex() != nil || (isBrowsingFolder && focusedBrowser.canGoForward)
+    }
+
+    /// Steps back through Search, special pages (All Tags, Tools, Workspaces, Markdown, etc.), and folders.
     func goBack() {
-        if showSearch { closeSearch() }
-        else if case .markdown = selection { closeMarkdown() }
-        else if !isBrowsingFolder { showBrowser() }
-        else { focusedBrowser.goBack() }
+        if showSearch {
+            closeSearch()
+            return
+        }
+        if let idx = previousValidHistoryIndex() {
+            restoreHistoryItem(at: idx, goingBack: true)
+            return
+        }
+        if isBrowsingFolder {
+            focusedBrowser.goBack()
+        }
     }
 
     func goForward() {
-        showFolder()
-        focusedBrowser.goForward()
+        if showSearch { closeSearch() }
+        if let idx = nextValidHistoryIndex() {
+            restoreHistoryItem(at: idx, goingBack: false)
+            return
+        }
+        if focusedBrowser.canGoForward {
+            showFolder()
+            focusedBrowser.goForward()
+        }
     }
 
     func goUp() {
@@ -636,6 +777,14 @@ final class WindowState: ObservableObject {
 
     func openFolder(_ url: URL) {
         closeSearch()
+        if activeTab?.isTagTab == true {
+            if let folderTab = tabs.first(where: { !$0.isTagTab }) {
+                activeTabID = folderTab.id
+            } else {
+                newTab(directory: url)
+                return
+            }
+        }
         if activeBrowser == nil {
             newTab(directory: url)
         }

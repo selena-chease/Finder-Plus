@@ -108,6 +108,7 @@ struct PersistedTab: Codable, Hashable {
     var paneLayout: String?
     var panePaths: [String]?
     var focusedPaneIndex: Int?
+    var tagName: String? = nil
 }
 
 struct SavedLayout: Identifiable, Codable, Hashable {
@@ -128,7 +129,6 @@ struct PersistedState: Codable {
     var recentsCollapsed: Bool?
     var collapsedHomeSections: [String]?
     var legacyWebBookmarksMigrated: Bool?
-    var folderNotes: [String: String] = [:]
     var lastFolder: String?
     var openLastFolderOnLaunch: Bool?
     var iconDensity: String?
@@ -155,6 +155,9 @@ struct PersistedState: Codable {
     var searchViews: [String: String]?
     var fullDiskAccessDeclined: Bool?
     var showSidebarShelf: Bool?
+    var showWorkspaces: Bool?
+    var showCollections: Bool?
+    var showFavorites: Bool?
     var persistedTabs: [PersistedTab]?
     var activeTabIndex: Int?
     var enabledWidgets: [String]?
@@ -199,7 +202,7 @@ struct PersistedState: Codable {
 @MainActor
 final class AppStore: ObservableObject {
     @Published var folderBookmarks: [FolderBookmark] = [] { didSet { save() } }
-    @Published var collections: [FileCollection] = [.original] { didSet { save() } }
+    @Published var collections: [FileCollection] = [] { didSet { save() } }
     @Published var workspaces: [Workspace] = [] { didSet { save() } }
     @Published var webBookmarks: [WebBookmark] = [] { didSet { save() } }
     @Published var networkServers: [NetworkServer] = [] { didSet { save() } }
@@ -207,7 +210,6 @@ final class AppStore: ObservableObject {
     @Published var recentPaths: [String] = [] { didSet { save() } }
     @Published var collapsedHomeSections: Set<String> = [] { didSet { save() } }
     private var legacyWebBookmarksMigrated = false
-    @Published var folderNotes: [String: String] = [:] { didSet { save() } }
     @Published var lastFolder: String? { didSet { save() } }
     @Published var openLastFolderOnLaunch = false { didSet { save() } }
     @Published var iconDensity = "medium" { didSet { save() } }
@@ -216,10 +218,10 @@ final class AppStore: ObservableObject {
     /// How files look in icon view.
     @Published var filePreviewStyle = FilePreviewStyle.filled { didSet { save() } }
     @Published var appearance = "dark" { didSet { save(); applyAppearance() } }
-    @Published var darkBackground = DarkWindowBackground.classic {
+    @Published var darkBackground = DarkWindowBackground.finder {
         didSet { WindowBackgroundPalette.shared.dark = darkBackground; save() }
     }
-    @Published var lightBackground = LightWindowBackground.classic {
+    @Published var lightBackground = LightWindowBackground.finder {
         didSet { WindowBackgroundPalette.shared.light = lightBackground; save() }
     }
     @Published var themeAccent: UInt32 = Theme.defaultAccent { didSet { Theme.setAccent(themeAccent); save() } }
@@ -252,6 +254,9 @@ final class AppStore: ObservableObject {
     @Published var fullDiskAccessDeclined = false { didSet { save() } }
     /// The Drop Shelf area at the top of the sidebar.
     @Published var showSidebarShelf = true { didSet { save() } }
+    @Published var showWorkspaces = true { didSet { save() } }
+    @Published var showCollections = true { didSet { save() } }
+    @Published var showFavorites = true { didSet { save() } }
     @Published var persistedTabs: [PersistedTab] = [] { didSet { save() } }
     @Published var activeTabIndex: Int? { didSet { save() } }
     @Published var enabledWidgets = HomeWidgets.defaults { didSet { save() } }
@@ -361,7 +366,7 @@ final class AppStore: ObservableObject {
     /// Takes over saved values; anything missing gets its default.
     private func apply(_ state: PersistedState) {
         folderBookmarks = state.folderBookmarks
-        collections = state.collections ?? [.original]
+        collections = state.collections ?? (FileManager.default.fileExists(atPath: VaultDisk.url.path) ? [.original] : [])
         workspaces = state.workspaces
         webBookmarks = state.webBookmarks
         networkServers = state.networkServers
@@ -370,15 +375,14 @@ final class AppStore: ObservableObject {
         // Only the recents could be folded before.
         collapsedHomeSections = Set(state.collapsedHomeSections ?? (state.recentsCollapsed == true ? ["recents"] : []))
         legacyWebBookmarksMigrated = state.legacyWebBookmarksMigrated ?? false
-        folderNotes = state.folderNotes
         lastFolder = state.lastFolder
         openLastFolderOnLaunch = state.openLastFolderOnLaunch ?? false
         iconDensity = state.iconDensity ?? "medium"
         iconSpacing = min(max(state.iconSpacing ?? Self.defaultIconSpacing, 0), Self.iconSpacings.count - 1)
         filePreviewStyle = state.filePreviewStyle.flatMap(FilePreviewStyle.init) ?? .filled
         appearance = state.appearance ?? "dark"
-        darkBackground = state.darkBackground.flatMap(DarkWindowBackground.init) ?? .classic
-        lightBackground = state.lightBackground.flatMap(LightWindowBackground.init) ?? .classic
+        darkBackground = state.darkBackground.flatMap(DarkWindowBackground.init) ?? .finder
+        lightBackground = state.lightBackground.flatMap(LightWindowBackground.init) ?? .finder
         themeAccent = (state.themeAccent ?? Theme.defaultAccent) & 0xFFFFFF
         folderIconStyle = state.folderIconStyle.flatMap(FolderIconStyle.init) ?? .glass
         customLocationPaths = state.customLocationPaths ?? []
@@ -397,6 +401,9 @@ final class AppStore: ObservableObject {
         searchViews = state.searchViews ?? [:]
         fullDiskAccessDeclined = state.fullDiskAccessDeclined ?? false
         showSidebarShelf = state.showSidebarShelf ?? true
+        showWorkspaces = state.showWorkspaces ?? true
+        showCollections = state.showCollections ?? true
+        showFavorites = state.showFavorites ?? true
         persistedTabs = state.persistedTabs ?? []
         activeTabIndex = state.activeTabIndex
         enabledWidgets = state.enabledWidgets ?? HomeWidgets.defaults
@@ -461,7 +468,6 @@ final class AppStore: ObservableObject {
         state.workspaces = current.workspaces
         state.collections = current.collections
         // Written or set up by hand, and gone for good otherwise.
-        state.folderNotes = current.folderNotes
         state.homeNote = current.homeNote
         state.syncAutomations = current.syncAutomations
         // Records rather than settings.
@@ -510,7 +516,6 @@ final class AppStore: ObservableObject {
         state.recentsCollapsed = collapsedHomeSections.contains("recents")
         state.collapsedHomeSections = collapsedHomeSections.sorted()
         state.legacyWebBookmarksMigrated = legacyWebBookmarksMigrated
-        state.folderNotes = folderNotes
         state.lastFolder = lastFolder
         state.openLastFolderOnLaunch = openLastFolderOnLaunch
         state.iconDensity = iconDensity
@@ -537,6 +542,9 @@ final class AppStore: ObservableObject {
         state.searchViews = searchViews
         state.fullDiskAccessDeclined = fullDiskAccessDeclined
         state.showSidebarShelf = showSidebarShelf
+        state.showWorkspaces = showWorkspaces
+        state.showCollections = showCollections
+        state.showFavorites = showFavorites
         state.persistedTabs = persistedTabs
         state.activeTabIndex = activeTabIndex
         state.enabledWidgets = enabledWidgets
@@ -635,17 +643,6 @@ final class AppStore: ObservableObject {
         return true
     }
 
-    func note(for url: URL) -> String? { folderNotes[url.path] }
-
-    func setNote(_ text: String, for url: URL) {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty {
-            folderNotes.removeValue(forKey: url.path)
-        } else {
-            folderNotes[url.path] = trimmed
-        }
-    }
-
     /// macOS lists what is in /tmp as /private/tmp, but folders are shown and
     /// stored without that. The item itself may be gone, its folder is not.
     private static func shownPath(_ path: String) -> String {
@@ -668,14 +665,6 @@ final class AppStore: ObservableObject {
         func rebase(_ paths: [String]) -> [String]? {
             guard paths.contains(where: { moved($0) != nil }) else { return nil }
             return paths.map { moved($0) ?? $0 }
-        }
-        let noteKeys = folderNotes.keys.filter { moved($0) != nil }
-        if !noteKeys.isEmpty {
-            var notes = folderNotes
-            for key in noteKeys {
-                if let note = notes.removeValue(forKey: key), let target = moved(key) { notes[target] = note }
-            }
-            folderNotes = notes
         }
         if let paths = rebase(customLocationPaths) { customLocationPaths = paths }
         if let paths = rebase(tagSeedPaths) { tagSeedPaths = paths }
@@ -899,6 +888,17 @@ final class AppStore: ObservableObject {
         let img = variant.image(size: 512)
         appIconImage = img
         NSApp?.applicationIconImage = img
+        guard !isLoading else { return }
+        let bundleURL = Bundle.main.bundleURL
+        guard bundleURL.pathExtension.lowercased() == "app" else { return }
+        let bundlePath = bundleURL.path
+        let customIconPath = bundleURL.appendingPathComponent("Icon\r").path
+        let iconForBundle: NSImage? = variant == .finderPlus ? nil : img
+        Task.detached(priority: .utility) {
+            if iconForBundle == nil && !FileManager.default.fileExists(atPath: customIconPath) { return }
+            NSWorkspace.shared.setIcon(iconForBundle, forFile: bundlePath, options: [])
+            NSWorkspace.shared.noteFileSystemChanged(bundlePath)
+        }
     }
 
     // MARK: - Installed tools detection

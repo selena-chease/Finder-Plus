@@ -73,63 +73,72 @@ struct SidebarView: View {
                     }
                 }
 
-                Section {
-                    let order = workspaceIDs
-                    if order.isEmpty {
-                        Text(store.t("sidebar.noWorkspaces")).font(.system(size: 11)).foregroundStyle(Theme.tertiary)
+                if store.showWorkspaces {
+                    Section {
+                        let order = workspaceIDs
+                        if order.isEmpty {
+                            Text(store.t("sidebar.noWorkspaces")).font(.system(size: 11)).foregroundStyle(Theme.tertiary)
+                        }
+                        ForEach(order, id: \.self) { id in
+                            if let ws = store.workspaces.first(where: { $0.id.uuidString == id }) {
+                                nav(.workspace(ws.id)) { SidebarLabel(ws.name, symbol: "folder.fill", color: WorkspaceCover.color(ws.cover)) }
+                                    .modifier(reorderRow(group: "workspaces", id: id, order: order) { urls in
+                                        for url in urls { _ = store.addWorkspaceURL(url, to: ws.id) }
+                                    })
+                                    .contextMenu {
+                                        Button(store.t("sidebar.open")) { window.selection = .workspace(ws.id) }
+                                        Button("Rename…") { beginRename("workspaces", id, ws.name) }
+                                        Button(store.t("sidebar.deleteWorkspace"), role: .destructive) { window.deleteWorkspace(ws) }
+                                    }
+                            }
+                        }
+                    } header: {
+                        sectionHeader(store.t("sidebar.workspaces"), help: store.t("sidebar.newWorkspace")) { window.showNewWorkspace = true }
+                            .modifier(leadingDrop(group: "workspaces", order: workspaceIDs))
                     }
-                    ForEach(order, id: \.self) { id in
-                        if let ws = store.workspaces.first(where: { $0.id.uuidString == id }) {
-                            nav(.workspace(ws.id)) { SidebarLabel(ws.name, symbol: "folder.fill", color: WorkspaceCover.color(ws.cover)) }
-                                .modifier(reorderRow(group: "workspaces", id: id, order: order) { urls in
-                                    for url in urls { _ = store.addWorkspaceURL(url, to: ws.id) }
-                                })
-                                .contextMenu {
-                                    Button(store.t("sidebar.open")) { window.selection = .workspace(ws.id) }
-                                    Button("Rename…") { beginRename("workspaces", id, ws.name) }
-                                    Button(store.t("sidebar.deleteWorkspace"), role: .destructive) { window.deleteWorkspace(ws) }
+                }
+
+                if store.showCollections {
+                    Section {
+                        let order = collectionIDs
+                        if order.isEmpty {
+                            Text("No collections").font(.system(size: 11)).foregroundStyle(Theme.tertiary)
+                        }
+                        ForEach(order, id: \.self) { id in
+                            if let item = store.collections.first(where: { $0.id.uuidString == id }) {
+                                nav(.vault(item.id)) {
+                                    SidebarLabel(item.name, symbol: item.symbol)
                                 }
-                        }
-                    }
-                } header: {
-                    sectionHeader(store.t("sidebar.workspaces"), help: store.t("sidebar.newWorkspace")) { window.showNewWorkspace = true }
-                        .modifier(leadingDrop(group: "workspaces", order: workspaceIDs))
-                }
-
-                Section {
-                    let order = collectionIDs
-                    ForEach(order, id: \.self) { id in
-                        if let item = store.collections.first(where: { $0.id.uuidString == id }) {
-                            nav(.vault(item.id)) {
-                                SidebarLabel(item.name, symbol: item.symbol)
-                            }
-                            .modifier(reorderRow(group: "collections", id: id, order: order, files: item.isMemories ? { urls in
-                                let added = store.addToCollection(urls, id: item.id)
-                                window.statusMessage = added > 0 ? L("Added \(added) to “\(item.name)”") : L("Already in “\(item.name)”")
-                            } : nil))
-                            .contextMenu {
-                                Button(store.t("sidebar.open")) { window.selection = .vault(item.id) }
-                                Button("Rename…") { renamingCollection = item }
-                                Button(item.isMemories ? "Remove Collection…" : "Delete Collection…", role: .destructive) { removingCollection = item }
+                                .modifier(reorderRow(group: "collections", id: id, order: order, files: item.isMemories ? { urls in
+                                    let added = store.addToCollection(urls, id: item.id)
+                                    window.statusMessage = added > 0 ? L("Added \(added) to “\(item.name)”") : L("Already in “\(item.name)”")
+                                } : nil))
+                                .contextMenu {
+                                    Button(store.t("sidebar.open")) { window.selection = .vault(item.id) }
+                                    Button("Rename…") { renamingCollection = item }
+                                    Button(item.isMemories ? "Remove Collection…" : "Delete Collection…", role: .destructive) { removingCollection = item }
+                                }
                             }
                         }
+                    } header: {
+                        sectionHeader("Collections", help: "New Collection") { creatingCollection = true }
+                            .modifier(leadingDrop(group: "collections", order: collectionIDs))
                     }
-                } header: {
-                    sectionHeader("Collections", help: "New Collection") { creatingCollection = true }
-                        .modifier(leadingDrop(group: "collections", order: collectionIDs))
                 }
 
-                Section {
-                    let order = favoriteIDs
-                    if order.isEmpty {
-                        Text("Drop files or folders here").font(.system(size: 11)).foregroundStyle(Theme.tertiary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .dropDestination(for: URL.self) { urls, _ in addFavorites(urls) }
+                if store.showFavorites {
+                    Section {
+                        let order = favoriteIDs
+                        if order.isEmpty {
+                            Text("Drop files or folders here").font(.system(size: 11)).foregroundStyle(Theme.tertiary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .dropDestination(for: URL.self) { urls, _ in addFavorites(urls) }
+                        }
+                        ForEach(order, id: \.self) { id in favoriteRow(id, order: order) }
+                    } header: {
+                        sectionHeader(store.t("sidebar.favorites"), help: store.t("sidebar.addBookmark"), action: chooseBookmarks)
+                            .modifier(leadingDrop(group: "favorites", order: favoriteIDs) { urls in _ = addFavorites(urls) })
                     }
-                    ForEach(order, id: \.self) { id in favoriteRow(id, order: order) }
-                } header: {
-                    sectionHeader(store.t("sidebar.favorites"), help: store.t("sidebar.addBookmark"), action: chooseBookmarks)
-                        .modifier(leadingDrop(group: "favorites", order: favoriteIDs) { urls in _ = addFavorites(urls) })
                 }
 
                 Section {
@@ -446,7 +455,9 @@ struct SidebarView: View {
     @ViewBuilder private func locationMenu(_ id: String, in group: String) -> some View {
         if let url = locationURL(id) {
             FileShareMenuItem(urls: [url], title: store.t("browser.share"))
-            Button(store.isBookmarked(url) ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) { store.toggleBookmark(url) }
+            if store.showFavorites {
+                Button(store.isBookmarked(url) ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) { store.toggleBookmark(url) }
+            }
             Button(store.isPinned(url) ? store.t("sidebar.unpinFromHome") : store.t("sidebar.pinToHome")) { store.togglePin(url) }
             Divider()
         }
@@ -763,7 +774,11 @@ struct SidebarTabRow: View {
     init(tab: TabModel) { self.tab = tab; self.browser = tab.browser }
 
     private var isActive: Bool { window.activeTabID == tab.id }
-    private var tint: Color { TabColor.color(tab.colorName) ?? Theme.accent }
+    private var tint: Color {
+        TabColor.color(tab.colorName)
+            ?? tab.tagName.flatMap { FinderTag.color(for: $0) }
+            ?? Theme.accent
+    }
 
     var body: some View {
         HStack(spacing: 6) {

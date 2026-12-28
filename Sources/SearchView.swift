@@ -827,10 +827,12 @@ struct InlineSearchView: View {
         if let url = item.url, url.isFileURL {
             FileShareMenuItem(urls: [url], title: store.t("browser.share"))
             Button("Show in Folder") { reveal(item) }
-            Button(store.isBookmarked(url) ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) {
-                store.toggleBookmark(url)
+            if store.showFavorites {
+                Button(store.isBookmarked(url) ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) {
+                    store.toggleBookmark(url)
+                }
             }
-            if !store.workspaces.isEmpty {
+            if store.showWorkspaces, !store.workspaces.isEmpty {
                 Menu("Add to Workspace") {
                     ForEach(store.workspaces) { ws in
                         Button(ws.name) { store.addWorkspaceURL(url, to: ws.id) }

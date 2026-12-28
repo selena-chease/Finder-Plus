@@ -1003,8 +1003,8 @@ struct FinderPlusRegressions {
         L10n.setActive(language: language)
 
         let note = "Plans\n- [x] done\n  - [ ] first - [ ] literal\n- [ ] \n- [X] old\n- [ ] last"
-        let todos = TodoWidget.items(homeNote: note, folderNotes: ["/b": "- [ ] b", "/a": "- [ ] a\n- [x] no"])
-        precondition(todos.map(\.title) == ["first - [ ] literal", "last", "a", "b"] && todos.map(\.folder) == [nil, nil, "/a", "/b"])
+        let todos = TodoWidget.items(homeNote: note)
+        precondition(todos.map(\.title) == ["first - [ ] literal", "last"])
         let ticked = FolderNote(text: note).toggling(todos[0].index)
         precondition(ticked == note.replacingOccurrences(of: "  - [ ] first", with: "  - [x] first"))
         precondition(FolderNote(text: ticked).toggling(todos[0].index) == note && FolderNote(text: note).toggling(9) == note)

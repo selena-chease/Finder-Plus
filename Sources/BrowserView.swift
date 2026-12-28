@@ -228,9 +228,9 @@ struct AppHeaderBar: View {
                         window.selection = .home
                     }
                     HeaderButton(symbol: "chevron.left", title: "Back") { window.goBack() }
-                        .disabled(!window.showSearch && !browser.canGoBack && window.isBrowsingFolder)
+                        .disabled(!window.canGoBack)
                     HeaderButton(symbol: "chevron.right", title: "Forward") { window.goForward() }
-                        .disabled(!browser.canGoForward)
+                        .disabled(!window.canGoForward)
                     HeaderButton(symbol: "chevron.up", title: "Enclosing Folder") { window.goUp() }
                         .disabled(!browser.canGoUp)
                     HeaderMenu(symbol: "folder", title: "Folder Hierarchy") {
@@ -502,11 +502,14 @@ struct HeaderActions: View {
         HStack(spacing: 2) {
             switch density {
             case .icons:
-                ForEach([newFolder, tidy, terminal, editor, favorite, hidden, refresh], content: button)
+                let items = store.showFavorites
+                    ? [newFolder, tidy, terminal, editor, favorite, hidden, refresh]
+                    : [newFolder, tidy, terminal, editor, hidden, refresh]
+                ForEach(items, content: button)
             case .groups, .compact:
                 button(newFolder)
                 menu("terminal", "Open In", [terminal, editor])
-                button(favorite)
+                if store.showFavorites { button(favorite) }
                 menu("ellipsis.circle", "More", [tidy, hidden, refresh], active: browser.showHidden)
             case .menus:
                 HeaderMenu(symbol: "ellipsis.circle", title: "Actions") {
@@ -514,7 +517,7 @@ struct HeaderActions: View {
                     Divider()
                     entries([terminal, editor])
                     Divider()
-                    entries([favorite, tidy, hidden, refresh])
+                    entries(store.showFavorites ? [favorite, tidy, hidden, refresh] : [tidy, hidden, refresh])
                 }
             }
         }
@@ -819,13 +822,17 @@ struct TabChip: View {
     }
 
     private var isActive: Bool { window.activeTabID == tab.id }
-    private var tint: Color { TabColor.color(tab.colorName) ?? Theme.accent }
+    private var tint: Color {
+        TabColor.color(tab.colorName)
+            ?? tab.tagName.flatMap { FinderTag.color(for: $0) }
+            ?? Theme.accent
+    }
 
     var body: some View {
         HStack(spacing: 5) {
             Button { window.activateTab(tab.id) } label: {
                 HStack(spacing: 5) {
-                    Image(systemName: "folder.fill").font(.system(size: 10)).foregroundStyle(tint)
+                    Image(systemName: tab.isTagTab ? "tag.fill" : "folder.fill").font(.system(size: 10)).foregroundStyle(tint)
                     Text(tab.title).font(.system(size: 11.5, weight: isActive ? .semibold : .regular))
                         .foregroundStyle(isActive ? Theme.text : Theme.secondary).lineLimit(1)
                     Spacer(minLength: 0)
@@ -1111,113 +1118,9 @@ struct PathBarView: View {
         HStack(spacing: 6) {
             PathBreadcrumbsView(browser: browser, compact: compact)
             Spacer(minLength: 6)
-            FolderNoteButton(directory: browser.directory)
         }
         .padding(.horizontal, compact ? 10 : 12)
         .padding(.vertical, compact ? 4 : 5)
-    }
-}
-
-/// Shows the start of the folder's note, or offers to add one.
-struct FolderNoteButton: View {
-    let directory: URL
-    @EnvironmentObject var store: AppStore
-    @State private var showNote = false
-
-    var body: some View {
-        let note = store.note(for: directory).map(FolderNote.init)
-        Button { showNote = true } label: {
-            if let note {
-                HStack(spacing: 4) {
-                    Image(systemName: "note.text")
-                        .font(.system(size: 9))
-                    Text(note.chipText)
-                        .font(.system(size: 10.5, weight: .medium))
-                        .lineLimit(1)
-                }
-                .foregroundStyle(Color(hex: 0x4A3B00))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 2)
-                .background(Capsule().fill(Theme.yellow.opacity(0.92)))
-                .frame(maxWidth: 160)
-                .fixedSize(horizontal: true, vertical: false)
-            } else {
-                Image(systemName: "note.text.badge.plus")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.tertiary)
-                    .statusBarHitArea()
-            }
-        }
-        .buttonStyle(.plain)
-        .help(note == nil ? "Add a folder note" : "Folder note")
-        .accessibilityLabel(note == nil ? "Add a folder note" : "Folder note")
-        .popover(isPresented: $showNote) {
-            FolderNoteEditor(directory: directory)
-                .environmentObject(store)
-        }
-    }
-}
-
-struct FolderNoteEditor: View {
-    let directory: URL
-    @EnvironmentObject var store: AppStore
-    @Environment(\.dismiss) private var dismiss
-    @State private var text = ""
-
-    private var note: FolderNote { FolderNote(text: text) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Note for “\(directory.displayName)”")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.text)
-            if !note.todos.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(Array(note.todos.enumerated()), id: \.offset) { index, todo in
-                        Button {
-                            toggleTodo(index)
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: todo.done ? "checkmark.square.fill" : "square")
-                                    .foregroundStyle(todo.done ? Theme.greenText : Theme.secondary)
-                                Text(todo.title)
-                                    .strikethrough(todo.done)
-                                    .foregroundStyle(todo.done ? Theme.secondary : Theme.text)
-                                Spacer()
-                            }
-                            .font(.system(size: 12))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-            TextEditor(text: $text)
-                .font(.system(size: 12, design: .monospaced))
-                .frame(width: 300, height: 140)
-                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.stroke))
-            Text("Use “- [ ] task” lines for to-dos. The note follows renames and moves.")
-                .font(.system(size: 10.5))
-                .foregroundStyle(Theme.secondary)
-            HStack {
-                Button("Remove") {
-                    store.setNote("", for: directory)
-                    dismiss()
-                }
-                Spacer()
-                Button("Save") {
-                    store.setNote(text, for: directory)
-                    dismiss()
-                }
-                .keyboardShortcut(.defaultAction)
-            }
-        }
-        .padding(16)
-        .onAppear { text = store.note(for: directory) ?? "" }
-    }
-
-    private func toggleTodo(_ index: Int) {
-        text = FolderNote(text: text).toggling(index)
-        store.setNote(text, for: directory)
     }
 }
 
@@ -1233,8 +1136,6 @@ struct StatusBar: View {
             PathBreadcrumbsView(browser: browser, compact: false)
                 .layoutPriority(1)
             GitStatusButton(directory: browser.directory)
-                .id(browser.directory)
-            FolderNoteButton(directory: browser.directory)
                 .id(browser.directory)
 
             Spacer(minLength: 8)
@@ -2493,25 +2394,29 @@ struct ItemContextMenu: View {
         }
         Button("Get Info") { window.sheet = .info(urls) }
         Menu("Tags") { FinderTagMenuItems(urls: urls, browser: browser) }
-        let allBookmarked = !urls.isEmpty && urls.allSatisfy { store.isBookmarked($0) }
-        Button(allBookmarked ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) {
-            for url in urls {
-                if allBookmarked { store.toggleBookmark(url) }
-                else { store.bookmarkFolder(url) }
-            }
-        }
-        .disabled(urls.isEmpty)
-        let memories = store.collections.filter(\.isMemories)
-        if !memories.isEmpty {
-            Menu("Add to Collection") {
-                ForEach(memories) { collection in
-                    Button(collection.name) {
-                        let added = store.addToCollection(urls, id: collection.id)
-                        window.statusMessage = added > 0 ? L("Added \(added) to “\(collection.name)”") : L("Already in “\(collection.name)”")
-                    }
+        if store.showFavorites {
+            let allBookmarked = !urls.isEmpty && urls.allSatisfy { store.isBookmarked($0) }
+            Button(allBookmarked ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) {
+                for url in urls {
+                    if allBookmarked { store.toggleBookmark(url) }
+                    else { store.bookmarkFolder(url) }
                 }
             }
             .disabled(urls.isEmpty)
+        }
+        if store.showCollections {
+            let memories = store.collections.filter(\.isMemories)
+            if !memories.isEmpty {
+                Menu("Add to Collection") {
+                    ForEach(memories) { collection in
+                        Button(collection.name) {
+                            let added = store.addToCollection(urls, id: collection.id)
+                            window.statusMessage = added > 0 ? L("Added \(added) to “\(collection.name)”") : L("Already in “\(collection.name)”")
+                        }
+                    }
+                }
+                .disabled(urls.isEmpty)
+            }
         }
         Divider()
         if urls.count == 1, let url = urls.first {
@@ -2532,7 +2437,7 @@ struct ItemContextMenu: View {
                 NSPasteboard.general.setString(url.path, forType: .string)
             }
         }
-        if !store.workspaces.isEmpty {
+        if store.showWorkspaces, !store.workspaces.isEmpty {
             Menu("Add to Workspace") {
                 ForEach(store.workspaces) { workspace in
                     Button(workspace.name) {

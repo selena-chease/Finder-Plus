@@ -251,7 +251,13 @@ struct DetailView: View {
                 case .allTags:
                     AllTagsView()
                 case .tag(let name):
-                    TagResultsView(tagName: name)
+                    VStack(spacing: 0) {
+                        if store.tabBarPosition != "side" {
+                            BrowserTabBar()
+                            Divider().overlay(Theme.stroke)
+                        }
+                        TagResultsView(tagName: name)
+                    }
                 case .vault(let id):
                     if let collection = store.collections.first(where: { $0.id == id }) {
                         if collection.isMemories { MemoriesView(collectionID: id).id(id) }
@@ -271,6 +277,12 @@ struct DetailView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.windowBG)
+        .onChange(of: store.showWorkspaces) { _, show in
+            if !show, case .workspace = window.selection { window.selection = .home }
+        }
+        .onChange(of: store.showCollections) { _, show in
+            if !show, case .vault = window.selection { window.selection = .home }
+        }
     }
 }
 
@@ -538,8 +550,10 @@ struct FilesCommands: Commands {
                 if let window, window.folderOnScreen != nil { window.newFile(in: window.currentToolFolder) }
             }
             .disabled(!can.changeFolder)
-            Button("New Workspace…") { window?.showNewWorkspace = true }
-                .keyboardShortcut("n", modifiers: [.command, .option])
+            if store?.showWorkspaces != false {
+                Button("New Workspace…") { window?.showNewWorkspace = true }
+                    .keyboardShortcut("n", modifiers: [.command, .option])
+            }
             Divider()
             // Settings has no tabs: there `⌘W` closes the window.
             Button("Close Tab") {
@@ -687,12 +701,14 @@ struct FilesCommands: Commands {
                 .disabled(!can.actOnFiles)
             Button("Extract") { window?.extractSelection() }
                 .disabled(!can.extract)
-            Button("Add Selection to Favorites") {
-                guard let window, let store else { return }
-                for url in window.favoriteTargets { store.bookmarkFolder(url) }
+            if store?.showFavorites != false {
+                Button("Add Selection to Favorites") {
+                    guard let window, let store else { return }
+                    for url in window.favoriteTargets { store.bookmarkFolder(url) }
+                }
+                .keyboardShortcut("l", modifiers: [.command, .shift])
+                .disabled(!can.showInfo)
             }
-            .keyboardShortcut("l", modifiers: [.command, .shift])
-            .disabled(!can.showInfo)
             Divider()
             Button("Copy to Other Pane") { window?.copyToOtherPane(move: false) }
                 .keyboardShortcut(KeyEquivalent(Character(UnicodeScalar(0xF708)!)), modifiers: [])
@@ -704,8 +720,10 @@ struct FilesCommands: Commands {
         CommandMenu("Go") {
             Button("Back") { window?.goBack() }
                 .keyboardShortcut("[")
+                .disabled(window?.canGoBack != true)
             Button("Forward") { window?.goForward() }
                 .keyboardShortcut("]")
+                .disabled(window?.canGoForward != true)
             Button("Enclosing Folder") { window?.goUp() }
                 .keyboardShortcut(.upArrow, modifiers: .command)
             Divider()
