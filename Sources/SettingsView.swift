@@ -428,6 +428,7 @@ struct SettingsView: View {
                 Text(title)
                     .font(.system(size: 12, weight: selected ? .semibold : .regular))
                     .foregroundStyle(Theme.text)
+                    .fixedSize()
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
