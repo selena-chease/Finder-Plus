@@ -82,6 +82,7 @@ import Foundation
         state.terminalApp = "iTerm"
         state.downloadsFolder = "/downloads"
         state.phoneCopies = ["a": "b"]
+        state.convertPhoneHEIC = true
         state.clockCities = ["Europe/Budapest"]
         state.savedLayouts = [SavedLayout(name: "L", layoutMode: "single", paths: ["/l"])]
         state.homeWallpaperPath = "/wallpaper"

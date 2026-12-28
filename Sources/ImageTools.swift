@@ -92,6 +92,26 @@ enum ImageTools {
         }
     }
 
+    static func isHEIC(_ name: String) -> Bool {
+        ["heic", "heif", "hif"].contains((name as NSString).pathExtension.lowercased())
+    }
+
+    /// Moves photos out of the temporary folders they were downloaded to, as JPG.
+    /// A picture that can't be converted arrives as it was. The results are in
+    /// the order of `staged`; nil marks a file that could not be moved.
+    static func importAsJPG(_ staged: [URL], into folder: URL) -> [URL?] {
+        staged.map { url in
+            let made = convert([url], to: .jpg).journal.first?.to ?? url
+            if made != url, let dates = try? FileManager.default.attributesOfItem(atPath: url.path) {
+                // Sorting by date should still follow the day of the photo.
+                let kept = dates.filter { $0.key == .creationDate || $0.key == .modificationDate }
+                try? FileManager.default.setAttributes(kept, ofItemAtPath: made.path)
+            }
+            let output = FileOps.uniqueDestination(for: made, in: folder, isFolder: false)
+            return (try? FileManager.default.moveItem(at: made, to: output)) == nil ? nil : output
+        }
+    }
+
     /// Makes pictures at most `maxBytes` large. PDFs have no size target: their
     /// pictures are reduced to screen resolution and the text stays text.
     static func compress(_ urls: [URL], maxBytes: Int, suffix: String, trashOriginals: Bool = false,

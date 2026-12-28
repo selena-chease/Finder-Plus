@@ -155,6 +155,7 @@ struct PersistedState: Codable {
     var terminalApp: String?
     var downloadsFolder: String?
     var phoneCopies: [String: String]?
+    var convertPhoneHEIC: Bool?
     var clockCities: [String]?
     var savedLayouts: [SavedLayout]?
     var paneLayout: String?
@@ -240,6 +241,8 @@ final class AppStore: ObservableObject {
     @Published var terminalApp: String? { didSet { ScriptRunner.preferredTerminal = terminalApp; save() } }
     @Published var downloadsFolder: String? { didSet { save() } }
     @Published var phoneCopies: [String: String] = [:] { didSet { save() } }
+    /// Photos copied from a phone are saved as JPG instead of HEIC.
+    @Published var convertPhoneHEIC = false { didSet { save() } }
     @Published var clockCities = ["Asia/Tokyo", "Europe/London", "Europe/Paris"] { didSet { save() } }
     @Published var weatherCity: WeatherCity = WeatherCity.presets[0] { didSet { save() } }
     @Published var savedLayouts: [SavedLayout] = [] { didSet { save() } }
@@ -373,6 +376,7 @@ final class AppStore: ObservableObject {
         terminalApp = state.terminalApp
         downloadsFolder = state.downloadsFolder
         phoneCopies = state.phoneCopies ?? [:]
+        convertPhoneHEIC = state.convertPhoneHEIC ?? false
         clockCities = state.clockCities ?? ["Asia/Tokyo", "Europe/London", "Europe/Paris"]
         savedLayouts = state.savedLayouts ?? []
         homeWallpaperPath = state.homeWallpaperPath ?? "aurora"
@@ -496,6 +500,7 @@ final class AppStore: ObservableObject {
         state.terminalApp = terminalApp
         state.downloadsFolder = downloadsFolder
         state.phoneCopies = phoneCopies
+        state.convertPhoneHEIC = convertPhoneHEIC
         state.clockCities = clockCities
         state.savedLayouts = savedLayouts
         state.homeWallpaperPath = homeWallpaperPath

@@ -16,6 +16,7 @@ struct FileToolsRegressions {
         precondition(L10n.t("Convert", language: "hu") == "Konvertálás" && L10n.t("Convert", language: "en") == "Convert")
         try renaming(in: folder("rename", root))
         try converting(in: folder("convert", root))
+        try importing(in: folder("import", root))
         try compressing(in: folder("compress", root))
         try documents(in: folder("pdf", root))
     }
@@ -193,6 +194,34 @@ struct FileToolsRegressions {
         precondition(ImageTools.isImage(URL(fileURLWithPath: "/a/IMG.DNG")) && ImageTools.isImage(URL(fileURLWithPath: "/a/b.JPEG")))
         precondition(!ImageTools.isImage(URL(fileURLWithPath: "/a/b.pdf")) && !ImageTools.isImage(URL(fileURLWithPath: "/a/b.mov")))
         print("PASS: image conversion orientation, color, date, transparency, unique names and failures")
+    }
+
+    /// Photos from a phone wait in a folder of their own each, then arrive as JPG.
+    static func importing(in dir: URL) throws {
+        let staging = try folder(".staging", dir)
+        func stage(_ index: Int, _ name: String) throws -> URL { try folder(String(index), staging).appendingPathComponent(name) }
+        // Two camera folders can both hold an IMG_1; the user's own files stay as they are.
+        let first = try stage(0, "IMG_1.HEIC"), second = try stage(1, "IMG_1.HEIC"), broken = try stage(2, "IMG_2.HEIC")
+        for url in [first, second] { save(picture(width: 640, height: 480), .heic, to: url, orientation: 6) }
+        try Data("not a picture".utf8).write(to: broken)
+        let taken = Date(timeIntervalSince1970: 1_700_000_000)
+        try fm.setAttributes([.creationDate: taken, .modificationDate: taken], ofItemAtPath: first.path)
+        for name in ["IMG_1.jpg", "IMG_2.HEIC"] { try Data("mine".utf8).write(to: dir.appendingPathComponent(name)) }
+        // The phone may hand over a JPEG under the old name.
+        let already = try stage(3, "IMG_3.HEIC")
+        save(picture(width: 64, height: 64), .jpeg, to: already)
+        let bytes = try Data(contentsOf: already)
+
+        let missing = staging.appendingPathComponent("4/IMG_4.HEIC")
+        let result = ImageTools.importAsJPG([first, second, broken, already, missing], into: dir)
+        precondition(result.map { $0?.lastPathComponent } == ["IMG_1 2.jpg", "IMG_1 3.jpg", "IMG_2 2.HEIC", "IMG_3.jpg", nil], "\(result)")
+        precondition(info(result[0]!) == ("public.jpeg", 480, 640, 1) && ImageTools.dateTaken(result[0]!) != nil)
+        let attributes = try fm.attributesOfItem(atPath: result[0]!.path)
+        precondition(attributes[.creationDate] as? Date == taken && attributes[.modificationDate] as? Date == taken)
+        try check(Data(contentsOf: result[2]!) == Data("not a picture".utf8) && Data(contentsOf: result[3]!) == bytes)
+        for name in ["IMG_1.jpg", "IMG_2.HEIC"] { try check(Data(contentsOf: dir.appendingPathComponent(name)) == Data("mine".utf8)) }
+        precondition(ImageTools.isHEIC("IMG_1.HEIC") && ImageTools.isHEIC("a.heif") && !ImageTools.isHEIC("IMG_1.MOV") && !ImageTools.isHEIC("heic"))
+        print("PASS: phone photos arrive as JPG with their dates, unique names and unconverted leftovers")
     }
 
     static func compressing(in dir: URL) throws {

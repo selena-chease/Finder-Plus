@@ -55,6 +55,8 @@ enum FileToolStrings {
         "Reduce": ["Csökkentés", "Reduzieren", "Reducir", "Réduire", "Riduci", "Reduzir", "Zmniejsz", "縮小", "减小"],
         "compressed": ["tömörített", "komprimiert", "comprimido", "compressé", "compresso", "comprimido", "skompresowany", "圧縮", "已压缩"],
         "Converting": ["Konvertálás", "Konvertieren", "Convirtiendo", "Conversion", "Conversione", "A converter", "Konwertowanie", "変換中", "正在转换"],
+        "Convert HEIC to JPG": ["HEIC konvertálása JPG-be", "HEIC in JPG konvertieren", "Convertir HEIC a JPG", "Convertir HEIC en JPG", "Converti HEIC in JPG", "Converter HEIC em JPG", "Konwertuj HEIC na JPG", "HEICをJPGに変換", "将 HEIC 转换为 JPG"],
+        "Kept as HEIC: %d": ["HEIC maradt: %d", "Als HEIC behalten: %d", "Conservados como HEIC: %d", "Conservés en HEIC : %d", "Mantenuti in HEIC: %d", "Mantidos em HEIC: %d", "Pozostawione jako HEIC: %d", "HEICのまま: %d", "保留为 HEIC：%d"],
         "Reducing file size": ["Fájlméret csökkentése", "Dateigröße wird reduziert", "Reduciendo tamaño", "Réduction de la taille", "Riduzione dimensioni", "A reduzir o tamanho", "Zmniejszanie rozmiaru", "サイズを縮小中", "正在减小文件大小"],
         "Converted files: %d": ["Konvertált fájlok: %d", "Konvertierte Dateien: %d", "Archivos convertidos: %d", "Fichiers convertis : %d", "File convertiti: %d", "Ficheiros convertidos: %d", "Skonwertowane pliki: %d", "変換したファイル：%d", "已转换文件：%d"],
         "Reduced files: %d": ["Csökkentett fájlok: %d", "Reduzierte Dateien: %d", "Archivos reducidos: %d", "Fichiers réduits : %d", "File ridotti: %d", "Ficheiros reduzidos: %d", "Zmniejszone pliki: %d", "縮小したファイル：%d", "已减小文件：%d"],

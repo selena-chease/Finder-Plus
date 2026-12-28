@@ -24,6 +24,7 @@ final class IPhoneManager: NSObject, ObservableObject, ICDeviceBrowserDelegate, 
     @Published var thumbnails: [String: NSImage] = [:]
     @Published var isLoading = false
     @Published var isCopying = false
+    @Published var isConverting = false
     @Published var statusMessage: String?
 
     private var browser: ICDeviceBrowser?
@@ -239,23 +240,55 @@ final class IPhoneManager: NSObject, ObservableObject, ICDeviceBrowserDelegate, 
         pendingDownloadIDs = [:]
         downloadedBuffer = []
 
+        // Photos to convert wait in hidden folders, one each, so that only the
+        // finished JPG gets a name in the destination.
+        let staging = destination.appendingPathComponent(".finderplus-phone-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: staging) }
+        var stages: [String: URL] = [:]
+        if store.convertPhoneHEIC {
+            for (index, item) in items.enumerated() where ImageTools.isHEIC(item.name) {
+                let stage = staging.appendingPathComponent(String(index), isDirectory: true)
+                if (try? FileManager.default.createDirectory(at: stage, withIntermediateDirectories: true)) != nil {
+                    stages[item.id] = stage
+                }
+            }
+        }
+
         let downloaded = await withCheckedContinuation { (cont: CheckedContinuation<[(String, URL)], Never>) in
             self.downloadContinuation = cont
-            let opts: [ICDownloadOption: Any] = [
-                .downloadsDirectoryURL: destination,
-                .deleteAfterSuccessfulDownload: false,
-            ]
             for item in items {
-                self.pendingDownloadIDs[item.id] = destination
+                let folder = stages[item.id] ?? destination
+                let opts: [ICDownloadOption: Any] = [
+                    .downloadsDirectoryURL: folder,
+                    .deleteAfterSuccessfulDownload: false,
+                ]
+                self.pendingDownloadIDs[item.id] = folder
                 device.requestDownloadFile(item.file, options: opts, downloadDelegate: self, didDownloadSelector: #selector(self.didDownloadFile(_:error:options:contextInfo:)), contextInfo: nil)
             }
         }
 
-        for (key, url) in downloaded {
+        var copied = downloaded.filter { stages[$0.0] == nil }
+        let staged = downloaded.filter { stages[$0.0] != nil }
+        var unconverted = 0
+        if !staged.isEmpty {
+            isConverting = true
+            defer { isConverting = false }
+            let urls = staged.map(\.1)
+            let imported = await Task.detached(priority: .userInitiated) { ImageTools.importAsJPG(urls, into: destination) }.value
+            for ((key, _), url) in zip(staged, imported) {
+                guard let url else { continue }
+                copied.append((key, url))
+                if ImageTools.isHEIC(url.lastPathComponent) { unconverted += 1 }
+            }
+        }
+
+        for (key, url) in copied {
             store.phoneCopies[key] = url.path
         }
-        statusMessage = L("Copied \(downloaded.count) item\(L10n.s(downloaded.count)) to \(destination.displayName)")
-        return downloaded.map { (from: $0.1, to: $0.1) }
+        var message = L("Copied \(copied.count) item\(L10n.s(copied.count)) to \(destination.displayName)")
+        if unconverted > 0 { message += " · " + String(format: store.t("Kept as HEIC: %d"), unconverted) }
+        statusMessage = message
+        return copied.map { (from: $0.1, to: $0.1) }
     }
 }
 
@@ -420,6 +453,12 @@ struct IPhoneView: View {
                         .foregroundStyle(Theme.accent)
                     }
                     Spacer()
+                    Toggle(store.t("Convert HEIC to JPG"), isOn: $store.convertPhoneHEIC)
+                        .toggleStyle(.checkbox)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.secondary)
+                        .help(store.t("JPG opens on practically every phone and computer."))
+                        .disabled(manager.isCopying)
                     Text("Copy to")
                         .font(.system(size: 11.5))
                         .foregroundStyle(Theme.secondary)
@@ -438,7 +477,7 @@ struct IPhoneView: View {
                     .padding(.vertical, 5)
                     .background(Capsule().fill(Theme.subtleFill))
 
-                    FileOSPillButton(title: manager.isCopying ? "Copying…" : "Copy", symbol: "arrow.down.doc", prominent: true) {
+                    FileOSPillButton(title: manager.isConverting ? store.t("Converting") + "…" : manager.isCopying ? "Copying…" : "Copy", symbol: "arrow.down.doc", prominent: true) {
                         let chosen = manager.mediaItems.filter { selectedIDs.contains($0.id) }
                         let dest = defaultDestination
                         Task {
