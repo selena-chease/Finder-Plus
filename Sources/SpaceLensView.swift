@@ -736,6 +736,7 @@ struct SpaceLensView: View {
                     .font(.system(size: 11.5))
             }
             .menuStyle(.borderlessButton)
+            .tint(.white.opacity(0.9))
             .fixedSize()
             Spacer()
         }
@@ -891,6 +892,7 @@ struct SpaceLensView: View {
             Label("Scan", systemImage: "scope").font(.system(size: 11.5, weight: .medium))
         }
         .menuStyle(.borderlessButton)
+        .tint(.white.opacity(0.9))
         .fixedSize()
     }
 
