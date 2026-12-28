@@ -426,6 +426,7 @@ No case here sends anything to the Trash.
 | KN-20 | Keys to moves | Arrows, Home and End only | ✓ |
 | KN-21 | The character the Delete key sends | Counts as Delete, so `⌘⌫` moves to the Trash | ✓ |
 | KN-08 | Two files selected in a deeper column; `DirectoryLoader.item` | The browser knows both; one item is read, a missing one is not | ✓ |
+| KN-09 | Refresh with two files selected in a deeper column; delete one, refresh; switch to icons | Both stay; the deleted one goes; nothing out of sight stays selected | ✓ |
 
 ### 5.5 Already covered, don't duplicate
 
