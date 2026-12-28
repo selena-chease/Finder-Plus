@@ -32,6 +32,7 @@ import SwiftUI
         try await fileActions(store, in: folder("actions", in: root))
         try pages(store, in: folder("pages", in: root))
         try await sheets(store, in: folder("sheets", in: root))
+        try await renaming(store, in: folder("renaming", in: root))
         tabs(store, in: root)
         try places(store, in: folder("places", in: root))
         try await spaceLens(in: folder("lens", in: root))
@@ -200,6 +201,50 @@ import SwiftUI
         guard let item = w.focusedBrowser.items.first(where: { $0.name == three.lastPathComponent }) else { return Unit.check("SH-03", false, "not listed") }
         await confirm(.rename(item), in: w, store)
         Unit.check("SH-03", exists("three.txt", in: root))
+    }
+
+    /// Names typed under an icon, with real key presses in a window that is never shown.
+    @MainActor static func renaming(_ store: AppStore, in root: URL) async throws {
+        func stem(_ name: String, folder: Bool = false) -> String {
+            (name as NSString).substring(with: RenameTextField.stem(of: name, isFolder: folder))
+        }
+        let stems = [stem("a.txt"), stem("Trip v1.2", folder: true), stem("README"), stem(".zshrc"), stem("é.tar.gz")]
+        Unit.check("RN-01", stems == ["a", "Trip v1.2", "README", ".zshrc", "é.tar"], stems)
+
+        try file("one.txt", in: root)
+        let w = await window(store, at: root)
+        w.focusedBrowser.viewMode = .icons
+        let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.contentView = NSHostingView(rootView: BrowserPane(browser: w.focusedBrowser, paneIndex: 0)
+            .environmentObject(w).environmentObject(store).environmentObject(FolderStats()))
+        panel.contentView?.layoutSubtreeIfNeeded()
+        func press(_ text: String, _ code: UInt16, _ modifiers: NSEvent.ModifierFlags = []) {
+            panel.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
+                                             windowNumber: panel.windowNumber, context: nil, characters: text, charactersIgnoringModifiers: text,
+                                             isARepeat: false, keyCode: code)!)
+        }
+        func startRenaming() async -> NSTextView? {
+            w.focusedBrowser.selection = Set(w.focusedBrowser.items.map(\.url))
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            press("\r", 36)
+            _ = await Unit.settle { panel.firstResponder is NSTextView }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+            return panel.firstResponder as? NSTextView
+        }
+        let editor = await startRenaming()
+        Unit.check("RN-02", editor?.string == "one.txt" && editor?.selectedRange() == NSRange(location: 0, length: 3), editor?.string as Any)
+        editor?.insertText("two", replacementRange: NSRange(location: NSNotFound, length: 0))
+        press("\r", 36)
+        let renamed = await Unit.settle { exists("two.txt", in: root) && w.focusedBrowser.items.first?.name == "two.txt" }
+        Unit.check("RN-03", renamed && !exists("one.txt", in: root), w.focusedBrowser.items.map(\.name))
+
+        let second = await startRenaming()
+        second?.insertText("three", replacementRange: NSRange(location: NSNotFound, length: 0))
+        press("\u{1b}", 53)
+        let ended = await Unit.settle { !(panel.firstResponder is NSTextView) }
+        Unit.check("RN-04", second != nil && ended && exists("two.txt", in: root) && !exists("three.txt", in: root))
+        panel.contentView = nil
     }
 
     @MainActor static func tabs(_ store: AppStore, in root: URL) {

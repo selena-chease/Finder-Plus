@@ -337,6 +337,10 @@ No case here sends anything to the Trash.
 | SH-01 | Press the default button of the New Folder sheet | The folder is made; no crash | ✓ |
 | SH-02 | The same for New Folder with Selection | Both files are inside | ✓ |
 | SH-03 | The same for Rename | No crash | ✓ |
+| RN-01 | Part of a name selected first: `a.txt`, folder `Trip v1.2`, `.zshrc`, `é.tar.gz` | `a`, all, all, `é.tar` | ✓ |
+| RN-02 | Return on a selected icon | The name can be typed at once, without the extension | ✓ |
+| RN-03 | Type a name, Return | Renamed on disk | ✓ |
+| RN-04 | Type a name, Esc | Unchanged, and typing has ended | ✓ |
 | TB-01 | Restore tabs with an unknown layout and focus indexes 9 and -4 | Single pane; index kept in range | ✓ |
 | TB-02 | Restore a tab with only one stored pane folder | The others use the tab's folder | ✓ |
 | TB-03 | Restore a session with a relative path and active index 40 | That tab left out; the last one active | ✓ |

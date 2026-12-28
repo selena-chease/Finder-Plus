@@ -1500,6 +1500,7 @@ struct BrowserPane: View {
         .onChange(of: browser.directory) { _, _ in takeKeyboard() }
         .onChange(of: isFocused) { _, _ in if NSApp.currentEvent?.type == .keyDown { takeKeyboard() } }
         .onChange(of: window.peekState == nil) { _, closed in if closed { takeKeyboardBack() } }
+        .onChange(of: renamingURL == nil) { _, ended in if ended { takeKeyboardBack() } }
         .onKeyPress(phases: [.down, .repeat], action: navigate)
         .onKeyPress(.space) {
             guard isFocused, window.peekState == nil, !window.showSearch, renamingURL == nil else { return .ignored }
@@ -1517,7 +1518,7 @@ struct BrowserPane: View {
                 window.batchRename(Array(browser.selection))
                 return .handled
             }
-            guard isFocused, browser.selection.count == 1, let url = browser.selection.first,
+            guard isFocused, renamingURL == nil, browser.selection.count == 1, let url = browser.selection.first,
                   let item = browser.item(for: url) else { return .ignored }
             // Edit the on-disk name: the display name can hide the extension.
             if browser.viewMode == .icons {
@@ -1545,7 +1546,7 @@ struct BrowserPane: View {
             return .handled
         }
         .onKeyPress(keys: [.tab]) { press in
-            guard !press.modifiers.contains(.control), !press.modifiers.contains(.command) else { return .ignored }
+            guard renamingURL == nil, !press.modifiers.contains(.control), !press.modifiers.contains(.command) else { return .ignored }
             if window.paneLayout != .single {
                 window.cyclePaneFocus()
                 return .handled
@@ -1589,8 +1590,8 @@ struct BrowserPane: View {
         else { browser.typeSelect(characters) }
     }
 
-    /// Peek had the keyboard. Unless the pane asks for it, closing Peek leaves
-    /// it nowhere, and Space can't open the next preview.
+    /// Peek or a name field had the keyboard. Unless the pane asks for it, closing
+    /// them leaves it nowhere, and the arrow keys and Space do nothing.
     private func takeKeyboardBack() {
         // A table gets it back from Peek.
         guard isFocused, !window.showSearch, !window.peekOpenedFromTable else { return }
@@ -1953,7 +1954,6 @@ struct FolderCard: View {
     var cancelRename: () -> Void = {}
     var showInfo: () -> Void = {}
     @EnvironmentObject var store: AppStore
-    @FocusState private var renameFocused: Bool
 
     private var tint: Color { stat?.dominant.color ?? Theme.accent }
     private var symbol: String { stat?.symbol ?? "folder.fill" }
@@ -1971,18 +1971,7 @@ struct FolderCard: View {
             )
             .frame(height: tall ? width : nil)
             if renaming {
-                TextField("", text: $renameText)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 12, weight: .medium))
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
-                    .background(RoundedRectangle(cornerRadius: 5).fill(Theme.elevated))
-                    .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.accent))
-                    .focused($renameFocused)
-                    .onSubmit(commitRename)
-                    .onExitCommand(perform: cancelRename)
-                    .onAppear { renameFocused = true }
+                InlineRenameField(text: $renameText, isFolder: item.isDirectory, commit: commitRename, cancel: cancelRename)
                     .frame(maxWidth: width + 20)
             } else {
                 HStack(spacing: 4) {
@@ -2013,6 +2002,100 @@ struct FolderCard: View {
     }
 }
 
+/// The name of a card while it is being changed.
+private struct InlineRenameField: View {
+    @Binding var text: String
+    let isFolder: Bool
+    let commit: () -> Void
+    let cancel: () -> Void
+
+    var body: some View {
+        RenameTextField(text: $text, isFolder: isFolder, commit: commit, cancel: cancel)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(RoundedRectangle(cornerRadius: 5).fill(Theme.elevated))
+            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.accent))
+    }
+}
+
+/// An AppKit field, because it takes the keyboard itself. A SwiftUI field in a
+/// card asks for it through the window's focus, which gives it to the search field.
+struct RenameTextField: NSViewRepresentable {
+    @Binding var text: String
+    let isFolder: Bool
+    let commit: () -> Void
+    let cancel: () -> Void
+
+    /// The part of a name to select first: like Finder, all but a file's extension.
+    static func stem(of name: String, isFolder: Bool) -> NSRange {
+        let whole = name as NSString
+        let ext = whole.pathExtension as NSString
+        return NSRange(location: 0, length: isFolder || ext.length == 0 ? whole.length : whole.length - ext.length - 1)
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeNSView(context: Context) -> Field {
+        let field = Field()
+        field.stringValue = text
+        field.isFolder = isFolder
+        field.isBordered = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.alignment = .center
+        field.font = .systemFont(ofSize: 12, weight: .medium)
+        field.textColor = NSColor(Theme.text)
+        field.usesSingleLineMode = true
+        field.cell?.isScrollable = true
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        field.setAccessibilityLabel(L("New name"))
+        field.delegate = context.coordinator
+        return field
+    }
+
+    func updateNSView(_ field: Field, context: Context) {
+        context.coordinator.parent = self
+        if field.stringValue != text { field.stringValue = text }
+    }
+
+    final class Field: NSTextField {
+        var isFolder = false
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            // The card is still being laid out.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let window = self.window, window.makeFirstResponder(self) else { return }
+                self.currentEditor()?.selectedRange = RenameTextField.stem(of: self.stringValue, isFolder: self.isFolder)
+            }
+        }
+    }
+
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        var parent: RenameTextField
+        init(_ parent: RenameTextField) { self.parent = parent }
+
+        func controlTextDidChange(_ note: Notification) {
+            if let field = note.object as? NSTextField { parent.text = field.stringValue }
+        }
+
+        func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
+            switch command {
+            case #selector(NSResponder.insertNewline(_:)): parent.commit()
+            case #selector(NSResponder.cancelOperation(_:)): parent.cancel()
+            default: return false
+            }
+            return true
+        }
+
+        /// Clicking elsewhere keeps the new name. After Return or Esc nothing is left to do.
+        func controlTextDidEndEditing(_ note: Notification) {
+            let commit = parent.commit
+            DispatchQueue.main.async { commit() }
+        }
+    }
+}
+
 struct FileCard: View {
     let item: FileItem
     let selected: Bool
@@ -2023,7 +2106,6 @@ struct FileCard: View {
     var cancelRename: () -> Void = {}
     @State private var duration: String?
     @EnvironmentObject var store: AppStore
-    @FocusState private var renameFocused: Bool
 
     private var badge: String {
         item.ext.isEmpty ? item.group.badge : item.ext.uppercased()
@@ -2064,18 +2146,7 @@ struct FileCard: View {
             }
             .frame(width: width, height: width)
             if renaming {
-                TextField("", text: $renameText)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 12, weight: .medium))
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
-                    .background(RoundedRectangle(cornerRadius: 5).fill(Theme.elevated))
-                    .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.accent))
-                    .focused($renameFocused)
-                    .onSubmit(commitRename)
-                    .onExitCommand(perform: cancelRename)
-                    .onAppear { renameFocused = true }
+                InlineRenameField(text: $renameText, isFolder: item.isDirectory, commit: commitRename, cancel: cancelRename)
                     .frame(maxWidth: width + 20)
             } else {
                 Text(item.name)
