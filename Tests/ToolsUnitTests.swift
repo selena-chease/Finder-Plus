@@ -181,6 +181,9 @@ import Foundation
         let messages = [text("Copied \(1) item\(none) to \("A")", "it"), text("Copied \(2) item\(none) to \("A")", "fr"),
                         text("Moved \(1) item\(none) to Trash", "es"), text("Put back \(3) item\(none)", "es")]
         Unit.check("LO-06", messages == ["1 elemento copiato in A", "2 éléments copiés vers A", "1 elemento trasladado a la Papelera", "Elementos devueltos: 3"], messages)
+        let pairs = ["en", "de", "fr"].flatMap { code in [(1, 1), (2, 1)].map { text("\($0.0) folders · \($0.1) loose files", code) } }
+        Unit.check("LO-08", pairs == ["1 folder · 1 loose file", "2 folders · 1 loose file", "1 Ordner · 1 lose Datei", "2 Ordner · 1 lose Datei",
+                                      "1 dossier · 1 fichier isolé", "2 dossiers · 1 fichier isolé"], pairs)
         // The form for “more” is the text of the plain table.
         let differing = try ["de", "es", "fr", "it", "pt"].flatMap { code in
             func table(_ name: String) throws -> [String: Any] {
@@ -188,9 +191,9 @@ import Foundation
             }
             let plain = try table("Localizable.strings")
             return try table("Localizable.stringsdict").compactMap { key, value -> String? in
-                let entry = value as? [String: Any], forms = entry?["n"] as? [String: String]
-                let whole = (entry?["NSStringLocalizedFormatKey"] as? String)?.replacingOccurrences(of: "%#@n@", with: forms?["other"] ?? "")
-                return whole != nil && whole == plain[key] as? String ? nil : code + " " + key
+                guard let entry = value as? [String: Any], var whole = entry["NSStringLocalizedFormatKey"] as? String else { return code + " " + key }
+                for (name, forms) in entry { whole = whole.replacingOccurrences(of: "%#@\(name)@", with: (forms as? [String: String])?["other"] ?? "") }
+                return whole == plain[key] as? String ? nil : code + " " + key
             }
         }
         Unit.check("LO-07", differing.isEmpty, differing)

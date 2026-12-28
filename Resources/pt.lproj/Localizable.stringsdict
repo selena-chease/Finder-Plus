@@ -690,5 +690,80 @@
 			<string>tokens nos últimos %lld dias</string>
 		</dict>
 	</dict>
+	<key>%lld items · Encrypted · Locks after %lld min idle</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ · Bloqueia após %lld min de inatividade</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld elemento · Encriptado</string>
+			<key>other</key>
+			<string>%lld elementos · Encriptados</string>
+		</dict>
+	</dict>
+	<key>%lld files · %lld MCP</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ · %lld MCP</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld ficheiro</string>
+			<key>other</key>
+			<string>%lld ficheiros</string>
+		</dict>
+	</dict>
+	<key>%lld folders · %lld loose files</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ · %#@m@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld pasta</string>
+			<key>other</key>
+			<string>%lld pastas</string>
+		</dict>
+		<key>m</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld ficheiro solto</string>
+			<key>other</key>
+			<string>%lld ficheiros soltos</string>
+		</dict>
+	</dict>
+	<key>Change permissions of %lld enclosed items?</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Alterar as permissões de %#@n@?</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld item contido</string>
+			<key>other</key>
+			<string>%lld itens contidos</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

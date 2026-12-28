@@ -498,5 +498,64 @@
 			<string>%lld elementi</string>
 		</dict>
 	</dict>
+	<key>%lld items · Encrypted · Locks after %lld min idle</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ · Blocco dopo %lld min di inattività</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld elemento · Crittografato</string>
+			<key>other</key>
+			<string>%lld elementi · Crittografati</string>
+		</dict>
+	</dict>
+	<key>%lld folders · %lld loose files</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ · %#@m@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld cartella</string>
+			<key>other</key>
+			<string>%lld cartelle</string>
+		</dict>
+		<key>m</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld file sparso</string>
+			<key>other</key>
+			<string>%lld file sparsi</string>
+		</dict>
+	</dict>
+	<key>Change permissions of %lld enclosed items?</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Modificare i permessi di %#@n@?</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld elemento contenuto</string>
+			<key>other</key>
+			<string>%lld elementi contenuti</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
