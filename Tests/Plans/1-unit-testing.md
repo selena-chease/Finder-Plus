@@ -39,22 +39,11 @@ All five pass at the baseline. Each of the first four takes about 50 seconds, ne
 
 ## 3. Phase 0: make the test runner trustworthy
 
-### 3.1 Fix `Scripts/test_all.sh` first (blocker)
+### 3.1 Confirm `Scripts/test_all.sh` catches failures
 
-The script reports success when a suite crashes. `pipeline || true` resets `PIPESTATUS`, so the check on the next line always reads `0`.
+The runner used to report success when a suite crashed. This is fixed since `aae9700`: each suite's exit code decides, and a failing suite prints its last 40 lines. Confirm it still works before trusting any result.
 
-Replace the loop body with:
-
-```bash
-    echo "== $suite"
-    if out="$("$ROOT/Scripts/test_$suite.sh" 2>&1)"; then
-        grep '^PASS' <<<"$out" || true
-    else
-        tail -40 <<<"$out"; echo "FAILED: $suite"; exit 1
-    fi
-```
-
-**Prove it:** temporarily add `preconditionFailure("canary")` as the first line of `main` in `ProtectionRegressionTests.swift` (the fastest suite). `test_all.sh` must exit non-zero. Remove the line and confirm `git diff Tests/ProtectionRegressionTests.swift` is empty.
+**Prove it:** in a scratch copy of the repository, add `preconditionFailure("canary")` as the first line of `main` in `ProtectionRegressionTests.swift` (the fastest suite). `test_all.sh` must exit non-zero. Delete the copy afterwards.
 
 ### 3.2 Isolate the two remaining suites
 
@@ -304,7 +293,6 @@ Reproduced with test code, not just read from the source. `duplicate` already ha
 
 | ID | Bug | Where | Impact |
 | --- | --- | --- | --- |
-| KD-0 | `test_all.sh` passes when a suite fails | `Scripts/test_all.sh:7-8` | Regressions go unnoticed |
 | KD-1 | Keep Both treats `.2` in `Trip v1.2` as a file extension | `FileOperations.swift:182` | Wrong folder name |
 | KD-2 | Compress drops the last part of a dotted folder name | `Archives.swift:81` | Wrong archive name |
 | KD-3 | One drop can add the same file to the shelf twice | `DropShelf.swift:74` | Duplicate tile |
