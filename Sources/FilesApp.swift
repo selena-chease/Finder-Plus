@@ -59,43 +59,52 @@ struct RootView: View {
     @State private var newWorkspaceCover = "Purple"
     @State private var sidebarWidth: CGFloat = 230
     @State private var sidebarDragStart: CGFloat?
+    /// Follows `window.showSidebar` with the animation.
+    @State private var sidebarShown = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 0) {
             AppHeaderBar(browser: window.focusedBrowser)
-            HStack(spacing: 0) {
-                // Keep the sidebar mounted at its normal width. Animate only the
-                // clipping viewport, so rows never reflow or flash during collapse.
-                SidebarView()
-                    .frame(width: sidebarWidth)
-                    .frame(maxHeight: .infinity)
-                    .frame(width: window.showSidebar ? sidebarWidth : 0, alignment: .trailing)
-                    .clipped()
-                    .allowsHitTesting(window.showSidebar)
-                    .accessibilityHidden(!window.showSidebar)
-
-                Rectangle()
-                    .fill(Theme.stroke)
-                    .frame(width: window.showSidebar ? 1 : 0)
-                    .overlay {
-                        Color.clear
-                            .frame(width: 8)
-                            .contentShape(Rectangle())
-                            .gesture(DragGesture(minimumDistance: 1)
-                                .onChanged { value in
-                                    let start = sidebarDragStart ?? sidebarWidth
-                                    sidebarDragStart = start
-                                    sidebarWidth = min(300, max(205, start + value.translation.width))
-                                }
-                                .onEnded { _ in sidebarDragStart = nil })
-                    }
-                    .allowsHitTesting(window.showSidebar)
-
+            // The content gets its final width at once and then slides together with
+            // the sidebar. Laying it out again for every frame made it stutter.
+            ZStack(alignment: .leading) {
                 DetailView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.leading, window.showSidebar ? sidebarWidth + 1 : 0)
+                    .offset(x: window.showSidebar ? -(sidebarWidth + 1) : 0)
+                    .transaction { $0.animation = nil }
+                    .geometryGroup()
+                    .offset(x: sidebarShown ? sidebarWidth + 1 : 0)
+
+                HStack(spacing: 0) {
+                    SidebarView().frame(width: sidebarWidth)
+                    Rectangle()
+                        .fill(Theme.stroke)
+                        .frame(width: 1)
+                        .overlay {
+                            Color.clear
+                                .frame(width: 8)
+                                .contentShape(Rectangle())
+                                .gesture(DragGesture(minimumDistance: 1)
+                                    .onChanged { value in
+                                        let start = sidebarDragStart ?? sidebarWidth
+                                        sidebarDragStart = start
+                                        sidebarWidth = min(300, max(205, start + value.translation.width))
+                                    }
+                                    .onEnded { _ in sidebarDragStart = nil })
+                        }
+                }
+                .offset(x: sidebarShown ? 0 : -(sidebarWidth + 5))
+                .allowsHitTesting(window.showSidebar)
+                .accessibilityHidden(!window.showSidebar)
             }
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: window.showSidebar)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.windowBG)
+            .clipped()
+            .onChange(of: window.showSidebar) { _, show in
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.24)) { sidebarShown = show }
+            }
         }
         .ignoresSafeArea(.container, edges: .top)
         .background(SidebarShortcut { window.showSidebar.toggle() })
