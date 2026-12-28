@@ -29,6 +29,8 @@ final class IPhoneManager: NSObject, ObservableObject, ICDeviceBrowserDelegate, 
     private var browser: ICDeviceBrowser?
     private var device: ICCameraDevice?
     private var started = false
+    /// Set once the iPhone page has been opened: only then is the phone read.
+    private var wantsMedia = false
     private var pendingDownloadIDs: [String: URL] = [:]
     private var downloadContinuation: CheckedContinuation<[(String, URL)], Never>?
     private var downloadedBuffer: [(String, URL)] = []
@@ -36,6 +38,7 @@ final class IPhoneManager: NSObject, ObservableObject, ICDeviceBrowserDelegate, 
     private var thumbnailFlush: Task<Void, Never>?
     private var catalogRebuild: Task<Void, Never>?
 
+    /// Watches for a phone, without opening it.
     func start() {
         guard !started else { return }
         started = true
@@ -47,17 +50,31 @@ final class IPhoneManager: NSObject, ObservableObject, ICDeviceBrowserDelegate, 
         browser = b
     }
 
+    /// Reads the photos of the connected phone, now or when one is connected.
+    func openMedia() {
+        start()
+        guard !wantsMedia else { return }
+        wantsMedia = true
+        openSession()
+    }
+
+    private func openSession() {
+        guard wantsMedia, let device else { return }
+        isLoading = true
+        device.requestOpenSession()
+    }
+
     // MARK: - ICDeviceBrowserDelegate
 
     nonisolated func deviceBrowser(_ browser: ICDeviceBrowser, didAdd device: ICDevice, moreComing: Bool) {
-        guard let cam = device as? ICCameraDevice else { return }
+        // A memory card reports itself as a camera too; it is listed under Drives.
+        guard let cam = device as? ICCameraDevice, cam.transportType != ICDeviceTransport.transportTypeMassStorage.rawValue else { return }
         Task { @MainActor in
             if self.device == nil {
                 self.device = cam
                 self.deviceName = cam.name ?? "iPhone"
                 cam.delegate = self
-                self.isLoading = true
-                cam.requestOpenSession()
+                self.openSession()
             }
         }
     }
@@ -464,7 +481,7 @@ struct IPhoneView: View {
             }
         }
         .background(Theme.windowBG)
-        .onAppear { manager.start() }
+        .onAppear { manager.openMedia() }
     }
 
     private func phoneCell(_ item: PhoneMediaItem) -> some View {

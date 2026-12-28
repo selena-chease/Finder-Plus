@@ -20,7 +20,7 @@ A kész `Finder Plus.app` a projekt mappájába kerül. Az alkalmazás helyben v
 
 ### Engedélyek
 
-A program engedély nélkül is elindul, de a macOS a védett mappáknál rákérdez. Ha ezt el szeretné kerülni, adjon neki **Teljes lemezhozzáférést**: Rendszerbeállítások → Adatvédelem és biztonság → Teljes lemezhozzáférés, majd indítsa újra a programot.
+A program engedély nélkül is elindul, de a macOS a védett mappáknál rákérdez, már akkor is, amikor csak megjelennek, mert a program minden mappa elemszámát és méretét kiolvassa. Ha ezt el szeretné kerülni, adjon neki **Teljes lemezhozzáférést**: Rendszerbeállítások → Adatvédelem és biztonság → Teljes lemezhozzáférés, majd indítsa újra a programot.
 
 | Funkció | Kell hozzá Teljes lemezhozzáférés? |
 | --- | --- |
@@ -43,9 +43,11 @@ Az ablak négy részből áll: bal oldalon az oldalsáv, felül a lapok és a m�
 
 ### Oldalsáv
 
-Az oldalsáv csoportjai: Kezdőlap, Helyek, Munkaterületek, Gyűjtemények, Kedvencek, Címkék, Hálózat és Eszközök. A **⌥⌘S** elrejti vagy visszahozza.
+Az oldalsáv csoportjai: Kezdőlap, Helyek, Meghajtók, Munkaterületek, Gyűjtemények, Kedvencek, Címkék, Hálózat és Eszközök. A **⌥⌘S** elrejti vagy visszahozza.
 
 - A sorokat egy csoporton belül húzással rendezheti át.
+- Az **AirDrop** sor a Finder AirDrop-ablakát nyitja meg; a ráhúzott fájlokat elküldi.
+- Az iPhone csak akkor látszik a Helyek között, ha csatlakoztatva van.
 - Jobb kattintással átnevezheti vagy eltávolíthatja őket. Az átnevezés csak az oldalsáv feliratát érinti, a mappát nem.
 - Az eltávolított beépített sorokat a csoport fejlécén jobb kattintással, az **Eltávolított elemek megjelenítése** paranccsal hozhatja vissza.
 
@@ -96,6 +98,8 @@ Minden mappához írhat jegyzetet az alsó sávból. A jegyzet átnevezéskor é
 
 A Kezdőlap (**⇧⌘H**) a keresőt, a gyorskeresőket, a widgeteket, a legutóbb megnyitott elemeket (legfeljebb 40), a meghajtókat és a munkaterületeket gyűjti egy helyre. Szerkesztő módban a widgetek ki- és bekapcsolhatók, húzással átrendezhetők. A kikapcsolt widget nem olvassa a hozzá tartozó mappát.
 
+A meghajtók és a legutóbb megnyitott mappák új lapon nyílnak meg.
+
 | Widget | Honnan veszi az adatot? |
 | --- | --- |
 | Letöltések | A Letöltések mappában az elmúlt 7 napban létrehozott vagy módosított fájlok |
@@ -111,7 +115,7 @@ A Kezdőlap (**⇧⌘H**) a keresőt, a gyorskeresőket, a widgeteket, a legutó
 | Helyi szerverek | A gépen figyelő hálózati portok, 30 másodpercenként |
 | Ma, Világóra, Címkék, Ejtőpolc, Naptár, Visszaszámláló, Kedvencek | A program saját beállításai és a rendszeróra |
 
-Háttérnek kilenc beépített rajz közül választhat, vagy saját képet állíthat be. Matricát (emojit vagy képet) szabadon elhelyezhet a lapon.
+Háttérnek kilenc beépített rajz közül választhat, vagy saját képet állíthat be.
 
 ## Keresés és gyorskeresők
 
@@ -137,7 +141,7 @@ A **Fájltartalom** kapcsolóval a szöveges fájlok belsejében is keres. Ilyen
 
 Az **Összes fájl** hatókör a Spotlightot kérdezi, és az első 500 találatot mutatja. A kis- és nagybetű, valamint az ékezet sem számít: az „arviz” megtalálja az „Árvíz” nevű fájlt. A **Fájltartalom** kapcsolóval mindenben keres, aminek a szövegét a Spotlight indexelte, így PDF-ben és irodai dokumentumokban is.
 
-Ez a mód a fájlok mellett a munkaterületek nevét, jegyzeteit és hivatkozásait, valamint a kedvencek nevét és útvonalát is átnézi. Amit a Spotlight nem indexel (például egyes külső és hálózati meghajtókat), az itt nem jelenik meg.
+Ez a mód a fájlok mellett a munkaterületek nevét, jegyzeteit és hivatkozásait, a kedvencek nevét és útvonalát, a címkék nevét, valamint a telepített alkalmazásokat is átnézi. Amit a Spotlight nem indexel (például egyes külső és hálózati meghajtókat), az itt nem jelenik meg.
 
 ### Mi alapján működnek a gyorskeresők?
 
@@ -157,7 +161,7 @@ A Kukában talált dokumentumot a macOS nem engedi megnyitni, ezért a program i
 
 ### Találatok szűrése és előnézete
 
-A találatok fölötti címkékkel típus szerint szűkíthet: Munkaterületek, Mappák, Képek, Videók, Zene, Dokumentumok, Kedvencek. Mindegyik mellett látszik a darabszám. Tartalmi keresésnél a program a találat környezetét is megmutatja, a keresett szót félkövérrel. Ehhez szövegfájlból az első 200 000 bájtot, PDF-ből az első 30 oldalt olvassa el, tehát egy hosszú dokumentum végén lévő találatnál a részlet hiányozhat.
+A találatok fölötti címkékkel típus szerint szűkíthet: Alkalmazások, Kedvencek, Munkaterületek, Mappák, Címkék, Dokumentumok, Zene, Videók, Képek, Forráskódok, Egyéb. Mindegyik mellett látszik a darabszám, és a találatok is ebben a sorrendben követik egymást. Minden típus fejlécén külön választhat lista-, ikon- vagy galérianézetet; a program megjegyzi a választást. Tartalmi keresésnél a program a találat környezetét is megmutatja, a keresett szót félkövérrel. Ehhez szövegfájlból az első 200 000 bájtot, PDF-ből az első 30 oldalt olvassa el, tehát egy hosszú dokumentum végén lévő találatnál a részlet hiányozhat.
 
 ### Ugrás mappára
 
@@ -545,8 +549,10 @@ A beállítások (**⌘,**) hat lapon vannak: Általános, Megjelenés, Ablak é
 | Nyelv | Általános | 10 nyelv; azonnal vált |
 | Terminal és szerkesztő | Általános | Csak a telepített alkalmazások közül választhat |
 | Letöltések mappa | Általános | A rendrakásra és a widgetre hat, a tárhelytisztításra nem |
+| Alaphelyzetbe állítás | Általános | A kedvencek, címkék, hálózati szerverek, munkaterületek, gyűjtemények, jegyzetek és szinkronok megmaradnak |
 | Téma, kiemelőszín, mappaikon, alkalmazásikon | Megjelenés | Sötét, világos vagy a rendszert követő téma |
 | Ikonméret | Megjelenés | 7 fokozat |
+| Infógomb a mappákon | Megjelenés | Ikonnézetben a mappaikon „i” gombja, amely az infópanelt nyitja meg |
 | Lapok és mappa visszaállítása indításkor | Ablak és lapok |  |
 | Ejtőpolc az oldalsávon | Ablak és lapok |  |
 | Lapsáv helye és stílusa | Ablak és lapok | Felül vagy az oldalsávban |

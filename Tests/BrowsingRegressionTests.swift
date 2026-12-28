@@ -538,23 +538,36 @@ struct FinderPlusBrowsingRegressions {
         await settle { stats.stats[folders[1]]?.count == 3 }
         precondition(stats.stats[folders[1]]!.count == 3, "a changed folder is measured again")
 
-        // Automatic requests leave guarded folders alone.
+        // No folder is left out: home, its standard folders and drives are measured too.
         let home = FileManager.default.homeDirectoryForCurrentUser
-        let guarded = [home, home.appendingPathComponent("Documents"), home.appendingPathComponent("Library/Caches"),
-                       URL(fileURLWithPath: "/"), URL(fileURLWithPath: "/Volumes/Backup")]
-        for url in guarded {
-            precondition(!FolderStats.allowsAutomaticPreview(url) && !FolderStats.allowsAutomaticPreview(url), url.path)
-            stats.request(url, automatic: true)
+        precondition(home.path != NSHomeDirectoryForUser(NSUserName()), "tests need a home folder of their own")
+        let documents = home.appendingPathComponent("Documents"), caches = home.appendingPathComponent("Library/Caches")
+        for folder in [documents, caches] {
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data(count: 1000).write(to: folder.appendingPathComponent("qa-size.txt"))
         }
-        precondition(FolderStats.allowsAutomaticPreview(folders[0]) && FolderStats.allowsAutomaticPreview(folders[0]))
-        try? await Task.sleep(nanoseconds: 400_000_000)
-        precondition(guarded.allSatisfy { stats.stats[$0] == nil })
-        precondition(stats.stats.count == folders.count)
+        let drive = URL(fileURLWithPath: "/")
+        for url in [home, documents, caches, drive] { stats.request(url) }
+        await settle { [home, documents, caches, drive].allSatisfy { stats.stats[$0] != nil } }
+        for url in [home, documents, caches, drive] {
+            precondition(stats.stats[url]!.count > 0 && stats.stats[url]!.size > 0, url.path)
+        }
+        precondition(stats.stats[drive]!.size > 1_000_000_000, "a drive shows the space in use")
+
+        // A folder that cannot be read says so instead of claiming to be empty.
+        let closed = dir.appendingPathComponent("closed")
+        try fm.createDirectory(at: closed, withIntermediateDirectories: true)
+        try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: closed.path)
+        defer { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: closed.path) }
+        stats.request(closed)
+        await settle { stats.stats[closed] != nil }
+        precondition(stats.stats[closed]?.readable == false && stats.stats[closed]?.summary == L("No access"))
+        precondition(stats.stats[documents]!.readable && stats.stats[documents]!.summary.contains(stats.stats[documents]!.sizeText))
         let missing = dir.appendingPathComponent("missing")
         stats.request(missing)
         await settle { stats.stats[missing] != nil }
         precondition(stats.stats[missing]?.count == 0 && stats.stats[missing]?.size == 0)
-        print("PASS: folder sizes measured in the background, item counts, main file kind, re-measure on change and guarded folders skipped")
+        print("PASS: folder sizes measured in the background, item counts, main file kind, re-measure on change, protected folders, drives and unreadable folders")
     }
 
     @MainActor static func iconSizes() {

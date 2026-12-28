@@ -68,6 +68,8 @@ import Foundation
         state.showPreviewByDefault = true
         state.nativeQuickPreview = true
         state.showItemCards = false
+        state.showFolderInfoButton = false
+        state.searchViews = ["Documents": "gallery"]
         state.fullDiskAccessDeclined = true
         state.showSidebarShelf = false
         state.persistedTabs = [PersistedTab(path: "/t", pinned: true, title: "T", color: "Red", paneLayout: "single", panePaths: ["/t"], focusedPaneIndex: 0)]
@@ -75,7 +77,6 @@ import Foundation
         state.enabledWidgets = ["todo"]
         state.homeNote = "home"
         state.countdown = Countdown(name: "C", date: Date(timeIntervalSince1970: 2_000_000_000))
-        state.stickers = [Sticker(emoji: "⭐️", x: 1, y: 2)]
         state.editorApp = "Zed"
         state.terminalApp = "iTerm"
         state.downloadsFolder = "/downloads"
@@ -123,10 +124,38 @@ import Foundation
 
         try Data(#"{"folderBookmarks":[],"workspaces":[],"webBookmarks":[],"networkServers":[],"pinnedFolders":[],"recentPaths":[],"folderNotes":{}}"#.utf8).write(to: url)
         let old = AppStore()
-        Unit.check("AS-14", old.appearance == "dark" && old.iconDensity == "medium" && old.restoreTabs && old.showItemCards
+        Unit.check("AS-14", old.appearance == "dark" && old.iconDensity == "medium" && old.restoreTabs && old.showItemCards && old.showFolderInfoButton
             && old.showSidebarShelf && old.tabBarPosition == "top" && old.language == "system" && old.themeAccent == Theme.defaultAccent
             && old.enabledWidgets == HomeWidgets.defaults && old.collections.map(\.id) == [FileCollection.original.id]
             && !fm.enumeratorNames(support).contains { $0.hasPrefix("store.corrupt-") })
+
+        // Drives have a section of their own; Locations starts with the new default order.
+        var before = PersistedState()
+        before.sidebarGroupOrders = ["locations": ["drive:/", "home-directory", "iphone", "drive:/Volumes/X", "trash"], "tools": ["sync"]]
+        before.hiddenSidebarItems = ["locations/drive:/", "locations/home-directory", "locations/trash"]
+        before.sidebarLabels = ["locations/drive:/": "Mac", "locations/trash": "Bin"]
+        before.customLocationPaths = ["/custom"]
+        try JSONEncoder().encode(before).write(to: url)
+        let split = AppStore()
+        Unit.check("AS-16", split.sidebarGroupOrders == ["drives": ["drive:/", "drive:/Volumes/X"], "tools": ["sync"]]
+            && split.hiddenSidebarItems == ["drives/drive:/", "locations/trash"]
+            && split.sidebarLabels == ["drives/drive:/": "Mac", "locations/trash": "Bin"], split.sidebarGroupOrders)
+        let rows = split.locationRows(phoneConnected: true).filter { $0 != "icloud" }.map { ($0 as NSString).lastPathComponent }
+        Unit.check("AS-17", rows == ["applications", "airdrop", "Downloads", "Desktop", "Pictures", "Music", "Documents", "iphone", "trash", "custom"]
+            && !split.locationRows(phoneConnected: false).contains("iphone"), rows)
+
+        // Resetting keeps only what the user made or collected, on screen and on disk.
+        try JSONEncoder().encode(state).write(to: url)
+        AppStore().resetToDefaults()
+        let reset = try fields(JSONDecoder().decode(PersistedState.self, from: Data(contentsOf: url)))
+        try fm.removeItem(at: url)
+        AppStore().flushState()
+        let first = try fields(JSONDecoder().decode(PersistedState.self, from: Data(contentsOf: url)))
+        let keep: Set = ["folderBookmarks", "tagSeedPaths", "tagColors", "deletedTags", "networkServers", "workspaces", "collections",
+                         "folderNotes", "homeNote", "syncAutomations", "webBookmarks", "legacyWebBookmarksMigrated", "phoneCopies",
+                         "fullDiskAccessDeclined", "persistedTabs", "activeTabIndex"]
+        let wrong = all.filter { reset[$0] != (keep.contains($0) ? saved[$0] : first[$0]) }.sorted()
+        Unit.check("AS-15", wrong.isEmpty, wrong)
         try fm.removeItem(at: url)
     }
 
@@ -167,6 +196,17 @@ import Foundation
         Unit.check("AS-08", hidden == 1 && store.hiddenSidebarItems == ["tags/x"], store.hiddenSidebarItems)
         let schemes = ["light", "system", "??"].map { value in store.appearance = value; return store.colorScheme }
         Unit.check("AS-09", schemes == [.light, nil, .dark], schemes)
+
+        let nativeBefore = store.nativeQuickPreview
+        store.nativeQuickPreview = true
+        let previews = WindowState(initialDirectory: root, autoLoad: false), page = root.appendingPathComponent("p.txt"), next = root.appendingPathComponent("q.txt")
+        previews.attach(store: store)
+        let shown = [page, page, page, next, next].map { url -> URL? in
+            previews.quickPreview(url: url, in: previews.focusedBrowser)
+            return previews.quickLookURL
+        }
+        Unit.check("AS-18 Space opens and closes Quick Look every time", shown == [page, nil, page, next, nil], shown)
+        store.nativeQuickPreview = nativeBefore
 
         store.homeNote = "persist"
         store.flushState()

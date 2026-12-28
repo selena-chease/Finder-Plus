@@ -207,6 +207,15 @@ struct FinderPlusRegressions {
         precondition(window.tabs.isEmpty && window.activeTabID == nil && window.selection == .home)
         window.newTab(directory: dir)
 
+        // A folder opened from Home gets its own tab; the open one keeps its folder.
+        let beforeHome = window.activeTabID!
+        window.selection = .home
+        window.openInNewTab(secondFolder)
+        precondition(window.tabs.count == 2 && window.activeTabID != beforeHome && window.isBrowsingFolder)
+        precondition(window.focusedBrowser.directory.path == secondFolder.path)
+        window.closeActiveTab()
+        precondition(window.activeTabID == beforeHome && window.focusedBrowser.directory.path == dir.path)
+
         // Duplicating copies folders, panes and view options, next to the original.
         let original = window.activeTabID!
         window.setPaneLayout(.dualHorizontal)
@@ -335,13 +344,6 @@ struct FinderPlusRegressions {
         precondition(legacy.persistedTabs?[1].panePaths == [secondFolder.path, dir.path])
         precondition(legacy.paneLayout == nil && legacy.persistedPanePaths == nil)
         print("PASS: independent pane layouts, folder navigation, focus, tab reorder/close, persisted sessions and legacy migration")
-        let exampleHome = URL(fileURLWithPath: "/Users/example", isDirectory: true)
-        precondition(!FolderStats.allowsAutomaticPreview(exampleHome, home: exampleHome))
-        precondition(!FolderStats.allowsAutomaticPreview(exampleHome.appendingPathComponent("Documents"), home: exampleHome))
-        precondition(!FolderStats.allowsAutomaticPreview(exampleHome.appendingPathComponent("Library/Containers"), home: exampleHome))
-        precondition(!FolderStats.allowsAutomaticPreview(URL(fileURLWithPath: "/Volumes/Backup"), home: exampleHome))
-        precondition(FolderStats.allowsAutomaticPreview(exampleHome.appendingPathComponent("Documents/Projects"), home: exampleHome))
-        print("PASS: deferred protected-root folder previews")
 
         window.peek(url: tagged, in: browser)
         precondition(window.peekState?.url?.resolvingSymlinksInPath().path == tagged.resolvingSymlinksInPath().path)
@@ -493,6 +495,30 @@ struct FinderPlusRegressions {
         search.prepareForSearch(pending: false)
         try await Task.sleep(nanoseconds: 300_000_000)
         precondition(search.results.isEmpty && !search.isSearching)
+        search.search("urg", includeContents: false, workspaces: [], bookmarks: [], tags: ["Urgent", "Home"], scope: .all)
+        precondition(search.results.filter { $0.kind == .tag }.map(\.tagName) == ["Urgent"])
+        search.stop()
+        typealias Kind = SearchResult.Kind
+        precondition(Kind.allCases == [.application, .bookmark, .workspace, .folder, .tag, .document, .music, .video, .image, .source, .other])
+        let kinds: [(Kind, String)] = [(.application, "app"), (.document, "pages numbers docx md html pdf txt csv rtf epub"), (.music, "mp3 m4a"),
+            (.video, "mov mp4"), (.image, "png heic svg dng"), (.source, "swift py css js ts json java sql xml"), (.other, "zip dmg ttf qa-unknown")]
+        for (kind, names) in kinds {
+            for ext in names.split(separator: " ") { precondition(Kind.of(URL(fileURLWithPath: "/x/File.\(ext)")) == kind, "\(ext)") }
+        }
+        precondition(Kind.of(URL(fileURLWithPath: "/x/Makefile")) == .other)
+        let apps = dir.appendingPathComponent("qa-apps")
+        for name in ["Budget.app", "Other.app", "Budget folder"] {
+            try FileManager.default.createDirectory(at: apps.appendingPathComponent(name), withIntermediateDirectories: true)
+        }
+        precondition(SearchModel.applications(matching: "budg", in: [apps]).map { ($0 as NSString).lastPathComponent } == ["Budget.app"])
+        let views = AppStore()
+        precondition(views.searchView(for: .folder) == .icons && views.searchView(for: .image) == .gallery && views.searchView(for: .document) == .list)
+        views.setSearchView(.gallery, for: .document)
+        precondition(views.searchView(for: .document) == .gallery && views.searchViews == ["Documents": "gallery"])
+        views.setSearchView(.list, for: .document)
+        precondition(views.searchViews.isEmpty)
+        views.flushState()
+        print("PASS: search result order, kinds, tags, applications and views")
         print("PASS: repeated Spotlight query replacement, Unicode input, file bookmark matches, cancellation")
     }
     /// Uses a mock Trash folder so the tests never touch the real one.

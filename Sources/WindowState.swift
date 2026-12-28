@@ -603,6 +603,12 @@ final class WindowState: ObservableObject {
         persistTabs()
     }
 
+    /// Opens a folder from Home, leaving the folders in the other tabs as they are.
+    func openInNewTab(_ url: URL) {
+        newTab(directory: url)
+        store?.addRecent(url)
+    }
+
     func openMarkdown(_ url: URL) {
         if case .markdown = selection {
             // keep existing previousSelection
@@ -642,26 +648,28 @@ final class WindowState: ObservableObject {
     /// Whether an item is a folder is usually known from the listing; if not, the
     /// disk is asked in the background, since a network drive may take a while.
     @discardableResult
-    func open(_ urls: [URL], in source: BrowserModel? = nil) -> Task<Void, Never>? {
+    func open(_ urls: [URL], in source: BrowserModel? = nil, inNewTab: Bool = false) -> Task<Void, Never>? {
         let locked = urls.filter(ProtectedArchive.isProtected)
         if !locked.isEmpty { unlock(locked); return nil }
         let request = UUID()
         openRequest = request
         let listed = source ?? focusedBrowser
         let known = urls.compactMap { url in listed.item(for: url).map { (url, $0.isBrowsable) } }
-        if known.count == urls.count { open(known, in: source); return nil }
+        if known.count == urls.count { open(known, in: source, inNewTab: inNewTab); return nil }
         return Task {
             let checked = await Task.detached(priority: .userInitiated) { urls.map { ($0, $0.isBrowsableDirectory) } }.value
             // Something else was opened in the meantime.
             guard openRequest == request else { return }
-            open(checked, in: source)
+            open(checked, in: source, inNewTab: inNewTab)
         }
     }
 
-    private func open(_ items: [(url: URL, isFolder: Bool)], in source: BrowserModel?) {
+    private func open(_ items: [(url: URL, isFolder: Bool)], in source: BrowserModel?, inNewTab: Bool) {
         for (url, isFolder) in items {
             if isFolder {
-                if let source, let index = (0..<paneLayout.paneCount).first(where: { browser(at: $0) === source }),
+                if inNewTab {
+                    openInNewTab(url)
+                } else if let source, let index = (0..<paneLayout.paneCount).first(where: { browser(at: $0) === source }),
                    isBrowsingFolder {
                     focusedPaneIndex = index
                     source.navigate(to: url)
@@ -678,7 +686,7 @@ final class WindowState: ObservableObject {
     }
 
     func quickLookSelection() {
-        if let url = focusedBrowser.selection.first { quickLook(url, in: focusedBrowser) }
+        if let url = focusedBrowser.selection.first { toggleQuickLook(url, in: focusedBrowser) }
     }
 
     /// Opens the native macOS Quick Look panel. With a browser, the panel can
@@ -696,9 +704,16 @@ final class WindowState: ObservableObject {
         }
     }
 
+    /// As in Finder: the key that opened Quick Look for an item also closes it,
+    /// even while the file list has the keyboard.
+    private func toggleQuickLook(_ url: URL, in browser: BrowserModel) {
+        if quickLookURL?.standardizedFileURL == url.standardizedFileURL { quickLookURL = nil }
+        else { quickLook(url, in: browser) }
+    }
+
     /// Space bar preview, routed by the "Quick preview" setting.
     func quickPreview(url: URL, in browser: BrowserModel) {
-        if store?.nativeQuickPreview == true { quickLook(url, in: browser) }
+        if store?.nativeQuickPreview == true { toggleQuickLook(url, in: browser) }
         else { peek(url: url, in: browser) }
     }
 

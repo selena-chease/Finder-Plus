@@ -70,7 +70,7 @@ struct FileTreeView: View {
                 if row.item.isBrowsable { FolderItemCount(url: row.item.url) }
                 else { detail(Formatters.size(row.item.size)) }
             }
-            .width(min: 70, ideal: 90)
+            .width(min: 70, ideal: 140)
             TableColumn(store.t("browser.kind")) { row in
                 detail(L10n.ui(row.item.kind))
             }

@@ -82,7 +82,6 @@
 "Add Note" = "Jegyzet hozzáadása";
 "Add Note…" = "Jegyzet hozzáadása…";
 "Add Photos, Videos or Folders…" = "Fotók, videók vagy mappák hozzáadása…";
-"Add Picture Sticker…" = "Képmatrica hozzáadása…";
 "Add Selection to Favorites" = "Kijelöltek a Kedvencekhez";
 "Add Tag" = "Címke hozzáadása";
 "Add Webpage" = "Weboldal hozzáadása";
@@ -299,7 +298,6 @@
 "Deselect" = "Kijelölés megszüntetése";
 "Desktop" = "Íróasztal";
 "Details" = "Részletek";
-"Details on demand" = "Részletek igény szerint";
 "Disconnect" = "Lecsatlakozás";
 "Discover Nearby Servers" = "Közeli szerverek felderítése";
 "Discovering nearby servers…" = "Közeli szerverek keresése…";
@@ -937,6 +935,17 @@
 "FILES & FOLDERS" = "FÁJLOK ÉS MAPPÁK";
 "Item backgrounds" = "Elemek háttere";
 "Draw a card with a border behind each file and folder in icon view" = "Kártya és keret rajzolása minden fájl és mappa mögé ikonnézetben";
+"Info button on folders" = "Infógomb a mappákon";
+"Show a small “i” on folder icons in icon view that opens the inspector" = "Kis „i” megjelenítése a mappaikonokon ikonnézetben, amely megnyitja az infópanelt";
+"Sources" = "Forráskódok";
+"Opens AirDrop. Drop files here to send them." = "Megnyitja az AirDropot. Küldéshez húzzon ide fájlokat.";
+"RESET" = "VISSZAÁLLÍTÁS";
+"Reset to defaults" = "Alaphelyzetbe állítás";
+"Restores settings, recents, the Home page and the sidebar order" = "Visszaállítja a beállításokat, a legutóbbi elemeket, a Kezdőlapot és az oldalsáv sorrendjét";
+"Reset…" = "Visszaállítás…";
+"Reset" = "Visszaállítás";
+"Reset Finder Plus to its defaults?" = "Alaphelyzetbe állítja a Finder Plust?";
+"Settings, recents, the Home page, the sidebar order, added locations and saved layouts are cleared. Favorites, tags, network servers, workspaces, collections, notes and syncs are kept. This can’t be undone." = "A beállítások, a legutóbbi elemek, a Kezdőlap, az oldalsáv sorrendje, a hozzáadott helyek és a mentett elrendezések törlődnek. A kedvencek, címkék, hálózati szerverek, munkaterületek, gyűjtemények, jegyzetek és szinkronok megmaradnak. Ez nem vonható vissza.";
 "Seven sizes for files and folders in icon view" = "Hét méret a fájlokhoz és mappákhoz ikonnézetben";
 "“%@” was downloaded from the Internet. Are you sure you want to run it?" = "A(z) „%@” az internetről lett letöltve. Biztosan futtatni szeretnéd?";
 "Scripts can change or delete your files. Run it only if you trust where it came from." = "A szkriptek módosíthatják vagy törölhetik a fájljaidat. Csak akkor futtasd, ha megbízol a forrásában.";
@@ -1002,4 +1011,4 @@
 "Relaunch Finder Plus" = "Finder Plus újraindítása";
 "Not Now" = "Most nem";
 "Continue" = "Folytatás";
-"Without it, macOS asks for each folder the first time you open it. You can turn it on later in System Settings → Privacy & Security." = "Enélkül a macOS minden mappánál rákérdez, amikor először megnyitja. Később is bekapcsolhatja a Rendszerbeállítások → Adatvédelem és biztonság alatt.";
+"Without it, macOS asks for each folder the first time Finder Plus reads it. You can turn it on later in System Settings → Privacy & Security." = "Enélkül a macOS minden mappánál rákérdez, amikor a Finder Plus először olvassa. Később is bekapcsolhatja a Rendszerbeállítások → Adatvédelem és biztonság alatt.";

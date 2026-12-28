@@ -318,17 +318,33 @@ struct PDFKitView: NSViewRepresentable {
 
 // A local monitor catches Peek controls even when a native PDF or Quick Look
 // subview owns first responder. It is scoped to this window and removed on close.
+// Closing also returns the keyboard to what had it before, such as the file list,
+// so that Space opens the next preview.
 private struct PeekKeyMonitor: NSViewRepresentable {
     let onKey: (UInt16) -> Bool
     final class Coordinator {
         var monitor: Any?
         var onKey: ((UInt16) -> Bool)?
+        weak var window: NSWindow?
+        weak var previousResponder: NSResponder?
+    }
+    final class Probe: NSView {
+        var entered: ((NSWindow) -> Void)?
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let window { entered?(window) }
+        }
     }
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeNSView(context: Context) -> NSView {
-        let view = NSView()
+        let view = Probe()
         let coordinator = context.coordinator
         coordinator.onKey = onKey
+        view.entered = { [weak coordinator] window in
+            guard let coordinator, coordinator.window == nil else { return }
+            coordinator.window = window
+            coordinator.previousResponder = window.firstResponder
+        }
         coordinator.monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak view, weak coordinator] event in
             guard let view, let window = view.window, event.window === window,
                   event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty else { return event }
@@ -340,5 +356,8 @@ private struct PeekKeyMonitor: NSViewRepresentable {
     static func dismantleNSView(_ view: NSView, coordinator: Coordinator) {
         if let monitor = coordinator.monitor { NSEvent.removeMonitor(monitor) }
         coordinator.monitor = nil
+        guard let window = coordinator.window, let previous = coordinator.previousResponder else { return }
+        // After SwiftUI has taken the preview, and its focus, out of the window.
+        DispatchQueue.main.async { window.makeFirstResponder(previous) }
     }
 }

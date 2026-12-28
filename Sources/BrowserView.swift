@@ -241,32 +241,35 @@ struct AppHeaderBar: View {
                 .headerGroup()
 
                 Spacer(minLength: 0).layoutPriority(-1)
-                // The widest arrangement that fits. As the window narrows, labels
-                // turn into icons and then related icons into one menu each.
-                ViewThatFits(in: .horizontal) {
-                    ForEach(HeaderDensity.allCases) { density in
-                        HStack(spacing: 10) {
-                            if window.isBrowsingFolder && !window.showSearch {
-                                BrowserTopBar(browser: browser, density: density)
+                // Home shows no folder, so there is nothing for these to act on.
+                if (window.selection ?? .home) != .home {
+                    // The widest arrangement that fits. As the window narrows, labels
+                    // turn into icons and then related icons into one menu each.
+                    ViewThatFits(in: .horizontal) {
+                        ForEach(HeaderDensity.allCases) { density in
+                            HStack(spacing: 10) {
+                                if window.isBrowsingFolder && !window.showSearch {
+                                    BrowserTopBar(browser: browser, density: density)
+                                }
+                                HeaderActions(browser: browser, density: density)
                             }
-                            HeaderActions(browser: browser, density: density)
+                            .fixedSize()
                         }
-                        .fixedSize()
                     }
-                }
-                .layoutPriority(1)
-                // Outside the alternatives above, so that a large selection is
-                // handed to these menus once rather than once per layout.
-                HStack(spacing: 2) {
-                    HeaderMenu(symbol: "tag", title: "Tags") {
-                        FinderTagMenuItems(urls: selectedURLs, browser: browser)
+                    .layoutPriority(1)
+                    // Outside the alternatives above, so that a large selection is
+                    // handed to these menus once rather than once per layout.
+                    HStack(spacing: 2) {
+                        HeaderMenu(symbol: "tag", title: "Tags") {
+                            FinderTagMenuItems(urls: selectedURLs, browser: browser)
+                        }
+                        .disabled(selectedURLs.isEmpty)
+                        FileShareToolbarButton(urls: FileShareTargets.toolbar(in: window), title: store.t("browser.share"))
+                        HeaderButton(symbol: "trash", title: "Move to Trash") { window.trash(urls: selectedURLs) }
+                            .disabled(selectedURLs.isEmpty || isInTrash)
                     }
-                    .disabled(selectedURLs.isEmpty)
-                    FileShareToolbarButton(urls: FileShareTargets.toolbar(in: window), title: store.t("browser.share"))
-                    HeaderButton(symbol: "trash", title: "Move to Trash") { window.trash(urls: selectedURLs) }
-                        .disabled(selectedURLs.isEmpty || isInTrash)
+                    .headerGroup()
                 }
-                .headerGroup()
                 Spacer(minLength: 0).layoutPriority(-1)
 
                 UniversalSearchField(compact: true, receivesShortcut: true)
@@ -1832,21 +1835,21 @@ private struct MeasuredFolderCard: View {
                    renaming: renaming, renameText: $renameText, commitRename: commitRename,
                    cancelRename: cancelRename, showInfo: showInfo)
             // Keyed on the item, so a changed modification date measures it again.
-            .task(id: item) { folderStats.request(item.url, automatic: true, modified: item.modified) }
+            .task(id: item) { folderStats.request(item.url, modified: item.modified) }
     }
 }
 
-/// The item count of a folder in list view, watching the size cache on its own.
+/// The item count and size of a folder in list view, watching the size cache on its own.
 struct FolderItemCount: View {
     let url: URL
     @EnvironmentObject var folderStats: FolderStats
     @EnvironmentObject var store: AppStore
 
     var body: some View {
-        Text(folderStats.stats[url].map { "\($0.count) \(store.t("browser.items"))" } ?? "—")
+        Text(folderStats.stats[url]?.summary ?? "—")
             .font(.system(size: 11.5))
             .foregroundStyle(Theme.secondary)
-            .task(id: url) { folderStats.request(url, automatic: true) }
+            .task(id: url) { folderStats.request(url) }
     }
 }
 
@@ -1873,9 +1876,9 @@ struct FolderCard: View {
                 url: item.url,
                 color: tint,
                 symbol: symbol,
-                countText: stat.map { L("\($0.count) items") },
-                sizeText: stat.map { ByteCountFormatter.string(fromByteCount: $0.size, countStyle: .file) },
-                infoAction: showInfo,
+                countText: stat.flatMap { $0.readable ? L("\($0.count) items") : nil },
+                sizeText: stat.flatMap { $0.readable ? $0.sizeText : nil },
+                infoAction: store.showFolderInfoButton ? showInfo : nil,
                 width: width
             )
             if renaming {
@@ -1906,7 +1909,7 @@ struct FolderCard: View {
                         .foregroundStyle(Theme.secondary)
                         .lineLimit(1)
                 } else {
-                    Text(stat.map { "\($0.count) items · \(ByteCountFormatter.string(fromByteCount: $0.size, countStyle: .file))" } ?? (FolderStats.allowsAutomaticPreview(item.url) ? "Loading…" : "Details on demand"))
+                    Text(stat?.summary ?? L("Loading…"))
                         .font(.system(size: 10.5))
                         .foregroundStyle(Theme.secondary)
                         .lineLimit(1)
@@ -2082,7 +2085,7 @@ struct FileListView: View {
                         .foregroundStyle(Theme.secondary)
                 }
             }
-            .width(min: 70, ideal: 90)
+            .width(min: 70, ideal: 140)
             TableColumn(store.t("browser.kind")) { item in
                 Text(L10n.ui(item.kind))
                     .font(.system(size: 11.5))

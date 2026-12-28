@@ -7,6 +7,12 @@ final class FolderStats: ObservableObject {
         let size: Int64
         let dominant: FileKindGroup
         let symbol: String
+        /// False if macOS or the file permissions keep the folder closed.
+        var readable = true
+
+        var sizeText: String { ByteCountFormatter.string(fromByteCount: size, countStyle: .file) }
+        /// The line under a folder's name: item count and size.
+        var summary: String { readable ? L("\(count) items · \(sizeText)") : L("No access") }
     }
 
     @Published private(set) var stats: [URL: Stat] = [:]
@@ -22,42 +28,9 @@ final class FolderStats: ObservableObject {
     private var finished: [URL: Stat] = [:]
     private var publishing: Task<Void, Never>?
 
-    // A folder card may be visible before the user has granted access to
-    // its contents. Do not inspect sensitive roots or recursively traverse
-    // their ancestors just to render a card.
-    nonisolated(unsafe) private static let policy: NSCache<NSString, NSNumber> = {
-        let cache = NSCache<NSString, NSNumber>()
-        cache.countLimit = 4000
-        return cache
-    }()
-    nonisolated private static let userHome = FileManager.default.homeDirectoryForCurrentUser
-
-    /// The answer for the user's own home folder, remembered: folder cards ask
-    /// on every redraw, and working it out touches the disk.
-    nonisolated static func allowsAutomaticPreview(_ url: URL) -> Bool {
-        let key = url.path as NSString
-        if let known = policy.object(forKey: key) { return known.boolValue }
-        let allowed = allowsAutomaticPreview(url, home: userHome)
-        policy.setObject(NSNumber(value: allowed), forKey: key)
-        return allowed
-    }
-
-    nonisolated static func allowsAutomaticPreview(_ url: URL, home: URL) -> Bool {
-        let path = url.standardizedFileURL.path
-        let homePath = home.standardizedFileURL.path
-        let privateRoots = ["Desktop", "Documents", "Downloads", "Library"].map { home.appendingPathComponent($0).path }
-        if privateRoots.contains(path) { return false }
-        if path == "/" || path == homePath || homePath.hasPrefix(path + "/") { return false }
-        if path == "/Volumes" || (path.hasPrefix("/Volumes/") && path.split(separator: "/").count == 2) { return false }
-        // Recursing in Library can trigger per-app data requests.
-        if path.hasPrefix(homePath + "/Library/") { return false }
-        return true
-    }
-
     /// `modified` is the folder's modification date as last listed. A folder
     /// whose date has changed since its stats were computed is measured again.
-    func request(_ url: URL, automatic: Bool = false, modified: Date? = nil) {
-        guard !automatic || Self.allowsAutomaticPreview(url) else { return }
+    func request(_ url: URL, modified: Date? = nil) {
         // A folder first measured without a date (list rows, the preview pane)
         // takes the first date seen, so that later changes are still noticed.
         if let modified, computedFor[url] == nil, stats[url] != nil || finished[url] != nil {
@@ -118,12 +91,17 @@ final class FolderStats: ObservableObject {
 
     nonisolated private static func compute(_ url: URL) -> Stat {
         let fm = FileManager.default
-        let children = (try? fm.contentsOfDirectory(
-            at: url,
-            includingPropertiesForKeys: [.isDirectoryKey, .isPackageKey, .fileSizeKey, .totalFileAllocatedSizeKey],
-            options: [.skipsHiddenFiles]
-        )) ?? []
-        let size = FileOps.directorySize(url, maxFiles: 4_000)
+        var children: [URL] = []
+        do {
+            children = try fm.contentsOfDirectory(
+                at: url,
+                includingPropertiesForKeys: [.isDirectoryKey, .isPackageKey, .fileSizeKey, .totalFileAllocatedSizeKey],
+                options: [.skipsHiddenFiles]
+            )
+        } catch CocoaError.fileReadNoPermission {
+            return Stat(count: 0, size: 0, dominant: .folders, symbol: "folder.fill", readable: false)
+        } catch {}
+        let size = usedSpace(ofVolume: url) ?? FileOps.directorySize(url, maxFiles: 4_000)
 
         var counts: [FileKindGroup: Int] = [:]
         for child in children.prefix(200) {
@@ -147,6 +125,14 @@ final class FolderStats: ObservableObject {
         let dominant = counts.max { $0.value < $1.value }?.key ?? .folders
         let symbol = symbolFor(folder: url, dominant: dominant, children: children)
         return Stat(count: children.count, size: size, dominant: dominant, symbol: symbol)
+    }
+
+    /// The space in use on a drive, which macOS knows without a look at its
+    /// files; nil for a folder that is not the top of a drive.
+    nonisolated private static func usedSpace(ofVolume url: URL) -> Int64? {
+        guard let rv = try? url.resourceValues(forKeys: [.isVolumeKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey]),
+              rv.isVolume == true, let total = rv.volumeTotalCapacity, let free = rv.volumeAvailableCapacity else { return nil }
+        return Int64(max(0, total - free))
     }
 
     nonisolated private static func symbolFor(folder: URL, dominant: FileKindGroup, children: [URL]) -> String {

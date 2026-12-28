@@ -422,7 +422,7 @@ struct WorkspaceView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
-                Text(stat.map { "\($0.count) items · \(ByteCountFormatter.string(fromByteCount: $0.size, countStyle: .file))" } ?? "Loading…")
+                Text(stat?.summary ?? L("Loading…"))
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.secondary)
                     .lineLimit(1)
@@ -439,7 +439,7 @@ struct WorkspaceView: View {
         .padding(12)
         .fileOSCard(chrome: store.showItemCards)
         .contentShape(RoundedRectangle(cornerRadius: Theme.cardRadius))
-        .task(id: item.url) { folderStats.request(item.url, automatic: true) }
+        .task(id: item.url) { folderStats.request(item.url, modified: item.modified) }
         .onTapGesture(count: 2) { window.openFolder(item.url) }
         .contextMenu {
             Button("Open Folder") { window.openFolder(item.url) }

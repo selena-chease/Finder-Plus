@@ -82,7 +82,6 @@
 "Add Note" = "Ajouter une note";
 "Add Note…" = "Ajouter une note…";
 "Add Photos, Videos or Folders…" = "Ajouter des photos, vidéos ou dossiers…";
-"Add Picture Sticker…" = "Ajouter un autocollant image…";
 "Add Selection to Favorites" = "Ajouter la sélection aux favoris";
 "Add Tag" = "Ajouter un tag";
 "Add Webpage" = "Ajouter une page web";
@@ -299,7 +298,6 @@
 "Deselect" = "Désélectionner";
 "Desktop" = "Bureau";
 "Details" = "Détails";
-"Details on demand" = "Détails à la demande";
 "Disconnect" = "Se déconnecter";
 "Discover Nearby Servers" = "Détecter les serveurs à proximité";
 "Discovering nearby servers…" = "Recherche de serveurs à proximité…";
@@ -937,6 +935,17 @@
 "FILES & FOLDERS" = "FICHIERS ET DOSSIERS";
 "Item backgrounds" = "Arrière-plans des éléments";
 "Draw a card with a border behind each file and folder in icon view" = "Dessiner une carte avec une bordure derrière chaque fichier et dossier en présentation par icônes";
+"Info button on folders" = "Bouton d’infos sur les dossiers";
+"Show a small “i” on folder icons in icon view that opens the inspector" = "Afficher un petit « i » sur les icônes de dossier en présentation par icônes, qui ouvre l’inspecteur";
+"Sources" = "Code source";
+"Opens AirDrop. Drop files here to send them." = "Ouvre AirDrop. Déposez des fichiers ici pour les envoyer.";
+"RESET" = "RÉINITIALISATION";
+"Reset to defaults" = "Rétablir les réglages par défaut";
+"Restores settings, recents, the Home page and the sidebar order" = "Réinitialise les réglages, les éléments récents, la page d’accueil et l’ordre de la barre latérale";
+"Reset…" = "Réinitialiser…";
+"Reset" = "Réinitialiser";
+"Reset Finder Plus to its defaults?" = "Rétablir les réglages par défaut de Finder Plus ?";
+"Settings, recents, the Home page, the sidebar order, added locations and saved layouts are cleared. Favorites, tags, network servers, workspaces, collections, notes and syncs are kept. This can’t be undone." = "Les réglages, les éléments récents, la page d’accueil, l’ordre de la barre latérale, les emplacements ajoutés et les dispositions enregistrées seront effacés. Les favoris, tags, serveurs réseau, espaces de travail, collections, notes et synchronisations seront conservés. Cette action est irréversible.";
 "Seven sizes for files and folders in icon view" = "Sept tailles pour les fichiers et dossiers en présentation par icônes";
 "“%@” was downloaded from the Internet. Are you sure you want to run it?" = "« %@ » a été téléchargé depuis Internet. Voulez-vous vraiment l’exécuter ?";
 "Scripts can change or delete your files. Run it only if you trust where it came from." = "Les scripts peuvent modifier ou supprimer vos fichiers. Ne l’exécutez que si vous faites confiance à sa provenance.";
@@ -1002,4 +1011,4 @@
 "Relaunch Finder Plus" = "Relancer Finder Plus";
 "Not Now" = "Plus tard";
 "Continue" = "Continuer";
-"Without it, macOS asks for each folder the first time you open it. You can turn it on later in System Settings → Privacy & Security." = "Sans cela, macOS pose la question pour chaque dossier à sa première ouverture. Vous pourrez l’activer plus tard dans Réglages Système → Confidentialité et sécurité.";
+"Without it, macOS asks for each folder the first time Finder Plus reads it. You can turn it on later in System Settings → Privacy & Security." = "Sans cela, macOS pose la question pour chaque dossier la première fois que Finder Plus le lit. Vous pourrez l’activer plus tard dans Réglages Système → Confidentialité et sécurité.";

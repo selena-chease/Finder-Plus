@@ -93,7 +93,7 @@ struct FullDiskAccessSetupView: View {
             .padding(.top, 4)
 
             if !nowOn {
-                Text("Without it, macOS asks for each folder the first time you open it. You can turn it on later in System Settings → Privacy & Security.")
+                Text("Without it, macOS asks for each folder the first time Finder Plus reads it. You can turn it on later in System Settings → Privacy & Security.")
                     .font(.system(size: 11)).foregroundStyle(Theme.tertiary)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }

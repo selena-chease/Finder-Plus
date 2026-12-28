@@ -10,8 +10,6 @@ struct HomeView: View {
     @State private var diskTotal: Int64 = 0
     @State private var diskFree: Int64 = 0
     @State private var editingWidgets = false
-    @State private var editingStickers = false
-    @State private var showStickerPicker = false
     @State private var showBackdropPicker = false
     @State private var showClockEditor = false
     @State private var showWeatherEditor = false
@@ -177,12 +175,6 @@ struct HomeView: View {
                 }
 
                 if !window.showSearch {
-                    ForEach($store.stickers) { $sticker in
-                        StickerView(sticker: $sticker, editing: editingStickers, container: geo.size) {
-                            store.stickers.removeAll { $0.id == sticker.id }
-                        }
-                    }
-
                     VStack {
                         Spacer()
                         HStack(spacing: 8) {
@@ -201,35 +193,6 @@ struct HomeView: View {
                             .buttonStyle(.plain)
                             .popover(isPresented: $showBackdropPicker) {
                                 backdropPicker
-                            }
-
-                            Button {
-                                editingStickers.toggle()
-                            } label: {
-                                Label(editingStickers ? store.t("home.done") : store.t("home.stickers"), systemImage: "face.smiling")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(editingStickers ? Color.white : Theme.text)
-                                    .padding(.horizontal, 11)
-                                    .padding(.vertical, 5.5)
-                                    .background(Capsule().fill(editingStickers ? Theme.accent : Theme.card.opacity(0.92)))
-                                    .overlay(Capsule().strokeBorder(Theme.stroke))
-                            }
-                            .buttonStyle(.plain)
-
-                            if editingStickers {
-                                Button {
-                                    showStickerPicker = true
-                                } label: {
-                                    Image(systemName: "plus")
-                                        .font(.system(size: 11, weight: .bold))
-                                        .foregroundStyle(.white)
-                                        .frame(width: 26, height: 26)
-                                        .background(Circle().fill(Theme.accent))
-                                }
-                                .buttonStyle(.plain)
-                                .popover(isPresented: $showStickerPicker) {
-                                    stickerPicker
-                                }
                             }
                         }
                         .padding(14)
@@ -335,7 +298,7 @@ struct HomeView: View {
                         LazyHStack(spacing: 9) {
                             ForEach(store.recentPaths, id: \.self) { path in
                                 let url = URL(fileURLWithPath: path)
-                                Button { window.open([url]) } label: {
+                                Button { window.open([url], inNewTab: true) } label: {
                                     HStack(spacing: 10) {
                                         AsyncFileIcon(url: url)
                                             .aspectRatio(contentMode: .fit)
@@ -963,106 +926,6 @@ struct HomeView: View {
             SyncWidgetContent(editing: editingWidgets)
         }
     }
-
-    private var stickerPicker: some View {
-        let emojis = ["🇯🇵", "🌸", "⛩️", "🗻", "🌊", "🍣", "🎌", "🏔️", "🌴", "☀️", "🌙", "⭐️", "🔥", "💜", "📌", "📎", "✏️", "📷", "🎧", "🚀", "🍀", "🎯", "💡", "🧭", "🗂️", "📦", "🎨", "🧩", "🐈", "🦊", "🌈", "⚡️"]
-        return VStack(alignment: .leading, spacing: 10) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 36))], spacing: 6) {
-                ForEach(emojis, id: \.self) { emoji in
-                    Button {
-                        store.stickers.append(Sticker(
-                            emoji: emoji,
-                            x: Double.random(in: 0.15...0.85),
-                            y: Double.random(in: 0.15...0.7),
-                            rotation: Double.random(in: -15...15)
-                        ))
-                        showStickerPicker = false
-                    } label: {
-                        Text(emoji).font(.system(size: 24))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            Divider().overlay(Theme.stroke)
-            Button("Add Picture Sticker…") {
-                let panel = NSOpenPanel()
-                panel.allowedContentTypes = [.image]
-                if panel.runModal() == .OK, let url = panel.url {
-                    let dest = store.stickersDir.appendingPathComponent("\(UUID().uuidString)-\(url.lastPathComponent)")
-                    try? FileManager.default.copyItem(at: url, to: dest)
-                    store.stickers.append(Sticker(
-                        emoji: "",
-                        imagePath: dest.path,
-                        x: Double.random(in: 0.2...0.8),
-                        y: Double.random(in: 0.2...0.65),
-                        size: 92,
-                        rotation: Double.random(in: -8...8)
-                    ))
-                }
-                showStickerPicker = false
-            }
-            .font(.system(size: 11.5))
-        }
-        .padding(12)
-        .frame(width: 280)
-    }
-}
-
-struct StickerView: View {
-    @Binding var sticker: Sticker
-    let editing: Bool
-    let container: CGSize
-    let onDelete: () -> Void
-    @State private var dragOffset: CGSize = .zero
-
-    var body: some View {
-        Group {
-            if let path = sticker.imagePath {
-                DiskImage(path: path) { img in
-                    Image(nsImage: img)
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: sticker.size, height: sticker.size)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                } placeholder: {
-                    Text(sticker.emoji).font(.system(size: sticker.size))
-                }
-            } else {
-                Text(sticker.emoji)
-                    .font(.system(size: sticker.size))
-            }
-        }
-        .rotationEffect(.degrees(sticker.rotation))
-        .shadow(color: .black.opacity(0.32), radius: 5, y: 2)
-        .overlay(alignment: .topTrailing) {
-            if editing {
-                Button(action: onDelete) {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Theme.red)
-                        .background(Circle().fill(Theme.card))
-                }
-                .buttonStyle(.plain)
-                .offset(x: 8, y: -8)
-            }
-        }
-        .position(
-            x: sticker.x * container.width + dragOffset.width,
-            y: sticker.y * container.height + dragOffset.height
-        )
-        .gesture(DragGesture()
-            .onChanged { value in
-                guard editing else { return }
-                dragOffset = value.translation
-            }
-            .onEnded { value in
-                guard editing else { return }
-                sticker.x = min(0.97, max(0.03, (sticker.x * container.width + value.translation.width) / container.width))
-                sticker.y = min(0.97, max(0.03, (sticker.y * container.height + value.translation.height) / container.height))
-                dragOffset = .zero
-            })
-        .allowsHitTesting(editing)
-    }
 }
 
 struct WidgetReorderDropDelegate: DropDelegate {
@@ -1184,7 +1047,7 @@ private struct HomeDrivesSection: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 205), spacing: 10)], spacing: 10) {
                 ForEach(drives, id: \.path) { url in
                     let detail = details[url.path]
-                    Button { window.openFolder(url) } label: {
+                    Button { window.openInNewTab(url) } label: {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack(spacing: 10) {
                                 AsyncFileIcon(url: url)

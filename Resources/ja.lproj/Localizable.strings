@@ -82,7 +82,6 @@
 "Add Note" = "メモを追加";
 "Add Note…" = "メモを追加…";
 "Add Photos, Videos or Folders…" = "写真、ビデオ、フォルダを追加…";
-"Add Picture Sticker…" = "ピクチャステッカーを追加…";
 "Add Selection to Favorites" = "選択項目をよく使う項目に追加";
 "Add Tag" = "タグを追加";
 "Add Webpage" = "Webページを追加";
@@ -299,7 +298,6 @@
 "Deselect" = "選択解除";
 "Desktop" = "デスクトップ";
 "Details" = "詳細";
-"Details on demand" = "必要に応じて詳細を表示";
 "Disconnect" = "接続解除";
 "Discover Nearby Servers" = "近くのサーバを検出";
 "Discovering nearby servers…" = "近くのサーバを検索中…";
@@ -937,6 +935,17 @@
 "FILES & FOLDERS" = "ファイルとフォルダ";
 "Item backgrounds" = "項目の背景";
 "Draw a card with a border behind each file and folder in icon view" = "アイコン表示で各ファイルとフォルダの背後に枠付きのカードを描画します";
+"Info button on folders" = "フォルダの情報ボタン";
+"Show a small “i” on folder icons in icon view that opens the inspector" = "アイコン表示でフォルダアイコンにインスペクタを開く小さな「i」を表示します";
+"Sources" = "ソースコード";
+"Opens AirDrop. Drop files here to send them." = "AirDropを開きます。ファイルをここにドロップすると送信できます。";
+"RESET" = "リセット";
+"Reset to defaults" = "デフォルトに戻す";
+"Restores settings, recents, the Home page and the sidebar order" = "設定、最近使った項目、ホームページ、サイドバーの並び順を元に戻します";
+"Reset…" = "リセット…";
+"Reset" = "リセット";
+"Reset Finder Plus to its defaults?" = "Finder Plusをデフォルトに戻しますか？";
+"Settings, recents, the Home page, the sidebar order, added locations and saved layouts are cleared. Favorites, tags, network servers, workspaces, collections, notes and syncs are kept. This can’t be undone." = "設定、最近使った項目、ホームページ、サイドバーの並び順、追加した場所、保存したレイアウトが消去されます。よく使う項目、タグ、ネットワークサーバ、ワークスペース、コレクション、メモ、同期は残ります。この操作は取り消せません。";
 "Seven sizes for files and folders in icon view" = "アイコン表示でのファイルとフォルダの7段階のサイズ";
 "“%@” was downloaded from the Internet. Are you sure you want to run it?" = "“%@”はインターネットからダウンロードされました。実行してもよろしいですか？";
 "Scripts can change or delete your files. Run it only if you trust where it came from." = "スクリプトはファイルを変更または削除することがあります。入手元を信頼できる場合のみ実行してください。";
@@ -1002,4 +1011,4 @@
 "Relaunch Finder Plus" = "Finder Plusを再起動";
 "Not Now" = "今はしない";
 "Continue" = "続ける";
-"Without it, macOS asks for each folder the first time you open it. You can turn it on later in System Settings → Privacy & Security." = "許可しない場合、フォルダを初めて開くたびにmacOSが確認します。あとで「システム設定」→「プライバシーとセキュリティ」でオンにできます。";
+"Without it, macOS asks for each folder the first time Finder Plus reads it. You can turn it on later in System Settings → Privacy & Security." = "許可しない場合、Finder Plusがフォルダを初めて読み込むたびにmacOSが確認します。あとで「システム設定」→「プライバシーとセキュリティ」でオンにできます。";

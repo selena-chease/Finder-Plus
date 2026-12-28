@@ -155,12 +155,10 @@ struct FolderGlanceView: View {
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
-                    Text(folderStats.stats[folder.url].map {
-                        "\($0.count) items · \(ByteCountFormatter.string(fromByteCount: $0.size, countStyle: .file))"
-                    } ?? "Calculating…")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.secondary)
-                    .lineLimit(1)
+                    Text(folderStats.stats[folder.url]?.summary ?? L("Calculating…"))
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.secondary)
+                        .lineLimit(1)
                 }
             }
 

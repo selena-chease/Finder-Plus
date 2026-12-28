@@ -158,7 +158,7 @@ import Foundation
 
 - **Compare folder URLs by path** (`.standardizedFileURL.path`). `appendingPathComponent` adds a trailing slash to a folder that exists, so equal folders can compare as different URLs.
 - **Set the language to `en` first.** Messages follow the Mac's language otherwise.
-- **`FileManager.homeDirectoryForCurrentUser` is cached in statics** (`FolderStats`, `SystemFolderNames`). Set the home through the environment, not mid-test.
+- **`FileManager.homeDirectoryForCurrentUser` is cached in a static** (`SystemFolderNames`). Set the home through the environment, not mid-test.
 - **`UserDefaults` is not isolated** by `CFFIXED_USER_HOME`. Avoid testing `@AppStorage` values here.
 - **`BrowserModel` starts loading by itself.** Calling `reload()` right after creating one can return with an empty list. Pass `autoLoad: false`, or wait for `items` with `Unit.settle`.
 - `WindowState` operations return at once. Wait with `Unit.settle`, not a fixed sleep.
@@ -229,6 +229,10 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Co
 | AS-12 | `addToCollection([a, a, b])`, then `[a]` | `2`, then `0` | ✓ |
 | AS-13 | Encode a `PersistedState` with **every** field set to a non-default value, load through `AppStore`, flush, decode | All fields equal. Guards against a setting missing from `init` or `save` | ✓ |
 | AS-14 | Decode a store with only the required keys | Loads with documented defaults | ✓ |
+| AS-15 | `resetToDefaults()` on the AS-13 store | Favorites, tags, network, workspaces, collections, notes, syncs and open tabs kept; every other field equals a first start | ✓ |
+| AS-16 | Load a store from before the Drives section | Drive order, names and removals move to `drives`; the old Locations order is dropped once | ✓ |
+| AS-17 | `locationRows` with and without a phone | Applications, AirDrop, (iCloud Drive), Downloads, Desktop, Pictures, Music, Documents, iPhone if connected, Trash, added folders | ✓ |
+| AS-18 | `quickPreview` on the same file three times, then on another twice, with Quick Look chosen | Opens, closes, opens, switches, closes | ✓ |
 | WS-01 | `transfer` onto a clash without a resolution | `pendingConflict` set; no file changed | ✓ |
 | WS-02 | `transfer` as a move with `.replace` | New content in place, `Moved 1 item to …` | ✓ |
 | WS-03 | `undoLast` after WS-02 | Both original files back; `Undid last action (1 item)`; `canRedo` is true | ✓ |

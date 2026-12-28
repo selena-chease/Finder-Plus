@@ -49,6 +49,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 struct SettingsView: View {
     @EnvironmentObject var store: AppStore
     @State private var selectedSection: SettingsSection = .general
+    @State private var confirmReset = false
 
     private var installedTerminals: [String] {
         let found = store.installedApps(named: AppStore.terminalCandidates)
@@ -254,6 +255,18 @@ struct SettingsView: View {
                     }
                 }
             }
+
+            SettingsCard(title: "RESET") {
+                settingsRow("Reset to defaults", subtitle: "Restores settings, recents, the Home page and the sidebar order") {
+                    settingsButton(L("Reset…")) { confirmReset = true }
+                }
+            }
+        }
+        .alert(L("Reset Finder Plus to its defaults?"), isPresented: $confirmReset) {
+            Button(L("Reset"), role: .destructive) { store.resetToDefaults() }
+            Button(L("Cancel"), role: .cancel) {}
+        } message: {
+            Text(L("Settings, recents, the Home page, the sidebar order, added locations and saved layouts are cleared. Favorites, tags, network servers, workspaces, collections, notes and syncs are kept. This can’t be undone."))
         }
     }
 
@@ -318,6 +331,10 @@ struct SettingsView: View {
                 Divider().overlay(Theme.hairline)
 
                 settingsToggle(L("Item backgrounds"), subtitle: L("Draw a card with a border behind each file and folder in icon view"), isOn: $store.showItemCards)
+
+                Divider().overlay(Theme.hairline)
+
+                settingsToggle(L("Info button on folders"), subtitle: L("Show a small “i” on folder icons in icon view that opens the inspector"), isOn: $store.showFolderInfoButton)
             }
 
             SettingsCard(title: store.t("settings.appIcon").uppercased()) {

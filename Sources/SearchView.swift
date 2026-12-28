@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import PDFKit
+import UniformTypeIdentifiers
 
 enum SearchScope: String, CaseIterable, Hashable {
     case currentFolder, all, addedThisWeek, largeFiles, screenshots, pdfs, images, videos, trashed
@@ -34,14 +35,66 @@ struct SearchAction: Equatable {
 }
 
 struct SearchResult: Identifiable, Hashable {
+    /// In the order the results are shown.
     enum Kind: String, CaseIterable {
+        case application = "Applications"
+        case bookmark = "Favorites"
         case workspace = "Workspaces"
         case folder = "Folders"
-        case image = "Images"
-        case video = "Videos"
-        case music = "Music"
+        case tag = "Tags"
         case document = "Documents"
-        case bookmark = "Favorites"
+        case music = "Music"
+        case video = "Videos"
+        case image = "Images"
+        case source = "Sources"
+        case other = "Other"
+
+        /// How results of this kind are shown until another view is chosen.
+        var defaultView: TagViewMode {
+            switch self {
+            case .folder: return .icons
+            case .image, .video: return .gallery
+            default: return .list
+            }
+        }
+
+        private static let documents: Set<String> = [
+            "html", "htm", "xhtml", "webarchive", "epub", "rtfd", "tex", "tsv",
+            "odt", "ods", "odp", "dotx", "docm", "xlsm", "xltx", "ppsx", "potx", "eml",
+        ]
+        private static let sources: Set<String> = [
+            "java", "kt", "kts", "cpp", "cc", "cxx", "hpp", "mm", "cs", "php", "sql", "vue", "svelte", "lua", "pl", "r",
+            "dart", "scala", "ex", "exs", "hs", "clj", "groovy", "gradle", "zsh", "bash", "fish", "ps1", "bat",
+            "scss", "sass", "less", "mjs", "cjs", "xml", "plist", "strings", "ini", "conf", "env", "ipynb", "graphql", "proto",
+        ]
+
+        /// The kind of a file, from its extension. HTML is a page to read here,
+        /// unlike in folders, where it is grouped with code.
+        static func of(_ url: URL) -> Kind {
+            let ext = url.pathExtension.lowercased()
+            if ext == "app" { return .application }
+            if documents.contains(ext) { return .document }
+            if sources.contains(ext) { return .source }
+            let item = FileItem(url: url, name: url.lastPathComponent, isDirectory: false, isPackage: false, isHidden: false,
+                                size: 0, modified: nil, created: nil, kind: "", tags: [])
+            switch FileKindGroup.of(item) {
+            case .images: return .image
+            case .videos: return .video
+            case .music: return .music
+            case .documents, .pdfs: return .document
+            case .code: return .source
+            case .folders, .archives, .installers: return .other
+            case .other: break
+            }
+            // Less common formats, such as camera raw files: ask macOS.
+            guard !ext.isEmpty, let type = UTType(filenameExtension: ext) else { return .other }
+            if type.conforms(to: .image) { return .image }
+            if type.conforms(to: .audio) { return .music }
+            if type.conforms(to: .audiovisualContent) { return .video }
+            if type.conforms(to: .sourceCode) { return .source }
+            if type.conforms(to: .text) || type.conforms(to: .presentation) || type.conforms(to: .spreadsheet) { return .document }
+            return .other
+        }
     }
 
     let id: String
@@ -53,6 +106,7 @@ struct SearchResult: Identifiable, Hashable {
     var snippet: String?
     var workspaceID: UUID?
     var bookmarkID: UUID?
+    var tagName: String?
 
     static func == (lhs: SearchResult, rhs: SearchResult) -> Bool { lhs.id == rhs.id }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
@@ -73,8 +127,9 @@ final class SearchModel: NSObject, ObservableObject {
     private var worker: Task<Void, Never>?
     private var generation = UUID()
     private var gatheringFinished = false
+    private var applications: Task<[String], Never>?
 
-    func search(_ text: String, includeContents: Bool, workspaces: [Workspace], bookmarks: [FolderBookmark], scope: SearchScope, currentFolder: URL? = nil, volumes: [URL] = []) {
+    func search(_ text: String, includeContents: Bool, workspaces: [Workspace], bookmarks: [FolderBookmark], tags: [String] = [], scope: SearchScope, currentFolder: URL? = nil, volumes: [URL] = []) {
         stop()
         trashUnreadable = false
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -148,6 +203,9 @@ final class SearchModel: NSObject, ObservableObject {
                     title: bm.displayName, subtitle: url.deletingLastPathComponent().shortPath, bookmarkID: bm.id
                 ))
             }
+            for tag in tags where tag.localizedCaseInsensitiveContains(trimmed) {
+                localMatches.append(SearchResult(id: "tag-\(tag)", kind: .tag, url: nil, title: tag, subtitle: L("Tag"), tagName: tag))
+            }
         }
         publish(localMatches)
         guard !trimmed.isEmpty || effectiveScope != .all else {
@@ -204,6 +262,10 @@ final class SearchModel: NSObject, ObservableObject {
             }
             observers.append(obs)
         }
+        // Spotlight's first 500 results can miss an application among many files.
+        if effectiveScope == .all {
+            applications = Task.detached(priority: .userInitiated) { Self.applications(matching: trimmed) }
+        }
         query = q
         gatheringFinished = false
         isSearching = true
@@ -231,25 +293,30 @@ final class SearchModel: NSObject, ObservableObject {
 
     nonisolated private static func makeResult(_ url: URL, rv: URLResourceValues?) -> SearchResult {
         let isDir = rv?.isDirectory == true && rv?.isPackage != true
-        let kind: SearchResult.Kind
-        if isDir { kind = .folder }
-        else {
-            switch FileKindGroup.of(FileItem(url: url, name: url.lastPathComponent, isDirectory: false,
-                isPackage: false, isHidden: false, size: 0, modified: nil, created: nil, kind: "", tags: [])) {
-            case .images: kind = .image
-            case .videos: kind = .video
-            case .music: kind = .music
-            default: kind = .document
-            }
-        }
         return SearchResult(
             id: url.path,
-            kind: kind,
+            kind: isDir ? .folder : .of(url),
             url: url,
             title: url.displayName,
             subtitle: url.deletingLastPathComponent().shortPath,
             modified: rv?.contentModificationDate
         )
+    }
+
+    /// Installed applications whose name, in the user's language or on disk, contains the text.
+    nonisolated static func applications(matching needle: String, in folders: [URL] = applicationFolders) -> [String] {
+        folders.flatMap { folder in
+            ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? [])
+                .filter { $0.pathExtension.lowercased() == "app" }
+                .filter { $0.displayName.localizedCaseInsensitiveContains(needle)
+                    || $0.deletingPathExtension().lastPathComponent.localizedCaseInsensitiveContains(needle) }
+                .map(\.path)
+        }
+    }
+
+    nonisolated static var applicationFolders: [URL] {
+        ["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities"].map { URL(fileURLWithPath: $0) }
+            + [FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications")]
     }
 
     /// Name and, on request, text matches anywhere below a folder.
@@ -347,6 +414,7 @@ final class SearchModel: NSObject, ObservableObject {
         generation = UUID()
         worker?.cancel()
         worker = nil
+        applications = nil
         let previous = query
         query = nil
         observers.forEach(NotificationCenter.default.removeObserver)
@@ -376,28 +444,18 @@ final class SearchModel: NSObject, ObservableObject {
         q.enableUpdates()
         let token = generation
         let locals = localMatches
+        let applications = applications
         worker?.cancel()
         worker = Task {
+            if let applications { paths.formUnion(await applications.value) }
+            let found = paths
             let hits = await Task.detached(priority: .userInitiated) {
                 let alreadyMatched = Set(locals.compactMap { $0.url?.standardizedFileURL.path })
-                return paths.compactMap { path -> SearchResult? in
+                return found.compactMap { path -> SearchResult? in
                     let url = URL(fileURLWithPath: path).standardizedFileURL
                     guard !alreadyMatched.contains(url.path) else { return nil }
                     let rv = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .contentModificationDateKey])
-                    let isDir = rv?.isDirectory == true && rv?.isPackage != true
-                    let kind: SearchResult.Kind
-                    if isDir { kind = .folder }
-                    else {
-                        switch FileKindGroup.of(FileItem(url: url, name: url.lastPathComponent, isDirectory: false,
-                            isPackage: false, isHidden: false, size: 0, modified: nil, created: nil, kind: "", tags: [])) {
-                        case .images: kind = .image
-                        case .videos: kind = .video
-                        case .music: kind = .music
-                        default: kind = .document
-                        }
-                    }
-                    return SearchResult(id: url.path, kind: kind, url: url, title: url.displayName,
-                        subtitle: url.deletingLastPathComponent().shortPath, modified: rv?.contentModificationDate)
+                    return Self.makeResult(url, rv: rv)
                 }.sorted { a, b in
                     if (a.kind == .folder) != (b.kind == .folder) { return a.kind == .folder }
                     return a.title.localizedStandardCompare(b.title) == .orderedAscending
@@ -416,7 +474,7 @@ final class SearchModel: NSObject, ObservableObject {
     }
 
     func snippet(for result: SearchResult) async -> String? {
-        guard includeContents, !term.isEmpty, let url = result.url, url.isFileURL, result.kind == .document else { return nil }
+        guard includeContents, !term.isEmpty, let url = result.url, url.isFileURL, [.document, .source, .other].contains(result.kind) else { return nil }
         let needle = term
         if url.pathExtension.lowercased() == "pdf" {
             return await Task.detached(priority: .utility) {
@@ -576,9 +634,8 @@ struct InlineSearchView: View {
     }
 
     private var shown: [SearchResult] {
-        let filtered = model.results.filter { kindFilter == nil || $0.kind == kindFilter }
-        let order: [SearchResult.Kind] = [.workspace, .bookmark, .folder, .image, .video, .document, .music]
-        return order.flatMap { kind in filtered.filter { $0.kind == kind } }
+        let kinds = Dictionary(grouping: model.results, by: \.kind)
+        return SearchResult.Kind.allCases.filter { kindFilter == nil || $0 == kindFilter }.flatMap { kinds[$0] ?? [] }
     }
 
     var body: some View {
@@ -652,7 +709,7 @@ struct InlineSearchView: View {
             let folderURL = current.folderPath.map { URL(fileURLWithPath: $0) }
             model.search(current.term, includeContents: current.includeContents,
                          workspaces: store.workspaces, bookmarks: store.folderBookmarks,
-                         scope: current.scope, currentFolder: folderURL, volumes: store.volumes)
+                         tags: FinderTagCatalog.shared.tags.map(\.name), scope: current.scope, currentFolder: folderURL, volumes: store.volumes)
         }
         .onDisappear { model.stop() }
         .onChange(of: shown.map(\.id)) { _, ids in
@@ -709,41 +766,44 @@ struct InlineSearchView: View {
             .frame(maxWidth: .infinity, minHeight: 200)
         } else {
             LazyVStack(alignment: .leading, spacing: 12) {
-                ForEach([SearchResult.Kind.workspace, .bookmark, .folder, .image, .video, .document, .music], id: \.self) { kind in
-                    let items = shown.filter { $0.kind == kind }
-                    if !items.isEmpty {
-                        Text(L10n.ui(kind.rawValue).uppercased())
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(Theme.tertiary)
-                            .padding(.horizontal, 14)
-                        if kind == .folder || kind == .image || kind == .video {
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: kind == .folder ? 220 : 155), spacing: 10)], spacing: 10) {
+                let kinds = Dictionary(grouping: shown, by: \.kind)
+                ForEach(SearchResult.Kind.allCases, id: \.self) { kind in
+                    if let items = kinds[kind] {
+                        let view = store.searchView(for: kind)
+                        HStack {
+                            Text(L10n.ui(kind.rawValue).uppercased())
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(Theme.tertiary)
+                            Spacer()
+                            SearchViewSwitch(kind: kind, view: view)
+                        }
+                        .padding(.horizontal, 14)
+                        if view == .list {
+                            ForEach(items) { item in
+                                interactive(SearchRowView(result: item, term: request.term, selected: item.id == selectedID, model: model), item)
+                            }
+                        } else {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: view == .icons ? 220 : 155), spacing: 10)], spacing: 10) {
                                 ForEach(items) { item in
-                                    Group {
-                                        if kind == .folder { SearchFolderCard(result: item, selected: item.id == selectedID) }
-                                        else { SearchMediaCard(result: item, selected: item.id == selectedID) }
-                                    }
-                                    .id(item.id)
-                                    .onTapGesture(count: 2) { open(item) }
-                                    .onTapGesture { selectedID = item.id }
-                                    .contextMenu { resultMenu(item) }
+                                    if view == .icons { interactive(SearchCard(result: item, selected: item.id == selectedID), item) }
+                                    else { interactive(SearchMediaCard(result: item, selected: item.id == selectedID), item) }
                                 }
                             }
                             .padding(.horizontal, 14)
-                        } else {
-                            ForEach(items) { item in
-                                SearchRowView(result: item, term: request.term, selected: item.id == selectedID, model: model)
-                                    .id(item.id)
-                                    .onTapGesture(count: 2) { open(item) }
-                                    .onTapGesture { selectedID = item.id }
-                                    .contextMenu { resultMenu(item) }
-                            }
                         }
                     }
                 }
             }
             .padding(.vertical, 12)
         }
+    }
+
+    private func interactive(_ view: some View, _ item: SearchResult) -> some View {
+        view
+            .id(item.id)
+            .onTapGesture(count: 2) { open(item) }
+            .onTapGesture { selectedID = item.id }
+            .contextMenu { resultMenu(item) }
     }
 
     @ViewBuilder private func resultMenu(_ item: SearchResult) -> some View {
@@ -776,18 +836,69 @@ struct InlineSearchView: View {
         if request.scope == .trashed, result.kind != .folder { reveal(result); return }
         window.closeSearch()
         if let id = result.workspaceID { window.selection = .workspace(id) }
+        else if let tag = result.tagName { window.selection = .tag(tag) }
         else if let url = result.url, url.isFileURL { window.open([url]) }
     }
 }
 
-struct SearchFolderCard: View {
+/// List, icons or gallery for one kind of result, remembered in the settings.
+private struct SearchViewSwitch: View {
+    let kind: SearchResult.Kind
+    let view: TagViewMode
+    @EnvironmentObject var store: AppStore
+
+    var body: some View {
+        HStack(spacing: 1) {
+            ForEach([TagViewMode.list, .icons, .gallery]) { mode in
+                Button { store.setSearchView(mode, for: kind) } label: {
+                    Image(systemName: mode.symbol)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(view == mode ? Theme.accent : Theme.tertiary)
+                        .frame(width: 24, height: 18)
+                        .background(RoundedRectangle(cornerRadius: 4).fill(view == mode ? Theme.accentSoft : .clear))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(L10n.ui(mode.label))
+                .accessibilityLabel(L10n.ui(kind.rawValue) + ": " + L10n.ui(mode.label))
+                .accessibilityAddTraits(view == mode ? .isSelected : [])
+            }
+        }
+    }
+}
+
+/// The picture of a result: a symbol for what isn't a file, else its icon.
+private struct SearchResultIcon: View {
+    let result: SearchResult
+    let size: CGFloat
+
+    var body: some View {
+        Group {
+            switch result.kind {
+            case .workspace:
+                Image(systemName: "square.stack.3d.up.fill").font(.system(size: size * 0.6)).foregroundStyle(Theme.accent)
+            case .bookmark:
+                Image(systemName: "bookmark.fill").font(.system(size: size * 0.56)).foregroundStyle(Theme.blue)
+            case .tag:
+                Image(systemName: "tag.fill").font(.system(size: size * 0.56))
+                    .foregroundStyle(result.tagName.flatMap { FinderTag.color(for: $0) } ?? Theme.tertiary)
+            default:
+                if let url = result.url { AsyncFileIcon(url: url).aspectRatio(contentMode: .fit) }
+            }
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+struct SearchCard: View {
     let result: SearchResult
     let selected: Bool
     @State private var itemCount: Int?
 
     var body: some View {
         HStack(spacing: 10) {
-            FolderIcon(url: result.url, color: Theme.accent, width: 38)
+            if result.kind == .folder { FolderIcon(url: result.url, color: Theme.accent, width: 38) }
+            else { SearchResultIcon(result: result, size: 28).frame(width: 38) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(result.title)
                     .font(.system(size: 12.5, weight: .semibold))
@@ -806,7 +917,7 @@ struct SearchFolderCard: View {
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(selected ? Theme.accent : Theme.stroke, lineWidth: selected ? 1.5 : 1))
         .contentShape(Rectangle())
         .task(id: result.id) {
-            guard let url = result.url else { return }
+            guard result.kind == .folder, let url = result.url else { return }
             itemCount = await Task.detached(priority: .utility) {
                 (try? FileManager.default.contentsOfDirectory(atPath: url.path))?.filter { !$0.hasPrefix(".") }.count
             }.value
@@ -822,10 +933,24 @@ struct SearchMediaCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             ZStack(alignment: .bottomLeading) {
-                if let url = result.url {
-                    FileThumbnail(url: url, size: 152, corner: 8)
-                        .frame(height: 92)
-                        .clipped()
+                switch result.kind {
+                case .folder:
+                    FolderIcon(url: result.url, color: Theme.accent, width: 92)
+                        .frame(maxWidth: .infinity).frame(height: 92)
+                case .image, .video:
+                    if let url = result.url {
+                        FileThumbnail(url: url, size: 152, corner: 8)
+                            .frame(height: 92)
+                            .clipped()
+                    }
+                case .document, .music, .source, .other:
+                    if let url = result.url {
+                        FileThumbnail(url: url, size: 88, corner: 6)
+                            .frame(maxWidth: .infinity).frame(height: 92)
+                    }
+                case .application, .bookmark, .workspace, .tag:
+                    SearchResultIcon(result: result, size: 72)
+                        .frame(maxWidth: .infinity).frame(height: 92)
                 }
                 if let duration {
                     HStack(spacing: 3) {
@@ -871,7 +996,7 @@ struct SearchRowView: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            thumbnail
+            SearchResultIcon(result: result, size: 26).frame(width: 30, height: 30)
             VStack(alignment: .leading, spacing: 2) {
                 Text(result.title)
                     .font(.system(size: 12.5, weight: .medium))
@@ -908,25 +1033,6 @@ struct SearchRowView: View {
             let loaded = await model.snippet(for: result)
             guard !Task.isCancelled else { return }
             snippet = loaded
-        }
-    }
-
-    @ViewBuilder
-    private var thumbnail: some View {
-        if result.kind == .workspace {
-            Image(systemName: "square.stack.3d.up.fill")
-                .font(.system(size: 16))
-                .foregroundStyle(Theme.accent)
-                .frame(width: 30, height: 30)
-        } else if result.kind == .bookmark {
-            Image(systemName: "bookmark.fill")
-                .font(.system(size: 15))
-                .foregroundStyle(Theme.blue)
-                .frame(width: 30, height: 30)
-        } else if let url = result.url {
-            AsyncFileIcon(url: url)
-                .frame(width: 26, height: 26)
-                .frame(width: 30, height: 30)
         }
     }
 

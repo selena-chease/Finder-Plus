@@ -113,16 +113,6 @@ struct SavedLayout: Identifiable, Codable, Hashable {
     var paths: [String]
 }
 
-struct Sticker: Identifiable, Codable, Hashable {
-    var id = UUID()
-    var emoji: String
-    var imagePath: String?
-    var x: Double
-    var y: Double
-    var size: Double = 44
-    var rotation: Double = 0
-}
-
 struct PersistedState: Codable {
     var folderBookmarks: [FolderBookmark] = []
     var collections: [FileCollection]?
@@ -151,6 +141,8 @@ struct PersistedState: Codable {
     var showPreviewByDefault: Bool?
     var nativeQuickPreview: Bool?
     var showItemCards: Bool?
+    var showFolderInfoButton: Bool?
+    var searchViews: [String: String]?
     var fullDiskAccessDeclined: Bool?
     var showSidebarShelf: Bool?
     var persistedTabs: [PersistedTab]?
@@ -158,7 +150,6 @@ struct PersistedState: Codable {
     var enabledWidgets: [String]?
     var homeNote: String?
     var countdown: Countdown?
-    var stickers: [Sticker]?
     var editorApp: String?
     var terminalApp: String?
     var downloadsFolder: String?
@@ -229,6 +220,10 @@ final class AppStore: ObservableObject {
     @Published var nativeQuickPreview = false { didSet { save() } }
     /// The card (background and border) drawn around each file and folder in icon view.
     @Published var showItemCards = true { didSet { save() } }
+    /// The info button on folder icons in icon view.
+    @Published var showFolderInfoButton = true { didSet { save() } }
+    /// Views chosen for kinds of search results, where not the default one.
+    @Published private(set) var searchViews: [String: String] = [:] { didSet { save() } }
     /// The user chose "Not Now" on the first-start Full Disk Access screen.
     @Published var fullDiskAccessDeclined = false { didSet { save() } }
     /// The Drop Shelf area at the top of the sidebar.
@@ -240,7 +235,6 @@ final class AppStore: ObservableObject {
     @Published var homeNote = "" { didSet { save() } }
     /// The day the Countdown widget counts to.
     @Published var countdown: Countdown? { didSet { save() } }
-    @Published var stickers: [Sticker] = [] { didSet { save() } }
     @Published var editorApp: String? { didSet { save() } }
     @Published var terminalApp: String? { didSet { ScriptRunner.preferredTerminal = terminalApp; save() } }
     @Published var downloadsFolder: String? { didSet { save() } }
@@ -290,12 +284,6 @@ final class AppStore: ObservableObject {
         return base
     }()
 
-    var stickersDir: URL {
-        let dir = supportDir.appendingPathComponent("stickers", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir
-    }
-
     private var saveURL: URL { supportDir.appendingPathComponent("store.json") }
     private var isLoading = false
 
@@ -311,67 +299,7 @@ final class AppStore: ObservableObject {
         }
         if var state = decoded {
             state.migrateLegacyPaneLayout()
-            folderBookmarks = state.folderBookmarks
-            collections = state.collections ?? [.original]
-            workspaces = state.workspaces
-            webBookmarks = state.webBookmarks
-            networkServers = state.networkServers
-            pinnedFolders = state.pinnedFolders
-            recentPaths = state.recentPaths
-            recentsCollapsed = state.recentsCollapsed ?? false
-            legacyWebBookmarksMigrated = state.legacyWebBookmarksMigrated ?? false
-            folderNotes = state.folderNotes
-            lastFolder = state.lastFolder
-            openLastFolderOnLaunch = state.openLastFolderOnLaunch ?? false
-            iconDensity = state.iconDensity ?? "medium"
-            appearance = state.appearance ?? "dark"
-            themeAccent = (state.themeAccent ?? Theme.defaultAccent) & 0xFFFFFF
-            folderIconStyle = state.folderIconStyle.flatMap(FolderIconStyle.init) ?? .glass
-            customLocationPaths = state.customLocationPaths ?? []
-            sidebarGroupOrders = state.sidebarGroupOrders ?? [:]
-            // Desktop, Documents, Downloads and Pictures moved from Favorites to
-            // Locations: keep their order and place them after the home folder.
-            if var locations = sidebarGroupOrders["locations"], !locations.contains(where: { $0.hasPrefix("user:") }) {
-                let moved = SidebarOrdering.apply(
-                    saved: (sidebarGroupOrders["favorites"] ?? []).filter { $0.hasPrefix("favorite:") }.map { "user:" + $0.dropFirst(9) },
-                    current: userFolders.map { "user:" + $0.path })
-                let index = locations.firstIndex(of: "home-directory").map { $0 + 1 } ?? 0
-                locations.insert(contentsOf: moved, at: index)
-                sidebarGroupOrders["locations"] = locations
-            }
-            tagSeedPaths = state.tagSeedPaths ?? []
-            tagColors = state.tagColors ?? [:]
-            deletedTags = state.deletedTags ?? []
-            tabBarPosition = state.tabBarPosition == "side" ? "side" : "top"
-            tabStyle = state.tabStyle.flatMap(TabStyle.init) ?? .glass
-            restoreTabs = state.restoreTabs ?? true
-            showPreviewByDefault = state.showPreviewByDefault ?? false
-            nativeQuickPreview = state.nativeQuickPreview ?? false
-            showItemCards = state.showItemCards ?? true
-            fullDiskAccessDeclined = state.fullDiskAccessDeclined ?? false
-            showSidebarShelf = state.showSidebarShelf ?? true
-            persistedTabs = state.persistedTabs ?? []
-            activeTabIndex = state.activeTabIndex
-            enabledWidgets = state.enabledWidgets ?? HomeWidgets.defaults
-            homeNote = state.homeNote ?? ""
-            countdown = state.countdown
-            stickers = state.stickers ?? []
-            editorApp = state.editorApp
-            terminalApp = state.terminalApp
-            downloadsFolder = state.downloadsFolder
-            phoneCopies = state.phoneCopies ?? [:]
-            clockCities = state.clockCities ?? ["Asia/Tokyo", "Europe/London", "Europe/Paris"]
-            savedLayouts = state.savedLayouts ?? []
-            homeWallpaperPath = state.homeWallpaperPath ?? "aurora"
-            photoFrameFolder = state.photoFrameFolder
-            customAgentProjects = state.customAgentProjects ?? []
-            sidebarFavoriteOrder = state.sidebarFavoriteOrder ?? []
-            hiddenSidebarItems = state.hiddenSidebarItems ?? []
-            sidebarLabels = state.sidebarLabels ?? [:]
-            language = state.language ?? "system"
-            appIcon = state.appIcon ?? AppIconVariant.finderPlus.rawValue
-            weatherCity = state.weatherCity ?? WeatherCity.presets[0]
-            syncAutomations = state.syncAutomations ?? []
+            apply(state)
         }
         L10n.setActive(language: language)
         let shouldMigrate = !legacyWebBookmarksMigrated && !webBookmarks.isEmpty
@@ -401,6 +329,108 @@ final class AppStore: ObservableObject {
         }
     }
 
+    /// Takes over saved values; anything missing gets its default.
+    private func apply(_ state: PersistedState) {
+        folderBookmarks = state.folderBookmarks
+        collections = state.collections ?? [.original]
+        workspaces = state.workspaces
+        webBookmarks = state.webBookmarks
+        networkServers = state.networkServers
+        pinnedFolders = state.pinnedFolders
+        recentPaths = state.recentPaths
+        recentsCollapsed = state.recentsCollapsed ?? false
+        legacyWebBookmarksMigrated = state.legacyWebBookmarksMigrated ?? false
+        folderNotes = state.folderNotes
+        lastFolder = state.lastFolder
+        openLastFolderOnLaunch = state.openLastFolderOnLaunch ?? false
+        iconDensity = state.iconDensity ?? "medium"
+        appearance = state.appearance ?? "dark"
+        themeAccent = (state.themeAccent ?? Theme.defaultAccent) & 0xFFFFFF
+        folderIconStyle = state.folderIconStyle.flatMap(FolderIconStyle.init) ?? .glass
+        customLocationPaths = state.customLocationPaths ?? []
+        sidebarGroupOrders = state.sidebarGroupOrders ?? [:]
+        tagSeedPaths = state.tagSeedPaths ?? []
+        tagColors = state.tagColors ?? [:]
+        deletedTags = state.deletedTags ?? []
+        tabBarPosition = state.tabBarPosition == "side" ? "side" : "top"
+        tabStyle = state.tabStyle.flatMap(TabStyle.init) ?? .glass
+        restoreTabs = state.restoreTabs ?? true
+        showPreviewByDefault = state.showPreviewByDefault ?? false
+        nativeQuickPreview = state.nativeQuickPreview ?? false
+        showItemCards = state.showItemCards ?? true
+        showFolderInfoButton = state.showFolderInfoButton ?? true
+        searchViews = state.searchViews ?? [:]
+        fullDiskAccessDeclined = state.fullDiskAccessDeclined ?? false
+        showSidebarShelf = state.showSidebarShelf ?? true
+        persistedTabs = state.persistedTabs ?? []
+        activeTabIndex = state.activeTabIndex
+        enabledWidgets = state.enabledWidgets ?? HomeWidgets.defaults
+        homeNote = state.homeNote ?? ""
+        countdown = state.countdown
+        editorApp = state.editorApp
+        terminalApp = state.terminalApp
+        downloadsFolder = state.downloadsFolder
+        phoneCopies = state.phoneCopies ?? [:]
+        clockCities = state.clockCities ?? ["Asia/Tokyo", "Europe/London", "Europe/Paris"]
+        savedLayouts = state.savedLayouts ?? []
+        homeWallpaperPath = state.homeWallpaperPath ?? "aurora"
+        photoFrameFolder = state.photoFrameFolder
+        customAgentProjects = state.customAgentProjects ?? []
+        sidebarFavoriteOrder = state.sidebarFavoriteOrder ?? []
+        hiddenSidebarItems = state.hiddenSidebarItems ?? []
+        sidebarLabels = state.sidebarLabels ?? [:]
+        moveDrivesOutOfLocations()
+        language = state.language ?? "system"
+        appIcon = state.appIcon ?? AppIconVariant.finderPlus.rawValue
+        weatherCity = state.weatherCity ?? WeatherCity.presets[0]
+        syncAutomations = state.syncAutomations ?? []
+    }
+
+    /// Drives used to be listed under Locations. Their order, names and removals
+    /// move to the Drives section; Locations starts over with its new default order.
+    private func moveDrivesOutOfLocations() {
+        func moved(_ key: String) -> String {
+            key.hasPrefix("locations/drive:") ? "drives/" + key.dropFirst("locations/".count) : key
+        }
+        if let locations = sidebarGroupOrders["locations"], locations.contains(where: { $0.hasPrefix("drive:") }) {
+            sidebarGroupOrders["locations"] = nil
+            sidebarGroupOrders["drives"] = locations.filter { $0.hasPrefix("drive:") }
+        }
+        hiddenSidebarItems = hiddenSidebarItems.filter { $0 != "locations/home-directory" }.map(moved)
+        sidebarLabels = Dictionary(sidebarLabels.map { (moved($0.key), $0.value) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Puts every setting, the recents, the Home page and the sidebar back to how
+    /// they were on first start. What the user made or collected stays, and so do
+    /// the open tabs. A setting added later is reset unless it is listed here.
+    func resetToDefaults() {
+        let current = snapshot
+        var state = PersistedState()
+        state.folderBookmarks = current.folderBookmarks
+        state.tagSeedPaths = current.tagSeedPaths
+        state.tagColors = current.tagColors
+        state.deletedTags = current.deletedTags
+        state.networkServers = current.networkServers
+        state.workspaces = current.workspaces
+        state.collections = current.collections
+        // Written or set up by hand, and gone for good otherwise.
+        state.folderNotes = current.folderNotes
+        state.homeNote = current.homeNote
+        state.syncAutomations = current.syncAutomations
+        // Records rather than settings.
+        state.webBookmarks = current.webBookmarks
+        state.legacyWebBookmarksMigrated = current.legacyWebBookmarksMigrated
+        state.phoneCopies = current.phoneCopies
+        state.fullDiskAccessDeclined = current.fullDiskAccessDeclined
+        state.persistedTabs = current.persistedTabs
+        state.activeTabIndex = current.activeTabIndex
+        isLoading = true
+        apply(state)
+        isLoading = false
+        for key in ["spaceLensSunburst", "tagResultsViewMode"] { UserDefaults.standard.removeObject(forKey: key) }
+        save(immediately: true)
+    }
+
     func refreshSystemLocations() {
         Task.detached(priority: .utility) {
             let vols = FileManager.default.mountedVolumeURLs(
@@ -421,8 +451,7 @@ final class AppStore: ObservableObject {
 
     func flushState() { save(immediately: true) }
 
-    private func save(immediately: Bool = false) {
-        guard !isLoading else { return }
+    private var snapshot: PersistedState {
         var state = PersistedState()
         state.folderBookmarks = folderBookmarks
         state.collections = collections
@@ -451,6 +480,8 @@ final class AppStore: ObservableObject {
         state.showPreviewByDefault = showPreviewByDefault
         state.nativeQuickPreview = nativeQuickPreview
         state.showItemCards = showItemCards
+        state.showFolderInfoButton = showFolderInfoButton
+        state.searchViews = searchViews
         state.fullDiskAccessDeclined = fullDiskAccessDeclined
         state.showSidebarShelf = showSidebarShelf
         state.persistedTabs = persistedTabs
@@ -458,7 +489,6 @@ final class AppStore: ObservableObject {
         state.enabledWidgets = enabledWidgets
         state.homeNote = homeNote
         state.countdown = countdown
-        state.stickers = stickers
         state.editorApp = editorApp
         state.terminalApp = terminalApp
         state.downloadsFolder = downloadsFolder
@@ -475,6 +505,12 @@ final class AppStore: ObservableObject {
         state.appIcon = appIcon
         state.weatherCity = weatherCity
         state.syncAutomations = syncAutomations
+        return state
+    }
+
+    private func save(immediately: Bool = false) {
+        guard !isLoading else { return }
+        let state = snapshot
         let url = saveURL
         saveWorkItem?.cancel()
         let work = DispatchWorkItem {
@@ -485,6 +521,14 @@ final class AppStore: ObservableObject {
         saveWorkItem = work
         if immediately { saveQueue.sync { work.perform() } }
         else { saveQueue.asyncAfter(deadline: .now() + 0.2, execute: work) }
+    }
+
+    func searchView(for kind: SearchResult.Kind) -> TagViewMode {
+        searchViews[kind.rawValue].flatMap(TagViewMode.init) ?? kind.defaultView
+    }
+
+    func setSearchView(_ view: TagViewMode, for kind: SearchResult.Kind) {
+        searchViews[kind.rawValue] = view == kind.defaultView ? nil : view.rawValue
     }
 
     func addRecent(_ url: URL) {
@@ -616,7 +660,13 @@ final class AppStore: ObservableObject {
 
     private nonisolated static var standardFolders: [URL] {
         let home = FileManager.default.homeDirectoryForCurrentUser
-        return ["Desktop", "Documents", "Downloads", "Pictures"].map { home.appendingPathComponent($0) }
+        return ["Downloads", "Desktop", "Pictures", "Music", "Documents"].map { home.appendingPathComponent($0) }
+    }
+
+    /// The rows under Locations in their default order. The iPhone is listed only while it is connected.
+    func locationRows(phoneConnected: Bool) -> [String] {
+        ["applications", "airdrop"] + (iCloudDrive == nil ? [] : ["icloud"]) + userFolders.map { "user:" + $0.path }
+            + (phoneConnected ? ["iphone"] : []) + ["trash"] + customLocationPaths.map { "custom:" + $0 }
     }
 
     /// Whether a path is on a drive that is mounted now, from what macOS last

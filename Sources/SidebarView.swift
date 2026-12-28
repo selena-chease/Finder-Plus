@@ -55,11 +55,22 @@ struct SidebarView: View {
 
                 Section {
                     let order = locationIDs
-                    ForEach(order, id: \.self) { id in locationRow(id, order: order) }
+                    ForEach(order, id: \.self) { id in locationRow(id, in: "locations", order: order) }
                 } header: {
                     sectionHeader(store.t("sidebar.locations"), help: store.t("sidebar.addLocation"), action: chooseLocations)
                         .modifier(leadingDrop(group: "locations", order: locationIDs))
                         .contextMenu { restoreMenu("locations") }
+                }
+
+                if !store.volumes.isEmpty {
+                    Section {
+                        let order = driveIDs
+                        ForEach(order, id: \.self) { id in locationRow(id, in: "drives", order: order) }
+                    } header: {
+                        Text("Drives")
+                            .modifier(leadingDrop(group: "drives", order: driveIDs))
+                            .contextMenu { restoreMenu("drives") }
+                    }
                 }
 
                 Section {
@@ -284,6 +295,7 @@ struct SidebarView: View {
             tagCatalog.refreshPreferences()
         }
         .task {
+            iphone.start()
             tagCatalog.start()
             await tagCatalog.registerURLs(store.tagSeedPaths.map { URL(fileURLWithPath: $0) })
             if let disk = await DiskSpace.read() { diskTotal = disk.total; diskFree = disk.free }
@@ -296,13 +308,9 @@ struct SidebarView: View {
     }
 
     private var locationIDs: [String] {
-        var ids = ["home-directory"] + store.userFolders.map { "user:" + $0.path } + ["iphone", "applications", "trash"]
-        if store.iCloudDrive != nil { ids.insert("icloud", at: 0) }
-        let volumeIndex = ids.firstIndex(of: "iphone") ?? ids.count
-        ids.insert(contentsOf: store.volumes.map { "drive:" + $0.path }, at: volumeIndex)
-        ids.append(contentsOf: store.customLocationPaths.map { "custom:" + $0 })
-        return visible("locations", ids)
+        visible("locations", store.locationRows(phoneConnected: iphone.deviceName != nil))
     }
+    private var driveIDs: [String] { visible("drives", store.volumes.map { "drive:" + $0.path }) }
     private var collectionIDs: [String] { store.sidebarOrder("collections", ids: store.collections.map { $0.id.uuidString }) }
     private var workspaceIDs: [String] { store.sidebarOrder("workspaces", ids: store.workspaces.map { $0.id.uuidString }) }
     private var favoriteIDs: [String] { store.sidebarOrder("favorites", ids: store.folderBookmarks.map { "bookmark:" + $0.id.uuidString }) }
@@ -406,18 +414,25 @@ struct SidebarView: View {
         SidebarNavigationButton(item: item, action: { handleSelection(item) }, label: label())
     }
 
-    private func locationRow(_ id: String, order: [String]) -> some View {
-        locationContent(id)
-            .modifier(reorderRow(group: "locations", id: id, order: order, files: id.hasPrefix("user:") ? { urls in
-                window.drop(urls, onto: URL(fileURLWithPath: String(id.dropFirst(5))), copy: NSEvent.modifierFlags.contains(.option))
-            } : nil))
-            .contextMenu { locationMenu(id) }
+    /// A row of Locations or Drives.
+    private func locationRow(_ id: String, in group: String, order: [String]) -> some View {
+        locationContent(id, in: group)
+            .modifier(reorderRow(group: group, id: id, order: order, files: dropAction(id)))
+            .contextMenu { locationMenu(id, in: group) }
+    }
+
+    private func dropAction(_ id: String) -> (([URL]) -> Void)? {
+        if id == "airdrop" { return AirDrop.send }
+        guard id.hasPrefix("user:") else { return nil }
+        return { urls in
+            window.drop(urls, onto: URL(fileURLWithPath: String(id.dropFirst(5))), copy: NSEvent.modifierFlags.contains(.option))
+        }
     }
 
     private func locationName(_ id: String) -> String {
         switch id {
         case "icloud": return store.t("sidebar.iCloudDrive")
-        case "home-directory": return FileManager.default.homeDirectoryForCurrentUser.lastPathComponent
+        case "airdrop": return "AirDrop"
         case "iphone": return iphone.deviceName ?? store.t("sidebar.yourIPhone")
         case "applications": return URL(fileURLWithPath: "/Applications").displayName
         case "trash": return store.t("sidebar.trash")
@@ -430,16 +445,15 @@ struct SidebarView: View {
     private func locationURL(_ id: String) -> URL? {
         switch id {
         case "icloud": return store.iCloudDrive
-        case "home-directory": return FileManager.default.homeDirectoryForCurrentUser
         case "applications": return URL(fileURLWithPath: "/Applications")
-        case "iphone", "trash": return nil
+        case "airdrop", "iphone", "trash": return nil
         default:
             guard let colon = id.firstIndex(of: ":") else { return nil }
             return URL(fileURLWithPath: String(id[id.index(after: colon)...]))
         }
     }
 
-    @ViewBuilder private func locationMenu(_ id: String) -> some View {
+    @ViewBuilder private func locationMenu(_ id: String, in group: String) -> some View {
         if let url = locationURL(id) {
             FileShareMenuItem(urls: [url], title: store.t("browser.share"))
             Button(store.isBookmarked(url) ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) { store.toggleBookmark(url) }
@@ -450,7 +464,7 @@ struct SidebarView: View {
             Button("Empty Trash…") { window.confirmEmptyTrash() }
             Divider()
         }
-        Button("Rename…") { beginRename("locations", id, label("locations", id, locationName(id))) }
+        Button("Rename…") { beginRename(group, id, label(group, id, locationName(id))) }
         if id.hasPrefix("custom:") {
             let path = String(id.dropFirst(7))
             Button(store.t("sidebar.removeLocation"), role: .destructive) {
@@ -459,24 +473,32 @@ struct SidebarView: View {
                 if window.selection == .location(path) { window.selection = .folder(path) }
             }
         } else {
-            Button("Remove from Sidebar", role: .destructive) { store.hideSidebarItem("locations", id) }
+            Button("Remove from Sidebar", role: .destructive) { store.hideSidebarItem(group, id) }
         }
-        restoreMenu("locations")
+        restoreMenu(group)
     }
 
-    @ViewBuilder private func locationContent(_ id: String) -> some View {
-        let name = label("locations", id, locationName(id))
+    @ViewBuilder private func locationContent(_ id: String, in group: String) -> some View {
+        let name = label(group, id, locationName(id))
         switch id {
         case "icloud":
             if let url = store.iCloudDrive { nav(.folder(url.path)) { SidebarLabel(name, symbol: "cloud") } }
-        case "home-directory":
-            nav(.folder(FileManager.default.homeDirectoryForCurrentUser.path)) { SidebarLabel(name, symbol: "person.crop.circle") }
+        case "airdrop":
+            // Finder owns the AirDrop window; this app can only open it.
+            Button(action: AirDrop.openWindow) {
+                SidebarLabel(name, symbol: "dot.radiowaves.up.forward")
+                    .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
+                    .padding(.horizontal, 4)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(L("Opens AirDrop. Drop files here to send them."))
         case "iphone":
             nav(.iphone) {
                 HStack(spacing: 8) {
-                    SidebarLabel(name, symbol: "iphone", color: iphone.deviceName != nil ? Theme.accent : Theme.secondary)
+                    SidebarLabel(name, symbol: "iphone", color: Theme.accent)
                     Spacer(minLength: 0)
-                    if iphone.deviceName != nil { Circle().fill(Theme.green).frame(width: 6, height: 6) }
+                    Circle().fill(Theme.green).frame(width: 6, height: 6)
                 }
             }
         case "applications": nav(.folder("/Applications")) { SidebarLabel(name, symbol: "square.grid.2x2") }
@@ -669,6 +691,21 @@ struct SidebarView: View {
         case "Music": return "music.note"
         default: return "folder"
         }
+    }
+}
+
+/// macOS's own AirDrop: its window in Finder, and its sheet for sending files.
+@MainActor
+enum AirDrop {
+    static func openWindow() {
+        let app = URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app/Contents/Applications/AirDrop.app")
+        NSWorkspace.shared.open(app)
+    }
+
+    static func send(_ urls: [URL]) {
+        let files = urls.filter(\.isFileURL)
+        guard !files.isEmpty, let service = NSSharingService(named: .sendViaAirDrop), service.canPerform(withItems: files) else { return }
+        service.perform(withItems: files)
     }
 }
 
