@@ -414,7 +414,7 @@ private struct VaultLibrary: View {
                                             .frame(width: 34, height: 34).background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: 9))
                                         VStack(alignment: .leading, spacing: 4) {
                                             Text(item.title).fontWeight(.medium).lineLimit(1)
-                                            Text(item.folder.isEmpty ? item.kind.rawValue : item.folder).font(.caption).foregroundStyle(Theme.secondary)
+                                            Text(item.folder.isEmpty ? item.kind.label : item.folder).font(.caption).foregroundStyle(Theme.secondary)
                                         }
                                         Spacer()
                                         if item.due { Image(systemName: "clock.badge.exclamationmark").foregroundStyle(Theme.orange) }
@@ -478,7 +478,7 @@ private struct VaultLibrary: View {
                 }
                 if !item.tags.isEmpty { Text(item.tags).foregroundStyle(Theme.accent) }
                 if let expiry = item.expiry {
-                    Text("Expires " + expiry.formatted(date: .abbreviated, time: .omitted)).foregroundStyle(item.due ? Theme.orange : Theme.secondary)
+                    Text(L10n.ui("Expires") + ": " + expiry.formatted(date: .abbreviated, time: .omitted)).foregroundStyle(item.due ? Theme.orange : Theme.secondary)
                 }
                 if item.kind != .file || !item.notes.isEmpty {
                     HStack {
@@ -500,7 +500,7 @@ private struct VaultLibrary: View {
                                     copyID = token
                                     DispatchQueue.main.asyncAfter(deadline: .now() + Double(seconds)) {
                                         if copyID == token { copied = false }
-                                    } } label: { Image(systemName: "doc.on.doc") }.help("Copy " + field)
+                                    } } label: { Image(systemName: "doc.on.doc") }.help(L10n.ui("Copy") + ": " + L10n.ui(field))
                             }.padding(12).background(Theme.subtleFill, in: RoundedRectangle(cornerRadius: 9))
                         }
                     }
