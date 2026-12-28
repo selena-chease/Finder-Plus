@@ -19,55 +19,31 @@ Every item should keep the promises the app already makes:
 
 | Release | Theme | Main outcome |
 | --- | --- | --- |
-| **1.3** | Trustworthy basics | Undo, clipboard and keyboard work as Finder users expect |
-| **1.4** | Power tools | Transfer queue, saved searches, faster selection and navigation |
-| **1.5** | Distribution and polish | Signed releases, updates, full translation, accessibility |
-| **1.6** | Media and documents | PDF tools, richer previews, photo metadata, video and audio |
+| **1.5** | Everyday gaps and power tools | Transfer queue, saved searches, faster selection and navigation |
+| **1.6** | Distribution and polish | Signed releases, updates, full translation, accessibility |
+| **1.7** | Media and documents | PDF tools, richer previews, photo metadata, video and audio |
 | **2.0** | Automation and sync | Folder rules, folder compare, Shortcuts support |
 | **2.1** | Storage, security and developer tools | Drive care, app uninstaller, vault upgrades, project tools |
 | **Later** | Exploration | On-device intelligence, remote protocols, extensions |
 
-## 1.3: Trustworthy basics
-
-### File operation safety
-
-- [x] **Keep Undo after an interrupted move** (S). Items already moved or copied stay undoable when a transfer is cancelled or fails partway.
-- [x] **Make Replace undoable** (S). Undo returns the replaced file from Trash.
-- [x] **Undo for copy** (S). Undo sends the new copies to Trash.
-- [x] **Undo for rename, new folder, compress and extract** (M). Undo restores the old name or sends what was created to Trash.
-- [x] **Multi-step Undo and Redo** (M). Each window keeps its last 50 operations; `⇧⌘Z` redoes them.
-- [x] **Keep cut items until the move succeeds** (S). Dismissing the conflict prompt no longer loses the cut items.
-- [x] **Byte-level progress** (M). Transfers show how many bytes are done and can be cancelled in the middle of a large file.
+## 1.5: Everyday gaps and power tools
 
 ### Everyday expectations
 
-- [x] **Shared clipboard with Finder** (S). Copied files can be pasted into other apps and windows, and the other way round.
-- [x] **Standard `⌘C` / `⌘X` / `⌘V` for files** (M). The Edit menu acts on text while typing and on files otherwise.
-- [x] **Keyboard navigation** (M). Arrows, `⇧` to extend the selection, type-to-select, and Home/End in every view.
-- [ ] **Explain unreadable folders** (S). **Gap:** a folder that cannot be read looks empty. Show the reason and a link to the relevant permission.
-- [ ] **Say when search results are incomplete** (S). **Gap:** folder search silently stops after 50,000 items or 300 matches, and Spotlight results stop at 500.
-- [ ] **Find screenshots in any language** (S). **Gap:** the filter only matches names starting with "Screenshot".
-- [x] **Trash actions** (M). Put Back, also for items Finder trashed, and a confirmed Empty Trash.
-- [x] **Merge folders** (M). Combines folders of the same name and asks only about files that clash.
+- [ ] **Full Disk Access from a locked folder** (S). A folder that cannot be read now says why, but offers no link to the relevant permission.
+- [ ] **Say when a folder search stops early** (S). **Gap:** a search inside a folder silently stops after visiting 50,000 items.
 - [ ] **Reopen closed tab** (S). `⇧⌘T` brings back the last closed tab with its folder, panes and view.
 - [ ] **Check free space first** (S). Warn before a transfer starts if the destination is too small.
 - [ ] **Open folders from other apps** (S). **Gap:** the app only registers for `.finderlock` files, so folders cannot be opened with Finder Plus or dropped on its Dock icon.
 
-## 1.4: Power tools
-
 ### File actions and transfers
 
-- [x] **Batch rename** (M). Numbering or find and replace, with live preview, conflict checks and one-step Undo.
 - [ ] **More batch rename rules** (S). Dates in names, letter case and regular expressions.
 - [ ] **Transfer queue** (L). Pause, resume, retry and per-file errors. **Gap:** simultaneous transfers share one progress banner and overwrite each other's status.
 - [ ] **Per-file conflict choices** (M). Compare size, date and preview, then decide one by one or apply to all.
-- [x] **Get Info panel** (M). Permissions, dates, tags, default app, checksum and combined size for multiple items.
-- [x] **More file actions** (S). Duplicate, Make Alias, New File, New Folder with Selection.
-- [x] **More archive formats** (M). Extract TAR, GZ, BZ2, XZ and 7z, browse archives before extracting, and combine a selection into one ZIP.
 - [ ] **Verified copy** (M). Optionally compare checksums after copying, for camera cards, backups and network drives.
 - [ ] **Paste as new file** (S). Turn a copied image or text into a file in the current folder.
-- [ ] **Copy path formats** (S). Copy the name, a `~` path, a shell-escaped path, a `file://` link or a Markdown link.
-- [x] **Locked files and permissions** (M). Lock or unlock items and edit permissions, with a preview before applying to a folder's contents.
+- [ ] **More copy path formats** (S). **Copy Path** gives the full path only. Add the name, a `~` path, a shell-escaped path, a `file://` link and a Markdown link.
 - [ ] **Split and join files** (S). Split a large file into parts, then join and verify them.
 - [ ] **Folder templates** (S). Save a folder structure and create it again with a new project name.
 - [ ] **Clean up folder structure** (M). Flatten nested folders, or remove empty ones, with a preview and Undo.
@@ -93,20 +69,20 @@ Every item should keep the promises the app already makes:
 - [ ] **Linked panes** (S). Navigate or scroll two panes together when comparing similar folders.
 - [ ] **Move tabs between panes and windows** (M). Drag a tab to another pane or out into a new window.
 
-## 1.5: Distribution and polish
+## 1.6: Distribution and polish
 
 ### Release and quality
 
 - [ ] **Signed and notarized downloads** (M). **Gap:** builds are ad-hoc signed and must be compiled locally. Requires an Apple Developer account.
 - [ ] **Universal binary** (S). **Gap:** `build.sh` targets only the building Mac's architecture.
 - [ ] **Update checks** (M). Opt-in, with signed updates and release notes.
-- [ ] **Continuous integration** (S). Build and run all three regression suites on every pull request.
-- [ ] **Wider test coverage** (M). Prioritise interrupted transfers, conflicts, Undo, full disks and disconnected drives.
-- [ ] **Project housekeeping** (S). Add a license, changelog and contribution guide, and align version labels: the commit history mentions v1.9 while the app reports 1.4.0.
+- [ ] **Continuous integration** (S). Run `Scripts/test_all.sh`, with every regression and unit suite, on each pull request.
+- [ ] **Wider test coverage** (M). Add cases for drives that disconnect during a transfer, and run the [UX test plan](Tests/Plans/3-ux-testing.md), which has no recorded results yet.
+- [ ] **Project housekeeping** (S). Add a license, changelog and contribution guide. Releases are tagged up to 1.4, but an old commit is labelled v1.9.
 
 ### Experience
 
-- [ ] **Complete localization** (M). All 10 languages now cover most of the interface. Find the labels that are still English only, have native speakers review the wording, and add a check that fails when a language is missing a string.
+- [ ] **Complete localization** (M). All 10 languages cover most of the interface, but some labels, such as the window background settings, are still English only. The menu bar changes language only after a relaunch, although Settings says the change is immediate. Have native speakers review the wording, and add a check that fails when a language is missing a string.
 - [ ] **Accessibility pass** (M). VoiceOver labels, full keyboard access, contrast, and consistent Reduce Motion and Reduce Transparency support.
 - [ ] **Large-folder performance** (L). Set targets for folders with 10,000 and 100,000 items, then profile loading, scrolling and memory.
 - [ ] **Incremental refresh** (M). **Gap:** any change re-reads the whole folder. Update only what changed, including in expanded columns.
@@ -120,7 +96,7 @@ Every item should keep the promises the app already makes:
 - [ ] **In-app help** (S). A searchable shortcut sheet and a short "What's New" after updates.
 - [ ] **Local diagnostics report** (S). Create a readable report to attach to a bug, with paths and names removed. Nothing is sent automatically.
 
-## 1.6: Media and documents
+## 1.7: Media and documents
 
 These extend the existing image conversion, size reduction and Peek tools. Editing tools create new files and leave the originals unchanged; organizing photos moves them, with a preview and Undo.
 
@@ -128,7 +104,7 @@ These extend the existing image conversion, size reduction and Peek tools. Editi
 
 - [ ] **Code preview** (M). Syntax colours, line numbers and find, for source code, JSON, YAML and logs.
 - [ ] **Table preview** (M). Show CSV and TSV files as sortable columns.
-- [ ] **Find inside previews** (S). `⌘F` for PDFs, text and Markdown.
+- [ ] **Find inside previews** (S). `⌘F` for PDF and text previews. The Markdown editor already has a find bar.
 - [ ] **Compare files side by side** (M). Text differences, and synchronised zoom for two images.
 - [ ] **Slideshow** (S). Play the selected or current folder's pictures full screen.
 
@@ -141,7 +117,7 @@ These extend the existing image conversion, size reduction and Peek tools. Editi
 
 ### Photos, video and audio
 
-- [ ] **Photo details** (S). Show camera, lens, exposure and date taken, with the location on a map only when asked, since maps need the network.
+- [ ] **Photo details** (S). Previews show dimensions. Add camera, lens, exposure and date taken, with the location on a map only when asked, since maps need the network.
 - [ ] **Remove private metadata** (S). Strip location and camera details from copies before sharing.
 - [ ] **Resize, rotate and crop** (M). Work on one image or a batch, with presets.
 - [ ] **Watermarks** (S). Add text or a logo to a batch, with live preview.
@@ -165,7 +141,7 @@ These extend the existing image conversion, size reduction and Peek tools. Editi
 
 ### Sync and cloud
 
-- [ ] **Folder compare and sync** (L). Show differences between two panes, then copy one way or both ways after a preview.
+- [ ] **Folder compare and sync** (L). Show differences between two panes, then copy one way or both ways after a preview. Set Operations can already list what differs and copy it to the clipboard.
 - [ ] **Cloud file status** (M). Show whether iCloud items are downloaded, with Download Now and Remove Download.
 - [ ] **Sync preview** (S). List what Sync Now will add or replace before it runs.
 - [ ] **Undo for sync** (M). **Gap:** changed files replace older copies with no way back. Keep replaced versions in a dated folder.
@@ -192,14 +168,14 @@ These extend the existing image conversion, size reduction and Peek tools. Editi
 - [ ] **Touch ID unlock** (M). An optional shortcut for protected items and collections, with the master password still required for recovery.
 - [ ] **Password generator** (S). Create strong passwords and passphrases when adding a login.
 - [ ] **One-time codes** (M). Store two-factor secrets and show the current code in encrypted collections only.
-- [ ] **Expiry reminders** (S). Optional notifications for documents and cards nearing expiry, without showing private details.
+- [ ] **Expiry reminders** (S). Collections can filter for expiring documents and cards. Add optional notifications that show no private details.
 - [ ] **Import logins** (M). Read CSV exports from other password managers, then offer to move the unencrypted file to Trash.
 - [ ] **Edit protected files in place** (L). Open, edit and lock again without managing a separate copy. Needs a clear design for temporary plaintext.
 - [ ] **Download details** (S). Show where a file came from, its quarantine state and whether an app is signed and notarized.
 
 ### Developer tools
 
-- [ ] **Git in the browser** (M). Branch, file status badges and diff preview, keeping the current per-folder approval.
+- [ ] **More Git in the browser** (M). The branch and change count already show. Add file status badges and a diff preview, keeping the current per-folder approval.
 - [ ] **Outdated packages** (M). Show available updates on request, with copyable commands. Finder Plus still never runs them.
 - [ ] **Restore a package list** (S). Turn a saved list into install commands for a new Mac.
 - [ ] **Project clean-up** (M). Find `node_modules`, `.build` and similar folders in old projects, with size and last use.
@@ -214,7 +190,7 @@ These extend the existing image conversion, size reduction and Peek tools. Editi
 - [ ] **Workspace tasks and due dates** (M). Add checklists that link to files in the workspace.
 - [ ] **Workspace export** (S). Save a workspace's files, notes and links as a folder or ZIP to share.
 - [ ] **Web page titles and covers** (S). Fetch them for links saved in workspaces, only when asked.
-- [ ] **iPhone import options** (M). Import everything new, and sort into date folders. Converting HEIC while copying is done.
+- [ ] **iPhone import options** (M). Import everything new in one step, and sort it into date folders.
 
 ## Later: ideas to explore
 
@@ -249,17 +225,16 @@ These need research or evidence of demand first.
 
 ## Suggested next three
 
-1. Explain unreadable folders
-2. Shared clipboard with Finder
-3. Keyboard navigation
+1. Open folders from other apps
+2. Check free space first
+3. Reopen closed tab
 
-These remove the most visible differences from Finder.
+All three are small and close everyday differences from Finder.
 
 ## Good small wins
 
 Each is an S item with visible everyday value, useful between larger pieces of work:
 
-- Reopen closed tab
 - Quick filter bar
 - Keep Drop Shelf items
 - Change the Drop Shelf shortcut
@@ -269,6 +244,6 @@ Each is an S item with visible everyday value, useful between larger pieces of w
 
 ## Keeping this current
 
-- Tick an item when it ships, and move it to the changelog once one exists.
+- Remove an item when it ships, and record it in the changelog once one exists.
 - Before starting an M or L item, open an issue covering scope, failure cases and tests.
 - Changes that touch user files need regression tests for cancellation, conflicts and Undo.
