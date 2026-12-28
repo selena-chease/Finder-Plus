@@ -227,11 +227,11 @@ struct AppHeaderBar: View {
                         window.closeSearch()
                         window.selection = .home
                     }
-                    HeaderButton(symbol: "chevron.left", title: "Back") { navigate(closeSearchOnly: true) { browser.goBack() } }
+                    HeaderButton(symbol: "chevron.left", title: "Back") { window.goBack() }
                         .disabled(!window.showSearch && !browser.canGoBack && window.isBrowsingFolder)
-                    HeaderButton(symbol: "chevron.right", title: "Forward") { navigate { browser.goForward() } }
+                    HeaderButton(symbol: "chevron.right", title: "Forward") { window.goForward() }
                         .disabled(!browser.canGoForward)
-                    HeaderButton(symbol: "chevron.up", title: "Enclosing Folder") { navigate { browser.goUp() } }
+                    HeaderButton(symbol: "chevron.up", title: "Enclosing Folder") { window.goUp() }
                         .disabled(!browser.canGoUp)
                     HeaderMenu(symbol: "folder", title: "Folder Hierarchy") {
                         FolderHierarchyMenuItems(browser: browser)
@@ -284,17 +284,6 @@ struct AppHeaderBar: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(Theme.stroke).frame(height: 1)
         }
-    }
-
-    private func navigate(closeSearchOnly: Bool = false, _ action: () -> Void) {
-        if window.showSearch {
-            window.closeSearch()
-            if closeSearchOnly { return }
-        }
-        if !window.isBrowsingFolder {
-            window.showBrowser()
-        }
-        action()
     }
 }
 

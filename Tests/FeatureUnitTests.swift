@@ -171,6 +171,21 @@ import SwiftUI
         var info: [URL] = []
         if case .info(let urls) = w.sheet { info = urls }
         Unit.check("PG-05", info.map(path) == [path(root)], info)
+        // Back leaves a page for the folder it was opened from, not for the one before.
+        w.sheet = nil
+        let inner = try folder("inner", in: root)
+        w.openFolder(inner)
+        var steps: [Bool] = []
+        func at(_ url: URL) { steps.append(w.isBrowsingFolder && !w.showSearch && path(w.focusedBrowser.directory) == path(url)) }
+        for page in [SidebarItem.markdown(plain), .packages, .home] {
+            if case .markdown(let url) = page { w.openMarkdown(url) } else { w.selection = page }
+            w.goBack(); at(inner)
+        }
+        w.focusSearch(); w.goBack(); at(inner)
+        w.goBack(); at(root)
+        w.selection = .packages; w.goForward(); at(inner)
+        w.selection = .packages; w.goUp(); at(root)
+        Unit.check("PG-07", steps.count == 7 && steps.allSatisfy { $0 }, steps)
         Unit.check("PG-06", PeekState(urls: [plain], index: 1).url == nil && PeekState(urls: [], index: 0).url == nil && PeekState(urls: [plain], index: 0).url == plain)
     }
 

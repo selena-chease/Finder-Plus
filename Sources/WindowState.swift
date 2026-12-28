@@ -602,6 +602,30 @@ final class WindowState: ObservableObject {
         }
     }
 
+    /// Leaves the search or page on screen first; only a folder has a history.
+    func goBack() {
+        if showSearch { closeSearch() }
+        else if case .markdown = selection { closeMarkdown() }
+        else if !isBrowsingFolder { showBrowser() }
+        else { focusedBrowser.goBack() }
+    }
+
+    func goForward() {
+        showFolder()
+        focusedBrowser.goForward()
+    }
+
+    func goUp() {
+        showFolder()
+        focusedBrowser.goUp()
+    }
+
+    /// So that a folder never changes unseen behind a search or another page.
+    private func showFolder() {
+        if showSearch { closeSearch() }
+        if !isBrowsingFolder { showBrowser() }
+    }
+
     func openFolder(_ url: URL) {
         closeSearch()
         if activeBrowser == nil {

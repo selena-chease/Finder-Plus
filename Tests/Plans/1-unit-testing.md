@@ -335,6 +335,7 @@ No case here sends anything to the Trash.
 | PG-04 | Selected files on Home, in a folder, while searching, during Peek | Only in the folder | ✓ |
 | PG-05 | Get Info with nothing selected | The folder on screen | ✓ |
 | PG-06 | `PeekState.url` with an index out of range | `nil` | ✓ |
+| PG-07 | Back from a Markdown file, a tool page, Home and a search; Forward and Enclosing Folder from a page | Back returns to the folder left, then goes through its history; the folder is always on screen | ✓ |
 | SH-01 | Press the default button of the New Folder sheet | The folder is made; no crash | ✓ |
 | SH-02 | The same for New Folder with Selection | Both files are inside | ✓ |
 | SH-03 | The same for Rename | No crash | ✓ |

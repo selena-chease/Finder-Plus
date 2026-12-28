@@ -657,11 +657,11 @@ struct FilesCommands: Commands {
                 .keyboardShortcut(KeyEquivalent(Character(UnicodeScalar(0xF709)!)), modifiers: [])
         }
         CommandMenu("Go") {
-            Button("Back") { window?.focusedBrowser.goBack() }
+            Button("Back") { window?.goBack() }
                 .keyboardShortcut("[")
-            Button("Forward") { window?.focusedBrowser.goForward() }
+            Button("Forward") { window?.goForward() }
                 .keyboardShortcut("]")
-            Button("Enclosing Folder") { window?.focusedBrowser.goUp() }
+            Button("Enclosing Folder") { window?.goUp() }
                 .keyboardShortcut(.upArrow, modifiers: .command)
             Divider()
             Button("Go to Folder…") { window?.showGoToFolder = true }
