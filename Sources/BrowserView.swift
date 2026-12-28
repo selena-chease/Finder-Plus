@@ -1141,6 +1141,7 @@ struct FolderNoteButton: View {
                 Image(systemName: "note.text.badge.plus")
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.tertiary)
+                    .frame(width: 20, height: 20)
                     .contentShape(Rectangle())
             }
         }
@@ -2654,9 +2655,12 @@ private struct GitStatusButton: View {
             }
             .font(.system(size: 10.5))
             .foregroundStyle(Theme.secondary)
+            .frame(minWidth: 20, minHeight: 20)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(busy)
+        .accessibilityLabel(info.map { "Git: \($0.branch), \($0.changes)" } ?? L("Check Git status (requires approval)"))
         .help("Check Git status (requires approval)")
         .alert("Run Git in this folder?", isPresented: $approval) {
             Button("Check Status") {
