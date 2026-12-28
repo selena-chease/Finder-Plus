@@ -135,6 +135,8 @@ import Foundation
         state.iconSpacing = 6
         state.filePreviewStyle = FilePreviewStyle.finder.rawValue
         state.appearance = "light"
+        state.darkBackground = DarkWindowBackground.warmGrey.rawValue
+        state.lightBackground = LightWindowBackground.allCases.last?.rawValue
         state.themeAccent = 0x123456
         state.folderIconStyle = FolderIconStyle.finder.rawValue
         state.customLocationPaths = ["/custom"]
