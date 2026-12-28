@@ -90,7 +90,6 @@
 "Add Webpage…" = "Webページを追加…";
 "Add Widget to Home" = "ホームにウィジェットを追加";
 "Add a Project…" = "プロジェクトを追加…";
-"Add a folder note" = "フォルダのメモを追加";
 "Add to Collection" = "コレクションに追加";
 "Add to Workspace" = "ワークスペースに追加";
 "Add to or Remove from Favorites" = "よく使う項目に追加/削除";
@@ -382,7 +381,6 @@
 "Finder Plus" = "Finder Plus";
 "Foggy" = "霧";
 "Folder" = "フォルダ";
-"Folder note" = "フォルダのメモ";
 "Folders" = "フォルダ";
 "For apps you already have, or older than 30 days." = "すでにあるアプリのもの、または30日以上前のもの。";
 "Forward" = "進む";
@@ -537,7 +535,6 @@
 "Not on Mac yet" = "Macに未保存";
 "Not run lately" = "最近実行されていません";
 "Note" = "メモ";
-"Note for “%@”" = "“%@”のメモ";
 "Notes" = "メモ";
 "Nothing in this workspace yet" = "このワークスペースにはまだ何もありません";
 "Nothing to show here" = "表示する項目はありません";
@@ -854,7 +851,6 @@
 "Uptime %@" = "稼働時間 %@";
 "Usage" = "使用状況";
 "Use as Cover" = "カバーに使用";
-"Use “- [ ] task” lines for to-dos. The note follows renames and moves." = "To-Doには“- [ ] タスク”の行を使います。メモは名称変更や移動に追従します。";
 "Used" = "使用済み";
 "Used by Open in Editor (⌥⇧⌘E)" = "“エディタで開く”（⌥⇧⌘E）で使用";
 "Used by Open in Terminal (⌥⇧⌘T)" = "“ターミナルで開く”（⌥⇧⌘T）で使用";
@@ -980,7 +976,6 @@
 "Local Servers" = "ローカルサーバー";
 "Next" = "次へ";
 "Click to choose a date to count down to." = "クリックしてカウントダウンする日付を選択します。";
-"Start a line with “- [ ]” in the Quick Note or a folder note to see it here." = "クイックメモまたはフォルダのメモで行頭に「- [ ]」と書くと、ここに表示されます。";
 "No servers are running from your folders." = "フォルダから実行中のサーバーはありません。";
 "Change Color" = "カラーを変更";
 "Hide" = "非表示";

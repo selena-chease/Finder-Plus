@@ -546,36 +546,30 @@ struct CountdownWidget: View {
 
 // MARK: - To-Do
 
-/// Open "- [ ]" lines from the Quick Note and from every folder note.
+/// Open "- [ ]" lines from the Quick Note.
 struct TodoWidget: View {
     struct Item: Identifiable, Equatable {
-        /// The folder whose note holds the line; nil for the Quick Note.
-        let folder: String?
         let index: Int
         let title: String
-        var id: String { "\(folder ?? "")#\(index)" }
+        var id: Int { index }
     }
 
     let translucent: Bool
     let editingWidgets: Bool
     @EnvironmentObject var store: AppStore
-    @EnvironmentObject var window: WindowState
     private let limit = 5
 
-    static func items(homeNote: String, folderNotes: [String: String]) -> [Item] {
-        func open(_ text: String, _ folder: String?) -> [Item] {
-            FolderNote(text: text).todos.enumerated().compactMap { index, todo in
-                todo.done || todo.title.isEmpty ? nil : Item(folder: folder, index: index, title: todo.title)
-            }
+    static func items(homeNote: String) -> [Item] {
+        FolderNote(text: homeNote).todos.enumerated().compactMap { index, todo in
+            todo.done || todo.title.isEmpty ? nil : Item(index: index, title: todo.title)
         }
-        return open(homeNote, nil) + folderNotes.sorted { $0.key < $1.key }.flatMap { open($0.value, $0.key) }
     }
 
     var body: some View {
-        let items = Self.items(homeNote: store.homeNote, folderNotes: store.folderNotes)
+        let items = Self.items(homeNote: store.homeNote)
         WidgetCard("To-Do", symbol: "checklist", translucent: translucent) {
             if items.isEmpty {
-                Text("Start a line with “- [ ]” in the Quick Note or a folder note to see it here.")
+                Text("Start a line with “- [ ]” in the Quick Note to see it here.")
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.tertiary)
             } else {
@@ -607,30 +601,12 @@ struct TodoWidget: View {
                 .lineLimit(1)
                 .help(item.title)
             Spacer(minLength: 4)
-            if let folder = item.folder {
-                let url = URL(fileURLWithPath: folder)
-                Button { window.openFolder(url) } label: {
-                    Text(verbatim: url.labelName)
-                        .font(.system(size: 10))
-                        .foregroundStyle(Theme.tertiary)
-                        .lineLimit(1)
-                        .frame(maxWidth: 70, alignment: .trailing)
-                        .contentShape(Rectangle())
-                }
-                .help(url.shortPath)
-            }
         }
         .buttonStyle(.plain)
     }
 
     private func complete(_ item: Item) {
-        if let folder = item.folder {
-            let url = URL(fileURLWithPath: folder)
-            guard let text = store.note(for: url) else { return }
-            store.setNote(FolderNote(text: text).toggling(item.index), for: url)
-        } else {
-            store.homeNote = FolderNote(text: store.homeNote).toggling(item.index)
-        }
+        store.homeNote = FolderNote(text: store.homeNote).toggling(item.index)
     }
 }
 

@@ -90,7 +90,6 @@
 "Add Webpage…" = "Aggiungi pagina web…";
 "Add Widget to Home" = "Aggiungi widget alla Home";
 "Add a Project…" = "Aggiungi un progetto…";
-"Add a folder note" = "Aggiungi una nota alla cartella";
 "Add to Collection" = "Aggiungi alla raccolta";
 "Add to Workspace" = "Aggiungi allo spazio di lavoro";
 "Add to or Remove from Favorites" = "Aggiungi o rimuovi dai Preferiti";
@@ -382,7 +381,6 @@
 "Finder Plus" = "Finder Plus";
 "Foggy" = "Nebbia";
 "Folder" = "Cartella";
-"Folder note" = "Nota della cartella";
 "Folders" = "Cartelle";
 "For apps you already have, or older than 30 days." = "Per app che hai già o più vecchi di 30 giorni.";
 "Forward" = "Avanti";
@@ -537,7 +535,6 @@
 "Not on Mac yet" = "Non ancora sul Mac";
 "Not run lately" = "Non eseguita di recente";
 "Note" = "Nota";
-"Note for “%@”" = "Nota per “%@”";
 "Notes" = "Note";
 "Nothing in this workspace yet" = "Ancora nulla in questo spazio di lavoro";
 "Nothing to show here" = "Niente da mostrare";
@@ -854,7 +851,6 @@
 "Uptime %@" = "Tempo di attività: %@";
 "Usage" = "Utilizzo";
 "Use as Cover" = "Usa come copertina";
-"Use “- [ ] task” lines for to-dos. The note follows renames and moves." = "Usa righe “- [ ] attività” per le cose da fare. La nota segue rinomine e spostamenti.";
 "Used" = "Usato";
 "Used by Open in Editor (⌥⇧⌘E)" = "Usato da Apri nell’editor (⌥⇧⌘E)";
 "Used by Open in Terminal (⌥⇧⌘T)" = "Usato da Apri nel Terminale (⌥⇧⌘T)";
@@ -980,7 +976,6 @@
 "Local Servers" = "Server locali";
 "Next" = "Successivo";
 "Click to choose a date to count down to." = "Fai clic per scegliere la data del conto alla rovescia.";
-"Start a line with “- [ ]” in the Quick Note or a folder note to see it here." = "Inizia una riga con “- [ ]” nella nota rapida o nella nota di una cartella per vederla qui.";
 "No servers are running from your folders." = "Nessun server in esecuzione dalle tue cartelle.";
 "Change Color" = "Cambia colore";
 "Hide" = "Nascondi";

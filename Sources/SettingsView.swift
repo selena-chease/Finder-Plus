@@ -5,6 +5,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case general
     case appearance
     case windowTabs
+    case features
     case protection
     case shortcuts
     case support
@@ -16,6 +17,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .general: return "gearshape.fill"
         case .appearance: return "paintbrush.fill"
         case .windowTabs: return "macwindow"
+        case .features: return "square.grid.2x2.fill"
         case .protection: return "lock.shield.fill"
         case .shortcuts: return "keyboard.fill"
         case .support: return "heart.fill"
@@ -27,6 +29,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .general: return Theme.accent
         case .appearance: return Theme.pink
         case .windowTabs: return Theme.blue
+        case .features: return Theme.teal
         case .protection: return Theme.green
         case .shortcuts: return Theme.orange
         case .support: return Theme.red
@@ -39,6 +42,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .general: return store.t("settings.general")
         case .appearance: return store.t("settings.appearance")
         case .windowTabs: return store.t("settings.windowTabs")
+        case .features: return L("Features")
         case .protection: return L("Protection")
         case .shortcuts: return store.t("settings.shortcuts")
         case .support: return store.t("Support")
@@ -152,6 +156,8 @@ struct SettingsView: View {
                     appearancePane
                 case .windowTabs:
                     windowTabsPane
+                case .features:
+                    featuresPane
                 case .protection:
                     PanelCard(padding: 16) {
                         ProtectionSettingsTab()
@@ -485,6 +491,23 @@ struct SettingsView: View {
                     .disabled(store.tabBarPosition == "side")
                 }
             }
+        }
+    }
+
+    private var featuresPane: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            SettingsCard(title: "SIDEBAR & MENUS") {
+                settingsToggle(store.t("sidebar.workspaces"), subtitle: "Show Workspaces in the sidebar, Home, and menus", isOn: $store.showWorkspaces)
+                Divider().overlay(Theme.hairline)
+                settingsToggle("Collections", subtitle: "Show Collections in the sidebar and menus", isOn: $store.showCollections)
+                Divider().overlay(Theme.hairline)
+                settingsToggle(store.t("sidebar.favorites"), subtitle: "Show Favorites in the sidebar, toolbar, and menus", isOn: $store.showFavorites)
+            }
+
+            Text(L("Hiding a feature removes it from the sidebar and menus without deleting your saved items. Turn it back on anytime."))
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.secondary)
+                .padding(.horizontal, 4)
         }
     }
 

@@ -90,7 +90,6 @@
 "Add Webpage…" = "添加网页…";
 "Add Widget to Home" = "将小组件添加到主页";
 "Add a Project…" = "添加项目…";
-"Add a folder note" = "添加文件夹备注";
 "Add to Collection" = "添加到收藏集";
 "Add to Workspace" = "添加到工作区";
 "Add to or Remove from Favorites" = "添加到个人收藏或从中移除";
@@ -382,7 +381,6 @@
 "Finder Plus" = "Finder Plus";
 "Foggy" = "有雾";
 "Folder" = "文件夹";
-"Folder note" = "文件夹备注";
 "Folders" = "文件夹";
 "For apps you already have, or older than 30 days." = "对应已安装的 App，或超过 30 天。";
 "Forward" = "前进";
@@ -537,7 +535,6 @@
 "Not on Mac yet" = "尚未在 Mac 上";
 "Not run lately" = "近期未运行";
 "Note" = "备忘录";
-"Note for “%@”" = "“%@”的备注";
 "Notes" = "备忘";
 "Nothing in this workspace yet" = "此工作区中还没有内容";
 "Nothing to show here" = "没有可显示的内容";
@@ -854,7 +851,6 @@
 "Uptime %@" = "已运行 %@";
 "Usage" = "用量";
 "Use as Cover" = "用作封面";
-"Use “- [ ] task” lines for to-dos. The note follows renames and moves." = "用“- [ ] 任务”行记录待办事项。备注会跟随重新命名和移动。";
 "Used" = "已使用";
 "Used by Open in Editor (⌥⇧⌘E)" = "用于“在编辑器中打开”（⌥⇧⌘E）";
 "Used by Open in Terminal (⌥⇧⌘T)" = "用于“在终端中打开”（⌥⇧⌘T）";
@@ -980,7 +976,6 @@
 "Local Servers" = "本地服务器";
 "Next" = "下一个";
 "Click to choose a date to count down to." = "点按以选择倒计时日期。";
-"Start a line with “- [ ]” in the Quick Note or a folder note to see it here." = "在快速备忘录或文件夹备注中以“- [ ]”开头写一行，即可在此处显示。";
 "No servers are running from your folders." = "没有从你的文件夹运行的服务器。";
 "Change Color" = "更改颜色";
 "Hide" = "隐藏";

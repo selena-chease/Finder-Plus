@@ -90,7 +90,6 @@
 "Add Webpage…" = "Dodaj stronę…";
 "Add Widget to Home" = "Dodaj widżet do ekranu początkowego";
 "Add a Project…" = "Dodaj projekt…";
-"Add a folder note" = "Dodaj notatkę do folderu";
 "Add to Collection" = "Dodaj do kolekcji";
 "Add to Workspace" = "Dodaj do przestrzeni roboczej";
 "Add to or Remove from Favorites" = "Dodaj do ulubionych lub usuń z nich";
@@ -382,7 +381,6 @@
 "Finder Plus" = "Finder Plus";
 "Foggy" = "Mgła";
 "Folder" = "Folder";
-"Folder note" = "Notatka folderu";
 "Folders" = "Foldery";
 "For apps you already have, or older than 30 days." = "Dla aplikacji, które już masz, lub starsze niż 30 dni.";
 "Forward" = "Dalej";
@@ -537,7 +535,6 @@
 "Not on Mac yet" = "Jeszcze nie na Macu";
 "Not run lately" = "Dawno nieuruchamiane";
 "Note" = "Notatka";
-"Note for “%@”" = "Notatka do „%@”";
 "Notes" = "Notatki";
 "Nothing in this workspace yet" = "W tej przestrzeni roboczej nic jeszcze nie ma";
 "Nothing to show here" = "Nie ma nic do pokazania";
@@ -854,7 +851,6 @@
 "Uptime %@" = "Czas pracy: %@";
 "Usage" = "Użycie";
 "Use as Cover" = "Użyj jako okładki";
-"Use “- [ ] task” lines for to-dos. The note follows renames and moves." = "Wiersze „- [ ] zadanie” to lista rzeczy do zrobienia. Notatka podąża za zmianami nazwy i przeniesieniami.";
 "Used" = "Zajęte";
 "Used by Open in Editor (⌥⇧⌘E)" = "Używane przez „Otwórz w edytorze” (⌥⇧⌘E)";
 "Used by Open in Terminal (⌥⇧⌘T)" = "Używane przez „Otwórz w Terminalu” (⌥⇧⌘T)";
@@ -980,7 +976,6 @@
 "Local Servers" = "Serwery lokalne";
 "Next" = "Następny";
 "Click to choose a date to count down to." = "Kliknij, aby wybrać datę odliczania.";
-"Start a line with “- [ ]” in the Quick Note or a folder note to see it here." = "Zacznij wiersz od „- [ ]” w szybkiej notatce lub notatce folderu, aby zobaczyć go tutaj.";
 "No servers are running from your folders." = "Żaden serwer nie działa z Twoich folderów.";
 "Change Color" = "Zmień kolor";
 "Hide" = "Ukryj";

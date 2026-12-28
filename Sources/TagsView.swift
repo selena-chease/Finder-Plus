@@ -439,24 +439,30 @@ final class TagQueryModel: NSObject, ObservableObject {
 }
 
 enum TagViewMode: String, CaseIterable, Identifiable {
+    case standardIcons
     case icons
     case list
+    case detailedList
     case gallery
 
     var id: String { rawValue }
 
     var symbol: String {
         switch self {
+        case .standardIcons: return "square.grid.3x3"
         case .icons: return "square.grid.2x2"
         case .list: return "list.bullet"
+        case .detailedList: return "tablecells"
         case .gallery: return "rectangle.split.1x2"
         }
     }
 
     var label: String {
         switch self {
-        case .icons: return "Icons"
+        case .standardIcons: return "Standard Icons"
+        case .icons: return "Cards"
         case .list: return "List"
+        case .detailedList: return "Detailed List"
         case .gallery: return "Gallery"
         }
     }
@@ -662,12 +668,107 @@ struct TagResultsView: View {
     private var contentBody: some View {
         let items = sortedItems
         switch viewMode {
+        case .standardIcons:
+            standardIconsView(items)
         case .icons:
             iconsView(items)
         case .list:
             listView(items)
+        case .detailedList:
+            detailedListView(items)
         case .gallery:
             galleryView(items)
+        }
+    }
+
+    private func standardIconsView(_ items: [TagResultItem]) -> some View {
+        let px = store.iconPx
+        let spacing = store.iconGridSpacing
+        return ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: store.iconGridMin), spacing: spacing)], spacing: spacing) {
+                ForEach(items) { item in
+                    let isSelected = selectedURL == item.url
+                    VStack(spacing: 8) {
+                        if item.isBrowsable {
+                            FolderIcon(url: item.url, width: px)
+                        } else {
+                            FileThumbnail(url: item.url, size: px, corner: 8)
+                        }
+                        Text(item.name)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(isSelected && !store.showItemCards ? Color.white : Theme.text)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(
+                                RoundedRectangle(cornerRadius: 5)
+                                    .fill(isSelected && !store.showItemCards ? Theme.accent : Color.clear)
+                            )
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(10)
+                    .fileOSCard(selected: isSelected, chrome: store.showItemCards)
+                    .contentShape(Rectangle())
+                    .onClick(select: { selectedURL = item.url }, open: { openItem(item) })
+                    .contextMenu { itemContextMenu(item) }
+                }
+            }
+            .padding(18)
+        }
+    }
+
+    private func detailedListView(_ items: [TagResultItem]) -> some View {
+        let tableSelection = Binding<Set<TagResultItem.ID>>(
+            get: { selectedURL.map { [$0.path] } ?? [] },
+            set: { selectedURL = $0.first.map { URL(fileURLWithPath: $0) } }
+        )
+        return Table(items, selection: tableSelection) {
+            TableColumn(store.t("browser.name")) { item in
+                NameCell(item: item.fileItem)
+            }
+            .width(min: 180, ideal: 260)
+            TableColumn(L("Location")) { item in
+                Text(item.url.deletingLastPathComponent().shortPath)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            .width(min: 140, ideal: 220)
+            TableColumn(store.t("browser.kind")) { item in
+                Text(L10n.ui(item.kind))
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.secondary)
+                    .lineLimit(1)
+            }
+            .width(min: 90, ideal: 120)
+            TableColumn(store.t("browser.dateModified")) { item in
+                Text(item.modified.map(Formatters.date) ?? "—")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.secondary)
+                    .lineLimit(1)
+            }
+            .width(min: 110, ideal: 140)
+            TableColumn(store.t("browser.size")) { item in
+                Text(item.isBrowsable ? "—" : Formatters.size(item.size))
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.secondary)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .width(min: 64, ideal: 84)
+        }
+        .tableStyle(.inset)
+        .scrollContentBackground(.hidden)
+        .background(Theme.windowBG)
+        .contextMenu(forSelectionType: TagResultItem.ID.self) { ids in
+            if let id = ids.first, let item = items.first(where: { $0.id == id }) {
+                itemContextMenu(item)
+            }
+        } primaryAction: { ids in
+            if let id = ids.first, let item = items.first(where: { $0.id == id }) {
+                openItem(item)
+            }
         }
     }
 

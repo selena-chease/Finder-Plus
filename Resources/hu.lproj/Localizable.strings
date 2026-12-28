@@ -90,7 +90,6 @@
 "Add Webpage…" = "Weboldal hozzáadása…";
 "Add Widget to Home" = "Widget hozzáadása a Kezdőlaphoz";
 "Add a Project…" = "Projekt hozzáadása…";
-"Add a folder note" = "Mappajegyzet hozzáadása";
 "Add to Collection" = "Hozzáadás gyűjteményhez";
 "Add to Workspace" = "Hozzáadás munkaterülethez";
 "Add to or Remove from Favorites" = "Hozzáadás a Kedvencekhez vagy eltávolítás";
@@ -382,7 +381,6 @@
 "Finder Plus" = "Finder Plus";
 "Foggy" = "Ködös";
 "Folder" = "Mappa";
-"Folder note" = "Mappajegyzet";
 "Folders" = "Mappák";
 "For apps you already have, or older than 30 days." = "Már telepített alkalmazásokhoz, vagy 30 napnál régebbiek.";
 "Forward" = "Előre";
@@ -537,7 +535,6 @@
 "Not on Mac yet" = "Még nincs a Macen";
 "Not run lately" = "Rég nem futott";
 "Note" = "Jegyzet";
-"Note for “%@”" = "Jegyzet ehhez: „%@”";
 "Notes" = "Jegyzetek";
 "Nothing in this workspace yet" = "Ez a munkaterület még üres";
 "Nothing to show here" = "Nincs megjeleníthető elem";
@@ -854,7 +851,6 @@
 "Uptime %@" = "Üzemidő: %@";
 "Usage" = "Használat";
 "Use as Cover" = "Beállítás borítóként";
-"Use “- [ ] task” lines for to-dos. The note follows renames and moves." = "A teendőkhöz használjon „- [ ] feladat” sorokat. A jegyzet követi az átnevezéseket és áthelyezéseket.";
 "Used" = "Foglalt";
 "Used by Open in Editor (⌥⇧⌘E)" = "A Megnyitás szerkesztőben használja (⌥⇧⌘E)";
 "Used by Open in Terminal (⌥⇧⌘T)" = "A Megnyitás a Terminalban használja (⌥⇧⌘T)";
@@ -980,7 +976,6 @@
 "Local Servers" = "Helyi szerverek";
 "Next" = "Következő";
 "Click to choose a date to count down to." = "Kattintson egy dátum kiválasztásához, ameddig visszaszámol.";
-"Start a line with “- [ ]” in the Quick Note or a folder note to see it here." = "Kezdjen egy sort a „- [ ]” jelöléssel a gyorsjegyzetben vagy egy mappajegyzetben, és itt megjelenik.";
 "No servers are running from your folders." = "Nem fut szerver a mappáiból.";
 "Change Color" = "Szín módosítása";
 "Hide" = "Elrejtés";

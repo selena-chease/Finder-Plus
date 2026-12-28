@@ -101,23 +101,25 @@ struct PeekView: View {
 
             FileShareToolbarButton(urls: FileShareTargets.files([url]), title: store.t("browser.share"))
 
-            Menu("Add to Workspace") {
-                ForEach(store.workspaces) { ws in
-                    Button(ws.name) {
-                        if let idx = store.workspaces.firstIndex(where: { $0.id == ws.id }),
-                           !store.workspaces[idx].paths.contains(url.path) {
-                            store.workspaces[idx].paths.append(url.path)
-                            window.statusMessage = L("Added to \(ws.name)")
+            if store.showWorkspaces {
+                Menu("Add to Workspace") {
+                    ForEach(store.workspaces) { ws in
+                        Button(ws.name) {
+                            if let idx = store.workspaces.firstIndex(where: { $0.id == ws.id }),
+                               !store.workspaces[idx].paths.contains(url.path) {
+                                store.workspaces[idx].paths.append(url.path)
+                                window.statusMessage = L("Added to \(ws.name)")
+                            }
                         }
                     }
+                    if store.workspaces.isEmpty {
+                        Text("No workspaces yet")
+                    }
                 }
-                if store.workspaces.isEmpty {
-                    Text("No workspaces yet")
-                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .font(.system(size: 11.5))
             }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .font(.system(size: 11.5))
 
             Button("Show in Folder") {
                 window.peekState = nil

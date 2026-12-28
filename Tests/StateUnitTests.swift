@@ -128,7 +128,6 @@ import Foundation
         state.collapsedHomeSections = ["recents", "tags"]
         state.runScriptsOnOpen = false
         state.legacyWebBookmarksMigrated = true
-        state.folderNotes = ["/n": "note"]
         state.lastFolder = "/last"
         state.openLastFolderOnLaunch = true
         state.iconDensity = "large"
@@ -136,7 +135,8 @@ import Foundation
         state.filePreviewStyle = FilePreviewStyle.finder.rawValue
         state.appearance = "light"
         state.darkBackground = DarkWindowBackground.warmGrey.rawValue
-        state.lightBackground = LightWindowBackground.allCases.last?.rawValue
+        state.lightBackground = LightWindowBackground.lightBeige.rawValue
+        state.lightBackground = LightWindowBackground.lightBeige.rawValue
         state.themeAccent = 0x123456
         state.folderIconStyle = FolderIconStyle.finder.rawValue
         state.customLocationPaths = ["/custom"]
@@ -155,6 +155,9 @@ import Foundation
         state.searchViews = ["Documents": "gallery"]
         state.fullDiskAccessDeclined = true
         state.showSidebarShelf = false
+        state.showWorkspaces = false
+        state.showCollections = false
+        state.showFavorites = false
         state.persistedTabs = [PersistedTab(path: "/t", pinned: true, title: "T", color: "Red", paneLayout: "single", panePaths: ["/t"], focusedPaneIndex: 0)]
         state.activeTabIndex = 0
         state.enabledWidgets = ["todo"]
@@ -209,8 +212,9 @@ import Foundation
         try Data(#"{"folderBookmarks":[],"workspaces":[],"webBookmarks":[],"networkServers":[],"pinnedFolders":[],"recentPaths":[],"folderNotes":{}}"#.utf8).write(to: url)
         let old = AppStore()
         Unit.check("AS-14", old.appearance == "dark" && old.iconDensity == "medium" && old.restoreTabs && old.showItemCards && old.showFolderInfoButton
-            && old.showSidebarShelf && old.tabBarPosition == "top" && old.language == "system" && old.themeAccent == Theme.defaultAccent
-            && old.enabledWidgets == HomeWidgets.defaults && old.collections.map(\.id) == [FileCollection.original.id]
+            && old.showSidebarShelf && old.showWorkspaces && old.showCollections && old.showFavorites
+            && old.tabBarPosition == "top" && old.language == "system" && old.themeAccent == Theme.defaultAccent
+            && old.enabledWidgets == HomeWidgets.defaults && old.collections.isEmpty
             && !fm.enumeratorNames(support).contains { $0.hasPrefix("store.corrupt-") })
 
         // Drives have a section of their own; Locations starts with the new default order.
@@ -278,7 +282,7 @@ import Foundation
         AppStore().flushState()
         let first = try fields(JSONDecoder().decode(PersistedState.self, from: Data(contentsOf: url)))
         let keep: Set = ["folderBookmarks", "tagSeedPaths", "tagColors", "deletedTags", "createdTags", "networkServers", "workspaces", "collections",
-                         "folderNotes", "homeNote", "syncAutomations", "webBookmarks", "legacyWebBookmarksMigrated", "phoneCopies",
+                         "homeNote", "syncAutomations", "webBookmarks", "legacyWebBookmarksMigrated", "phoneCopies",
                          "fullDiskAccessDeclined", "persistedTabs", "activeTabIndex"]
         let wrong = all.filter { reset[$0] != (keep.contains($0) ? saved[$0] : first[$0]) }.sorted()
         Unit.check("AS-15", wrong.isEmpty, wrong)
@@ -287,26 +291,20 @@ import Foundation
 
     @MainActor static func settings(_ store: AppStore, in root: URL) throws {
         let old = root.path + "/old", new = root.path + "/new"
-        store.folderNotes = [old: "n", old + "/in": "m", old + "er": "keep"]
         store.pinnedFolders = [old + "/in"]
         store.recentPaths = [old]
         store.workspaces = [Workspace(name: "W", paths: [old + "/in"])]
         store.folderBookmarks = [FolderBookmark(name: "old", path: old), FolderBookmark(name: "Mine", path: old + "/in")]
         store.moveNote(from: old, to: new)
-        Unit.check("AS-01", store.folderNotes == [new: "n", new + "/in": "m", old + "er": "keep"], store.folderNotes)
         Unit.check("AS-02", store.pinnedFolders == [new + "/in"] && store.recentPaths == [new] && store.workspaces[0].paths == [new + "/in"])
         Unit.check("AS-03", store.folderBookmarks.map(\.name) == ["new", "Mine"] && store.folderBookmarks.map(\.path) == [new, new + "/in"], store.folderBookmarks)
 
         // A listing names the items of /tmp and /var with /private in front.
         let short = root.standardizedFileURL.path, listed = "/private" + short
-        store.folderNotes = [short + "/before": "n"]
+        store.pinnedFolders = [short + "/before"]
         store.moveNote(from: listed + "/before", to: listed + "/after")
-        Unit.check("AS-22", !short.hasPrefix("/private") && store.folderNotes == [short + "/after": "n"], store.folderNotes)
+        Unit.check("AS-22", !short.hasPrefix("/private") && store.pinnedFolders == [short + "/after"], store.pinnedFolders)
 
-        store.setNote("  hi ", for: root)
-        let note = store.note(for: root)
-        store.setNote("  ", for: root)
-        Unit.check("AS-04", note == "hi" && store.note(for: root) == nil, note as Any)
         let id = store.workspaces[0].id, page = URL(string: "https://example.com/x")!
         let added = [store.addWorkspaceURL(page, to: id), store.addWorkspaceURL(page, to: id),
                      store.addWorkspaceURL(URL(string: "ftp://example.com")!, to: id), store.addWorkspaceURL(root, to: UUID())]
@@ -387,14 +385,13 @@ import Foundation
             && w.canRedo && !w.canUndo, w.statusMessage as Any)
 
         let noted = try folder("noted", in: from)
-        store.setNote("remember", for: noted)
+        store.pinnedFolders = [noted.path]
         w.transfer([noted], to: to, copy: false, resolution: .keepBoth)
         _ = await Unit.settle { w.canUndo }
-        let followed = store.note(for: to.appendingPathComponent("noted")), left = store.note(for: noted)
+        let followed = store.pinnedFolders == [to.appendingPathComponent("noted").path]
         w.undoLast()
         _ = await Unit.settle { w.canRedo }
-        Unit.check("WS-08", followed == "remember" && left == nil && store.note(for: noted) == "remember"
-            && store.note(for: to.appendingPathComponent("noted")) == nil, store.folderNotes)
+        Unit.check("WS-08", followed && store.pinnedFolders == [noted.path], store.pinnedFolders)
 
         let one = try file("1", in: from), two = try file("2", in: from), again = window(store, from)
         again.transfer([one], to: to, copy: false, resolution: .keepBoth)
