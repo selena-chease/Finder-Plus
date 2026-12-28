@@ -429,7 +429,7 @@ enum BubbleLayout {
 // MARK: - Helpers
 
 func spaceSizeText(_ bytes: Int64) -> String {
-    bytes <= 0 ? "0 KB" : Formatters.bytes.string(fromByteCount: bytes)
+    Formatters.amount(max(0, bytes))
 }
 
 /// Marks what is selected in either chart.
