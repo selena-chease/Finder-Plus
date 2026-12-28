@@ -105,11 +105,14 @@ import Foundation
         let last = listed(browser.selection)
         _ = chain.move(.up, extend: true, in: browser)
         let both = listed(browser.selection)
+        let known = browser.selectedItems.map(\.name).sorted()
         chain.typeSelect("b", in: browser)
         let typedInColumn = listed(browser.selection)
         _ = chain.move(.left, extend: false, in: browser)
         Unit.check("KN-06", loaded && inside == ["Bb"] && last == ["y"] && both == ["x", "y"] && typedInColumn == ["Bb"]
             && browser.selection == [folderB.url] && chain.folders.count == 2, [inside, last, both, typedInColumn, listed(browser.selection)])
+        Unit.check("KN-08", known == ["x", "y"] && browser.selectedItems.map(\.name) == ["B"]
+            && DirectoryLoader.item(folderB.url)?.name == "B" && DirectoryLoader.item(root.appendingPathComponent("none")) == nil, known)
     }
 
     // MARK: Saved settings

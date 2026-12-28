@@ -115,8 +115,12 @@ final class BrowserModel: ObservableObject {
 
     /// The selected items, in the order they are listed.
     var selectedItems: [FileItem] {
-        listed(selection)
+        let found = listed(selection)
+        return found.isEmpty && viewMode == .columns ? deeperSelection.filter { selection.contains($0.url) } : found
     }
+
+    /// What is selected in a deeper column, which the listing doesn't have.
+    var deeperSelection: [FileItem] = []
 
     private func listed(_ urls: Set<URL>) -> [FileItem] {
         guard !urls.isEmpty else { return [] }

@@ -425,6 +425,7 @@ No case here sends anything to the Trash.
 | IC-01 | Clickable part of a normal and a tiny icon card | Centred; never a negative height | ✓ |
 | KN-20 | Keys to moves | Arrows, Home and End only | ✓ |
 | KN-21 | The character the Delete key sends | Counts as Delete, so `⌘⌫` moves to the Trash | ✓ |
+| KN-08 | Two files selected in a deeper column; `DirectoryLoader.item` | The browser knows both; one item is read, a missing one is not | ✓ |
 
 ### 5.5 Already covered, don't duplicate
 

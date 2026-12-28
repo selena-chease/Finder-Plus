@@ -1580,7 +1580,7 @@ struct BrowserPane: View {
                 return .handled
             }
             guard isFocused, renamingURL == nil, browser.selection.count == 1, let url = browser.selection.first,
-                  let item = browser.item(for: url) else { return .ignored }
+                  let item = browser.item(for: url) ?? DirectoryLoader.item(url) else { return .ignored }
             // Edit the on-disk name: the display name can hide the extension.
             if browser.viewMode == .icons {
                 renameText = url.lastPathComponent
@@ -2499,7 +2499,8 @@ struct ItemContextMenu: View {
         Divider()
         if urls.count == 1, let url = urls.first {
             Button("Rename…") {
-                if let item = item(url) {
+                // The listing doesn't have the files of a deeper column.
+                if let item = item(url) ?? DirectoryLoader.item(url) {
                     window.sheet = .rename(item)
                 }
             }
