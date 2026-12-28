@@ -613,6 +613,7 @@ struct SpaceLensView: View {
     @EnvironmentObject var store: AppStore
     @StateObject private var model = SpaceLensModel(start: FileManager.default.homeDirectoryForCurrentUser)
     @State private var reviewTargets: [SpaceEntry]?
+    @State private var removedItems = false
     @AppStorage("spaceLensSunburst") private var sunburst = false
 
     var body: some View {
@@ -630,6 +631,8 @@ struct SpaceLensView: View {
                                  onCancel: { reviewTargets = nil },
                                  onConfirm: { trash($0) })
         }
+        // Scanning can take long, so only when the undo can concern this list.
+        .onChange(of: window.replays) { if removedItems { model.rescan() } }
     }
 
     private var background: some View {
@@ -940,6 +943,7 @@ struct SpaceLensView: View {
         let urls = entries.map(\.url)
         reviewTargets = nil
         guard !urls.isEmpty else { return }
+        removedItems = true
         Task {
             do {
                 let journal = try await Task.detached(priority: .userInitiated) { try FileOps.trash(urls) }.value

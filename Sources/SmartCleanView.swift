@@ -304,7 +304,6 @@ struct SmartCleanView: View {
     @State private var scanning = false
     // Only the newest scan may publish; cleaning invalidates scans in flight.
     @State private var scanGeneration = 0
-    @State private var rescanAfterUndo = false
     @State private var showConfirm = false
     @State private var diskTotal: Int64 = 0
     @State private var diskFree: Int64 = 0
@@ -458,9 +457,7 @@ struct SmartCleanView: View {
         } message: {
             Text(hasPermanent ? "Emptying the Trash cannot be undone. Other items go to the Trash and can be restored." : "Items are moved to the Trash. You can undo afterwards.")
         }
-        .onChange(of: window.redoSteps.count) { before, after in
-            if after > before, rescanAfterUndo { rescanAfterUndo = false; scan() }
-        }
+        .onChange(of: window.replays) { scan() }
         .task {
             scan()
             if let disk = await DiskSpace.read() { diskTotal = disk.total; diskFree = disk.free }
@@ -600,8 +597,6 @@ struct SmartCleanView: View {
     }
 
     private func undo() {
-        // Undo runs asynchronously; the rescan follows once it is done.
-        rescanAfterUndo = true
         window.undoLast()
     }
 }

@@ -242,7 +242,11 @@ final class WindowState: ObservableObject {
     @Published private(set) var undoSteps: [[FileJournalEntry]] = []
     /// Undone operations, the next one to redo last.
     @Published private(set) var redoSteps: [[RedoEntry]] = []
-    private var isReplaying = false
+    private var isReplaying = false {
+        didSet { if oldValue, !isReplaying { replays += 1 } }
+    }
+    /// Goes up when an undo or redo has finished, for pages that list what is on disk.
+    @Published private(set) var replays = 0
     private static let undoLimit = 50
     var canUndo: Bool { !undoSteps.isEmpty }
     var canRedo: Bool { !redoSteps.isEmpty }

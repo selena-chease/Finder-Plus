@@ -377,6 +377,10 @@ import Foundation
         try await Task.sleep(nanoseconds: 300_000_000)
         Unit.check("WS-14", again.undoSteps.count == 1 && again.redoSteps.count == 1
             && fm.fileExists(atPath: two.path) && !fm.fileExists(atPath: one.path), again.undoSteps.count)
+        let afterUndo = again.replays
+        again.redoLast()
+        _ = await Unit.settle { again.replays == 2 }
+        Unit.check("WS-16", afterUndo == 1 && again.replays == 2 && again.undoSteps.count == 2 && !again.canRedo, [afterUndo, again.replays])
     }
 
     @MainActor static func panes(_ store: AppStore, in root: URL) async throws {
