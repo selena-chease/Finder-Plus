@@ -312,6 +312,7 @@
 "Drizzle" = "Llovizna";
 "Drop Shelf" = "Estante";
 "Drop files here" = "Arrastra archivos aquí";
+"Click to copy" = "Clic para copiar";
 "Drop files here or create a record." = "Arrastra archivos aquí o crea un registro.";
 "Drop files here to hold them for later" = "Arrastra archivos aquí para guardarlos para más tarde";
 "Drop files or folders here" = "Arrastra archivos o carpetas aquí";
@@ -945,8 +946,8 @@
 "FILES & FOLDERS" = "ARCHIVOS Y CARPETAS";
 "Item backgrounds" = "Fondos de los ítems";
 "Draw a card with a border behind each file and folder in icon view" = "Dibujar una tarjeta con borde detrás de cada archivo y carpeta en la vista de iconos";
-"Info button on folders" = "Botón de información en carpetas";
-"Show a small “i” on folder icons in icon view that opens the inspector" = "Mostrar una pequeña “i” en los iconos de carpeta en la vista de iconos que abre el inspector";
+"Info button and type labels" = "Botón de información y etiquetas de tipo";
+"In icon view, show a small “i” on folders that opens the inspector, and the type on files" = "En la vista de iconos, mostrar una pequeña “i” en las carpetas que abre el inspector, y el tipo en los archivos";
 "Sources" = "Código fuente";
 "Collapsed" = "Contraído";
 "Expanded" = "Expandido";
@@ -999,7 +1000,8 @@
 "Gray" = "Gris";
 "Duplicate Tab" = "Duplicar pestaña";
 "Tab style" = "Estilo de pestañas";
-"Finder tabs share the full width of the top bar" = "Las pestañas del Finder ocupan todo el ancho de la barra superior";
+"Finder and Legacy tabs share the full width of the top bar. Legacy looks as in macOS Sequoia." = "Las pestañas Finder y Clásico ocupan todo el ancho de la barra superior. Clásico tiene el aspecto de macOS Sequoia.";
+"Legacy" = "Clásico";
 "Finder" = "Finder";
 "Tree" = "Árbol";
 "as Tree" = "como árbol";

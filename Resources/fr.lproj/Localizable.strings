@@ -312,6 +312,7 @@
 "Drizzle" = "Bruine";
 "Drop Shelf" = "Étagère";
 "Drop files here" = "Déposez des fichiers ici";
+"Click to copy" = "Cliquer pour copier";
 "Drop files here or create a record." = "Déposez des fichiers ici ou créez une fiche.";
 "Drop files here to hold them for later" = "Déposez des fichiers ici pour les garder de côté";
 "Drop files or folders here" = "Déposez des fichiers ou dossiers ici";
@@ -945,8 +946,8 @@
 "FILES & FOLDERS" = "FICHIERS ET DOSSIERS";
 "Item backgrounds" = "Arrière-plans des éléments";
 "Draw a card with a border behind each file and folder in icon view" = "Dessiner une carte avec une bordure derrière chaque fichier et dossier en présentation par icônes";
-"Info button on folders" = "Bouton d’infos sur les dossiers";
-"Show a small “i” on folder icons in icon view that opens the inspector" = "Afficher un petit « i » sur les icônes de dossier en présentation par icônes, qui ouvre l’inspecteur";
+"Info button and type labels" = "Bouton d’infos et étiquettes de type";
+"In icon view, show a small “i” on folders that opens the inspector, and the type on files" = "En présentation par icônes, afficher un petit « i » sur les dossiers, qui ouvre l’inspecteur, et le type sur les fichiers";
 "Sources" = "Code source";
 "Collapsed" = "Réduit";
 "Expanded" = "Développé";
@@ -999,7 +1000,8 @@
 "Gray" = "Gris";
 "Duplicate Tab" = "Dupliquer l’onglet";
 "Tab style" = "Style des onglets";
-"Finder tabs share the full width of the top bar" = "Les onglets Finder occupent toute la largeur de la barre supérieure";
+"Finder and Legacy tabs share the full width of the top bar. Legacy looks as in macOS Sequoia." = "Les onglets Finder et Classique occupent toute la largeur de la barre supérieure. Classique reprend l’aspect de macOS Sequoia.";
+"Legacy" = "Classique";
 "Finder" = "Finder";
 "Tree" = "Arborescence";
 "as Tree" = "par arborescence";

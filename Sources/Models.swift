@@ -296,6 +296,7 @@ enum Formatters {
     static let bytes: ByteCountFormatter = {
         let f = ByteCountFormatter()
         f.countStyle = .file
+        f.allowsNonnumericFormatting = false
         return f
     }()
 
@@ -303,9 +304,13 @@ enum Formatters {
         date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: L10n.locale))
     }
 
+    /// The size of a file; empty for one without content.
     static func size(_ bytes: Int64) -> String {
-        bytes == 0 ? "--" : bytes.string
+        bytes == 0 ? "" : bytes.string
     }
+
+    /// An amount within a sentence, where zero has to be written out.
+    static func amount(_ bytes: Int64) -> String { bytes.string }
 }
 
 private extension Int64 {

@@ -312,6 +312,7 @@
 "Drizzle" = "Pioviggine";
 "Drop Shelf" = "Ripiano file";
 "Drop files here" = "Trascina qui i file";
+"Click to copy" = "Fai clic per copiare";
 "Drop files here or create a record." = "Trascina qui i file o crea un record.";
 "Drop files here to hold them for later" = "Trascina qui i file per tenerli da parte";
 "Drop files or folders here" = "Trascina qui file o cartelle";
@@ -945,8 +946,8 @@
 "FILES & FOLDERS" = "FILE E CARTELLE";
 "Item backgrounds" = "Sfondi degli elementi";
 "Draw a card with a border behind each file and folder in icon view" = "Disegna una scheda con bordo dietro ogni file e cartella nella vista a icone";
-"Info button on folders" = "Pulsante info sulle cartelle";
-"Show a small “i” on folder icons in icon view that opens the inspector" = "Mostra una piccola “i” sulle icone delle cartelle nella vista a icone, che apre l’inspector";
+"Info button and type labels" = "Pulsante info ed etichette del tipo";
+"In icon view, show a small “i” on folders that opens the inspector, and the type on files" = "Nella vista a icone, mostra una piccola “i” sulle cartelle, che apre l’inspector, e il tipo sui file";
 "Sources" = "Codice sorgente";
 "Collapsed" = "Compresso";
 "Expanded" = "Espanso";
@@ -999,7 +1000,8 @@
 "Gray" = "Grigio";
 "Duplicate Tab" = "Duplica pannello";
 "Tab style" = "Stile dei pannelli";
-"Finder tabs share the full width of the top bar" = "I pannelli del Finder occupano tutta la larghezza della barra in alto";
+"Finder and Legacy tabs share the full width of the top bar. Legacy looks as in macOS Sequoia." = "I pannelli Finder e Classico occupano tutta la larghezza della barra in alto. Classico ha l’aspetto di macOS Sequoia.";
+"Legacy" = "Classico";
 "Finder" = "Finder";
 "Tree" = "Albero";
 "as Tree" = "come albero";

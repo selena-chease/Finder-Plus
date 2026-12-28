@@ -64,7 +64,7 @@ struct FileTreeView: View {
             }
             .width(min: 240, ideal: 360)
             TableColumn(store.t("browser.dateModified")) { row in
-                detail(row.item.modified.map(RelativeDate.string) ?? "—")
+                detail(RelativeDate.string(row.item.modified))
             }
             .width(min: 120, ideal: 150)
             TableColumn(store.t("browser.size")) { row in

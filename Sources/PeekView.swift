@@ -158,7 +158,7 @@ struct PeekView: View {
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Theme.text)
                 infoRow("Kind", facts.map { L10n.ui($0.kind) } ?? url.pathExtension.uppercased())
-                infoRow("Size", Formatters.size(facts?.size ?? 0))
+                if let size = facts?.size, size > 0 { infoRow("Size", Formatters.size(size)) }
                 if let payload = currentPayload, case .pdf(let pdf) = payload.content {
                     infoRow("Pages", "\(pdf.pageCount)")
                     if let title = pdf.documentAttributes?[PDFDocumentAttribute.titleAttribute] as? String, !title.isEmpty {
@@ -250,9 +250,8 @@ struct PeekView: View {
     }
 
     private func subtitle(_ url: URL) -> String {
-        let size = Formatters.size(currentFacts?.size ?? 0)
-        let mod = RelativeDate.string(currentFacts?.modified)
-        return "\(url.pathExtension.uppercased()) · \(size) · \(mod)"
+        [url.pathExtension.uppercased(), Formatters.size(currentFacts?.size ?? 0), RelativeDate.string(currentFacts?.modified)]
+            .filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private func step(_ delta: Int) {
@@ -318,15 +317,15 @@ struct PDFKitView: NSViewRepresentable {
 
 // A local monitor catches Peek controls even when a native PDF or Quick Look
 // subview owns first responder. It is scoped to this window and removed on close.
-// Closing also returns the keyboard to what had it before, such as the file list,
-// so that Space opens the next preview.
+// Closing also returns the keyboard to a table that had it before. The other
+// folder views take it back themselves; see `BrowserPane`.
 private struct PeekKeyMonitor: NSViewRepresentable {
     let onKey: (UInt16) -> Bool
     final class Coordinator {
         var monitor: Any?
         var onKey: ((UInt16) -> Bool)?
         weak var window: NSWindow?
-        weak var previousResponder: NSResponder?
+        weak var previousTable: NSTableView?
     }
     final class Probe: NSView {
         var entered: ((NSWindow) -> Void)?
@@ -343,7 +342,7 @@ private struct PeekKeyMonitor: NSViewRepresentable {
         view.entered = { [weak coordinator] window in
             guard let coordinator, coordinator.window == nil else { return }
             coordinator.window = window
-            coordinator.previousResponder = window.firstResponder
+            coordinator.previousTable = window.firstResponder as? NSTableView
         }
         coordinator.monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak view, weak coordinator] event in
             guard let view, let window = view.window, event.window === window,
@@ -356,8 +355,8 @@ private struct PeekKeyMonitor: NSViewRepresentable {
     static func dismantleNSView(_ view: NSView, coordinator: Coordinator) {
         if let monitor = coordinator.monitor { NSEvent.removeMonitor(monitor) }
         coordinator.monitor = nil
-        guard let window = coordinator.window, let previous = coordinator.previousResponder else { return }
+        guard let window = coordinator.window, let table = coordinator.previousTable else { return }
         // After SwiftUI has taken the preview, and its focus, out of the window.
-        DispatchQueue.main.async { window.makeFirstResponder(previous) }
+        DispatchQueue.main.async { window.makeFirstResponder(table) }
     }
 }

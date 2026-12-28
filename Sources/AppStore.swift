@@ -764,7 +764,8 @@ final class AppStore: ObservableObject {
     func reorderSidebar(_ group: String, ids: [String], source: String, target: SidebarInsertion) {
         let current = sidebarOrder(group, ids: ids)
         let next = SidebarOrdering.insert(current, source: source, at: target)
-        if next != current { sidebarGroupOrders[group] = next }
+        // Rows that are away, such as an ejected drive, keep their place.
+        if next != current { sidebarGroupOrders[group] = SidebarOrdering.keepingAbsent(from: sidebarGroupOrders[group] ?? [], in: next) }
     }
 
     func addLocation(_ url: URL) {
@@ -956,6 +957,28 @@ struct SidebarInsertion: Equatable {
 }
 
 enum SidebarOrdering {
+    /// The groups from top to bottom.
+    static let groups = ["tabs-pinned", "tabs-unpinned", "locations", "drives", "workspaces", "collections", "favorites", "tags", "network", "tools"]
+
+    /// A row dropped over another group goes to the end of its own group that
+    /// is nearest, so letting go just past the last row still moves it there.
+    static func nearestEnd(of group: String, order: [String], over other: String) -> SidebarInsertion? {
+        guard let own = groups.firstIndex(of: group), let target = groups.firstIndex(of: other), own != target,
+              let first = order.first, let last = order.last else { return nil }
+        return target < own ? SidebarInsertion(row: first, edge: .before) : SidebarInsertion(row: last, edge: .after)
+    }
+
+    /// Puts back the saved rows missing from `order`, each after the row it used to follow.
+    static func keepingAbsent(from saved: [String], in order: [String]) -> [String] {
+        var result = order
+        var known = Set(order)
+        for (index, id) in saved.enumerated() where known.insert(id).inserted {
+            let place = index == 0 ? 0 : (result.firstIndex(of: saved[index - 1]).map { $0 + 1 } ?? result.count)
+            result.insert(id, at: place)
+        }
+        return result
+    }
+
     /// Represent each gap only once: the bottom of a row and the top of the
     /// next row resolve to the same insertion boundary.
     static func boundary(in order: [String], row: String, edge: SidebarInsertionEdge) -> SidebarInsertion? {

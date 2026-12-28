@@ -405,7 +405,7 @@ struct PackagesView: View {
             )
             .frame(width: 145, alignment: .leading)
 
-            Text(entry.date.map(RelativeDate.string) ?? "—")
+            Text(RelativeDate.string(entry.date))
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.tertiary)
                 .frame(width: 82, alignment: .trailing)
@@ -422,7 +422,7 @@ struct PackagesView: View {
                     }
                     .frame(width: 48, height: 4)
                 }
-                Text(entry.size > 0 ? ByteCountFormatter.string(fromByteCount: entry.size, countStyle: .file) : "—")
+                Text(entry.size > 0 ? ByteCountFormatter.string(fromByteCount: entry.size, countStyle: .file) : "")
                     .font(.system(size: 11).monospacedDigit())
                     .foregroundStyle(Theme.text)
                     .frame(width: 64, alignment: .trailing)

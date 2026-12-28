@@ -460,7 +460,7 @@ struct WorkspaceView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
-                Text("\(item.url.deletingLastPathComponent().displayName) · \(Formatters.size(item.size))")
+                Text([item.url.deletingLastPathComponent().displayName, Formatters.size(item.size)].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.system(size: 10))
                     .foregroundStyle(.white.opacity(0.8))
                     .lineLimit(1)

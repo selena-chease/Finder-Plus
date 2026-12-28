@@ -64,7 +64,7 @@ enum PaneLayout: String, CaseIterable, Identifiable {
 
 /// How the tabs in the top bar are drawn.
 enum TabStyle: String, CaseIterable {
-    case glass, finder
+    case glass, finder, legacy
 }
 
 enum TabColor {

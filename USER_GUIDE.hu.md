@@ -514,6 +514,8 @@ A **⇧⌘K** SMB-, AFP- vagy NFS-szerverhez csatlakozik, például `smb://szerv
 
 Az Ejtőpolc fájlok ideiglenes gyűjtőhelye, amelyet a **⌥Szóköz** bármelyik alkalmazásból megnyit a képernyő tetején. A ráhúzott fájlokat csak megjegyzi, nem mozgatja, és onnan bárhová továbbhúzhatja őket. Ha a fájlt a polc egyik rögzített mappájára ejti, a program át is helyezi vagy másolja; ez a polcról visszavonható.
 
+Az oldalsáv Ejtőpolcán egy fájlra kattintva a program a vágólapra másolja a fájlt; a fájlok melletti területre kattintva az összeset.
+
 ## Előnézet és megosztás
 
 A **Szóköz** a Bepillantást, a **⌘Y** a macOS Gyorsnézetét nyitja meg. A Bepillantásban a ← és → a fájlok között lép. A beállításokban választhatja, hogy a Szóköz is a Gyorsnézetet nyissa meg.
@@ -569,10 +571,10 @@ A beállítások (**⌘,**) hat lapon vannak: Általános, Megjelenés, Ablak é
 | Alaphelyzetbe állítás | Általános | A kedvencek, címkék, hálózati szerverek, munkaterületek, gyűjtemények, jegyzetek és szinkronok megmaradnak |
 | Téma, kiemelőszín, mappaikon, alkalmazásikon | Megjelenés | Sötét, világos vagy a rendszert követő téma |
 | Ikonméret | Megjelenés | 7 fokozat |
-| Infógomb a mappákon | Megjelenés | Ikonnézetben a mappaikon „i” gombja, amely az infópanelt nyitja meg |
+| Infógomb és típuscímkék | Megjelenés | Ikonnézetben a mappák „i” gombja, amely az infópanelt nyitja meg, és a fájlok típuscímkéje (például TXT) |
 | Lapok és mappa visszaállítása indításkor | Ablak és lapok |  |
 | Ejtőpolc az oldalsávon | Ablak és lapok |  |
-| Lapsáv helye és stílusa | Ablak és lapok | Felül vagy az oldalsávban |
+| Lapsáv helye és stílusa | Ablak és lapok | Felül vagy az oldalsávban; a felső lapok Liquid Glass, Finder vagy Klasszikus (macOS Sequoia) stílusúak |
 
 ### Hol tárolja az adatokat?
 

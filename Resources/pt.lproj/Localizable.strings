@@ -312,6 +312,7 @@
 "Drizzle" = "Chuvisco";
 "Drop Shelf" = "Prateleira temporária";
 "Drop files here" = "Largue ficheiros aqui";
+"Click to copy" = "Clique para copiar";
 "Drop files here or create a record." = "Largue ficheiros aqui ou crie um registo.";
 "Drop files here to hold them for later" = "Largue ficheiros aqui para os guardar para mais tarde";
 "Drop files or folders here" = "Largue ficheiros ou pastas aqui";
@@ -945,8 +946,8 @@
 "FILES & FOLDERS" = "ARQUIVOS E PASTAS";
 "Item backgrounds" = "Fundos dos itens";
 "Draw a card with a border behind each file and folder in icon view" = "Desenhar um cartão com borda atrás de cada arquivo e pasta na visualização por ícones";
-"Info button on folders" = "Botão de informações nas pastas";
-"Show a small “i” on folder icons in icon view that opens the inspector" = "Mostrar um pequeno “i” nos ícones de pasta na visualização por ícones, que abre o inspetor";
+"Info button and type labels" = "Botão de informações e etiquetas de tipo";
+"In icon view, show a small “i” on folders that opens the inspector, and the type on files" = "Na visualização por ícones, mostrar um pequeno “i” nas pastas, que abre o inspetor, e o tipo nos ficheiros";
 "Sources" = "Código-fonte";
 "Collapsed" = "Recolhido";
 "Expanded" = "Expandido";
@@ -999,7 +1000,8 @@
 "Gray" = "Cinza";
 "Duplicate Tab" = "Duplicar separador";
 "Tab style" = "Estilo dos separadores";
-"Finder tabs share the full width of the top bar" = "Os separadores do Finder ocupam toda a largura da barra superior";
+"Finder and Legacy tabs share the full width of the top bar. Legacy looks as in macOS Sequoia." = "Os separadores Finder e Clássico ocupam toda a largura da barra superior. Clássico tem o aspeto do macOS Sequoia.";
+"Legacy" = "Clássico";
 "Finder" = "Finder";
 "Tree" = "Árvore";
 "as Tree" = "como árvore";

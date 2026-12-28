@@ -126,17 +126,22 @@ final class ShelfController: NSObject, ObservableObject {
     }
 }
 
-/// A held file: drag it out to use it.
+/// A held file: drag it out to use it, or click it where `copy` is given.
 struct ShelfTile: View {
     let url: URL
     let size: CGFloat
+    var copy: (() -> Void)?
 
     var body: some View {
         FileThumbnail(url: url, size: size, corner: 6)
-            .help(url.labelName)
+            .help(copy == nil ? url.labelName : "\(url.labelName)\n\(L("Click to copy"))")
             .accessibilityLabel(url.labelName)
+            .contentShape(Rectangle())
+            .onTapGesture { copy?() }
+            .accessibilityAddTraits(copy == nil ? [] : .isButton)
             .draggable(url)
             .contextMenu {
+                if let copy { Button("Copy", action: copy) }
                 Button("Open") { NSWorkspace.shared.openInBackground(url) }
                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
                 Button("Remove") { ShelfController.shared.holding.removeAll { $0 == url } }
@@ -145,7 +150,9 @@ struct ShelfTile: View {
 }
 
 /// The held files at the top of the sidebar, shared with the notch shelf.
+/// A click copies a file; a click beside the files copies all of them.
 struct SidebarShelf: View {
+    @EnvironmentObject var window: WindowState
     @ObservedObject private var shelf = ShelfController.shared
     @State private var targeted = false
 
@@ -176,7 +183,9 @@ struct SidebarShelf: View {
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
-                        ForEach(shelf.holding, id: \.self) { ShelfTile(url: $0, size: 34) }
+                        ForEach(shelf.holding, id: \.self) { url in
+                            ShelfTile(url: url, size: 34) { window.copyToClipboard(urls: [url], cut: false) }
+                        }
                     }
                 }
                 .frame(height: 34)
@@ -187,6 +196,7 @@ struct SidebarShelf: View {
         .overlay(RoundedRectangle(cornerRadius: 9)
             .strokeBorder(targeted ? Theme.accent : Theme.stroke, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
         .contentShape(Rectangle())
+        .onTapGesture { window.copyToClipboard(urls: shelf.holding, cut: false) }
         .dropDestination(for: URL.self) { urls, _ in
             shelf.hold(urls)
             return urls.contains(where: \.isFileURL)

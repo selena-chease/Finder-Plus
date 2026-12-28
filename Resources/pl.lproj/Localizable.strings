@@ -312,6 +312,7 @@
 "Drizzle" = "Mżawka";
 "Drop Shelf" = "Podręczna półka";
 "Drop files here" = "Upuść pliki tutaj";
+"Click to copy" = "Kliknij, aby skopiować";
 "Drop files here or create a record." = "Upuść pliki tutaj lub utwórz rekord.";
 "Drop files here to hold them for later" = "Upuść tu pliki, aby je przechować na później";
 "Drop files or folders here" = "Upuść tutaj pliki lub foldery";
@@ -945,8 +946,8 @@
 "FILES & FOLDERS" = "PLIKI I FOLDERY";
 "Item backgrounds" = "Tła rzeczy";
 "Draw a card with a border behind each file and folder in icon view" = "Rysuj kartę z obramowaniem za każdym plikiem i folderem w widoku ikon";
-"Info button on folders" = "Przycisk informacji na folderach";
-"Show a small “i” on folder icons in icon view that opens the inspector" = "Pokazuj na ikonach folderów w widoku ikon małe „i”, które otwiera inspektor";
+"Info button and type labels" = "Przycisk informacji i etykiety typu";
+"In icon view, show a small “i” on folders that opens the inspector, and the type on files" = "W widoku ikon pokazuj na folderach małe „i”, które otwiera inspektor, a na plikach ich typ";
 "Sources" = "Kod źródłowy";
 "Collapsed" = "Zwinięte";
 "Expanded" = "Rozwinięte";
@@ -999,7 +1000,8 @@
 "Gray" = "Szary";
 "Duplicate Tab" = "Duplikuj kartę";
 "Tab style" = "Styl kart";
-"Finder tabs share the full width of the top bar" = "Karty Findera zajmują całą szerokość górnego paska";
+"Finder and Legacy tabs share the full width of the top bar. Legacy looks as in macOS Sequoia." = "Karty Finder i Klasyczny zajmują całą szerokość górnego paska. Klasyczny wygląda jak w macOS Sequoia.";
+"Legacy" = "Klasyczny";
 "Finder" = "Finder";
 "Tree" = "Drzewo";
 "as Tree" = "jako drzewo";

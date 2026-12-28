@@ -246,9 +246,9 @@ struct FinderPlusBrowsingRegressions {
         precondition(item("Photo.JPG").ext == "jpg")
         precondition(Set(FileKindGroup.allCases.map(\.rawValue)).count == FileKindGroup.allCases.count)
 
-        precondition(Formatters.size(0) == "--")
+        precondition(Formatters.size(0).isEmpty)
         precondition(Formatters.size(1_500_000) == Formatters.bytes.string(fromByteCount: 1_500_000))
-        precondition(Formatters.size(1) != "--" && !Formatters.size(5_000_000_000).isEmpty)
+        precondition(!Formatters.size(1).isEmpty && !Formatters.size(5_000_000_000).isEmpty)
         print("PASS: file kinds by extension in any letter case, folders, packages and size text")
     }
 

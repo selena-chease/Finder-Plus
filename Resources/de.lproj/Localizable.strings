@@ -312,6 +312,7 @@
 "Drizzle" = "Nieselregen";
 "Drop Shelf" = "Ablagefach";
 "Drop files here" = "Dateien hier ablegen";
+"Click to copy" = "Zum Kopieren klicken";
 "Drop files here or create a record." = "Lege Dateien hier ab oder erstelle einen Datensatz.";
 "Drop files here to hold them for later" = "Lege Dateien hier ab, um sie für später bereitzuhalten";
 "Drop files or folders here" = "Dateien oder Ordner hier ablegen";
@@ -945,8 +946,8 @@
 "FILES & FOLDERS" = "DATEIEN & ORDNER";
 "Item backgrounds" = "Objekthintergründe";
 "Draw a card with a border behind each file and folder in icon view" = "In der Symbolansicht hinter jeder Datei und jedem Ordner eine Karte mit Rahmen zeichnen";
-"Info button on folders" = "Info-Taste auf Ordnern";
-"Show a small “i” on folder icons in icon view that opens the inspector" = "In der Symbolansicht ein kleines „i“ auf Ordnersymbolen anzeigen, das die Informationen öffnet";
+"Info button and type labels" = "Info-Taste und Typ-Etiketten";
+"In icon view, show a small “i” on folders that opens the inspector, and the type on files" = "In der Symbolansicht auf Ordnern ein kleines „i“ zeigen, das die Informationen öffnet, und auf Dateien den Typ";
 "Sources" = "Quellcode";
 "Collapsed" = "Ausgeblendet";
 "Expanded" = "Eingeblendet";
@@ -999,7 +1000,8 @@
 "Gray" = "Grau";
 "Duplicate Tab" = "Tab duplizieren";
 "Tab style" = "Tab-Stil";
-"Finder tabs share the full width of the top bar" = "Finder-Tabs teilen sich die volle Breite der oberen Leiste";
+"Finder and Legacy tabs share the full width of the top bar. Legacy looks as in macOS Sequoia." = "Finder- und Klassisch-Tabs teilen sich die volle Breite der oberen Leiste. Klassisch sieht aus wie in macOS Sequoia.";
+"Legacy" = "Klassisch";
 "Finder" = "Finder";
 "Tree" = "Baum";
 "as Tree" = "als Baum";

@@ -1138,7 +1138,7 @@ private struct HomeDrivesSection: View {
                                         Capsule().fill(Theme.accent).frame(width: geo.size.width * fraction)
                                     }
                                 }.frame(height: 5)
-                                Text("\(Formatters.size(detail.free)) free of \(Formatters.size(detail.total))")
+                                Text("\(Formatters.amount(detail.free)) free of \(Formatters.amount(detail.total))")
                                     .font(.system(size: 10.5)).foregroundStyle(Theme.secondary).lineLimit(1)
                             } else {
                                 Capsule().fill(Theme.strongFill).frame(height: 5)

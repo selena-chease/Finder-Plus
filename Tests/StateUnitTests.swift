@@ -50,6 +50,10 @@ import Foundation
         Unit.check("KN-01", grid == [[0, 4], [0, 4], [1, 1], [0, 4], [0, 4], [0, 1], [1, 3], [1, 0], [0, 4], [0, 0], [1, 3], [0, 0], [1, 3]], grid)
         let columns = [330, 331, 100, 0].map { GridNavigation.columns(width: $0, minimum: 101, spacing: 14) }
         Unit.check("KN-02", columns == [2, 3, 1, 1], columns)
+        let card = CGRect(x: 10, y: 20, width: 200, height: 260)
+        let areas = [IconHitArea(iconWidth: 100), IconHitArea(iconWidth: 100, topGap: 14), IconHitArea(iconWidth: 300)].map { $0.area(in: card) }
+        Unit.check("KN-07", areas == [CGRect(x: 60, y: 32, width: 100, height: 236), CGRect(x: 60, y: 46, width: 100, height: 222),
+                                      CGRect(x: 10, y: 32, width: 200, height: 236)], areas)
 
         for name in ["B", "B/Bb"] { _ = try folder(name, in: root) }
         for name in ["a1", "a2", "Árvíz", "a b", "z9"] { try file(name, in: root) }
@@ -218,6 +222,18 @@ import Foundation
         let rows = split.locationRows(phoneConnected: true).filter { $0 != "icloud" }.map { ($0 as NSString).lastPathComponent }
         Unit.check("AS-17", rows == ["applications", "airdrop", "Downloads", "Desktop", "Pictures", "Music", "Documents", "iphone", "trash", "custom"]
             && !split.locationRows(phoneConnected: false).contains("iphone"), rows)
+
+        // A row let go past its group goes to the nearer end of it.
+        typealias Order = SidebarOrdering
+        let below = Order.nearestEnd(of: "locations", order: ["a", "b", "c"], over: "drives")
+        let above = Order.nearestEnd(of: "tags", order: ["a", "b", "c"], over: "locations")
+        Unit.check("AS-20", below == SidebarInsertion(row: "c", edge: .after) && above == SidebarInsertion(row: "a", edge: .before)
+            && Order.nearestEnd(of: "tags", order: ["a"], over: "tags") == nil && Order.nearestEnd(of: "tags", order: [], over: "tools") == nil,
+            [below, above] as [Any?])
+        // An ejected drive and an unplugged iPhone come back where they were.
+        split.sidebarGroupOrders["drives"] = ["x", "a", "y", "b"]
+        split.reorderSidebar("drives", ids: ["a", "b", "c"], source: "c", target: SidebarInsertion(row: "a", edge: .before))
+        Unit.check("AS-21", split.sidebarGroupOrders["drives"] == ["x", "c", "a", "y", "b"], split.sidebarGroupOrders["drives"] as Any)
 
         var folded = PersistedState()
         folded.recentsCollapsed = true

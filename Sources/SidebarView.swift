@@ -389,7 +389,7 @@ struct SidebarView: View {
         window.orderedTabs.filter { $0.pinned == pinned }.map { $0.id.uuidString }
     }
 
-    private func applyInsertion(group: String, order: [String], source: String, insertion: SidebarInsertion) {
+    private func applyInsertion(_ group: String, _ order: [String], _ source: String, _ insertion: SidebarInsertion) {
         if group == "tabs-pinned" || group == "tabs-unpinned" {
             guard let from = UUID(uuidString: source), let to = UUID(uuidString: insertion.row) else { return }
             window.moveTab(dragged: from, target: to, edge: insertion.edge)
@@ -399,15 +399,11 @@ struct SidebarView: View {
     }
 
     private func reorderRow(group: String, id: String, order: [String], files: (([URL]) -> Void)? = nil) -> SidebarReorderRow {
-        SidebarReorderRow(group: group, id: id, order: order, drag: $reorderDrag, onMove: { source, insertion in
-            applyInsertion(group: group, order: order, source: source, insertion: insertion)
-        }, onFiles: files)
+        SidebarReorderRow(group: group, id: id, order: order, drag: $reorderDrag, onMove: applyInsertion, onFiles: files)
     }
 
     private func leadingDrop(group: String, order: [String], files: (([URL]) -> Void)? = nil) -> SidebarLeadingDrop {
-        SidebarLeadingDrop(group: group, order: order, drag: $reorderDrag, onMove: { source, insertion in
-            applyInsertion(group: group, order: order, source: source, insertion: insertion)
-        }, onFiles: files)
+        SidebarLeadingDrop(group: group, order: order, drag: $reorderDrag, onMove: applyInsertion, onFiles: files)
     }
 
     private func nav<Content: View>(_ item: SidebarItem, @ViewBuilder label: () -> Content) -> some View {
@@ -903,6 +899,9 @@ private struct SidebarRowDrag: Codable, Equatable {
     static let type = UTType(exportedAs: "com.finderplus.sidebar-row")
 }
 
+/// The group and its order, the dragged row, and where it goes.
+private typealias SidebarMove = (String, [String], String, SidebarInsertion) -> Void
+
 private struct SidebarDropOwner: Equatable {
     let group: String
     let row: String
@@ -910,12 +909,16 @@ private struct SidebarDropOwner: Equatable {
 }
 
 private struct SidebarDropHover: Equatable {
+    /// The row or header under the pointer; the insertion can be in another group.
     let owner: SidebarDropOwner
+    let group: String
     let insertion: SidebarInsertion
 }
 
 private struct SidebarDragState {
     var source: SidebarRowDrag?
+    /// The rows of the source's group.
+    var order: [String] = []
     var hover: SidebarDropHover?
 }
 
@@ -924,7 +927,7 @@ private struct SidebarInsertionDropDelegate: DropDelegate {
     let order: [String]
     let rowHeight: CGFloat
     @Binding var drag: SidebarDragState
-    let onMove: (String, SidebarInsertion) -> Void
+    let onMove: SidebarMove
     /// Files dropped on the row itself (not a row being reordered).
     var onFiles: (([URL]) -> Void)?
 
@@ -938,23 +941,27 @@ private struct SidebarInsertionDropDelegate: DropDelegate {
 
     private func validateReorder(info: DropInfo) -> Bool {
         guard info.hasItemsConforming(to: [SidebarRowDrag.type]),
-              let source = drag.source, source.group == owner.group,
-              order.contains(source.id), order.contains(owner.row) else { return false }
-        return true
+              let source = drag.source, drag.order.contains(source.id) else { return false }
+        return source.group == owner.group ? order.contains(owner.row) : nearestEnd(for: source) != nil
+    }
+
+    private func nearestEnd(for source: SidebarRowDrag) -> SidebarInsertion? {
+        SidebarOrdering.nearestEnd(of: source.group, order: drag.order, over: owner.group)
     }
 
     private func insertion(for info: DropInfo) -> SidebarInsertion? {
-        guard validateReorder(info: info) else { return nil }
+        guard validateReorder(info: info), let source = drag.source else { return nil }
+        if source.group != owner.group { return nearestEnd(for: source) }
         let edge: SidebarInsertionEdge = owner.isHeader ? .before : .at(y: info.location.y, height: rowHeight)
         return SidebarOrdering.boundary(in: order, row: owner.row, edge: edge)
     }
 
     private func update(info: DropInfo) -> Bool {
-        guard let insertion = insertion(for: info) else {
+        guard let source = drag.source, let insertion = insertion(for: info) else {
             if drag.hover?.owner == owner { drag.hover = nil }
             return false
         }
-        let hover = SidebarDropHover(owner: owner, insertion: insertion)
+        let hover = SidebarDropHover(owner: owner, group: source.group, insertion: insertion)
         if drag.hover != hover { drag.hover = hover }
         return true
     }
@@ -991,8 +998,9 @@ private struct SidebarInsertionDropDelegate: DropDelegate {
             if drag.hover?.owner == owner { drag.hover = nil }
             return false
         }
+        let order = drag.order
         drag = SidebarDragState()
-        onMove(source.id, insertion)
+        onMove(source.group, order, source.id, insertion)
         return true
     }
 }
@@ -1016,12 +1024,23 @@ private struct SidebarReorderRow: ViewModifier {
     let id: String
     let order: [String]
     @Binding var drag: SidebarDragState
-    let onMove: (String, SidebarInsertion) -> Void
+    let onMove: SidebarMove
     var onFiles: (([URL]) -> Void)?
     @State private var rowHeight: CGFloat = 26
 
     private func showsLine(_ edge: SidebarInsertionEdge) -> Bool {
-        drag.hover?.owner.group == group && drag.hover?.insertion == SidebarInsertion(row: id, edge: edge)
+        drag.hover?.group == group && drag.hover?.insertion == SidebarInsertion(row: id, edge: edge)
+    }
+
+    /// A row let go outside the sidebar gets no drop, and its line would stay.
+    private func clearAfterDrag() {
+        let drag = $drag
+        Task { @MainActor in
+            repeat { try? await Task.sleep(for: .milliseconds(200)) } while NSEvent.pressedMouseButtons & 1 != 0
+            // The drop itself comes first.
+            try? await Task.sleep(for: .milliseconds(300))
+            if NSEvent.pressedMouseButtons & 1 == 0 { drag.wrappedValue = SidebarDragState() }
+        }
     }
 
     func body(content: Content) -> some View {
@@ -1043,7 +1062,8 @@ private struct SidebarReorderRow: ViewModifier {
             }
             .onDrag {
                 let source = SidebarRowDrag(group: group, id: id)
-                drag = SidebarDragState(source: source)
+                drag = SidebarDragState(source: source, order: order)
+                clearAfterDrag()
                 let provider = NSItemProvider()
                 if let data = try? JSONEncoder().encode(source) {
                     provider.registerDataRepresentation(forTypeIdentifier: SidebarRowDrag.type.identifier, visibility: .ownProcess) { completion in
@@ -1064,20 +1084,15 @@ private struct SidebarLeadingDrop: ViewModifier {
     let group: String
     let order: [String]
     @Binding var drag: SidebarDragState
-    let onMove: (String, SidebarInsertion) -> Void
+    let onMove: SidebarMove
     var onFiles: (([URL]) -> Void)?
 
-    @ViewBuilder
     func body(content: Content) -> some View {
-        if order.first != nil || onFiles != nil {
-            content
-                .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
-                .contentShape(Rectangle())
-                .onDrop(of: onFiles == nil ? [SidebarRowDrag.type] : [SidebarRowDrag.type, .fileURL], delegate: SidebarInsertionDropDelegate(
-                    owner: SidebarDropOwner(group: group, row: order.first ?? "", isHeader: true),
-                    order: order, rowHeight: 22, drag: $drag, onMove: onMove, onFiles: onFiles))
-        } else {
-            content
-        }
+        content
+            .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
+            .contentShape(Rectangle())
+            .onDrop(of: onFiles == nil ? [SidebarRowDrag.type] : [SidebarRowDrag.type, .fileURL], delegate: SidebarInsertionDropDelegate(
+                owner: SidebarDropOwner(group: group, row: order.first ?? "", isHeader: true),
+                order: order, rowHeight: 22, drag: $drag, onMove: onMove, onFiles: onFiles))
     }
 }

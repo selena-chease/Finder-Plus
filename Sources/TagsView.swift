@@ -786,7 +786,8 @@ struct TagResultsView: View {
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(Theme.text)
                                 .lineLimit(1)
-                            Text("\(L10n.ui(current.kind)) · \(current.isBrowsable ? current.url.deletingLastPathComponent().shortPath : "\(Formatters.size(current.size)) · \(current.url.deletingLastPathComponent().shortPath)")")
+                            Text([L10n.ui(current.kind), current.isBrowsable ? "" : Formatters.size(current.size), current.url.deletingLastPathComponent().shortPath]
+                                .filter { !$0.isEmpty }.joined(separator: " · "))
                                 .font(.system(size: 11))
                                 .foregroundStyle(Theme.secondary)
                                 .lineLimit(1)

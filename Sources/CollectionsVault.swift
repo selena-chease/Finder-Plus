@@ -435,7 +435,7 @@ private struct VaultLibrary: View {
             HStack {
                 Text("Imports keep originals. Exports are unencrypted.").foregroundStyle(Theme.secondary)
                 Spacer()
-                Text("\(Formatters.size(Int64(vault.entries.reduce(0) { $0 + ($1.attachment?.count ?? 0) }))) in files · 64 MiB collection limit")
+                Text("\(Formatters.amount(Int64(vault.entries.reduce(0) { $0 + ($1.attachment?.count ?? 0) }))) in files · 64 MiB collection limit")
             }.font(.caption)
         }
         .padding(22)

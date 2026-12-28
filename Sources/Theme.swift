@@ -52,6 +52,8 @@ enum Theme {
     // Finder-style tabs: the capsule behind all tabs, the selected tab and its rim.
     static let tabTrack = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.07, darkAlpha: 0.09)
     static let tabSelected = dynamic(light: 0xFFFFFF, dark: 0xFFFFFF, darkAlpha: 0.07)
+    /// Darkens the bar behind the inactive tabs of the Legacy style.
+    static let tabLegacyTrack = dynamic(light: 0x000000, dark: 0x000000, lightAlpha: 0.08, darkAlpha: 0.30)
     static let tabRim = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.10, darkAlpha: 0.28)
 
     // Slightly stronger zebra striping while retaining the browser's base
@@ -895,8 +897,9 @@ struct RelativeDate {
     // Shared formatters: this runs once per visible row on every render.
     private static let time: DateFormatter = { let f = DateFormatter(); f.dateFormat = "HH:mm"; return f }()
 
+    /// Empty without a date.
     static func string(_ date: Date?) -> String {
-        guard let date else { return "—" }
+        guard let date else { return "" }
         let cal = Calendar.current
         if cal.isDateInToday(date) { return L("Today, \(time.string(from: date))") }
         if cal.isDateInYesterday(date) { return L("Yesterday") }

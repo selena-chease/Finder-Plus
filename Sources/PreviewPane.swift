@@ -64,7 +64,7 @@ struct PreviewContent: View {
                 Divider().overlay(Theme.stroke)
 
                 Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
-                    row("Size", Formatters.size(item.size))
+                    if item.size > 0 { row("Size", Formatters.size(item.size)) }
                     if let modified = item.modified {
                         row("Modified", RelativeDate.string(modified))
                     }

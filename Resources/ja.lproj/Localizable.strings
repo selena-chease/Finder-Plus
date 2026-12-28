@@ -312,6 +312,7 @@
 "Drizzle" = "霧雨";
 "Drop Shelf" = "ドロップシェルフ";
 "Drop files here" = "ここにファイルをドロップ";
+"Click to copy" = "クリックしてコピー";
 "Drop files here or create a record." = "ここにファイルをドロップするか、レコードを作成してください。";
 "Drop files here to hold them for later" = "ここにファイルをドロップして一時的に保管";
 "Drop files or folders here" = "ここにファイルまたはフォルダをドロップ";
@@ -945,8 +946,8 @@
 "FILES & FOLDERS" = "ファイルとフォルダ";
 "Item backgrounds" = "項目の背景";
 "Draw a card with a border behind each file and folder in icon view" = "アイコン表示で各ファイルとフォルダの背後に枠付きのカードを描画します";
-"Info button on folders" = "フォルダの情報ボタン";
-"Show a small “i” on folder icons in icon view that opens the inspector" = "アイコン表示でフォルダアイコンにインスペクタを開く小さな「i」を表示します";
+"Info button and type labels" = "情報ボタンと種類ラベル";
+"In icon view, show a small “i” on folders that opens the inspector, and the type on files" = "アイコン表示で、フォルダにインスペクタを開く小さな「i」を、ファイルに種類を表示します";
 "Sources" = "ソースコード";
 "Collapsed" = "折りたたみ中";
 "Expanded" = "展開中";
@@ -999,7 +1000,8 @@
 "Gray" = "グレイ";
 "Duplicate Tab" = "タブを複製";
 "Tab style" = "タブのスタイル";
-"Finder tabs share the full width of the top bar" = "Finderのタブは上部バーの幅いっぱいに表示されます";
+"Finder and Legacy tabs share the full width of the top bar. Legacy looks as in macOS Sequoia." = "Finderとクラシックのタブは上部バーの幅いっぱいに表示されます。クラシックはmacOS Sequoiaと同じ外観です。";
+"Legacy" = "クラシック";
 "Finder" = "Finder";
 "Tree" = "ツリー";
 "as Tree" = "ツリー表示";

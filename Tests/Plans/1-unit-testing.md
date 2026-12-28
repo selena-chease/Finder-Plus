@@ -244,6 +244,8 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | AS-17 | `locationRows` with and without a phone | Applications, AirDrop, (iCloud Drive), Downloads, Desktop, Pictures, Music, Documents, iPhone if connected, Trash, added folders | ✓ |
 | AS-18 | `quickPreview` on the same file three times, then on another twice, with Quick Look chosen | Opens, closes, opens, switches, closes | ✓ |
 | AS-19 | Load a store in which only the recents could be folded | They stay folded | ✓ |
+| AS-20 | `nearestEnd` for a sidebar row dropped over a group below, above, its own, and with no rows | End, start, `nil`, `nil` | ✓ |
+| AS-21 | `reorderSidebar` while some saved rows are away | They keep their place in the saved order | ✓ |
 | WS-01 | `transfer` onto a clash without a resolution | `pendingConflict` set; no file changed | ✓ |
 | WS-02 | `transfer` as a move with `.replace` | New content in place, `Moved 1 item to …` | ✓ |
 | WS-03 | `undoLast` after WS-02 | Both original files back; `Undid last action (1 item)`; `canRedo` is true | ✓ |
@@ -265,6 +267,7 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | KN-04 | Left and right in a list; an arrow after selecting with the mouse | Ignored; continues from the clicked item | ✓ |
 | KN-05 | Type-select: a letter, a space inside a name, accents, a pause | Matching name selected; without a match the next name in order; a pause starts over | ✓ |
 | KN-06 | Column view: right, last, `⇧` up, typing, left | Goes into the folder and back; the columns stay in step | ✓ |
+| KN-07 | `IconHitArea.area` for a file card, a folder in a tall card, an icon wider than the card | The icon and the name without the margins; never outside the card | ✓ |
 | BM-01 | Back, forward, then navigate elsewhere | Forward history cleared | ✓ |
 | BM-02 | `goUp` from a subfolder, and at `/` | Parent; no change | ✓ |
 | BM-03 | Navigate A → B → C quickly, before A loads | Items belong to C only | ✓ |
@@ -298,8 +301,8 @@ Source: `Sources/SmartCleanView.swift`, `SpaceLensView.swift`, `AIAgentsView.swi
 | SR-02 | `launcherText` for a path containing `$(touch pwned)`, a backtick and a newline; run it with `/bin/zsh` in a scratch folder | Script runs; no `pwned` file created | ✓ |
 | SR-03 | `shebang` of `#!/bin/sh; rm x` and `#!python` | `nil` for both | ✓ |
 | SR-04 | Turn `store.runScriptsOnOpen` off and on (in `StateUnitTests.swift`) | `ScriptRunner.runsOnOpen` follows | ✓ |
-| FM-01 | `Formatters.size(0)` | `--` | ✓ |
-| FM-02 | `RelativeDate.string` for nil, now, yesterday | `—`, `Today, HH:mm`, `Yesterday` | ✓ |
+| FM-01 | `Formatters.size(0)`, `amount(0)` | Empty, `0 …` | ✓ |
+| FM-02 | `RelativeDate.string` for nil, now, yesterday | Empty, `Today, HH:mm`, `Yesterday` | ✓ |
 | FM-03 | `shortPath` for the home folder and `home/a/b` | `~`, `~/a/b` | ✓ |
 | FM-04 | `shortPath` for a sibling: home is `/Users/anna`, path is `/Users/annabel/x` | Full path | ✓ (was KD-5) |
 | FN-01 | `FolderNote` with one open and two done items | `todos` 3, `doneCount` 2, chip `Trip plan · 2 of 3` | ✓ |

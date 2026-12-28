@@ -710,9 +710,10 @@ struct BrowserTabBar: View {
             switch store.tabStyle {
             case .glass: glassBar
             case .finder: FinderTabBar()
+            case .legacy: LegacyTabBar()
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, store.tabStyle == .legacy ? 0 : 10)
         .background(Theme.sidebarBG)
         .overlay(alignment: .bottom) {
             Rectangle().fill(Theme.stroke).frame(height: 1).allowsHitTesting(false)
@@ -937,18 +938,69 @@ private struct FinderTabBar: View {
     }
 }
 
+/// Tabs as in Finder up to macOS Sequoia: rectangles that fill the bar from edge
+/// to edge, the active one in the color of the toolbar above it.
+private struct LegacyTabBar: View {
+    @EnvironmentObject var window: WindowState
+    @Environment(\.locale) private var locale
+    @State private var hoveringAdd = false
+
+    private static let height: CGFloat = 27
+    private static let minTabWidth: CGFloat = 96
+
+    var body: some View {
+        HStack(spacing: 0) {
+            GeometryReader { geometry in
+                let tabs = window.orderedTabs
+                let width = max(Self.minTabWidth, geometry.size.width / CGFloat(max(tabs.count, 1)))
+                TabScroller {
+                    HStack(spacing: 0) {
+                        ForEach(tabs) { tab in
+                            FinderTab(tab: tab, showsSeparator: true, legacy: true)
+                                .frame(width: width, height: Self.height)
+                                .id(tab.id)
+                                .modifier(TabReorderDrop(tab: tab))
+                        }
+                    }
+                }
+            }
+            Button { window.newTab(directory: window.focusedBrowser.directory) } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.secondary)
+                    .frame(width: 30, height: Self.height)
+                    .background(hoveringAdd ? Theme.strongFill : Color.clear)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .onHover { hoveringAdd = $0 }
+            .help(L10n.ui("New Tab", locale))
+            .accessibilityLabel(L10n.ui("New Tab", locale))
+        }
+        .frame(height: Self.height)
+        .background(Theme.tabLegacyTrack)
+        .overlay(alignment: .top) {
+            Rectangle().fill(Theme.stroke).frame(height: 1).allowsHitTesting(false)
+        }
+    }
+}
+
 private struct FinderTab: View {
     @ObservedObject var tab: TabModel
     @ObservedObject var browser: BrowserModel
     let showsSeparator: Bool
+    let legacy: Bool
     @EnvironmentObject var window: WindowState
     @State private var hovering = false
 
-    init(tab: TabModel, showsSeparator: Bool) {
+    init(tab: TabModel, showsSeparator: Bool, legacy: Bool = false) {
         self.tab = tab
         self.browser = tab.browser
         self.showsSeparator = showsSeparator
+        self.legacy = legacy
     }
+
+    private var shape: AnyShape { legacy ? AnyShape(Rectangle()) : AnyShape(Capsule()) }
 
     private var isActive: Bool { window.activeTabID == tab.id }
 
@@ -959,7 +1011,7 @@ private struct FinderTab: View {
                     Circle().fill(color).frame(width: 7, height: 7)
                 }
                 Text(tab.title)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 11, weight: legacy ? .regular : .medium))
                     .foregroundStyle(isActive ? Theme.text : Theme.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -969,23 +1021,25 @@ private struct FinderTab: View {
             .padding(.horizontal, 24)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {
-                if isActive {
+                if isActive, legacy {
+                    Theme.sidebarBG
+                } else if isActive {
                     Capsule().fill(Theme.tabSelected)
                         .overlay(Capsule().strokeBorder(
                             LinearGradient(colors: [Theme.tabRim, Theme.tabRim.opacity(0.3), Theme.tabRim],
                                            startPoint: .top, endPoint: .bottom), lineWidth: 0.75))
                 } else if hovering {
-                    Capsule().fill(Theme.subtleFill)
+                    shape.fill(Theme.subtleFill)
                 }
             }
-            .contentShape(Capsule())
+            .contentShape(shape)
         }
         .buttonStyle(.plain)
         .onDrag { NSItemProvider(object: tab.id.uuidString as NSString) }
         .overlay(alignment: .leading) { leadingControl.padding(.leading, 4) }
         .overlay(alignment: .trailing) {
             if showsSeparator {
-                Rectangle().fill(Theme.strongFill).frame(width: 1, height: 16).allowsHitTesting(false)
+                Rectangle().fill(Theme.strongFill).frame(width: 1, height: legacy ? nil : 16).allowsHitTesting(false)
             }
         }
         .onHover { hovering = $0 }
@@ -1007,9 +1061,9 @@ private struct FinderTab: View {
                 Image(systemName: "xmark")
                     .font(.system(size: 8, weight: .bold))
                     .foregroundStyle(Theme.secondary)
-                    .frame(width: 18, height: 18)
-                    .background(Circle().fill(Theme.strongFill))
-                    .contentShape(Circle())
+                    .frame(width: legacy ? 16 : 18, height: legacy ? 16 : 18)
+                    .background(legacy ? AnyShape(RoundedRectangle(cornerRadius: 3)).fill(Theme.strongFill) : AnyShape(Circle()).fill(Theme.strongFill))
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help("Close Tab")
@@ -1303,7 +1357,7 @@ struct TransferProgressBanner: View {
                         .truncationMode(.middle)
                 }
                 if progress.totalBytes > 0 {
-                    Text("\(Formatters.size(progress.bytes)) of \(Formatters.size(progress.totalBytes))")
+                    Text("\(Formatters.amount(progress.bytes)) of \(Formatters.amount(progress.totalBytes))")
                         .font(.system(size: 10).monospacedDigit())
                         .foregroundStyle(Theme.secondary)
                 }
@@ -1449,6 +1503,7 @@ struct BrowserPane: View {
         .onAppear(perform: takeKeyboard)
         .onChange(of: browser.directory) { _, _ in takeKeyboard() }
         .onChange(of: isFocused) { _, _ in if NSApp.currentEvent?.type == .keyDown { takeKeyboard() } }
+        .onChange(of: window.peekState == nil) { _, closed in if closed { takeKeyboardBack() } }
         .onKeyPress(phases: [.down, .repeat], action: navigate)
         .onKeyPress(.space) {
             guard isFocused, window.peekState == nil, !window.showSearch, renamingURL == nil else { return .ignored }
@@ -1532,6 +1587,19 @@ struct BrowserPane: View {
     private func type(_ characters: String) {
         if browser.viewMode == .columns { columns.typeSelect(characters, in: browser) }
         else { browser.typeSelect(characters) }
+    }
+
+    /// Peek had the keyboard. Unless the pane asks for it, closing Peek leaves
+    /// it nowhere, and Space can't open the next preview.
+    private func takeKeyboardBack() {
+        // A table gets it back from Peek.
+        guard isFocused, !window.showSearch, browser.viewMode != .list, browser.viewMode != .tree else { return }
+        // It may still count as focused from before, and then `true` changes nothing.
+        hasKeyboard = false
+        Task {
+            await Task.yield()
+            hasKeyboard = true
+        }
     }
 
     /// Never takes the keyboard from a text field or from the table itself.
@@ -1865,7 +1933,7 @@ struct FolderItemCount: View {
     @EnvironmentObject var store: AppStore
 
     var body: some View {
-        Text(folderStats.stats[url]?.summary ?? "—")
+        Text(folderStats.stats[url]?.summary ?? "")
             .font(.system(size: 11.5))
             .foregroundStyle(Theme.secondary)
             .task(id: url) { folderStats.request(url) }
@@ -1965,13 +2033,15 @@ struct FileCard: View {
         VStack(spacing: 8) {
             ZStack(alignment: .topLeading) {
                 FileThumbnail(url: item.url, size: width, corner: 8)
-                Text(badge)
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2.5)
-                    .background(RoundedRectangle(cornerRadius: 5).fill(item.group.color.opacity(0.92)))
-                    .padding(6)
+                if store.showFolderInfoButton {
+                    Text(badge)
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2.5)
+                        .background(RoundedRectangle(cornerRadius: 5).fill(item.group.color.opacity(0.92)))
+                        .padding(6)
+                }
                 if let duration {
                     HStack(spacing: 3) {
                         Image(systemName: "play.fill").font(.system(size: 7))
@@ -2012,7 +2082,8 @@ struct FileCard: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
-                Text(Formatters.size(item.size))
+                // An empty file keeps the line, so the cards of a row stay level.
+                Text(item.size > 0 ? Formatters.size(item.size) : " ")
                     .font(.system(size: 10.5))
                     .foregroundStyle(Theme.secondary)
                     .lineLimit(1)
@@ -2058,7 +2129,7 @@ struct FileListView: View {
             }
             .width(min: 220, ideal: 320)
             TableColumn(store.t("browser.dateModified")) { item in
-                Text(item.modified.map(RelativeDate.string) ?? "—")
+                Text(RelativeDate.string(item.modified))
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.secondary)
             }

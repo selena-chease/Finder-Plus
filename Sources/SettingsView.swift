@@ -337,7 +337,7 @@ struct SettingsView: View {
 
                 Divider().overlay(Theme.hairline)
 
-                settingsToggle(L("Info button on folders"), subtitle: L("Show a small “i” on folder icons in icon view that opens the inspector"), isOn: $store.showFolderInfoButton)
+                settingsToggle(L("Info button and type labels"), subtitle: L("In icon view, show a small “i” on folders that opens the inspector, and the type on files"), isOn: $store.showFolderInfoButton)
             }
 
             SettingsCard(title: store.t("settings.appIcon").uppercased()) {
@@ -384,10 +384,11 @@ struct SettingsView: View {
 
                 Divider().overlay(Theme.hairline)
 
-                settingsRow(L("Tab style"), subtitle: L("Finder tabs share the full width of the top bar")) {
+                settingsRow(L("Tab style"), subtitle: L("Finder and Legacy tabs share the full width of the top bar. Legacy looks as in macOS Sequoia.")) {
                     Picker("", selection: $store.tabStyle) {
                         Text(L("Liquid Glass")).tag(TabStyle.glass)
                         Text(L("Finder")).tag(TabStyle.finder)
+                        Text(L("Legacy")).tag(TabStyle.legacy)
                     }
                     .labelsHidden()
                     .pickerStyle(.segmented)

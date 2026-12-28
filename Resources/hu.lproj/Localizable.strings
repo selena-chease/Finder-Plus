@@ -312,6 +312,7 @@
 "Drizzle" = "Szitálás";
 "Drop Shelf" = "Ejtőpolc";
 "Drop files here" = "Húzza ide a fájlokat";
+"Click to copy" = "Kattintson a másoláshoz";
 "Drop files here or create a record." = "Húzza ide a fájlokat, vagy hozzon létre rekordot.";
 "Drop files here to hold them for later" = "Húzza ide a fájlokat, hogy későbbre félretegye őket";
 "Drop files or folders here" = "Húzzon ide fájlokat vagy mappákat";
@@ -945,8 +946,8 @@
 "FILES & FOLDERS" = "FÁJLOK ÉS MAPPÁK";
 "Item backgrounds" = "Elemek háttere";
 "Draw a card with a border behind each file and folder in icon view" = "Kártya és keret rajzolása minden fájl és mappa mögé ikonnézetben";
-"Info button on folders" = "Infógomb a mappákon";
-"Show a small “i” on folder icons in icon view that opens the inspector" = "Kis „i” megjelenítése a mappaikonokon ikonnézetben, amely megnyitja az infópanelt";
+"Info button and type labels" = "Infógomb és típuscímkék";
+"In icon view, show a small “i” on folders that opens the inspector, and the type on files" = "Ikonnézetben a mappákon egy kis „i”, amely megnyitja az infópanelt, a fájlokon pedig a típusuk";
 "Sources" = "Forráskódok";
 "Collapsed" = "Összecsukva";
 "Expanded" = "Kibontva";
@@ -999,7 +1000,8 @@
 "Gray" = "Szürke";
 "Duplicate Tab" = "Lap duplikálása";
 "Tab style" = "Lapok stílusa";
-"Finder tabs share the full width of the top bar" = "A Finder-lapok a felső sáv teljes szélességét kitöltik";
+"Finder and Legacy tabs share the full width of the top bar. Legacy looks as in macOS Sequoia." = "A Finder- és a Klasszikus lapok a felső sáv teljes szélességét kitöltik. A Klasszikus a macOS Sequoia megjelenését követi.";
+"Legacy" = "Klasszikus";
 "Finder" = "Finder";
 "Tree" = "Fa";
 "as Tree" = "Faként";
