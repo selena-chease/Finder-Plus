@@ -285,6 +285,7 @@ struct CollectionsVaultView: View {
                         .frame(width: 92, height: 92).background(Theme.accentSoft, in: Circle())
                     Text(L10n.ui(collection.name)).lineLimit(1).font(.largeTitle.bold())
                     Text("Encrypted files, notes and personal records on this Mac.")
+                        .multilineTextAlignment(.center)
                         .foregroundStyle(Theme.secondary)
                     if protection.configured {
                         SecureField("Master password", text: $password)
