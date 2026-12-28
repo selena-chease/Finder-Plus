@@ -208,7 +208,7 @@ struct FileInfoSheet: View {
                 row("Size") {
                     Text(measured.map { ByteCountFormatter.string(fromByteCount: $0.size, countStyle: .file) + ($0.count > 1 ? " · " + L("\($0.count) items") : "") } ?? L("Calculating…"))
                 }
-                row("Where") { Text(urls[0].deletingLastPathComponent().path).textSelection(.enabled).lineLimit(2).truncationMode(.middle) }
+                if let first = urls.first { row("Where") { Text(first.deletingLastPathComponent().path).textSelection(.enabled).lineLimit(2).truncationMode(.middle) } }
                 if let created = info?.created { row("Created") { Text(date(created)) } }
                 if let modified = info?.modified { row("Modified") { Text(date(modified)) } }
                 if let opened = info?.opened { row("Last opened") { Text(date(opened)) } }
