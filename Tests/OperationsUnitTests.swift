@@ -46,8 +46,10 @@ import Foundation
         try archives(in: folder("archives", in: root))
         try transfers(in: folder("transfers", in: root))
         try undoAndRedo(in: folder("undo", in: root))
+        try betweenDrives(in: folder("drives", in: root))
         try batchRename(in: folder("rename", in: root))
         try sync(in: folder("sync", in: root))
+        try syncTags(in: folder("sync-tags", in: root))
         try fm.removeItem(at: root)
         Unit.finish()
     }
@@ -211,6 +213,208 @@ import Foundation
             && text(right.appendingPathComponent("Shared/a")) == "l" && text(right.appendingPathComponent("Shared/b")) == "r", tree(right))
         try FileOps.undo(stopped?.journal ?? [], moveToTrash: trash)
         Unit.check("FO-29 undo", tree(left) == leftBefore && tree(right) == rightBefore, [tree(left), tree(right)])
+    }
+
+    // MARK: Copying between drives
+
+    /// Mounts a small disk image, so a copy can't be a clone and a move can't be a rename.
+    static func withDrive(in root: URL, megabytes: Int, _ body: (URL) throws -> Void) throws {
+        func hdiutil(_ arguments: [String]) throws -> Bool {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+            process.arguments = arguments
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+            try process.run()
+            process.waitUntilExit()
+            return process.terminationStatus == 0
+        }
+        let image = root.appendingPathComponent("drive.dmg"), mount = try folder("drive", in: root)
+        let ready = try hdiutil(["create", "-size", "\(megabytes)m", "-fs", "APFS", "-volname", "FinderPlusTest", image.path])
+            && hdiutil(["attach", image.path, "-nobrowse", "-owners", "on", "-mountpoint", mount.path])
+        Unit.check("FO-30 test drive", ready)
+        guard ready else { return }
+        defer { _ = try? hdiutil(["detach", mount.path, "-force"]) }
+        try body(mount)
+    }
+
+    /// Everything a copy has to keep, by path.
+    static func details(_ root: URL) -> [String: String] {
+        let paths = ["."] + ((try? fm.subpathsOfDirectory(atPath: root.path)) ?? [])
+        return Dictionary(uniqueKeysWithValues: paths.map { path in
+            let full = root.path + "/" + path
+            var info = stat()
+            lstat(full, &info)
+            let isFile = info.st_mode & S_IFMT == S_IFREG
+            let content = isFile ? (fm.contents(atPath: full) ?? Data()).hashValue : 0
+            let link = (try? fm.destinationOfSymbolicLink(atPath: full)) ?? ""
+            let tags = link.isEmpty ? FinderTag.definitions(on: URL(fileURLWithPath: full)).map(\.name) : []
+            let flags = info.st_flags & UInt32(UF_IMMUTABLE | UF_HIDDEN)
+            return (path, "\(info.st_mode) \(flags) \(info.st_mtimespec.tv_sec) \(isFile ? info.st_size : 0) \(content) \(link) \(tags)")
+        })
+    }
+
+    static func unlock(_ root: URL) {
+        for path in [""] + ((try? fm.subpathsOfDirectory(atPath: root.path)) ?? []) {
+            let full = root.path + "/" + path
+            guard (try? fm.destinationOfSymbolicLink(atPath: full)) == nil else { continue }
+            chflags(full, 0)
+            chmod(full, 0o755)
+        }
+    }
+
+    /// Bytes that differ from one megabyte to the next.
+    static func bytes(_ megabytes: Int, seed: Int = 0) -> Data {
+        var data = Data(capacity: megabytes << 20)
+        for index in 0..<megabytes { data.append(Data(repeating: UInt8(truncatingIfNeeded: index * 7 + seed), count: 1 << 20)) }
+        return data
+    }
+
+    static func betweenDrives(in root: URL) throws {
+        try withDrive(in: root, megabytes: 60) { drive in
+            let home = try folder("home", in: root)
+            let tree = try folder("Tree é", in: home), inner = try folder("inner.app/Contents", in: tree)
+            let big = tree.appendingPathComponent("big.bin")
+            try bytes(8, seed: 1).write(to: big)
+            try file("run.sh", in: inner, "echo")
+            chmod(inner.appendingPathComponent("run.sh").path, 0o750)
+            try fm.createSymbolicLink(atPath: tree.appendingPathComponent("broken").path, withDestinationPath: "/no/such")
+            try FinderTag.set(FinderTagDefinition(name: "Red", colorIndex: 6), enabled: true, on: big)
+            try FinderTag.set(FinderTagDefinition(name: "Blue", colorIndex: 4), enabled: true, on: tree)
+            let locked = try file("locked", in: tree)
+            for url in [big, inner, tree] { try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_600_000_000)], ofItemAtPath: url.path) }
+            chflags(locked.path, UInt32(UF_IMMUTABLE))
+            chmod(inner.path, 0o555)
+            let before = details(tree), size = try FileCopier.size(of: tree)
+
+            var reports: [(Int64, Int64)] = []
+            let copied = try FileOps.copy([tree], to: drive, onBytes: { done, total, _ in reports.append((done, total)) })
+            let copy = drive.appendingPathComponent("Tree é")
+            Unit.check("FO-30 copy keeps everything", details(copy) == before && copied.count == 1,
+                       details(copy).filter { before[$0.key] != $0.value })
+            Unit.check("FO-30 progress", reports.count >= 8 && reports.first?.0 == 0 && reports.last?.0 == size
+                && reports.allSatisfy { $0.1 == size } && zip(reports, reports.dropFirst()).allSatisfy { $0.0 <= $1.0 }, reports)
+            unlock(copy)
+            try fm.removeItem(at: copy)
+
+            // A lock or a read-only folder is found before anything is copied.
+            let refused = Unit.error { _ = try FileOps.move([tree], to: drive) }
+            Unit.check("FO-33 locked", (refused as? CocoaError)?.code == .fileWriteNoPermission && !FileOps.itemExists(copy) && details(tree) == before, refused as Any)
+            chflags(locked.path, 0)
+            let readOnly = Unit.error { _ = try FileOps.move([tree], to: drive) }
+            Unit.check("FO-33 read-only folder", (readOnly as? CocoaError)?.code == .fileWriteNoPermission && !FileOps.itemExists(copy), readOnly as Any)
+            chmod(inner.path, 0o755)
+
+            // Cancelled inside the big file: no partial copy, and the replaced folder is back.
+            let old = try folder("Tree é", in: drive)
+            try file("old", in: old)
+            for move in [false, true] {
+                let flag = CancellationFlag(), trash = bin(try folder(".bin", in: drive)), start = details(tree)
+                var seen: Int64 = 0
+                let stop: (Int64, Int64, String) -> Void = { done, _, _ in seen = done; if done > 100 { flag.cancel() } }
+                let stopped = Unit.error {
+                    _ = move ? try FileOps.move([tree], to: drive, resolution: .replace, cancelFlag: flag, moveToTrash: trash, onBytes: stop)
+                             : try FileOps.copy([tree], to: drive, resolution: .replace, cancelFlag: flag, moveToTrash: trash, onBytes: stop)
+                }
+                Unit.check("FO-32 \(move ? "move" : "copy")", { if case FileOpsError.cancelled? = stopped { return true }; return false }()
+                    && seen < size && names(copy) == ["old"] && details(tree) == start, [stopped as Any, seen, names(copy)])
+            }
+            try fm.removeItem(at: old)
+
+            // A file that appears in the folder while it is being moved is not lost.
+            var added = false
+            let late = Unit.error {
+                _ = try FileOps.move([tree], to: drive, onBytes: { done, _, _ in
+                    if done > 100, !added { added = true; try? "late".write(to: tree.appendingPathComponent("late"), atomically: false, encoding: .utf8) }
+                })
+            }
+            let kept = text(tree.appendingPathComponent("late")) ?? text(copy.appendingPathComponent("late"))
+            Unit.check("FO-31 late file", added && kept == "late" && fm.fileExists(atPath: copy.appendingPathComponent("big.bin").path), late as Any)
+            try? fm.removeItem(at: copy)
+
+            let plain = try folder("plain", in: home)
+            try file("a", in: plain); try file(".DS_Store", in: plain)
+            let moved = try FileOps.move([plain], to: drive)
+            Unit.check("FO-31 move", names(drive.appendingPathComponent("plain")).contains("a") && !FileOps.itemExists(plain) && moved.map(\.kind) == [.moved])
+            try FileOps.undo(moved)
+            Unit.check("FO-31 undo", names(plain).contains("a") && !FileOps.itemExists(drive.appendingPathComponent("plain")))
+
+            // Too large for the drive.
+            let huge = try folder("huge", in: home)
+            for index in 0..<8 { try bytes(10, seed: index).write(to: huge.appendingPathComponent("\(index).bin")) }
+            let full = Unit.error { _ = try FileOps.copy([huge], to: drive) }
+            Unit.check("FO-35", (full as? CocoaError)?.code == .fileWriteOutOfSpace && !FileOps.itemExists(drive.appendingPathComponent("huge")), full as Any)
+        }
+
+        // On one drive a copy is a clone, but the bytes still add up; a rename copies none.
+        let here = try folder("here", in: root), there = try folder("there", in: root)
+        try file("one", in: here, "12345"); try file("two", in: here, "123")
+        var last: (Int64, Int64)?
+        let items = ["one", "two"].map { here.appendingPathComponent($0) }
+        _ = try FileOps.copy(items, to: there, onBytes: { done, total, _ in last = (done, total) })
+        Unit.check("FO-34 copy", last?.0 == 8 && last?.1 == 8, last as Any)
+        last = nil
+        _ = try FileOps.copy(items, to: there, resolution: .skip, onBytes: { done, total, _ in last = (done, total) })
+        Unit.check("FO-34 skipped files count as done", last?.0 == 8 && names(there) == ["one", "two"], last as Any)
+        last = nil
+        _ = try FileOps.move(items, to: there, onBytes: { done, total, _ in last = (done, total) })
+        Unit.check("FO-34 rename", last == nil && names(here).isEmpty, last as Any)
+    }
+
+    static func syncTags(in root: URL) throws {
+        let source = try folder("s é", in: root), target = try folder("target", in: root)
+        let odd = "odd\n\\#012 name"
+        let sub = try folder("sub", in: source), a = try file("a", in: source), b = try file(odd, in: sub), skipped = try file("c.tmp", in: source)
+        let red = FinderTagDefinition(name: "Red", colorIndex: 6), own = FinderTagDefinition(name: "Mine", colorIndex: nil)
+        for url in [a, b, sub, skipped] { try FinderTag.set(red, enabled: true, on: url) }
+        chmod(b.path, 0o444)
+        try ArchiveQuarantine.apply(Data("0081;0;x;".utf8), to: a)
+
+        var job = SyncAutomation(name: "n", source: source.path, target: target.path)
+        let copy = job.destinationURL
+        func tags(_ path: String) -> [FinderTagDefinition] { FinderTag.definitions(on: copy.appendingPathComponent(path)) }
+        let plain = try SyncJob().run(job)
+        Unit.check("SY-04 off by default", plain == 3 && tags("a").isEmpty && tags("sub").isEmpty, plain)
+
+        // Nothing changed but the option: only the tags follow.
+        job.copyTags = true
+        job.excludes.append("*.tmp")
+        func run() throws -> [Int] { let sync = SyncJob(); return [try sync.run(job), sync.tagsUpdated] }
+        let first = try run(), second = try run()
+        var info = stat()
+        stat(copy.appendingPathComponent("sub/" + odd).path, &info)
+        Unit.check("SY-04 tags", first == [0, 3] && second == [0, 0] && tags("a") == [red] && tags("sub") == [red] && tags("sub/" + odd) == [red]
+            && info.st_mode & 0o777 == 0o444, [first, second, tags("a"), tags("sub"), tags("sub/" + odd)])
+        Unit.check("SY-04 only tags", try ArchiveQuarantine.read(from: copy.appendingPathComponent("a")) == nil)
+        Unit.check("SY-04 excluded", tags("c.tmp").isEmpty)
+
+        // A tag removed at the source goes, and so does one added only to the copy.
+        try FinderTag.set(red, enabled: false, on: a)
+        try FinderTag.set(own, enabled: true, on: copy.appendingPathComponent("sub"))
+        let mirrored = try run()
+        Unit.check("SY-05 mirrors", mirrored == [0, 2] && tags("a").isEmpty && tags("sub") == [red], [mirrored, tags("a"), tags("sub")])
+
+        // A copy kept because it is newer keeps its tags.
+        job.keepNewer = true
+        try FinderTag.set(own, enabled: true, on: copy.appendingPathComponent("a"))
+        try fm.setAttributes([.modificationDate: Date().addingTimeInterval(3600)], ofItemAtPath: copy.appendingPathComponent("a").path)
+        let newer = try run()
+        Unit.check("SY-05 newer copy", newer == [0, 0] && tags("a").map(\.name) == ["Mine"], [newer, tags("a")])
+
+        // Contents only: the target folder keeps its own tags.
+        let flat = try folder("flat", in: root)
+        try FinderTag.set(red, enabled: true, on: source)
+        try FinderTag.set(own, enabled: true, on: flat)
+        job = SyncAutomation(name: "n", source: source.path, target: flat.path, contentsOnly: true, copyTags: true)
+        _ = try run()
+        Unit.check("SY-06", FinderTag.names(on: flat) == ["Mine"] && FinderTag.names(on: flat.appendingPathComponent("sub")) == ["Red"], FinderTag.names(on: flat))
+
+        // Syncs saved before the option existed still load.
+        var saved = try JSONSerialization.jsonObject(with: JSONEncoder().encode(job)) as! [String: Any]
+        saved["copyTags"] = nil
+        let old = try JSONDecoder().decode(SyncAutomation.self, from: JSONSerialization.data(withJSONObject: saved))
+        let again = try JSONDecoder().decode(SyncAutomation.self, from: JSONEncoder().encode(job))
+        Unit.check("SY-07", !old.copyTags && old.contentsOnly && old.source == job.source && again == job, old)
     }
 
     static func batchRename(in root: URL) throws {

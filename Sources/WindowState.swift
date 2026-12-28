@@ -199,7 +199,16 @@ struct TransferProgress: Identifiable {
     var current: Int
     var total: Int
     var fileName: String
+    /// Bytes copied so far; the total is 0 when only items are counted.
+    var bytes: Int64 = 0
+    var totalBytes: Int64 = 0
     let cancelFlag: CancellationFlag
+
+    /// How full the bar is; nil when the end is not known.
+    var fraction: Double? {
+        if totalBytes > 0 { return Double(bytes) / Double(totalBytes) }
+        return total > 0 ? Double(current) / Double(total) : nil
+    }
 }
 
 @MainActor
@@ -788,14 +797,9 @@ final class WindowState: ObservableObject {
     }
 
     /// Opens files in the editor chosen in Settings (TextEdit when there is none),
-    /// for files whose normal "open" does something else, such as running a script.
+    /// for files whose normal "open" may do something else, such as running a script.
     func editFiles(_ urls: [URL]) {
-        let installed = store?.installedApps(named: AppStore.editorCandidates) ?? []
-        let name = store?.editorApp ?? installed.first
-        let app = name.flatMap { store?.appURL(named: $0) } ?? URL(fileURLWithPath: "/System/Applications/TextEdit.app")
-        NSWorkspace.shared.open(urls, withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration()) { _, error in
-            if error != nil { Task { @MainActor in NSSound.beep() } }
-        }
+        ScriptRunner.edit(urls)
     }
 
     // MARK: - File operations
@@ -978,7 +982,7 @@ final class WindowState: ObservableObject {
         let label = copy ? L("Copying to \(destination.labelName)") : L("Moving to \(destination.labelName)")
         transferProgress = TransferProgress(label: label, current: 0, total: urls.count, fileName: "", cancelFlag: cancelFlag)
 
-        let throttle = ProgressThrottle()
+        let throttle = ProgressThrottle(), byteThrottle = ProgressThrottle()
         Task {
             // Another transfer may have replaced the banner; only touch our own.
             let finish = { if self.transferProgress?.cancelFlag === cancelFlag { self.transferProgress = nil } }
@@ -1002,13 +1006,26 @@ final class WindowState: ObservableObject {
                             self.transferProgress = progress
                         }
                     }
+                    let onBytes: (Int64, Int64, String) -> Void = { bytes, total, name in
+                        guard byteThrottle.shouldEmit(final: false) else { return }
+                        Task { @MainActor in
+                            guard var progress = self.transferProgress, progress.cancelFlag === cancelFlag,
+                                  bytes >= progress.bytes else { return }
+                            progress.bytes = bytes
+                            progress.totalBytes = total
+                            progress.fileName = name
+                            self.transferProgress = progress
+                        }
+                    }
                     if copy {
-                        let journal = try FileOps.copy(urls, to: destination, resolution: chosen, cancelFlag: cancelFlag, merge: merge, onProgress: onProgress)
+                        let journal = try FileOps.copy(urls, to: destination, resolution: chosen, cancelFlag: cancelFlag, merge: merge,
+                                                       onProgress: onProgress, onBytes: onBytes)
                         let message = L("Copied \(journal.itemCount) item\(L10n.s(journal.itemCount)) to \(destination.displayName)")
                         await record(journal, message)
                         return message
                     } else {
-                        let journal = try FileOps.move(urls, to: destination, resolution: chosen, cancelFlag: cancelFlag, merge: merge, onProgress: onProgress)
+                        let journal = try FileOps.move(urls, to: destination, resolution: chosen, cancelFlag: cancelFlag, merge: merge,
+                                                       onProgress: onProgress, onBytes: onBytes)
                         let message = L("Moved \(journal.itemCount) item\(L10n.s(journal.itemCount)) to \(destination.displayName)")
                         await record(journal, message)
                         return message

@@ -37,13 +37,13 @@ Every item should keep the promises the app already makes:
 - [x] **Undo for rename, new folder, compress and extract** (M). Undo restores the old name or sends what was created to Trash.
 - [x] **Multi-step Undo and Redo** (M). Each window keeps its last 50 operations; `⇧⌘Z` redoes them.
 - [x] **Keep cut items until the move succeeds** (S). Dismissing the conflict prompt no longer loses the cut items.
-- [ ] **Byte-level progress** (M). **Gap:** progress counts top-level items, so one large file or folder shows no movement and cannot be cancelled midway.
+- [x] **Byte-level progress** (M). Transfers show how many bytes are done and can be cancelled in the middle of a large file.
 
 ### Everyday expectations
 
 - [x] **Shared clipboard with Finder** (S). Copied files can be pasted into other apps and windows, and the other way round.
 - [x] **Standard `⌘C` / `⌘X` / `⌘V` for files** (M). The Edit menu acts on text while typing and on files otherwise.
-- [ ] **Keyboard navigation** (M). **Gap:** the browser views have no arrow-key handler. Add arrows, `⇧` to extend the selection, type-to-select, and Home/End.
+- [x] **Keyboard navigation** (M). Arrows, `⇧` to extend the selection, type-to-select, and Home/End in every view.
 - [ ] **Explain unreadable folders** (S). **Gap:** a folder that cannot be read looks empty. Show the reason and a link to the relevant permission.
 - [ ] **Say when search results are incomplete** (S). **Gap:** folder search silently stops after 50,000 items or 300 matches, and Spotlight results stop at 500.
 - [ ] **Find screenshots in any language** (S). **Gap:** the filter only matches names starting with "Screenshot".

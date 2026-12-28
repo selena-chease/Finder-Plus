@@ -1,12 +1,16 @@
 import AppKit
 
 /// Opening a shell script runs it in a terminal window, the way Finder treats
-/// `.command` files, instead of handing it to a text editor.
+/// `.command` files, or shows it in the editor, as chosen in Settings.
 enum ScriptRunner {
     static let extensions: Set<String> = ["sh", "bash", "zsh", "command"]
 
     /// The terminal chosen in Settings; kept here so every "open" path can reach it.
     @MainActor static var preferredTerminal: String?
+    /// Whether opening a script runs it; if not, it opens in the editor.
+    @MainActor static var runsOnOpen = true
+    /// The app scripts are edited in, set by the store.
+    @MainActor static var editor: () -> URL? = { nil }
 
     /// Terminals known to run a `.command` file handed to them.
     private static let capableTerminals: [String: String] = [
@@ -64,6 +68,20 @@ enum ScriptRunner {
 
     private static func isQuarantined(_ url: URL) -> Bool {
         getxattr(url.path, "com.apple.quarantine", nil, 0, 0, 0) >= 0
+    }
+
+    @MainActor
+    static func open(_ url: URL) {
+        if runsOnOpen { run(url) } else { edit([url]) }
+    }
+
+    /// Never the default app: for `.command` files that is Terminal, which runs them.
+    @MainActor
+    static func edit(_ urls: [URL]) {
+        let app = editor() ?? URL(fileURLWithPath: "/System/Applications/TextEdit.app")
+        NSWorkspace.shared.open(urls, withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+            if error != nil { Task { @MainActor in NSSound.beep() } }
+        }
     }
 
     @MainActor

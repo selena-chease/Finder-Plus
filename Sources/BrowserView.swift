@@ -1282,9 +1282,12 @@ struct TransferProgressBanner: View {
     var body: some View {
         HStack(spacing: 10) {
             // Without a total, only the number of items looked at is known.
-            if progress.total > 0 {
-                ProgressView(value: Double(max(1, progress.current)), total: Double(max(1, progress.total)))
-                    .frame(width: 110)
+            if let fraction = progress.fraction {
+                // The system bar animates every change and falls behind frequent ones.
+                Capsule().fill(Theme.stroke)
+                    .overlay(alignment: .leading) { Capsule().fill(Theme.accent).frame(width: 110 * min(max(fraction, 0), 1)) }
+                    .frame(width: 110, height: 5)
+                    .accessibilityRepresentation { ProgressView(value: fraction) }
             } else {
                 ProgressView().controlSize(.small)
             }
@@ -1297,8 +1300,17 @@ struct TransferProgressBanner: View {
                         .font(.system(size: 10))
                         .foregroundStyle(Theme.secondary)
                         .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                if progress.totalBytes > 0 {
+                    Text("\(Formatters.size(progress.bytes)) of \(Formatters.size(progress.totalBytes))")
+                        .font(.system(size: 10).monospacedDigit())
+                        .foregroundStyle(Theme.secondary)
                 }
             }
+            // Names of changing length must not move the Cancel button.
+            .frame(minWidth: progress.totalBytes > 0 ? 220 : nil, maxWidth: 320, alignment: .leading)
+            .fixedSize(horizontal: progress.totalBytes == 0, vertical: true)
             Button("Cancel") {
                 progress.cancelFlag.cancel()
             }
@@ -1375,7 +1387,7 @@ struct BrowserPane: View {
     let paneIndex: Int
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
-    @State private var anchor: URL?
+    @StateObject private var columns = ColumnChain()
     @State private var renamingURL: URL?
     @State private var renameText = ""
     /// Clicking an item must end typing elsewhere, so `⌘C` copies the file.
@@ -1397,7 +1409,7 @@ struct BrowserPane: View {
             case .tree:
                 FileTreeView(browser: browser)
             case .columns:
-                ColumnBrowserView(browser: browser, paneIndex: paneIndex)
+                ColumnBrowserView(browser: browser, chain: columns, paneIndex: paneIndex)
             case .gallery:
                 GalleryView(browser: browser)
             }
@@ -1433,8 +1445,19 @@ struct BrowserPane: View {
             hasKeyboard = true
         }
         .focusEffectDisabled()
+        // An opened folder and a pane reached with Tab can be used from the keyboard at once.
+        .onAppear(perform: takeKeyboard)
+        .onChange(of: browser.directory) { _, _ in takeKeyboard() }
+        .onChange(of: isFocused) { _, _ in if NSApp.currentEvent?.type == .keyDown { takeKeyboard() } }
+        .onKeyPress(phases: [.down, .repeat], action: navigate)
         .onKeyPress(.space) {
-            guard isFocused, window.peekState == nil, !window.showSearch, renamingURL == nil, let url = browser.selection.first else { return .ignored }
+            guard isFocused, window.peekState == nil, !window.showSearch, renamingURL == nil else { return .ignored }
+            let listed = browser.viewMode == .columns ? columns.typingItems(in: browser) : browser.visibleItems
+            if browser.continuesTyping(with: " ", among: listed) {
+                type(" ")
+                return .handled
+            }
+            guard let url = browser.selection.first else { return .ignored }
             window.quickPreview(url: url, in: browser)
             return .handled
         }
@@ -1484,6 +1507,41 @@ struct BrowserPane: View {
         }
     }
 
+    /// Arrows, Home, End, `⌘↓` and typing a name.
+    private func navigate(_ press: KeyPress) -> KeyPress.Result {
+        guard isFocused, renamingURL == nil, window.peekState == nil, !window.showSearch else { return .ignored }
+        let modifiers = press.modifiers.intersection([.command, .option, .control])
+        if press.key == .downArrow, modifiers == .command, !browser.selection.isEmpty {
+            window.open(Array(browser.selection), in: browser)
+            return .handled
+        }
+        guard modifiers.isEmpty else { return .ignored }
+        if let move = KeyMove(press.key) {
+            let extend = press.modifiers.contains(.shift)
+            if browser.viewMode == .columns { return columns.move(move, extend: extend, in: browser) ? .handled : .ignored }
+            let count = GridNavigation.columns(width: browser.gridWidth, minimum: store.iconGridMin, spacing: CardGridView.spacing)
+            return browser.moveSelection(move, extend: extend, columns: count) ? .handled : .ignored
+        }
+        // Space, Return, Tab and function keys have their own meaning.
+        let typable = CharacterSet.alphanumerics.union(.punctuationCharacters).union(.symbols)
+        guard !press.characters.isEmpty, press.characters.unicodeScalars.allSatisfy(typable.contains) else { return .ignored }
+        type(press.characters)
+        return .handled
+    }
+
+    private func type(_ characters: String) {
+        if browser.viewMode == .columns { columns.typeSelect(characters, in: browser) }
+        else { browser.typeSelect(characters) }
+    }
+
+    /// Never takes the keyboard from a text field or from the table itself.
+    private func takeKeyboard() {
+        let responder = NSApp.keyWindow?.firstResponder
+        guard isFocused, !hasKeyboard, window.peekState == nil, !window.showSearch,
+              !(responder is NSText), !(responder is NSTableView) else { return }
+        hasKeyboard = true
+    }
+
     private func commitRename() {
         guard let url = renamingURL else { return }
         let newName = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1511,7 +1569,7 @@ struct BrowserPane: View {
                 browser.selection.insert(item.url)
             }
         } else if flags.contains(.shift),
-                  let anchor,
+                  let anchor = browser.anchor,
                   let i = shown.firstIndex(of: item),
                   let j = shown.firstIndex(where: { $0.url == anchor }) {
             let range = min(i, j)...max(i, j)
@@ -1519,7 +1577,8 @@ struct BrowserPane: View {
         } else {
             browser.selection = [item.url]
         }
-        anchor = item.url
+        browser.anchor = item.url
+        browser.cursor = (item.url, 0)
         if !isFocused { window.focusedPaneIndex = paneIndex }
         if !hasKeyboard { hasKeyboard = true }
     }
@@ -1529,22 +1588,22 @@ struct BrowserPane: View {
 
 struct ColumnBrowserView: View {
     @ObservedObject var browser: BrowserModel
+    @ObservedObject var chain: ColumnChain
     let paneIndex: Int
     @EnvironmentObject var window: WindowState
-    @State private var columnChain: [URL] = []
-    @State private var columnItems: [URL: [FileItem]] = [:]
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: true) {
                 HStack(spacing: 0) {
-                    ForEach(Array(columnChain.enumerated()), id: \.element.path) { idx, dirURL in
-                        let items = idx == 0 ? browser.items : (columnItems[dirURL] ?? [])
+                    ForEach(Array(chain.folders.enumerated()), id: \.element.path) { idx, dirURL in
+                        let items = chain.items(idx, of: browser)
                         GeometryReader { column in
+                            ScrollViewReader { rows in
                             ScrollView {
                                 LazyVStack(spacing: 1) {
                                     ForEach(items) { item in
-                                        let isNextDir = idx + 1 < columnChain.count && columnChain[idx + 1] == item.url
+                                        let isNextDir = idx + 1 < chain.folders.count && chain.folders[idx + 1] == item.url
                                         let isSelected = browser.selection.contains(item.url) || isNextDir
                                         HStack(spacing: 7) {
                                             if item.isBrowsable {
@@ -1591,8 +1650,13 @@ struct ColumnBrowserView: View {
                                     window.focusedPaneIndex = paneIndex
                                     browser.selection = []
                                     browser.columnFolder = nil
-                                    columnChain = Array(columnChain.prefix(idx + 1))
+                                    chain.close(after: idx)
                                 }
+                            }
+                            .onChange(of: browser.reveal) { _, request in
+                                guard let request, items.contains(where: { $0.url == request.url }) else { return }
+                                rows.scrollTo(request.url)
+                            }
                             }
                         }
                         .frame(width: 235)
@@ -1604,50 +1668,21 @@ struct ColumnBrowserView: View {
                 }
                 .frame(maxHeight: .infinity, alignment: .leading)
             }
-        }
-        .onAppear { resetChain() }
-        .onChange(of: browser.directory) { _, _ in resetChain() }
-        // The first column follows the browser's own listing. Reload the deeper
-        // ones with it, so trashed, renamed or moved items don't linger.
-        .onChange(of: browser.items) { _, _ in reloadDeeperColumns() }
-    }
-
-    private func resetChain() {
-        columnChain = [browser.directory]
-        columnItems = [:]
-    }
-
-    private func reloadDeeperColumns() {
-        let hidden = browser.showHidden
-        for url in columnChain.dropFirst() {
-            Task {
-                let loaded = await Task.detached(priority: .userInitiated) { () -> [FileItem]? in
-                    guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-                    return DirectoryLoader.sort(DirectoryLoader.load(url, showHidden: hidden), by: .name, ascending: true)
-                }.value
-                guard let position = columnChain.firstIndex(of: url) else { return }
-                // A folder that no longer exists ends the chain there.
-                if let loaded { columnItems[url] = loaded } else { columnChain = Array(columnChain.prefix(position)) }
+            // Moving with the keyboard keeps the newest column in sight.
+            .onChange(of: browser.reveal) { _, _ in
+                if let last = chain.folders.last { proxy.scrollTo(last.path, anchor: .trailing) }
             }
         }
+        .onAppear { chain.reset(to: browser.directory) }
+        .onChange(of: browser.directory) { _, folder in chain.reset(to: folder) }
+        // The first column follows the browser's own listing. Reload the deeper
+        // ones with it, so trashed, renamed or moved items don't linger.
+        .onChange(of: browser.items) { _, _ in chain.reloadDeeper(showHidden: browser.showHidden) }
     }
 
     private func select(_ item: FileItem, atColumn idx: Int) {
         window.focusedPaneIndex = paneIndex
-        browser.columnFolder = item.isBrowsable ? item.url : nil
-        browser.selection = [item.url]
-        columnChain = Array(columnChain.prefix(idx + 1))
-        if item.isBrowsable {
-            let url = item.url
-            let hidden = browser.showHidden
-            columnChain.append(url)
-            Task {
-                let loaded = await Task.detached(priority: .userInitiated) {
-                    DirectoryLoader.sort(DirectoryLoader.load(url, showHidden: hidden), by: .name, ascending: true)
-                }.value
-                columnItems[url] = loaded
-            }
-        }
+        chain.select(item, atColumn: idx, in: browser)
     }
 }
 
@@ -1663,13 +1698,15 @@ struct CardGridView: View {
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
     @State private var marquee = Marquee()
+    static let spacing: CGFloat = 14
 
     private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: store.iconGridMin), spacing: 14)]
+        [GridItem(.adaptive(minimum: store.iconGridMin), spacing: Self.spacing)]
     }
 
     var body: some View {
         GeometryReader { viewport in
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 switch browser.grouping {
@@ -1696,6 +1733,7 @@ struct CardGridView: View {
                     }
                 }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { browser.gridWidth = $0 }
             .padding(16)
             // The scroll view covers the pane, so the empty space between and
             // below the cards has to take clicks and drags itself.
@@ -1703,13 +1741,15 @@ struct CardGridView: View {
             .background(MarqueeArea(marquee: marquee, browser: browser, press: pressEmptySpace))
             .overlay(alignment: .topLeading) { MarqueeOverlay(marquee: marquee) }
         }
+        .onChange(of: browser.reveal) { _, request in if let request { proxy.scrollTo(request.url) } }
+        }
         }
     }
 
     private func grid(_ items: [FileItem]) -> some View {
         // Next to files, folder cards take the same height.
         let mixed = items.contains { !$0.isBrowsable }
-        return LazyVGrid(columns: columns, spacing: 14) {
+        return LazyVGrid(columns: columns, spacing: Self.spacing) {
             ForEach(items) { item in
                 cell(item, tall: mixed)
             }
@@ -1995,6 +2035,7 @@ struct FileListView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        ScrollViewReader { proxy in
         Table(of: FileItem.self, selection: $browser.selection) {
             TableColumn(store.t("browser.name")) { item in
                 NameCell(item: item)
@@ -2049,6 +2090,8 @@ struct FileListView: View {
             else { ItemContextMenu(urls: Array(urls), browser: browser) }
         } primaryAction: { urls in
             window.open(Array(urls), in: browser)
+        }
+        .onChange(of: browser.reveal) { _, request in if let request { proxy.reveal(row: request.url) } }
         }
     }
 }
@@ -2175,9 +2218,10 @@ struct ItemContextMenu: View {
     var body: some View {
         let shareURLs = shareURLs
         let scripts = urls.filter(ScriptRunner.isScript)
-        Button(L10n.ui(!scripts.isEmpty && scripts.count == urls.count ? "Run in Terminal" : "Open", store.locale)) { window.open(urls, in: browser) }
+        Button(L10n.ui(store.runScriptsOnOpen && !scripts.isEmpty && scripts.count == urls.count ? "Run in Terminal" : "Open", store.locale)) { window.open(urls, in: browser) }
         if !scripts.isEmpty {
-            Button("Edit Script") { window.editFiles(scripts) }
+            if store.runScriptsOnOpen { Button("Edit Script") { window.editFiles(scripts) } }
+            else { Button("Run in Terminal") { scripts.forEach(ScriptRunner.run) } }
         }
         Button("Peek") {
             if let url = urls.first { window.peek(url: url, in: browser ?? window.focusedBrowser) }

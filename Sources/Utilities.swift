@@ -133,10 +133,10 @@ struct DiskSpace: Sendable {
 
 extension NSWorkspace {
     /// `open(_:)` waits for the other app's launch request; this returns at once.
-    /// Shell scripts are run in a terminal rather than opened in an editor.
+    /// Shell scripts are run in a terminal or shown in the editor, as set in Settings.
     func openInBackground(_ url: URL) {
         if ScriptRunner.isScript(url) {
-            Task { @MainActor in ScriptRunner.run(url) }
+            Task { @MainActor in ScriptRunner.open(url) }
             return
         }
         open(url, configuration: OpenConfiguration()) { _, error in

@@ -3,6 +3,8 @@ import Foundation
 struct SyncResult: Codable, Hashable {
     var date: Date
     var copied: Int
+    /// Items whose tags were brought up to date; nil when tags are not copied.
+    var tagged: Int?
     /// Nil when the run succeeded.
     var error: String?
 }
@@ -19,6 +21,8 @@ struct SyncAutomation: Identifiable, Codable, Hashable {
     var contentsOnly = false
     /// Leaves a file in the target alone when it is newer than the source.
     var keepNewer = false
+    /// Gives every copy the Finder tags of its original. rsync leaves them out.
+    var copyTags = false
     var lastResult: SyncResult?
 
     var sourceURL: URL { URL(fileURLWithPath: source, isDirectory: true) }
@@ -35,6 +39,22 @@ struct SyncAutomation: Identifiable, Codable, Hashable {
     }
 }
 
+extension SyncAutomation {
+    /// Syncs saved by earlier versions have no `copyTags`.
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        name = try values.decode(String.self, forKey: .name)
+        source = try values.decode(String.self, forKey: .source)
+        target = try values.decode(String.self, forKey: .target)
+        excludes = try values.decode([String].self, forKey: .excludes)
+        contentsOnly = try values.decode(Bool.self, forKey: .contentsOnly)
+        keepNewer = try values.decode(Bool.self, forKey: .keepNewer)
+        copyTags = try values.decodeIfPresent(Bool.self, forKey: .copyTags) ?? false
+        lastResult = try values.decodeIfPresent(SyncResult.self, forKey: .lastResult)
+    }
+}
+
 struct SyncError: LocalizedError, Equatable {
     let message: String
     var errorDescription: String? { message }
@@ -46,6 +66,8 @@ final class SyncJob: @unchecked Sendable {
     private let lock = NSLock()
     private var process: Process?
     private var cancelled = false
+    /// Items whose tags the last run changed in the target.
+    private(set) var tagsUpdated = 0
 
     func cancel() {
         lock.lock()
@@ -62,6 +84,8 @@ final class SyncJob: @unchecked Sendable {
 
     static func arguments(for automation: SyncAutomation) -> [String] {
         var args = ["-a", "-i"]
+        // Twice: also lists what is already up to date, whose tags may have changed.
+        if automation.copyTags { args.append("-i") }
         if automation.keepNewer { args.append("--update") }
         args += automation.excludes.map { "--exclude=\($0)" }
         // Without the trailing slash rsync creates the source folder inside the target.
@@ -130,14 +154,17 @@ final class SyncJob: @unchecked Sendable {
             errorData = err.fileHandleForReading.readDataToEndOfFile()
         }
         var copied = 0
+        var listed: [String] = []
         var pending = Data()
         while true {
             let chunk = out.fileHandleForReading.availableData
             if chunk.isEmpty { break }
             pending.append(chunk)
             while let newline = pending.firstIndex(of: 0x0A) {
+                let line = pending[pending.startIndex..<newline]
                 // Itemized lines for transferred files start with ">f".
-                if pending[pending.startIndex..<newline].starts(with: [0x3E, 0x66]) { copied += 1 }
+                if line.starts(with: [0x3E, 0x66]) { copied += 1 }
+                if automation.copyTags, let path = Self.listedPath(line) { listed.append(path) }
                 pending = Data(pending[(newline + 1)...])
             }
         }
@@ -145,11 +172,93 @@ final class SyncJob: @unchecked Sendable {
         process.waitUntilExit()
 
         if isCancelled { throw CancellationError() }
+        let finished = [0, 23, 24].contains(process.terminationStatus)
+        let untagged = finished ? try copyTags(of: listed, for: automation) : []
         guard process.terminationStatus == 0 else {
             throw SyncError(message: Self.failureMessage(String(decoding: errorData, as: UTF8.self),
                                                          status: process.terminationStatus))
         }
+        if let first = untagged.first {
+            let more = untagged.count > 1 ? " " + L("(and \(untagged.count - 1) more)") : ""
+            throw SyncError(message: L("Some tags were not copied: ") + first + more)
+        }
         return copied
+    }
+
+    // MARK: Tags
+
+    /// The path in an itemized line such as `>f+++++++ folder/file.txt`. Only
+    /// files and folders are of interest; rsync writes odd bytes as `\#012`.
+    static func listedPath(_ line: Data) -> String? {
+        let line = Array(line)
+        guard line.count > 10, line[9] == 0x20, [0x66, 0x64].contains(line[1]),
+              [0x2E, 0x3C, 0x3E, 0x63, 0x68].contains(line[0]) else { return nil }
+        var path: [UInt8] = []
+        var index = 10
+        while index < line.count {
+            if line[index] == 0x5C, index + 4 < line.count, line[index + 1] == 0x23,
+               let byte = UInt8(String(decoding: line[(index + 2)...(index + 4)], as: UTF8.self), radix: 8) {
+                path.append(byte)
+                index += 5
+            } else {
+                path.append(line[index])
+                index += 1
+            }
+        }
+        return String(decoding: path, as: UTF8.self)
+    }
+
+    /// Copies the tags of everything rsync looked at. Excluded items and those kept
+    /// because they are newer in the target are not in its list. Returns the
+    /// names of items whose tags could not be written.
+    private func copyTags(of listed: [String], for automation: SyncAutomation) throws -> [String] {
+        guard automation.copyTags else { return [] }
+        let source = automation.sourceURL.resolvingSymlinksInPath()
+        let from = (automation.contentsOnly ? source : source.deletingLastPathComponent()).path
+        let to = automation.targetURL.resolvingSymlinksInPath().path
+        var failed: [String] = []
+        // The target folder itself keeps its own tags.
+        for path in listed where path != "./" {
+            if isCancelled { throw CancellationError() }
+            do {
+                if try Self.copyTags(from: from + "/" + path, to: to + "/" + path) { tagsUpdated += 1 }
+            } catch { failed.append((path as NSString).lastPathComponent) }
+        }
+        return failed
+    }
+
+    /// Returns whether the copy's tags had to change.
+    private static func copyTags(from source: String, to copy: String) throws -> Bool {
+        var info = stat()
+        // Gone since, or not copied: rsync has reported that.
+        guard lstat(source, &info) == 0, lstat(copy, &info) == 0 else { return false }
+        let wanted = try tags(at: source)
+        guard try wanted != tags(at: copy) else { return false }
+        func write() -> Bool {
+            guard let wanted else { return removexattr(copy, FinderTag.attribute, XATTR_NOFOLLOW) == 0 }
+            return wanted.withUnsafeBytes { setxattr(copy, FinderTag.attribute, $0.baseAddress, $0.count, 0, XATTR_NOFOLLOW) } == 0
+        }
+        if write() { return true }
+        // A read-only copy opens up for a moment.
+        guard errno == EACCES, chmod(copy, info.st_mode | S_IWUSR) == 0 else { throw POSIXError(.EIO) }
+        defer { chmod(copy, info.st_mode) }
+        guard write() else { throw POSIXError(.EIO) }
+        return true
+    }
+
+    /// The stored tags with their colours, or nil if there are none.
+    private static func tags(at path: String) throws -> Data? {
+        let size = getxattr(path, FinderTag.attribute, nil, 0, 0, XATTR_NOFOLLOW)
+        if size < 0 {
+            if errno == ENOATTR || errno == ENOTSUP { return nil }
+            throw POSIXError(.EIO)
+        }
+        var data = Data(count: size)
+        let read = data.withUnsafeMutableBytes { getxattr(path, FinderTag.attribute, $0.baseAddress, $0.count, 0, XATTR_NOFOLLOW) }
+        guard read == size else { throw POSIXError(.EIO) }
+        // Removing the last tag can leave an empty list behind.
+        let list = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String]
+        return list?.isEmpty == true || data.isEmpty ? nil : data
     }
 
     private static func failureMessage(_ output: String, status: Int32) -> String {
@@ -207,7 +316,8 @@ final class SyncRunner: ObservableObject {
             guard let index = store.syncAutomations.firstIndex(where: { $0.id == id }) else { return }
             switch outcome {
             case .success(let copied):
-                store.syncAutomations[index].lastResult = SyncResult(date: .now, copied: copied)
+                store.syncAutomations[index].lastResult = SyncResult(date: .now, copied: copied,
+                                                                             tagged: automation.copyTags ? job.tagsUpdated : nil)
             case .failure(let error):
                 let message = error is CancellationError ? L("Stopped before finishing.") : error.localizedDescription
                 store.syncAutomations[index].lastResult = SyncResult(date: .now, copied: 0, error: message)

@@ -169,7 +169,7 @@ import Foundation
 
 ### 5.1 `Tests/OperationsUnitTests.swift`: file operations
 
-Source: `Sources/FileOperations.swift`, `Archives.swift`, `BatchRename.swift`, `SyncEngine.swift`
+Source: `Sources/FileOperations.swift`, `FileCopier.swift`, `Archives.swift`, `BatchRename.swift`, `SyncEngine.swift`
 
 | ID | Case | Expected | |
 | --- | --- | --- | --- |
@@ -202,16 +202,26 @@ Source: `Sources/FileOperations.swift`, `Archives.swift`, `BatchRename.swift`, `
 | FO-27 | `withoutNested` with `/p/a/b`, `/p/a`, `/p/ab` | `/p/a`, `/p/ab` | ✓ |
 | FO-28 | Undo a copy, delete the trashed copy, `redo` (use a fake `moveToTrash`) | `RedoBatchError` caused by `noLongerInTrash`; nothing created | ✓ |
 | FO-29 | Merge two folders, cancel after the first item | Batch error with a journal; `undo` restores both trees exactly | ✓ |
+| FO-30 | Copy a tree with tags, an ACL, links, a locked and a read-only item to another volume (a mounted disk image) | Everything kept; reported bytes start at 0, never go back and end at the full size | ✓ |
+| FO-31 | Move folders to another volume; one gets a new file while it is copied; undo the other | The late file stays in the source; undo brings the folder back | ✓ |
+| FO-32 | Cancel in the middle of a large file, as a copy and as a move | `FileOpsError.cancelled`; nothing left in the target, source untouched | ✓ |
+| FO-33 | Move a locked item, and one in a read-only folder, to another volume | `.fileWriteNoPermission` before anything is copied | ✓ |
+| FO-34 | Byte totals for a copy, a merge with a skipped file, and a rename on the same volume | Skipped bytes count as done; a rename reports no bytes | ✓ |
+| FO-35 | Copy a file larger than the free space | `.fileWriteOutOfSpace`; no partial file, no hang | ✓ |
 | BR-01 | 255-byte name, 256-byte name | Valid / `.invalid` | ✓ |
 | BR-02 | Find and replace producing a leading dot | `.invalid` | ✓ |
 | BR-03 | Numbering from 998 with 3 digits, 4 items | `998, 999, 1000, 1001` | ✓ |
 | SY-01 | `SyncJob.arguments`, default options | `-a -i --exclude=.git <source> <target>/` | ✓ |
 | SY-02 | …contents only, keep newer, no excludes | `-a -i --update <source>/ <target>/` | ✓ |
 | SY-03 | Sync a source with an unreadable file (`chmod 000`) | `SyncError` starting `Some files were not copied:`; the others copied. Restore permissions afterwards | ✓ |
+| SY-04 | Sync tagged items with tags off, then on, then again; include an odd name and an excluded file | No tags; then all tags and nothing re-copied; then no change. Quarantine isn't copied | ✓ |
+| SY-05 | Remove a tag in the source; tag a newer file in the target and keep newer | Tag removed from the copy; the newer file keeps its own tags | ✓ |
+| SY-06 | Contents only, tags on, target folder has its own tag | The target folder keeps its tag; its contents get theirs | ✓ |
+| SY-07 | Decode a sync saved before the tag option existed | `copyTags` is off, everything else kept | ✓ |
 
 ### 5.2 `Tests/StateUnitTests.swift`: settings, window and navigation
 
-Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `CollectionsVault.swift`, `DropShelf.swift`
+Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `KeyboardNavigation.swift`, `CollectionsVault.swift`, `DropShelf.swift`
 
 | ID | Case | Expected | |
 | --- | --- | --- | --- |
@@ -249,6 +259,12 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Co
 | WS-13 | `isTrash` for the home Trash, a normal folder, and `.Trashes/<own uid>` and `.Trashes/1` on a drive | `true, false, true, false` | ✓ |
 | WS-14 | `undoLast` twice without waiting, with two steps recorded | Only the newest is undone; the second call is ignored while the first runs | ✓ |
 | WS-15 | `FolderSetMenuItems.names` for two folders both called `S` | Parent added: `q1/S`, `q2/S` | ✓ |
+| KN-01 | `GridNavigation.target` in two sections of 5 and 4 items, rows of 3 | Up and down keep the column, cross sections and stop on a short row; the ends don't wrap | ✓ |
+| KN-02 | `GridNavigation.columns` for widths around a column boundary, and 0 | As many as fit, at least 1 | ✓ |
+| KN-03 | Arrows, `⇧` with arrows, First and Last in a list | Selection moves, grows and shrinks from its anchor; the view is asked to scroll there | ✓ |
+| KN-04 | Left and right in a list; an arrow after selecting with the mouse | Ignored; continues from the clicked item | ✓ |
+| KN-05 | Type-select: a letter, a space inside a name, accents, a pause | Matching name selected; without a match the next name in order; a pause starts over | ✓ |
+| KN-06 | Column view: right, last, `⇧` up, typing, left | Goes into the folder and back; the columns stay in step | ✓ |
 | BM-01 | Back, forward, then navigate elsewhere | Forward history cleared | ✓ |
 | BM-02 | `goUp` from a subfolder, and at `/` | Parent; no change | ✓ |
 | BM-03 | Navigate A → B → C quickly, before A loads | Items belong to C only | ✓ |
@@ -281,6 +297,7 @@ Source: `Sources/SmartCleanView.swift`, `SpaceLensView.swift`, `AIAgentsView.swi
 | SR-01 | `ScriptRunner.quoted("it's")` | `'it'\''s'` | ✓ |
 | SR-02 | `launcherText` for a path containing `$(touch pwned)`, a backtick and a newline; run it with `/bin/zsh` in a scratch folder | Script runs; no `pwned` file created | ✓ |
 | SR-03 | `shebang` of `#!/bin/sh; rm x` and `#!python` | `nil` for both | ✓ |
+| SR-04 | Turn `store.runScriptsOnOpen` off and on (in `StateUnitTests.swift`) | `ScriptRunner.runsOnOpen` follows | ✓ |
 | FM-01 | `Formatters.size(0)` | `--` | ✓ |
 | FM-02 | `RelativeDate.string` for nil, now, yesterday | `—`, `Today, HH:mm`, `Yesterday` | ✓ |
 | FM-03 | `shortPath` for the home folder and `home/a/b` | `~`, `~/a/b` | ✓ |

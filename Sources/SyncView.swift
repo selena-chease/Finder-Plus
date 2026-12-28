@@ -114,6 +114,7 @@ struct SyncView: View {
         if !item.excludes.isEmpty { labels.append(L("Skips \(item.excludes.joined(separator: ", "))")) }
         if item.contentsOnly { labels.append(L("Contents only")) }
         if item.keepNewer { labels.append(L("Keeps newer files in target")) }
+        if item.copyTags { labels.append(L("Copies tags")) }
         return labels
     }
 
@@ -177,8 +178,11 @@ struct SyncStatusText: View {
         if running { return L("Syncing…") }
         guard let result = automation.lastResult else { return L("Never run") }
         if let error = result.error { return error }
-        let copied = result.copied == 0 ? L("Up to date") : L("\(result.copied) file\(L10n.s(result.copied)) copied")
-        return "\(copied) · \(RelativeDate.string(result.date))"
+        let tagged = result.tagged ?? 0
+        var parts = result.copied == 0 ? [] : [L("\(result.copied) file\(L10n.s(result.copied)) copied")]
+        if tagged > 0 { parts.append(L("Tags updated: \(tagged)")) }
+        if parts.isEmpty { parts.append(L("Up to date")) }
+        return (parts + [RelativeDate.string(result.date)]).joined(separator: " · ")
     }
 }
 
@@ -226,6 +230,14 @@ struct SyncEditorSheet: View {
                 }
                 Toggle("Copy only the contents, not the source folder itself", isOn: $draft.contentsOnly)
                 Toggle("Keep files that are newer in the target", isOn: $draft.keepNewer)
+                Toggle("Also copy Finder tags", isOn: $draft.copyTags)
+                if draft.copyTags {
+                    Text("Each copy gets exactly the tags of its original, so tags changed only in the target are lost.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.leading, 20)
+                }
             }
             .font(.system(size: 12))
             .toggleStyle(.checkbox)

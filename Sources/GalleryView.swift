@@ -20,6 +20,7 @@ struct GalleryView: View {
                 Spacer()
             }
             Divider().overlay(Theme.stroke)
+            ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 10) {
                     ForEach(browser.items) { item in
@@ -54,6 +55,8 @@ struct GalleryView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
+            }
+            .onChange(of: browser.reveal) { _, request in if let request { proxy.scrollTo(request.url) } }
             }
             .frame(height: 106)
             .background(Theme.sidebarBG.opacity(0.75))

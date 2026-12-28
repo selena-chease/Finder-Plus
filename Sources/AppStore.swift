@@ -153,6 +153,7 @@ struct PersistedState: Codable {
     var countdown: Countdown?
     var editorApp: String?
     var terminalApp: String?
+    var runScriptsOnOpen: Bool?
     var downloadsFolder: String?
     var phoneCopies: [String: String]?
     var convertPhoneHEIC: Bool?
@@ -239,6 +240,8 @@ final class AppStore: ObservableObject {
     @Published var countdown: Countdown? { didSet { save() } }
     @Published var editorApp: String? { didSet { save() } }
     @Published var terminalApp: String? { didSet { ScriptRunner.preferredTerminal = terminalApp; save() } }
+    /// Opening a shell script runs it; otherwise it opens in the editor.
+    @Published var runScriptsOnOpen = true { didSet { ScriptRunner.runsOnOpen = runScriptsOnOpen; save() } }
     @Published var downloadsFolder: String? { didSet { save() } }
     @Published var phoneCopies: [String: String] = [:] { didSet { save() } }
     /// Photos copied from a phone are saved as JPG instead of HEIC.
@@ -292,6 +295,7 @@ final class AppStore: ObservableObject {
     private var isLoading = false
 
     init() {
+        ScriptRunner.editor = { [weak self] in self?.scriptEditor }
         isLoading = true
         let data = try? Data(contentsOf: saveURL)
         let decoded = data.flatMap { try? JSONDecoder().decode(PersistedState.self, from: $0) }
@@ -374,6 +378,7 @@ final class AppStore: ObservableObject {
         countdown = state.countdown
         editorApp = state.editorApp
         terminalApp = state.terminalApp
+        runScriptsOnOpen = state.runScriptsOnOpen ?? true
         downloadsFolder = state.downloadsFolder
         phoneCopies = state.phoneCopies ?? [:]
         convertPhoneHEIC = state.convertPhoneHEIC ?? false
@@ -498,6 +503,7 @@ final class AppStore: ObservableObject {
         state.countdown = countdown
         state.editorApp = editorApp
         state.terminalApp = terminalApp
+        state.runScriptsOnOpen = runScriptsOnOpen
         state.downloadsFolder = downloadsFolder
         state.phoneCopies = phoneCopies
         state.convertPhoneHEIC = convertPhoneHEIC
@@ -857,6 +863,11 @@ final class AppStore: ObservableObject {
         case "BBEdit": return "com.barebones.bbedit"
         default: return ""
         }
+    }
+
+    /// The editor chosen in Settings, or the first one installed.
+    private var scriptEditor: URL? {
+        (editorApp ?? installedApps(named: Self.editorCandidates).first).flatMap(appURL)
     }
 
     func appURL(named name: String) -> URL? {

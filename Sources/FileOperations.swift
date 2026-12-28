@@ -210,10 +210,11 @@ enum FileOps {
         cancelFlag: CancellationFlag? = nil,
         merge: Bool = false,
         moveToTrash: (URL) throws -> URL = trashOne,
-        onProgress: ((Int, Int, String) -> Void)? = nil
+        onProgress: ((Int, Int, String) -> Void)? = nil,
+        onBytes: ((Int64, Int64, String) -> Void)? = nil
     ) throws -> [FileJournalEntry] {
         try transfer(urls, to: dir, kind: .copied, resolution: resolution, merge: merge, cancelFlag: cancelFlag,
-                     moveToTrash: moveToTrash, onProgress: onProgress)
+                     moveToTrash: moveToTrash, onProgress: onProgress, onBytes: onBytes)
     }
 
     /// Moves items and returns the journal needed to undo them.
@@ -226,10 +227,11 @@ enum FileOps {
         cancelFlag: CancellationFlag? = nil,
         merge: Bool = false,
         moveToTrash: (URL) throws -> URL = trashOne,
-        onProgress: ((Int, Int, String) -> Void)? = nil
+        onProgress: ((Int, Int, String) -> Void)? = nil,
+        onBytes: ((Int64, Int64, String) -> Void)? = nil
     ) throws -> [FileJournalEntry] {
         try transfer(urls, to: dir, kind: .moved, resolution: resolution, merge: merge, cancelFlag: cancelFlag,
-                     moveToTrash: moveToTrash, onProgress: onProgress)
+                     moveToTrash: moveToTrash, onProgress: onProgress, onBytes: onBytes)
     }
 
     private static func transfer(
@@ -240,15 +242,30 @@ enum FileOps {
         merge: Bool,
         cancelFlag: CancellationFlag?,
         moveToTrash: (URL) throws -> URL,
-        onProgress: ((Int, Int, String) -> Void)?
+        onProgress: ((Int, Int, String) -> Void)?,
+        onBytes: ((Int64, Int64, String) -> Void)?
     ) throws -> [FileJournalEntry] {
         var journal: [FileJournalEntry] = []
+        // How many bytes are done once each item is. A move within a drive copies none.
+        var marks: [Int64] = []
+        if onBytes != nil {
+            var sum: Int64 = 0
+            for url in urls {
+                if kind == .copied || FileCopier.crossesVolumes(url, to: dir) { sum += try FileCopier.size(of: url, cancelFlag: cancelFlag) }
+                marks.append(sum)
+            }
+        }
+        let copier = FileCopier(cancelFlag: cancelFlag,
+                                meter: onBytes.map { TransferMeter(total: marks.last ?? 0, report: $0) })
+        copier.meter?.advance(to: 0, name: "")
         do {
             for (idx, url) in urls.enumerated() {
                 if cancelFlag?.isCancelled == true { throw FileOpsError.cancelled }
                 onProgress?(idx + 1, urls.count, url.displayName)
                 try transferItem(url, to: dir, kind: kind, resolution: resolution, merge: merge,
-                                 cancelFlag: cancelFlag, moveToTrash: moveToTrash, journal: &journal)
+                                 copier: copier, moveToTrash: moveToTrash, journal: &journal)
+                // Skipped files count as done too.
+                if !marks.isEmpty { copier.meter?.advance(to: marks[idx], name: url.lastPathComponent) }
             }
         } catch {
             if journal.isEmpty { throw error }
@@ -263,7 +280,7 @@ enum FileOps {
         kind: FileJournalEntry.Kind,
         resolution: ConflictResolution,
         merge: Bool,
-        cancelFlag: CancellationFlag?,
+        copier: FileCopier,
         moveToTrash: (URL) throws -> URL,
         journal: inout [FileJournalEntry]
     ) throws {
@@ -275,7 +292,7 @@ enum FileOps {
         var replaced: FileJournalEntry?
         if itemExists(dest) {
             if merge, !sameFolder, isPlainFolder(url), isPlainFolder(dest) {
-                try mergeFolder(url, into: dest, kind: kind, resolution: resolution, cancelFlag: cancelFlag,
+                try mergeFolder(url, into: dest, kind: kind, resolution: resolution, copier: copier,
                                 moveToTrash: moveToTrash, journal: &journal)
                 return
             }
@@ -291,8 +308,8 @@ enum FileOps {
             }
         }
         do {
-            if kind == .copied { try fm.copyItem(at: url, to: dest) }
-            else { try fm.moveItem(at: url, to: dest) }
+            if kind == .copied { try copier.copy(url, to: dest) }
+            else { try copier.move(url, to: dest) }
         } catch {
             // Put the replaced item back now. If a partial result is in
             // the way, leave both in place rather than lose either one.
@@ -322,7 +339,7 @@ enum FileOps {
         into target: URL,
         kind: FileJournalEntry.Kind,
         resolution: ConflictResolution,
-        cancelFlag: CancellationFlag?,
+        copier: FileCopier,
         moveToTrash: (URL) throws -> URL,
         journal: inout [FileJournalEntry]
     ) throws {
@@ -331,9 +348,9 @@ enum FileOps {
         if isSameOrAncestor(target, of: source) { throw FileOpsError.wouldReplaceSource(source.lastPathComponent) }
         for child in try fm.contentsOfDirectory(at: source, includingPropertiesForKeys: nil).sorted(by: { $0.path < $1.path })
         where child.lastPathComponent != folderSettings {
-            if cancelFlag?.isCancelled == true { throw FileOpsError.cancelled }
+            if copier.cancelFlag?.isCancelled == true { throw FileOpsError.cancelled }
             try transferItem(child, to: target, kind: kind, resolution: resolution, merge: true,
-                             cancelFlag: cancelFlag, moveToTrash: moveToTrash, journal: &journal)
+                             copier: copier, moveToTrash: moveToTrash, journal: &journal)
         }
         guard kind == .moved else { return }
         // Skipped items keep their folder; an emptied one goes to Trash, so Undo can bring it back.

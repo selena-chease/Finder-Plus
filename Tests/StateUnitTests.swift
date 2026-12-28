@@ -30,10 +30,82 @@ import Foundation
         try await panes(store, in: folder("panes", in: root))
         try await history(store, in: folder("history", in: root))
         try await navigation(in: folder("navigation", in: root))
+        try await keyboard(in: folder("keyboard", in: root))
         try await vault()
         try shelf(in: folder("shelf", in: root))
         try fm.removeItem(at: root)
         Unit.finish()
+    }
+
+    // MARK: Keyboard
+
+    @MainActor static func keyboard(in root: URL) async throws {
+        // Two sections, of 5 and 4 items, in rows of 3.
+        func to(_ section: Int, _ index: Int, _ move: KeyMove) -> [Int] {
+            let found = GridNavigation.target(from: GridPosition(section: section, index: index), move, counts: [5, 4], columns: 3)
+            return [found.section, found.index]
+        }
+        let grid = [to(0, 1, .down), to(0, 2, .down), to(0, 4, .down), to(1, 1, .up), to(1, 2, .up), to(0, 1, .up), to(1, 3, .down),
+                    to(0, 4, .right), to(1, 0, .left), to(0, 0, .left), to(1, 3, .right), to(1, 1, .first), to(0, 1, .last)]
+        Unit.check("KN-01", grid == [[0, 4], [0, 4], [1, 1], [0, 4], [0, 4], [0, 1], [1, 3], [1, 0], [0, 4], [0, 0], [1, 3], [0, 0], [1, 3]], grid)
+        let columns = [330, 331, 100, 0].map { GridNavigation.columns(width: $0, minimum: 101, spacing: 14) }
+        Unit.check("KN-02", columns == [2, 3, 1, 1], columns)
+
+        for name in ["B", "B/Bb"] { _ = try folder(name, in: root) }
+        for name in ["a1", "a2", "Árvíz", "a b", "z9"] { try file(name, in: root) }
+        for name in ["x", "y"] { try file(name, in: root.appendingPathComponent("B")) }
+        let browser = BrowserModel(directory: root, autoLoad: false)
+        browser.viewMode = .list
+        await browser.reload()
+        func selected() -> [String] { browser.selectedItems.map(\.name) }
+        let order = browser.items.map(\.name)
+        var steps: [[String]] = []
+        func press(_ move: KeyMove, _ extend: Bool = false) { _ = browser.moveSelection(move, extend: extend); steps.append(selected()) }
+        press(.down); press(.down); press(.down, true); press(.down, true); press(.up, true); press(.up, true); press(.up, true); press(.last); press(.first, true)
+        Unit.check("KN-03", steps == [[order[0]], [order[1]], Array(order[1...2]), Array(order[1...3]), Array(order[1...2]), [order[1]], Array(order[0...1]),
+                                      [order[5]], order], steps)
+        Unit.check("KN-03 scrolls", browser.reveal?.url.lastPathComponent == order[0])
+        Unit.check("KN-04 list ignores left and right", !browser.moveSelection(.right, extend: false))
+
+        // Selected with the mouse: the keyboard carries on from there.
+        browser.selection = [browser.items[3].url]
+        press(.up)
+        Unit.check("KN-04 follows the mouse", steps.last == [order[2]], steps.last as Any)
+
+        browser.typeSelect("Z")
+        Unit.check("KN-05 letter", selected() == ["z9"], selected())
+        browser.typing = TypeSelect()
+        browser.typeSelect("a")
+        let space = browser.continuesTyping(with: " ", among: browser.items)
+        browser.typeSelect(" ")
+        Unit.check("KN-05 space inside a name", space && selected() == ["a b"] && !browser.continuesTyping(with: " ", among: browser.items), selected())
+        let names = ["a1", "Árvíz", "c"], now = Date()
+        Unit.check("KN-05 accents, next name, none", TypeSelect.match("arv", in: names) == 1 && TypeSelect.match("b", in: names) == 2 && TypeSelect.match("d", in: names) == nil)
+        var typing = TypeSelect()
+        let typed = [typing.add("a", at: now), typing.add("b", at: now + 0.5), typing.add("c", at: now + 2)]
+        Unit.check("KN-05 pause starts over", typed == ["a", "ab", "c"], typed)
+
+        // Columns: down, into a folder and back out.
+        browser.typing = TypeSelect()
+        browser.viewMode = .columns
+        browser.selection = []
+        let chain = ColumnChain()
+        chain.reset(to: root)
+        let folderB = browser.items.first { $0.name == "B" }!
+        _ = chain.move(.first, extend: false, in: browser)
+        let loaded = await Unit.settle { chain.folders.count == 2 && chain.items(1, of: browser).count == 3 }
+        func listed(_ urls: Set<URL>) -> [String] { urls.map(\.lastPathComponent).sorted() }
+        _ = chain.move(.right, extend: false, in: browser)
+        let inside = listed(browser.selection)
+        _ = chain.move(.last, extend: false, in: browser)
+        let last = listed(browser.selection)
+        _ = chain.move(.up, extend: true, in: browser)
+        let both = listed(browser.selection)
+        chain.typeSelect("b", in: browser)
+        let typedInColumn = listed(browser.selection)
+        _ = chain.move(.left, extend: false, in: browser)
+        Unit.check("KN-06", loaded && inside == ["Bb"] && last == ["y"] && both == ["x", "y"] && typedInColumn == ["Bb"]
+            && browser.selection == [folderB.url] && chain.folders.count == 2, [inside, last, both, typedInColumn, listed(browser.selection)])
     }
 
     // MARK: Saved settings
@@ -50,6 +122,7 @@ import Foundation
         state.recentPaths = ["/r"]
         state.recentsCollapsed = true
         state.collapsedHomeSections = ["recents", "tags"]
+        state.runScriptsOnOpen = false
         state.legacyWebBookmarksMigrated = true
         state.folderNotes = ["/n": "note"]
         state.lastFolder = "/last"
@@ -217,6 +290,10 @@ import Foundation
 
         store.homeNote = "persist"
         store.flushState()
+        store.runScriptsOnOpen = false
+        let editing = !ScriptRunner.runsOnOpen
+        store.runScriptsOnOpen = true
+        Unit.check("SR-04", editing && ScriptRunner.runsOnOpen)
         Unit.check("AS-10", AppStore().homeNote == "persist")
         let url = store.supportDir.appendingPathComponent("store.json"), good = try Data(contentsOf: url)
         try Data("{broken".utf8).write(to: url)

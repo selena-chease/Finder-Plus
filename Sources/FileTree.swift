@@ -57,6 +57,7 @@ struct FileTreeView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        ScrollViewReader { proxy in
         Table(of: TreeRow.self, selection: $browser.selection) {
             TableColumn(store.t("browser.name")) { row in
                 nameCell(row)
@@ -91,6 +92,8 @@ struct FileTreeView: View {
             else { ItemContextMenu(urls: Array(urls), browser: browser) }
         } primaryAction: { urls in
             window.open(Array(urls), in: browser)
+        }
+        .onChange(of: browser.reveal) { _, request in if let request { proxy.reveal(row: request.url) } }
         }
     }
 

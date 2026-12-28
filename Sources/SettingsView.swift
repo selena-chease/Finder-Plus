@@ -205,6 +205,10 @@ struct SettingsView: View {
 
                 Divider().overlay(Theme.hairline)
 
+                settingsToggle("Run scripts when opened", subtitle: "When off, .sh, .bash, .zsh and .command files open in the editor instead of running in the terminal", isOn: $store.runScriptsOnOpen)
+
+                Divider().overlay(Theme.hairline)
+
                 settingsRow(store.t("settings.editor"), subtitle: "Used by Open in Editor (⌥⇧⌘E)") {
                     Picker("", selection: Binding(
                         get: { store.editorApp ?? installedEditors.first ?? "Xcode" },
@@ -410,6 +414,10 @@ struct SettingsView: View {
             }
 
             SettingsCard(title: "FILES") {
+                shortcutRow("← → ↑ ↓", store.t("Select the next item; with ⇧, extend the selection"))
+                shortcutRow("Home / End", store.t("First / last item"))
+                shortcutRow("A–Z", store.t("Select an item by typing its name"))
+                shortcutRow("⌘↓ / ⌘↑", store.t("Open / Enclosing Folder"))
                 shortcutRow("⌘C / ⌘X / ⌘V", store.t("Copy / Cut / Paste"))
                 shortcutRow("⌘Z / ⇧⌘Z", store.t("Undo / Redo"))
                 shortcutRow("⇧⌘D / ⌃⌘A", store.t("Duplicate / Make Alias"))

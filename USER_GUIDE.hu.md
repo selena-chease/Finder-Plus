@@ -67,6 +67,14 @@ Minden lap saját mappával, nézettel és panelelrendezéssel rendelkezik. Új 
 
 Ikonnézetben az üres területről indított húzás minden elemet kijelöl, amelyet a téglalap érint. A **⇧** megtartja a korábbi kijelölést, a **⌘** megfordítja az érintett elemekét; a nézet szélénél a mappa magától gördül.
 
+A kijelölés billentyűzettel is mozgatható, és a nézet követi:
+
+- **Nyilak:** a szomszédos elemre lépnek. Listában és fában a ↑ és ↓, galériában a ← és →, oszlopokban a ← és → a szülő-, illetve az almappába visz.
+- **⇧ + nyíl:** bővíti vagy szűkíti a kijelölést.
+- **Home, End:** az első, illetve az utolsó elem.
+- **Gépelés:** a beírt betűkkel kezdődő nevű elemet jelöli ki; az ékezet és a kis- vagy nagybetű nem számít.
+- **⌘↓:** megnyitja a kijelölt elemet, a **⌘↑** a szülőmappába visz.
+
 ### Rendezés és csoportosítás
 
 Név, típus, módosítás, létrehozás, hozzáadás, méret, kiterjesztés és címke szerint rendezhet. A mappák előre kerülnek, az egyenlő elemeket a program név szerint rendezi, a számokat értékük szerint (a „kép 2” megelőzi a „kép 10”-et). Csökkenő sorrendnél a teljes lista megfordul, így a mappák a végére kerülnek.
@@ -415,6 +423,7 @@ A háttérben a macOS beépített `rsync` programja fut. Egy fájlt akkor másol
 | Kihagyás | Vesszővel elválasztott minták, bármilyen mélységben. Alapértéke `.git`. |
 | Csak a tartalom másolása | Bekapcsolva a fájlok közvetlenül a célba kerülnek; kikapcsolva a célban létrejön a forrásmappa. |
 | A célban újabb fájlok megtartása | A célban frissebb fájlt nem írja felül. |
+| A Finder-címkék másolása is | Alapesetben ki van kapcsolva. Bekapcsolva minden másolat pontosan az eredeti címkéit kapja meg, akkor is, ha csak a címke változott. A csak a célban módosított címkék elvesznek; a célban megtartott újabb fájlok címkéi nem változnak. |
 
 A megváltozott fájl felülírja a célban lévő régit, és ez nem vonható vissza. Ha a célban is dolgozik, kapcsolja be az újabb fájlok megtartását. A forrásból törölt fájl a célban megmarad, ezért ez biztonsági másolatnak jó, tükrözésnek nem.
 
@@ -519,7 +528,7 @@ A **Megosztás** a macOS saját megosztási menüje, és a teljes kijelölést e
 
 ### Terminal, szerkesztő és szkriptek
 
-A **⌥⇧⌘T** a kiválasztott Terminalt, a **⌥⇧⌘E** a szerkesztőt nyitja meg az aktuális mappában. Egy `.sh`, `.bash`, `.zsh` vagy `.command` fájl megnyitása **lefuttatja** a szkriptet a saját mappájában. Ha csak megnézné, válassza a **Szkript szerkesztése** parancsot. Az internetről letöltött szkriptnél a program előbb rákérdez.
+A **⌥⇧⌘T** a kiválasztott Terminalt, a **⌥⇧⌘E** a szerkesztőt nyitja meg az aktuális mappában. Egy `.sh`, `.bash`, `.zsh` vagy `.command` fájl megnyitása **lefuttatja** a szkriptet a saját mappájában. Ha csak megnézné, válassza a **Szkript szerkesztése** parancsot. Ha a szkripteknek mindig a szerkesztőben kell megnyílniuk, kapcsolja ki a **Szkriptek futtatása megnyitáskor** beállítást; futtatni ekkor a helyi menü **Futtatás a Terminalban** parancsával lehet. Az internetről letöltött szkriptnél a program előbb rákérdez.
 
 ### Git-állapot
 
@@ -555,6 +564,7 @@ A beállítások (**⌘,**) hat lapon vannak: Általános, Megjelenés, Ablak é
 | --- | --- | --- |
 | Nyelv | Általános | 10 nyelv; azonnal vált |
 | Terminal és szerkesztő | Általános | Csak a telepített alkalmazások közül választhat |
+| Szkriptek futtatása megnyitáskor | Általános | Alapesetben be van kapcsolva; kikapcsolva a szkript a szerkesztőben nyílik meg |
 | Letöltések mappa | Általános | A rendrakásra és a widgetre hat, a tárhelytisztításra nem |
 | Alaphelyzetbe állítás | Általános | A kedvencek, címkék, hálózati szerverek, munkaterületek, gyűjtemények, jegyzetek és szinkronok megmaradnak |
 | Téma, kiemelőszín, mappaikon, alkalmazásikon | Megjelenés | Sötét, világos vagy a rendszert követő téma |
@@ -591,7 +601,10 @@ A fájlműveletek parancsai a kijelölt elemekre hatnak; szöveg írása közben
 | Új ablak, új lap | ⌘N, ⌘T |
 | Új mappa, új mappa a kijelöltekkel | ⇧⌘N, ⌃⌘N |
 | Új munkaterület, váltás munkaterületre | ⌥⌘N, ⌃1–⌃9 |
-| Megnyitás, Bepillantás, Gyorsnézet | ⌘O, Szóköz, ⌘Y |
+| Kijelölés mozgatása, bővítése | nyilak, ⇧ + nyíl |
+| Első, utolsó elem | Home, End |
+| Elem kijelölése a nevével | a név begépelése |
+| Megnyitás, Bepillantás, Gyorsnézet | ⌘O vagy ⌘↓, Szóköz, ⌘Y |
 | Infó megjelenítése | ⌘I |
 | Átnevezés | Return |
 | Duplikálás, alias | ⇧⌘D, ⌃⌘A |
@@ -624,12 +637,12 @@ A legtöbb meglepő eredmény mögött hiányzó engedély, a Spotlight indexe v
 | Törlés után nem nőtt a szabad hely | Az elemek a Kukában vannak | Ürítse a Kukát |
 | A Kuka nem jelenik meg a tárhelytisztításban | A program nem olvashatja a Kukát, vagy a Kuka üres | Adjon Teljes lemezhozzáférést, majd indítsa újra a programot |
 | A szinkron után a törölt fájl megmaradt a célban | A szinkron sosem töröl a célból | Törölje kézzel |
-| A szkript megnyitáskor lefutott | Ez a megnyitás alapértelmezett működése | Használja a Szkript szerkesztése parancsot |
+| A szkript megnyitáskor lefutott | Ez a megnyitás alapértelmezett működése | Kapcsolja ki a Szkriptek futtatása megnyitáskor beállítást, vagy használja a Szkript szerkesztése parancsot |
 | A RAR nem csomagolható ki | A formátum nem támogatott | Használjon külön kicsomagolót |
 
 **Elveszhet fájl a tárhelytisztítás miatt?** A Kuka kategórián kívül minden visszahozható, amíg a Kukát ki nem üríti. Mielőtt ürítené, nézze át a Telepítők kategóriát, mert az előre ki van jelölve.
 
-**Mi történik, ha egy nagy művelet közben megszakítom a másolást?** A már átmásolt fájlok megmaradnak, és ezt a részt is visszavonhatja.
+**Mi történik, ha egy nagy művelet közben megszakítom a másolást?** A már teljesen átmásolt elemek megmaradnak, és ezt a részt is visszavonhatja. A félig átmásolt elemet a program eltávolítja a célból; az eredeti érintetlen marad.
 
 **Látják más programok a jegyzeteimet, munkaterületeimet és kedvenceimet?** A Finder nem mutatja őket, mert a Finder Plus saját fájljában vannak. A címkék viszont közösek.
 

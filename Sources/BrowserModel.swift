@@ -24,6 +24,14 @@ final class BrowserModel: ObservableObject {
     private var preparation: Task<Listing?, Never>?
     private var revision = UUID()
     @Published var selection: Set<URL> = [] { didSet { shareCache = nil } }
+    /// Where a range selected with `⇧` starts.
+    var anchor: URL?
+    /// The item last reached, with its section in the icon view.
+    var cursor: (url: URL, section: Int)?
+    var typing = TypeSelect()
+    @Published var reveal: RevealRequest?
+    /// Width of the icon view's content.
+    var gridWidth: CGFloat = 0
     @Published var viewMode: ViewMode = .icons {
         didSet {
             if viewMode != .icons && grouping != .none {
@@ -403,7 +411,7 @@ final class BrowserModel: ObservableObject {
         if !treeRows[index].isExpanded {
             setExpanded(url, true)
         } else if index + 1 < treeRows.count, treeRows[index + 1].depth > treeRows[index].depth {
-            selection = [treeRows[index + 1].id]
+            selectFromKeyboard(treeRows[index + 1].id)
         }
         return true
     }
@@ -415,7 +423,7 @@ final class BrowserModel: ObservableObject {
         if row.isExpanded {
             setExpanded(url, false)
         } else if let parent = treeRows[..<index].last(where: { $0.depth < row.depth }) {
-            selection = [parent.id]
+            selectFromKeyboard(parent.id)
         }
         return true
     }
