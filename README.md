@@ -29,7 +29,7 @@ Split any window into 2, 3, or 4 panes (`⌘D`), copy with `F5` or move with `F6
 
 ![Finder Plus Dual Pane](Screenshots/dual-pane.png)
 
-### Smart Clean
+### Free Up Space (Smart Clean)
 Visualize startup disk usage and reclaim gigabytes across 9 categorized suggestions — developer caches, full-file SHA-256 duplicates (review and revalidation required), redundant installers, Mail attachments, big files, unused apps, and old downloads — all Trash-first with Undo.
 
 ![Finder Plus Smart Clean](Screenshots/smart-clean.png)

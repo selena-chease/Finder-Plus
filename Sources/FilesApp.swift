@@ -712,7 +712,7 @@ struct FilesCommands: Commands {
                 .keyboardShortcut("k")
             Button("Home") { window?.closeSearch(); window?.selection = .home }
                 .keyboardShortcut("h", modifiers: [.command, .shift])
-            Button("Smart Clean") { window?.selection = .smartClean }
+            Button(store?.t("sidebar.freeUpSpace") ?? "Free Up Space") { window?.selection = .smartClean }
                 .keyboardShortcut("k", modifiers: [.command, .option])
             Button("Connect to Server…") { window?.showConnectServer = true }
                 .keyboardShortcut("k", modifiers: [.command, .shift])

@@ -329,7 +329,7 @@ struct SmartCleanView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 ToolPageHeader(
-                    title: "Smart Clean",
+                    title: store.t("sidebar.freeUpSpace"),
                     subtitle: "Keep your Mac roomy. Nothing goes until you’ve seen it, everything goes to the Trash, and Undo brings it back.",
                     trailing: AnyView(
                         HStack(spacing: 8) {
