@@ -546,31 +546,8 @@ struct FilesCommands: Commands {
             Button("Select All") { EditCommand.selectAll.run(window) }
                 .keyboardShortcut("a")
         }
-        CommandMenu("Go") {
-            Button("Back") { window?.focusedBrowser.goBack() }
-                .keyboardShortcut("[")
-            Button("Forward") { window?.focusedBrowser.goForward() }
-                .keyboardShortcut("]")
-            Button("Enclosing Folder") { window?.focusedBrowser.goUp() }
-                .keyboardShortcut(.upArrow, modifiers: .command)
-            Divider()
-            Button("Go to Folder…") { window?.showGoToFolder = true }
-                .keyboardShortcut("l")
-            Button("Search") { window?.focusSearch() }
-                .keyboardShortcut("k")
-            Button("Home") { window?.closeSearch(); window?.selection = .home }
-                .keyboardShortcut("h", modifiers: [.command, .shift])
-            Button("Smart Clean") { window?.selection = .smartClean }
-                .keyboardShortcut("k", modifiers: [.command, .option])
-            Button("Connect to Server…") { window?.showConnectServer = true }
-                .keyboardShortcut("k", modifiers: [.command, .shift])
-            Divider()
-            Button("Open in Terminal") { window?.openInTerminal() }
-                .keyboardShortcut("t", modifiers: [.command, .option, .shift])
-            Button("Open in Editor") { window?.openInEditor() }
-                .keyboardShortcut("e", modifiers: [.command, .option, .shift])
-        }
-        CommandMenu("View") {
+        // Added to the menus macOS makes; a menu of the same name would appear twice.
+        CommandGroup(before: .sidebar) {
             Button(window?.showSidebar == true ? "Hide Sidebar" : "Show Sidebar") { window?.showSidebar.toggle() }
                 .keyboardShortcut("s", modifiers: [.command, .option])
             Divider()
@@ -608,7 +585,8 @@ struct FilesCommands: Commands {
             }
             .keyboardShortcut("r")
         }
-        CommandMenu("File") {
+        CommandGroup(after: .newItem) {
+            Divider()
             Button("Open") {
                 if let window { window.open(Array(window.focusedBrowser.selection), in: window.focusedBrowser) }
             }
@@ -673,6 +651,30 @@ struct FilesCommands: Commands {
                 .keyboardShortcut(KeyEquivalent(Character(UnicodeScalar(0xF708)!)), modifiers: [])
             Button("Move to Other Pane") { window?.copyToOtherPane(move: true) }
                 .keyboardShortcut(KeyEquivalent(Character(UnicodeScalar(0xF709)!)), modifiers: [])
+        }
+        CommandMenu("Go") {
+            Button("Back") { window?.focusedBrowser.goBack() }
+                .keyboardShortcut("[")
+            Button("Forward") { window?.focusedBrowser.goForward() }
+                .keyboardShortcut("]")
+            Button("Enclosing Folder") { window?.focusedBrowser.goUp() }
+                .keyboardShortcut(.upArrow, modifiers: .command)
+            Divider()
+            Button("Go to Folder…") { window?.showGoToFolder = true }
+                .keyboardShortcut("l")
+            Button("Search") { window?.focusSearch() }
+                .keyboardShortcut("k")
+            Button("Home") { window?.closeSearch(); window?.selection = .home }
+                .keyboardShortcut("h", modifiers: [.command, .shift])
+            Button("Smart Clean") { window?.selection = .smartClean }
+                .keyboardShortcut("k", modifiers: [.command, .option])
+            Button("Connect to Server…") { window?.showConnectServer = true }
+                .keyboardShortcut("k", modifiers: [.command, .shift])
+            Divider()
+            Button("Open in Terminal") { window?.openInTerminal() }
+                .keyboardShortcut("t", modifiers: [.command, .option, .shift])
+            Button("Open in Editor") { window?.openInEditor() }
+                .keyboardShortcut("e", modifiers: [.command, .option, .shift])
         }
         CommandMenu("Workspaces") {
             let workspaces = Array((store?.workspaces ?? []).prefix(9))
