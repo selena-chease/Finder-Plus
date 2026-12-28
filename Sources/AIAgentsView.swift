@@ -356,52 +356,57 @@ struct AIAgentsView: View {
                                 .foregroundStyle(Theme.tertiary)
                                 .padding(.vertical, 36)
                         } else {
-                            VStack(spacing: 6) {
-                                ForEach(servers.prefix(8)) { srv in
-                                    HStack(spacing: 8) {
-                                        Text(":\(srv.port)")
-                                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                                            .foregroundStyle(Theme.green)
-                                            .padding(.horizontal, 6)
-                                            .padding(.vertical, 2)
-                                            .background(RoundedRectangle(cornerRadius: 4).fill(Theme.green.opacity(0.14)))
-                                        VStack(alignment: .leading, spacing: 1) {
-                                            Text(srv.command)
-                                                .font(.system(size: 12, weight: .semibold))
-                                                .foregroundStyle(Theme.text)
-                                                .lineLimit(1)
-                                            Text(srv.cwd.isEmpty ? "PID \(srv.pid)" : URL(fileURLWithPath: srv.cwd).displayName)
-                                                .font(.system(size: 10))
-                                                .foregroundStyle(Theme.tertiary)
-                                                .lineLimit(1)
-                                        }
-                                        Spacer()
-                                        Button {
-                                            if let url = URL(string: "http://localhost:\(srv.port)") {
-                                                NSWorkspace.shared.openInBackground(url)
+                            // About eight rows at a time; the rest can be scrolled to.
+                            ScrollView {
+                                VStack(spacing: 6) {
+                                    ForEach(servers) { srv in
+                                        HStack(spacing: 8) {
+                                            Text(":\(srv.port)")
+                                                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                                .foregroundStyle(Theme.green)
+                                                .padding(.horizontal, 6)
+                                                .padding(.vertical, 2)
+                                                .background(RoundedRectangle(cornerRadius: 4).fill(Theme.green.opacity(0.14)))
+                                            VStack(alignment: .leading, spacing: 1) {
+                                                Text(srv.command)
+                                                    .font(.system(size: 12, weight: .semibold))
+                                                    .foregroundStyle(Theme.text)
+                                                    .lineLimit(1)
+                                                Text(srv.cwd.isEmpty ? "PID \(srv.pid)" : URL(fileURLWithPath: srv.cwd).displayName)
+                                                    .font(.system(size: 10))
+                                                    .foregroundStyle(Theme.tertiary)
+                                                    .lineLimit(1)
                                             }
-                                        } label: {
-                                            Image(systemName: "arrow.up.right.square")
-                                                .font(.system(size: 12))
-                                                .foregroundStyle(Theme.secondary)
+                                            Spacer()
+                                            Button {
+                                                if let url = URL(string: "http://localhost:\(srv.port)") {
+                                                    NSWorkspace.shared.openInBackground(url)
+                                                }
+                                            } label: {
+                                                Image(systemName: "arrow.up.right.square")
+                                                    .font(.system(size: 12))
+                                                    .foregroundStyle(Theme.secondary)
+                                            }
+                                            .buttonStyle(.plain)
+                                            .help("Open in browser")
+                                            Button {
+                                                serverToStop = srv
+                                            } label: {
+                                                Image(systemName: "stop.fill")
+                                                    .font(.system(size: 10))
+                                                    .foregroundStyle(Theme.secondary)
+                                            }
+                                            .buttonStyle(.plain)
+                                            .help("Stop server (SIGTERM)")
                                         }
-                                        .buttonStyle(.plain)
-                                        .help("Open in browser")
-                                        Button {
-                                            serverToStop = srv
-                                        } label: {
-                                            Image(systemName: "stop.fill")
-                                                .font(.system(size: 10))
-                                                .foregroundStyle(Theme.secondary)
-                                        }
-                                        .buttonStyle(.plain)
-                                        .help("Stop server (SIGTERM)")
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 6)
+                                        .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
                                     }
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 6)
-                                    .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
                                 }
                             }
+                            .frame(maxHeight: 340)
+                            .fixedSize(horizontal: false, vertical: servers.count <= 8)
                         }
                     }
                     .frame(width: 320)
