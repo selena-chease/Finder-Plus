@@ -372,6 +372,7 @@ No case here sends anything to the Trash.
 | SE-04 | Snippet of a content match | The matching line, trimmed | ✓ |
 | SE-05 | Snippet without contents search; blank search text | None; results cleared | ✓ |
 | SE-06 | Scope title with and without a folder name | `In “Trip”`; `Current folder` | ✓ |
+| SE-07 | As many matches as are shown at most, fewer, none | Only the first says that there are more | ✓ |
 | PV-01 | Preview UTF-16 text, also with a stray last byte | Readable | ✓ |
 | PV-02 | Preview a binary file named `.txt` | Not shown as text | ✓ |
 | PV-03 | Text of exactly 512 KB; longer, cut inside a letter | Whole; cut, with a note | ✓ |

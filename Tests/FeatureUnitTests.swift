@@ -471,6 +471,15 @@ import SwiftUI
         let noLine = body == nil ? nil : await model.snippet(for: body!)
         model.search("  ", includeContents: false, workspaces: [], bookmarks: [], scope: .currentFolder, currentFolder: root)
         Unit.check("SE-05", noLine == nil && model.results.isEmpty && model.counts.isEmpty && !model.isSearching)
+        let many = try folder("many", in: root)
+        for i in 1...SearchModel.maxMatches { try file("pin \(i)", in: many) }
+        func isCut(_ term: String) async -> Bool {
+            model.search(term, includeContents: false, workspaces: [], bookmarks: [], scope: .currentFolder, currentFolder: many)
+            _ = await Unit.settle { !model.isSearching }
+            return model.isCut
+        }
+        let cut = [await isCut("pin"), await isCut("pin 2"), await isCut("")]
+        Unit.check("SE-07", cut == [true, false, false], cut)
         Unit.check("SE-06", SearchScope.currentFolder.title(for: "Trip") == "In “Trip”" && SearchScope.currentFolder.title(for: "") == "Current folder"
             && SearchScope.all.title(for: "Trip") == "All files")
     }

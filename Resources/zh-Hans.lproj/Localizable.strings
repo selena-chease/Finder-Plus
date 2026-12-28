@@ -46,6 +46,7 @@
 "%lld photos" = "%lld 张照片";
 "%lld picked" = "已挑选 %lld 个";
 "%lld results" = "%lld 个结果";
+"Only %lld results are shown. Type more to narrow them down." = "仅显示 %lld 个结果。输入更多内容以缩小范围。";
 "%lld seconds" = "%lld 秒";
 "%lld selected" = "已选择 %lld 个";
 "%lld selected files or folders" = "所选的 %lld 个文件或文件夹";

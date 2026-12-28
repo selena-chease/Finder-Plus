@@ -46,6 +46,7 @@
 "%lld photos" = "%lld foto";
 "%lld picked" = "%lld scelti";
 "%lld results" = "%lld risultati";
+"Only %lld results are shown. Type more to narrow them down." = "Sono mostrati solo %lld risultati. Scrivi di più per restringerli.";
 "%lld seconds" = "%lld secondi";
 "%lld selected" = "%lld selezionati";
 "%lld selected files or folders" = "%lld file o cartelle selezionati";

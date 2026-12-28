@@ -226,7 +226,7 @@ Priority: **P0** data safety and core use, **P1** main features, **P2** secondar
 4. Clear the search. → The folder returns as it was.
 5. Type `n`, `ne`, `nee`, `need` quickly. → Final results match `need`, with nothing left from earlier text.
 6. Search `zzzz-nothing`. → Clear "no results" state.
-7. Search in `Large` for `qa-file`. → Matches stop at 300 of 1,000. Record whether the app says so. *Known gap.*
+7. Search in `Large` for `qa-file`. → Matches stop at 300 of 1,000, and the app says that there are more.
 
 ### US-08 Preview and Markdown (P1)
 1. Select an image, press Space. → Peek opens; `→` and `←` step; Space or Esc closes.

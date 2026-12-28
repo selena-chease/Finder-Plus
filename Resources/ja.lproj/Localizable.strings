@@ -46,6 +46,7 @@
 "%lld photos" = "写真%lld枚";
 "%lld picked" = "%lld件を選択";
 "%lld results" = "%lld件の結果";
+"Only %lld results are shown. Type more to narrow them down." = "%lld件の結果だけを表示しています。さらに入力して絞り込んでください。";
 "%lld seconds" = "%lld秒";
 "%lld selected" = "%lld項目を選択中";
 "%lld selected files or folders" = "選択した%lld個のファイルまたはフォルダ";

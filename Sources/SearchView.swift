@@ -116,6 +116,8 @@ struct SearchResult: Identifiable, Hashable {
 final class SearchModel: NSObject, ObservableObject {
     @Published var results: [SearchResult] = []
     @Published var isSearching = false
+    /// There are more matches than are shown.
+    @Published private(set) var isCut = false
     /// Reading the Trash needs Full Disk Access.
     @Published private(set) var trashUnreadable = false
     @Published var counts: [SearchResult.Kind: Int] = [:]
@@ -156,7 +158,7 @@ final class SearchModel: NSObject, ObservableObject {
                 }
                 let hits = await withTaskCancellationHandler { await scan.value } onCancel: { scan.cancel() }
                 guard !Task.isCancelled, token == generation else { return }
-                publish(hits)
+                publish(hits, isCut: hits.count >= Self.maxMatches)
                 isSearching = false
             }
             return
@@ -319,6 +321,9 @@ final class SearchModel: NSObject, ObservableObject {
             + [FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications")]
     }
 
+    nonisolated static let maxMatches = 300
+    nonisolated static let maxIndexed = 500
+
     /// Name and, on request, text matches anywhere below a folder.
     nonisolated static func scan(_ folder: URL, for needle: String, contents: Bool) -> [SearchResult] {
         let fm = FileManager.default
@@ -329,7 +334,6 @@ final class SearchModel: NSObject, ObservableObject {
         var matches: [SearchResult] = []
         var visited = 0
         let maxVisited = 50_000
-        let maxMatches = 300
         let textExts: Set<String> = [
             "txt", "md", "markdown", "swift", "py", "js", "ts", "json", "xml",
             "yml", "yaml", "sh", "c", "h", "m", "csv", "log", "toml", "html", "css",
@@ -440,7 +444,8 @@ final class SearchModel: NSObject, ObservableObject {
         gatheringFinished = gatheringFinished || finished
         q.disableUpdates()
         var paths = Set<String>()
-        for i in 0..<min(q.resultCount, 500) {
+        let isCut = q.resultCount > Self.maxIndexed
+        for i in 0..<min(q.resultCount, Self.maxIndexed) {
             if let item = q.result(at: i) as? NSMetadataItem,
                let path = item.value(forAttribute: NSMetadataItemPathKey) as? String {
                 paths.insert(path)
@@ -468,12 +473,13 @@ final class SearchModel: NSObject, ObservableObject {
             }.value
             guard !Task.isCancelled, token == generation, q === query else { return }
             var seen = Set<String>()
-            publish((locals + hits).filter { seen.insert($0.id).inserted })
+            publish((locals + hits).filter { seen.insert($0.id).inserted }, isCut: isCut)
             if gatheringFinished { isSearching = false }
         }
     }
 
-    private func publish(_ results: [SearchResult]) {
+    private func publish(_ results: [SearchResult], isCut: Bool = false) {
+        if self.isCut != isCut { self.isCut = isCut }
         counts = Dictionary(grouping: results, by: \.kind).mapValues(\.count)
         self.results = results
     }
@@ -692,7 +698,11 @@ struct InlineSearchView: View {
             }
             Divider().overlay(Theme.hairline)
             HStack {
-                Text("\(shown.count) results")
+                if model.isCut {
+                    Text("Only \(shown.count) results are shown. Type more to narrow them down.")
+                } else {
+                    Text("\(shown.count) results")
+                }
                 Spacer()
             }
             .font(.system(size: 11))

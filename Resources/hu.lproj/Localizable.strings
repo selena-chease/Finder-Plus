@@ -46,6 +46,7 @@
 "%lld photos" = "%lld fotó";
 "%lld picked" = "%lld kiválasztva";
 "%lld results" = "%lld találat";
+"Only %lld results are shown. Type more to narrow them down." = "Csak %lld találat látható. Írjon be többet a szűkítéshez.";
 "%lld seconds" = "%lld másodperc";
 "%lld selected" = "%lld kijelölve";
 "%lld selected files or folders" = "%lld kijelölt fájl vagy mappa";
