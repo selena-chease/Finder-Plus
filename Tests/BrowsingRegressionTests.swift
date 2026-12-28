@@ -92,11 +92,13 @@ struct FinderPlusBrowsingRegressions {
 
         func labels(_ grouping: Grouping) -> [String] { BrowserModel.sections(items, by: grouping).map(\.label) }
         precondition(labels(.name) == ["A", "D", "#"], "accents share a letter, digits come last")
+        precondition(labels(.folders) == ["Folders", "Files"] && labels(.kind).first == "Folders" && labels(.kind).count > 2)
+        precondition(DirectoryLoader.sort(items, by: .name, ascending: true, foldersFirst: false).map(\.name) == ["7up", "apple.PNG", "árvíz.txt", "Docs"])
         precondition(labels(.size) == ["Folders", "Over 1 GB", "1 – 10 MB", "Under 1 MB"])
         precondition(labels(.ext) == ["Folders", "PNG", "TXT", "No extension"])
         precondition(labels(.modified).first == "Today" && labels(.modified).last == "No date" && labels(.modified).count == 3)
         precondition(labels(.added).first == "Today" && labels(.added).last == "No date")
-        for grouping in [Grouping.name, .modified, .added, .size, .ext] {
+        for grouping in [Grouping.folders, .kind, .name, .modified, .added, .size, .ext] {
             let grouped = BrowserModel.sections(items, by: grouping).flatMap(\.items).map(\.name)
             precondition(grouped.sorted() == items.map(\.name).sorted(), "every item is in exactly one section")
         }
@@ -540,7 +542,8 @@ struct FinderPlusBrowsingRegressions {
 
         // No folder is left out: home, its standard folders and drives are measured too.
         let home = FileManager.default.homeDirectoryForCurrentUser
-        precondition(home.path != NSHomeDirectoryForUser(NSUserName()), "tests need a home folder of their own")
+        // The account's own home, which the test's home setting does not change.
+        precondition(home.path != String(cString: getpwuid(getuid()).pointee.pw_dir), "tests need a home folder of their own")
         let documents = home.appendingPathComponent("Documents"), caches = home.appendingPathComponent("Library/Caches")
         for folder in [documents, caches] {
             try fm.createDirectory(at: folder, withIntermediateDirectories: true)

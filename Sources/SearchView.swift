@@ -801,8 +801,7 @@ struct InlineSearchView: View {
     private func interactive(_ view: some View, _ item: SearchResult) -> some View {
         view
             .id(item.id)
-            .onTapGesture(count: 2) { open(item) }
-            .onTapGesture { selectedID = item.id }
+            .onClick(select: { selectedID = item.id }, open: { open(item) })
             .contextMenu { resultMenu(item) }
     }
 

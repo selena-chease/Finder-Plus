@@ -607,14 +607,11 @@ struct BrowserTopBar: View {
 
     private func select(_ mode: ViewMode) {
         browser.viewMode = mode
-        if mode != .icons { browser.grouping = .none; browser.kindFilter = nil }
+        if mode != .icons { browser.grouping = .none }
     }
 
     private func selectGroup(_ group: Grouping) {
         browser.grouping = group
-        browser.kindFilter = nil
-        // Grouping can collapse the selected files out of sight.
-        browser.selection = []
         if group != .none { browser.viewMode = .icons }
     }
 
@@ -1394,7 +1391,7 @@ struct BrowserPane: View {
                 .onTapGesture(perform: deselect)
             switch browser.viewMode {
             case .icons:
-                CardGridView(browser: browser, select: select, deselect: deselect, renamingURL: $renamingURL, renameText: $renameText, commitRename: commitRename)
+                CardGridView(browser: browser, select: select, pressEmptySpace: pressEmptySpace, renamingURL: $renamingURL, renameText: $renameText, commitRename: commitRename)
             case .list:
                 FileListView(browser: browser)
             case .tree:
@@ -1495,15 +1492,18 @@ struct BrowserPane: View {
         window.rename(url, to: newName)
     }
 
-    private func deselect() {
+    private func deselect() { pressEmptySpace(keepSelection: false) }
+
+    private func pressEmptySpace(keepSelection: Bool) {
         if renamingURL != nil { commitRename() }
-        browser.selection = []
+        if !keepSelection, !browser.selection.isEmpty { browser.selection = [] }
         window.focusedPaneIndex = paneIndex
         hasKeyboard = true
     }
 
     private func select(_ item: FileItem) {
-        let flags = NSEvent.modifierFlags
+        let flags = NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags
+        let shown = flags.contains(.shift) ? browser.visibleItems : []
         if flags.contains(.command) {
             if browser.selection.contains(item.url) {
                 browser.selection.remove(item.url)
@@ -1512,10 +1512,10 @@ struct BrowserPane: View {
             }
         } else if flags.contains(.shift),
                   let anchor,
-                  let i = browser.items.firstIndex(of: item),
-                  let j = browser.items.firstIndex(where: { $0.url == anchor }) {
+                  let i = shown.firstIndex(of: item),
+                  let j = shown.firstIndex(where: { $0.url == anchor }) {
             let range = min(i, j)...max(i, j)
-            browser.selection.formUnion(browser.items[range].map(\.url))
+            browser.selection.formUnion(shown[range].map(\.url))
         } else {
             browser.selection = [item.url]
         }
@@ -1570,7 +1570,9 @@ struct ColumnBrowserView: View {
                                         .padding(.horizontal, 5)
                                         .contentShape(Rectangle())
                                         .onTapGesture(count: 2) { window.open([item.url], in: browser) }
-                                        .onTapGesture {
+                                        // Keeps a click from reaching the empty space behind.
+                                        .onTapGesture {}
+                                        .fileDragSource(item.url, in: browser) {
                                             select(item, atColumn: idx)
                                             if item.isBrowsable {
                                                 withAnimation(.easeOut(duration: 0.15)) {
@@ -1578,7 +1580,6 @@ struct ColumnBrowserView: View {
                                                 }
                                             }
                                         }
-                                        .fileDragSource(item.url, in: browser)
                                         .contextMenu { ItemContextMenu(urls: [item.url], browser: browser) }
                                     }
                                 }
@@ -1655,12 +1656,13 @@ struct ColumnBrowserView: View {
 struct CardGridView: View {
     @ObservedObject var browser: BrowserModel
     let select: (FileItem) -> Void
-    var deselect: () -> Void = {}
+    var pressEmptySpace: (_ keepSelection: Bool) -> Void = { _ in }
     @Binding var renamingURL: URL?
     @Binding var renameText: String
     let commitRename: () -> Void
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
+    @State private var marquee = Marquee()
 
     private var columns: [GridItem] {
         [GridItem(.adaptive(minimum: store.iconGridMin), spacing: 14)]
@@ -1670,103 +1672,45 @@ struct CardGridView: View {
         GeometryReader { viewport in
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                if let kind = browser.kindFilter {
-                    HStack(spacing: 8) {
-                        Chip(label: kind.rawValue, count: browser.files.filter { $0.group == kind }.count, active: true, color: kind.color) {}
-                        Button {
-                            browser.kindFilter = nil
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(Theme.tertiary)
-                        }
-                        .buttonStyle(.plain)
-                        Spacer()
-                    }
-                    LazyVGrid(columns: columns, spacing: 14) {
-                        ForEach(browser.files.filter { $0.group == kind }) { item in
-                            fileCell(item)
-                        }
-                    }
-                } else {
-                    switch browser.grouping {
-                    case .none:
-                        if !browser.folders.isEmpty {
-                            SectionHeader(title: store.t("browser.folders"), count: browser.folders.count)
-                            LazyVGrid(columns: columns, spacing: 14) {
-                                ForEach(browser.folders) { item in
-                                    folderCell(item)
+                switch browser.grouping {
+                case .none:
+                    grid(browser.items)
+                case .tags:
+                    ForEach(browser.tagGroups) { group in
+                        HStack(spacing: 7) {
+                            if let name = group.tag {
+                                if let color = FinderTag.color(for: name) {
+                                    Circle().fill(color).frame(width: 9, height: 9)
+                                } else {
+                                    Circle().strokeBorder(Theme.tertiary, lineWidth: 1).frame(width: 9, height: 9)
                                 }
                             }
-                        }
-                        if !browser.files.isEmpty {
-                            SectionHeader(title: store.t("browser.files"), count: browser.files.count)
-                            LazyVGrid(columns: columns, spacing: 14) {
-                                ForEach(browser.files) { item in
-                                    fileCell(item)
-                                }
-                            }
-                        }
-                    case .kind:
-                        if !browser.folders.isEmpty {
-                            SectionHeader(title: store.t("browser.folders"), count: browser.folders.count)
-                            LazyVGrid(columns: columns, spacing: 14) {
-                                ForEach(browser.folders) { item in
-                                    folderCell(item)
-                                }
-                            }
-                        }
-                        if !browser.kindGroups.isEmpty {
-                            SectionHeader(title: store.t("browser.byKind"), count: browser.kindGroups.count)
-                            LazyVGrid(columns: columns, spacing: 14) {
-                                ForEach(browser.kindGroups, id: \.kind) { group in
-                                    KindFolderCard(kind: group.kind, items: group.items) {
-                                        browser.kindFilter = group.kind
-                                    }
-                                }
-                            }
-                        }
-                    case .name, .modified, .date, .added, .size, .ext:
-                        ForEach(browser.grouping == .date ? browser.dateGroups : browser.itemGroups, id: \.label) { group in
                             SectionHeader(title: group.label, count: group.items.count)
-                            LazyVGrid(columns: columns, spacing: 14) {
-                                ForEach(group.items) { item in
-                                    if item.isBrowsable {
-                                        folderCell(item)
-                                    } else {
-                                        fileCell(item)
-                                    }
-                                }
-                            }
                         }
-                    case .tags:
-                        ForEach(browser.tagGroups) { group in
-                            HStack(spacing: 7) {
-                                if let name = group.tag {
-                                    if let color = FinderTag.color(for: name) {
-                                        Circle().fill(color).frame(width: 9, height: 9)
-                                    } else {
-                                        Circle().strokeBorder(Theme.tertiary, lineWidth: 1).frame(width: 9, height: 9)
-                                    }
-                                }
-                                SectionHeader(title: group.label, count: group.items.count)
-                            }
-                            LazyVGrid(columns: columns, spacing: 14) {
-                                ForEach(group.items) { item in
-                                    if item.isBrowsable { folderCell(item) }
-                                    else { fileCell(item) }
-                                }
-                            }
-                        }
+                        grid(group.items)
+                    }
+                default:
+                    ForEach(browser.grouping == .date ? browser.dateGroups : browser.itemGroups, id: \.label) { group in
+                        SectionHeader(title: group.label, count: group.items.count)
+                        grid(group.items)
                     }
                 }
             }
             .padding(16)
             // The scroll view covers the pane, so the empty space between and
-            // below the cards has to clear the selection itself.
+            // below the cards has to take clicks and drags itself.
             .frame(maxWidth: .infinity, minHeight: viewport.size.height, alignment: .topLeading)
-            .contentShape(Rectangle())
-            .onTapGesture(perform: deselect)
+            .background(MarqueeArea(marquee: marquee, browser: browser, press: pressEmptySpace))
+            .overlay(alignment: .topLeading) { MarqueeOverlay(marquee: marquee) }
         }
+        }
+    }
+
+    private func grid(_ items: [FileItem]) -> some View {
+        LazyVGrid(columns: columns, spacing: 14) {
+            ForEach(items) { item in
+                if item.isBrowsable { folderCell(item) } else { fileCell(item) }
+            }
         }
     }
 
@@ -1789,8 +1733,7 @@ struct CardGridView: View {
             }
         )
         .onTapGesture(count: 2) { window.open([item.url], in: browser) }
-        .onTapGesture { select(item) }
-        .fileDragSource(item.url, in: browser)
+        .fileDragSource(item.url, in: browser) { if renamingURL != item.url { select(item) } }
         .dropDestination(for: URL.self) { urls, _ in
             let copy = NSEvent.modifierFlags.contains(.option)
             window.drop(urls, onto: item.url, copy: copy)
@@ -1811,8 +1754,7 @@ struct CardGridView: View {
             cancelRename: { renamingURL = nil }
         )
         .onTapGesture(count: 2) { window.open([item.url], in: browser) }
-        .onTapGesture { select(item) }
-        .fileDragSource(item.url, in: browser)
+        .fileDragSource(item.url, in: browser) { if renamingURL != item.url { select(item) } }
         .contextMenu { ItemContextMenu(urls: browser.targets(clicked: item.url), browser: browser) }
     }
 }
@@ -1925,39 +1867,6 @@ struct FolderCard: View {
     }
 }
 
-struct KindFolderCard: View {
-    let kind: FileKindGroup
-    let items: [FileItem]
-    let open: () -> Void
-    @EnvironmentObject var store: AppStore
-
-    private var totalSize: Int64 { items.reduce(0) { $0 + $1.size } }
-
-    var body: some View {
-        VStack(spacing: 8) {
-            FolderIcon(
-                color: kind.color,
-                symbol: kind.symbol,
-                countText: L("\(items.count) files"),
-                sizeText: ByteCountFormatter.string(fromByteCount: totalSize, countStyle: .file),
-                width: 138
-            )
-            Text(L10n.ui(kind.rawValue))
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Theme.text)
-            Text("\(items.count) files · \(ByteCountFormatter.string(fromByteCount: totalSize, countStyle: .file))")
-                .font(.system(size: 10.5))
-                .foregroundStyle(Theme.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .padding(.horizontal, 8)
-        .fileOSCard(chrome: store.showItemCards)
-        .contentShape(Rectangle())
-        .onTapGesture(count: 2, perform: open)
-    }
-}
-
 struct FileCard: View {
     let item: FileItem
     let selected: Bool
@@ -2025,7 +1934,7 @@ struct FileCard: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
-                Text("\(L10n.ui(item.kind)) · \(Formatters.size(item.size))")
+                Text(Formatters.size(item.size))
                     .font(.system(size: 10.5))
                     .foregroundStyle(Theme.secondary)
                     .lineLimit(1)

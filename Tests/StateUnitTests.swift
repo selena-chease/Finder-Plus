@@ -199,13 +199,13 @@ import Foundation
 
         let nativeBefore = store.nativeQuickPreview
         store.nativeQuickPreview = true
-        let previews = WindowState(initialDirectory: root, autoLoad: false), page = root.appendingPathComponent("p.txt"), next = root.appendingPathComponent("q.txt")
+        let previews = WindowState(initialDirectory: root, autoLoad: false), first = root.appendingPathComponent("p.txt"), second = root.appendingPathComponent("q.txt")
         previews.attach(store: store)
-        let shown = [page, page, page, next, next].map { url -> URL? in
+        let shown = [first, first, first, second, second].map { url -> URL? in
             previews.quickPreview(url: url, in: previews.focusedBrowser)
             return previews.quickLookURL
         }
-        Unit.check("AS-18 Space opens and closes Quick Look every time", shown == [page, nil, page, next, nil], shown)
+        Unit.check("AS-18 Space opens and closes Quick Look every time", shown == [first, nil, first, second, nil], shown)
         store.nativeQuickPreview = nativeBefore
 
         store.homeNote = "persist"

@@ -938,6 +938,8 @@
 "Info button on folders" = "Pulsante info sulle cartelle";
 "Show a small “i” on folder icons in icon view that opens the inspector" = "Mostra una piccola “i” sulle icone delle cartelle nella vista a icone, che apre l’inspector";
 "Sources" = "Codice sorgente";
+"Clear recent items" = "Cancella elementi recenti";
+"Folders and Files" = "Cartelle e file";
 "Opens AirDrop. Drop files here to send them." = "Apre AirDrop. Rilascia qui i file per inviarli.";
 "RESET" = "RIPRISTINO";
 "Reset to defaults" = "Ripristina impostazioni predefinite";

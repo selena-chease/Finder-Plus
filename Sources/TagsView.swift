@@ -704,8 +704,7 @@ struct TagResultsView: View {
                             .strokeBorder(isSelected ? Theme.accent : Theme.stroke, lineWidth: isSelected ? 1.5 : 1)
                     )
                     .contentShape(Rectangle())
-                    .onTapGesture(count: 2) { openItem(item) }
-                    .onTapGesture { selectedURL = item.url }
+                    .onClick(select: { selectedURL = item.url }, open: { openItem(item) })
                     .contextMenu { itemContextMenu(item) }
                 }
             }
@@ -763,8 +762,7 @@ struct TagResultsView: View {
                             .strokeBorder(isSelected ? Theme.accent : Theme.stroke, lineWidth: isSelected ? 1.5 : 1)
                     )
                     .contentShape(Rectangle())
-                    .onTapGesture(count: 2) { openItem(item) }
-                    .onTapGesture { selectedURL = item.url }
+                    .onClick(select: { selectedURL = item.url }, open: { openItem(item) })
                     .contextMenu { itemContextMenu(item) }
                 }
             }
@@ -839,8 +837,7 @@ struct TagResultsView: View {
                                 .strokeBorder(isSelected ? Theme.accent.opacity(0.8) : Color.clear, lineWidth: 1.5)
                         )
                         .contentShape(Rectangle())
-                        .onTapGesture(count: 2) { openItem(item) }
-                        .onTapGesture { selectedURL = item.url }
+                        .onClick(select: { selectedURL = item.url }, open: { openItem(item) })
                         .contextMenu { itemContextMenu(item) }
                     }
                 }

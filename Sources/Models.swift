@@ -70,6 +70,7 @@ enum SortKey: String, CaseIterable, Identifiable {
 
 enum Grouping: String, CaseIterable, Identifiable {
     case none = "None"
+    case folders = "Folders and Files"
     case name = "Name"
     case kind = "Kind"
     case modified = "Date Modified"
@@ -174,9 +175,9 @@ enum DirectoryLoader {
         }
     }
 
-    static func sort(_ items: [FileItem], by key: SortKey, ascending: Bool) -> [FileItem] {
+    static func sort(_ items: [FileItem], by key: SortKey, ascending: Bool, foldersFirst: Bool = true) -> [FileItem] {
         let sorted = items.sorted { a, b in
-            if a.isBrowsable != b.isBrowsable { return a.isBrowsable }
+            if foldersFirst, a.isBrowsable != b.isBrowsable { return a.isBrowsable }
             var result = ComparisonResult.orderedSame
             switch key {
             case .name: break

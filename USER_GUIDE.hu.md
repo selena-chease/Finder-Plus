@@ -65,12 +65,18 @@ Minden lap saját mappával, nézettel és panelelrendezéssel rendelkezik. Új 
 | Oszlopok | ⌘4 | Mélyen egymásba ágyazott mappák |
 | Fa | ⌘5 | A mappák helyben nyílnak ki a → és ← billentyűvel; a program megjegyzi, melyik volt nyitva |
 
+Ikonnézetben az üres területről indított húzás minden elemet kijelöl, amelyet a téglalap érint. A **⇧** megtartja a korábbi kijelölést, a **⌘** megfordítja az érintett elemekét; a nézet szélénél a mappa magától gördül.
+
 ### Rendezés és csoportosítás
 
 Név, típus, módosítás, létrehozás, hozzáadás, méret, kiterjesztés és címke szerint rendezhet. A mappák előre kerülnek, az egyenlő elemeket a program név szerint rendezi, a számokat értékük szerint (a „kép 2” megelőzi a „kép 10”-et). Csökkenő sorrendnél a teljes lista megfordul, így a mappák a végére kerülnek.
 
+Csoportosítás nélkül (**Nincs**) az ikonnézetben a mappák és a fájlok egy közös listában, elkülönítés nélkül látszanak. A többi nézet előre veszi a mappákat.
+
 A csoportosítás ugyanezeket a tulajdonságokat használja:
 
+- **Mappák és fájlok:** külön a mappák, külön a fájlok.
+- **Fajta:** mappák, dokumentumok, képek stb., mindegyik saját elválasztó címmel.
 - **Név:** az első betű, a nem betűvel kezdődők a „#” alatt.
 - **Dátum:** naponként, külön Ma és Tegnap csoporttal.
 - **Méret:** 1 GB felett, 100 MB–1 GB, 10–100 MB, 1–10 MB, 1 MB alatt.
@@ -98,7 +104,7 @@ Minden mappához írhat jegyzetet az alsó sávból. A jegyzet átnevezéskor é
 
 A Kezdőlap (**⇧⌘H**) a keresőt, a gyorskeresőket, a widgeteket, a legutóbb megnyitott elemeket (legfeljebb 40), a meghajtókat és a munkaterületeket gyűjti egy helyre. Szerkesztő módban a widgetek ki- és bekapcsolhatók, húzással átrendezhetők. A kikapcsolt widget nem olvassa a hozzá tartozó mappát.
 
-A meghajtók és a legutóbb megnyitott mappák új lapon nyílnak meg.
+A meghajtók és a legutóbb megnyitott mappák új lapon nyílnak meg. A legutóbbiak listáját a **Törlés** gomb üríti ki.
 
 | Widget | Honnan veszi az adatot? |
 | --- | --- |

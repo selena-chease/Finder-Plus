@@ -269,25 +269,34 @@ struct HomeView: View {
 
     private var recentsSection: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Button {
-                store.recentsCollapsed.toggle()
-            } label: {
-                HStack(spacing: 7) {
-                    Image(systemName: store.recentsCollapsed ? "chevron.right" : "chevron.down")
-                        .font(.system(size: 10, weight: .semibold))
-                    Text(store.t("home.recent"))
-                        .font(.system(size: 12, weight: .semibold))
-                    Text("\(store.recentPaths.count)")
-                        .font(.system(size: 10, weight: .medium))
-                        .opacity(0.7)
-                    Spacer()
+            HStack {
+                Button {
+                    store.recentsCollapsed.toggle()
+                } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: store.recentsCollapsed ? "chevron.right" : "chevron.down")
+                            .font(.system(size: 10, weight: .semibold))
+                        Text(store.t("home.recent"))
+                            .font(.system(size: 12, weight: .semibold))
+                        Text("\(store.recentPaths.count)")
+                            .font(.system(size: 10, weight: .medium))
+                            .opacity(0.7)
+                        Spacer()
+                    }
+                    .foregroundStyle(hasWallpaper ? Color.white.opacity(0.85) : Theme.secondary)
+                    .padding(.vertical, 4)
+                    .contentShape(Rectangle())
                 }
-                .foregroundStyle(hasWallpaper ? Color.white.opacity(0.85) : Theme.secondary)
-                .padding(.vertical, 4)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .help(store.recentsCollapsed ? "Expand recent items" : "Collapse recent items")
+                if !store.recentPaths.isEmpty {
+                    Button("Clear") { store.recentPaths = [] }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(hasWallpaper ? Color.white : Theme.accent)
+                        .help("Clear recent items")
+                }
             }
-            .buttonStyle(.plain)
-            .help(store.recentsCollapsed ? "Expand recent items" : "Collapse recent items")
             if !store.recentsCollapsed {
                 if store.recentPaths.isEmpty {
                     Text(store.t("home.recentEmpty"))

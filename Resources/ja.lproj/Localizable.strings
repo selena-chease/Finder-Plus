@@ -938,6 +938,8 @@
 "Info button on folders" = "フォルダの情報ボタン";
 "Show a small “i” on folder icons in icon view that opens the inspector" = "アイコン表示でフォルダアイコンにインスペクタを開く小さな「i」を表示します";
 "Sources" = "ソースコード";
+"Clear recent items" = "最近使った項目を消去";
+"Folders and Files" = "フォルダとファイル";
 "Opens AirDrop. Drop files here to send them." = "AirDropを開きます。ファイルをここにドロップすると送信できます。";
 "RESET" = "リセット";
 "Reset to defaults" = "デフォルトに戻す";

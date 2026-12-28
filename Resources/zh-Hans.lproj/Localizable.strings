@@ -938,6 +938,8 @@
 "Info button on folders" = "文件夹上的信息按钮";
 "Show a small “i” on folder icons in icon view that opens the inspector" = "在图标视图的文件夹图标上显示用于打开检查器的小“i”";
 "Sources" = "源代码";
+"Clear recent items" = "清除最近项目";
+"Folders and Files" = "文件夹和文件";
 "Opens AirDrop. Drop files here to send them." = "打开“隔空投送”。将文件拖到此处即可发送。";
 "RESET" = "还原";
 "Reset to defaults" = "恢复默认设置";

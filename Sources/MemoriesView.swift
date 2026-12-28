@@ -248,8 +248,7 @@ struct MemoriesView: View {
         }
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
-        .onTapGesture(count: 2) { selected = item.url; preview(item) }
-        .onTapGesture { selected = item.url }
+        .onClick(select: { selected = item.url }, open: { selected = item.url; preview(item) })
         .help(item.url.lastPathComponent)
         .contextMenu {
             Button("Open") { window.open([item.url]) }

@@ -938,6 +938,8 @@
 "Info button on folders" = "Info-Taste auf Ordnern";
 "Show a small “i” on folder icons in icon view that opens the inspector" = "In der Symbolansicht ein kleines „i“ auf Ordnersymbolen anzeigen, das die Informationen öffnet";
 "Sources" = "Quellcode";
+"Clear recent items" = "Benutzte Objekte löschen";
+"Folders and Files" = "Ordner und Dateien";
 "Opens AirDrop. Drop files here to send them." = "Öffnet AirDrop. Zum Senden Dateien hierher ziehen.";
 "RESET" = "ZURÜCKSETZEN";
 "Reset to defaults" = "Auf Standard zurücksetzen";

@@ -84,7 +84,7 @@ extension BrowserModel {
     func selectAll() {
         // In column view the selection can be in a deeper folder than this listing.
         if viewMode == .columns, let first = selection.first, item(for: first) == nil { return }
-        selection = Set((kindFilter.map { kind in files.filter { $0.group == kind } } ?? visibleItems).map(\.url))
+        selection = Set(visibleItems.map(\.url))
     }
 }
 
@@ -302,37 +302,81 @@ struct TrashBar: View {
 private struct FileDragSource: ViewModifier {
     let url: URL
     let browser: BrowserModel
+    let select: () -> Void
     @State private var source = DragSourceView()
-    @State private var dragging = false
 
     func body(content: Content) -> some View {
         content
-            .background(DragSourceHost(view: source))
+            .background(DragSourceHost(view: source, url: url, browser: browser))
             .simultaneousGesture(
-                DragGesture(minimumDistance: 5)
-                    .onChanged { _ in
-                        guard !dragging else { return }
-                        dragging = true
-                        source.beginDrag(of: browser.targets(clicked: url)) { dragging = false }
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        press()
+                        guard !source.dragging, hypot(value.translation.width, value.translation.height) >= 5 else { return }
+                        source.dragging = true
+                        source.selectsOnRelease = false
+                        source.beginDrag(of: browser.targets(clicked: url)) { [weak source] in source?.dragging = false }
                     }
-                    .onEnded { _ in dragging = false }
+                    .onEnded { _ in
+                        source.dragging = false
+                        if source.selectsOnRelease { select() }
+                        source.selectsOnRelease = false
+                    }
             )
+    }
+
+    /// Selects as soon as the button goes down; a tap gesture would first wait
+    /// for a possible double click.
+    private func press() {
+        guard let event = NSApp.currentEvent, event.type == .leftMouseDown, event.timestamp != source.pressTime else { return }
+        source.pressTime = event.timestamp
+        source.dragging = false
+        source.selectsOnRelease = false
+        guard event.clickCount < 2, !event.modifierFlags.contains(.control) else { return }
+        // A press on a selected item may start a drag of the whole selection.
+        if browser.selection.contains(url), !event.modifierFlags.contains(.shift) { source.selectsOnRelease = true }
+        else { select() }
     }
 }
 
 extension View {
-    func fileDragSource(_ url: URL, in browser: BrowserModel) -> some View {
-        modifier(FileDragSource(url: url, browser: browser))
+    /// Makes an item of a folder view selectable and draggable.
+    func fileDragSource(_ url: URL, in browser: BrowserModel, select: @escaping () -> Void) -> some View {
+        modifier(FileDragSource(url: url, browser: browser, select: select))
+    }
+
+    /// Selects on the first click without waiting for a possible second one.
+    func onClick(select: @escaping () -> Void, open: @escaping () -> Void) -> some View {
+        onTapGesture(count: 2, perform: open)
+            .simultaneousGesture(TapGesture().onEnded(select))
     }
 }
 
 private struct DragSourceHost: NSViewRepresentable {
     let view: DragSourceView
+    let url: URL
+    let browser: BrowserModel
     func makeNSView(context: Context) -> DragSourceView { view }
-    func updateNSView(_ nsView: DragSourceView, context: Context) {}
+    func updateNSView(_ view: DragSourceView, context: Context) {
+        view.url = url
+        view.browser = browser
+    }
 }
 
-private final class DragSourceView: NSView, NSDraggingSource {
+/// Sits behind an item, with the same frame. Dragging over an area reads these frames.
+final class DragSourceView: NSView, NSDraggingSource {
+    static let live = NSHashTable<DragSourceView>.weakObjects()
+    var url: URL?
+    weak var browser: BrowserModel?
+    var pressTime: TimeInterval = 0
+    var dragging = false
+    var selectsOnRelease = false
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil { Self.live.remove(self) } else { Self.live.add(self) }
+    }
+
     private var ended: (() -> Void)?
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }

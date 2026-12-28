@@ -938,6 +938,8 @@
 "Info button on folders" = "Infógomb a mappákon";
 "Show a small “i” on folder icons in icon view that opens the inspector" = "Kis „i” megjelenítése a mappaikonokon ikonnézetben, amely megnyitja az infópanelt";
 "Sources" = "Forráskódok";
+"Clear recent items" = "Legutóbbi elemek törlése";
+"Folders and Files" = "Mappák és fájlok";
 "Opens AirDrop. Drop files here to send them." = "Megnyitja az AirDropot. Küldéshez húzzon ide fájlokat.";
 "RESET" = "VISSZAÁLLÍTÁS";
 "Reset to defaults" = "Alaphelyzetbe állítás";
