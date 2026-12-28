@@ -993,3 +993,13 @@
 "Under 1 MB" = "1 MB alatt";
 "Expand" = "Kibontás";
 "Collapse" = "Összecsukás";
+"Allow Full Disk Access" = "Teljes lemezelérés engedélyezése";
+"Full Disk Access is on" = "A teljes lemezelérés be van kapcsolva";
+"Finder Plus is a file manager, so it needs to reach all of your folders. With Full Disk Access you are asked once, instead of separately for Desktop, Documents, Downloads, external drives and network volumes." = "A Finder Plus fájlkezelő, ezért minden mappáját el kell érnie. Teljes lemezeléréssel csak egyszer kell engedélyt adnia, nem külön az Íróasztalhoz, a Dokumentumokhoz, a Letöltésekhez, a külső meghajtókhoz és a hálózati kötetekhez.";
+"Open System Settings" = "Rendszerbeállítások megnyitása";
+"Turn on Finder Plus in the list that opens. If it is not listed, add it with the + button." = "A megnyíló listában kapcsolja be a Finder Plust. Ha nem szerepel benne, adja hozzá a + gombbal.";
+"Come back here and relaunch Finder Plus." = "Térjen vissza ide, és indítsa újra a Finder Plust.";
+"Relaunch Finder Plus" = "Finder Plus újraindítása";
+"Not Now" = "Most nem";
+"Continue" = "Folytatás";
+"Without it, macOS asks for each folder the first time you open it. You can turn it on later in System Settings → Privacy & Security." = "Enélkül a macOS minden mappánál rákérdez, amikor először megnyitja. Később is bekapcsolhatja a Rendszerbeállítások → Adatvédelem és biztonság alatt.";

@@ -37,6 +37,7 @@ struct FinderPlusBrowsingRegressions {
         try await folderSizes()
         iconSizes()
         try await tags()
+        try fullDiskAccess()
         try translations()
     }
 
@@ -676,6 +677,25 @@ struct FinderPlusBrowsingRegressions {
         precondition(!store.deletedTags.contains("Studio") && catalog.tags.contains { $0.name == "Studio" })
         precondition(FinderTag.color(for: "Studio") == nil)
         print("PASS: tag colours kept in the app only, rename and delete across files, sidebar place and deleted tags returning")
+    }
+
+    static func fullDiskAccess() throws {
+        let dir = try scratch("access")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let readable = dir.appendingPathComponent("open.db").path
+        try Data("x".utf8).write(to: URL(fileURLWithPath: readable))
+        let missing = dir.appendingPathComponent("missing.db").path
+        // Access is on when any file that needs it can be opened.
+        precondition(FullDiskAccess.isGranted(probes: [readable]))
+        precondition(FullDiskAccess.isGranted(probes: [missing, readable]))
+        precondition(!FullDiskAccess.isGranted(probes: [missing]) && !FullDiskAccess.isGranted(probes: []))
+        precondition(FullDiskAccess.probes.count >= 2 && FullDiskAccess.probes.allSatisfy { $0.hasPrefix("/") })
+        // The first-start screen shows until access is on or the user says "Not Now".
+        precondition(FullDiskAccess.shouldAsk(declined: false, granted: false))
+        precondition(!FullDiskAccess.shouldAsk(declined: true, granted: false))
+        precondition(!FullDiskAccess.shouldAsk(declined: false, granted: true))
+        precondition(!FullDiskAccess.shouldAsk(declined: true, granted: true))
+        print("PASS: Full Disk Access check and when the first-start screen is shown")
     }
 
     /// The translation files shipped in the app: the same texts in every

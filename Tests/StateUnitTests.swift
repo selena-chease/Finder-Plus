@@ -68,6 +68,7 @@ import Foundation
         state.showPreviewByDefault = true
         state.nativeQuickPreview = true
         state.showItemCards = false
+        state.fullDiskAccessDeclined = true
         state.showSidebarShelf = false
         state.persistedTabs = [PersistedTab(path: "/t", pinned: true, title: "T", color: "Red", paneLayout: "single", panePaths: ["/t"], focusedPaneIndex: 0)]
         state.activeTabIndex = 0

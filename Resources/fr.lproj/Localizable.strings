@@ -993,3 +993,13 @@
 "Under 1 MB" = "Moins de 1 Mo";
 "Expand" = "Développer";
 "Collapse" = "Réduire";
+"Allow Full Disk Access" = "Autoriser l’accès complet au disque";
+"Full Disk Access is on" = "L’accès complet au disque est activé";
+"Finder Plus is a file manager, so it needs to reach all of your folders. With Full Disk Access you are asked once, instead of separately for Desktop, Documents, Downloads, external drives and network volumes." = "Finder Plus est un gestionnaire de fichiers : il doit pouvoir accéder à tous vos dossiers. Avec l’accès complet au disque, la question n’est posée qu’une fois, au lieu de séparément pour le Bureau, Documents, Téléchargements, les disques externes et les volumes réseau.";
+"Open System Settings" = "Ouvrir Réglages Système";
+"Turn on Finder Plus in the list that opens. If it is not listed, add it with the + button." = "Activez Finder Plus dans la liste qui s’ouvre. S’il n’y figure pas, ajoutez-le avec le bouton +.";
+"Come back here and relaunch Finder Plus." = "Revenez ici et relancez Finder Plus.";
+"Relaunch Finder Plus" = "Relancer Finder Plus";
+"Not Now" = "Plus tard";
+"Continue" = "Continuer";
+"Without it, macOS asks for each folder the first time you open it. You can turn it on later in System Settings → Privacy & Security." = "Sans cela, macOS pose la question pour chaque dossier à sa première ouverture. Vous pourrez l’activer plus tard dans Réglages Système → Confidentialité et sécurité.";

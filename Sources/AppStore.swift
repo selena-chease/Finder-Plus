@@ -151,6 +151,7 @@ struct PersistedState: Codable {
     var showPreviewByDefault: Bool?
     var nativeQuickPreview: Bool?
     var showItemCards: Bool?
+    var fullDiskAccessDeclined: Bool?
     var showSidebarShelf: Bool?
     var persistedTabs: [PersistedTab]?
     var activeTabIndex: Int?
@@ -228,6 +229,8 @@ final class AppStore: ObservableObject {
     @Published var nativeQuickPreview = false { didSet { save() } }
     /// The card (background and border) drawn around each file and folder in icon view.
     @Published var showItemCards = true { didSet { save() } }
+    /// The user chose "Not Now" on the first-start Full Disk Access screen.
+    @Published var fullDiskAccessDeclined = false { didSet { save() } }
     /// The Drop Shelf area at the top of the sidebar.
     @Published var showSidebarShelf = true { didSet { save() } }
     @Published var persistedTabs: [PersistedTab] = [] { didSet { save() } }
@@ -345,6 +348,7 @@ final class AppStore: ObservableObject {
             showPreviewByDefault = state.showPreviewByDefault ?? false
             nativeQuickPreview = state.nativeQuickPreview ?? false
             showItemCards = state.showItemCards ?? true
+            fullDiskAccessDeclined = state.fullDiskAccessDeclined ?? false
             showSidebarShelf = state.showSidebarShelf ?? true
             persistedTabs = state.persistedTabs ?? []
             activeTabIndex = state.activeTabIndex
@@ -447,6 +451,7 @@ final class AppStore: ObservableObject {
         state.showPreviewByDefault = showPreviewByDefault
         state.nativeQuickPreview = nativeQuickPreview
         state.showItemCards = showItemCards
+        state.fullDiskAccessDeclined = fullDiskAccessDeclined
         state.showSidebarShelf = showSidebarShelf
         state.persistedTabs = persistedTabs
         state.activeTabIndex = activeTabIndex

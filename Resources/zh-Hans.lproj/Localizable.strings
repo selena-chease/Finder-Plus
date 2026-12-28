@@ -993,3 +993,13 @@
 "Under 1 MB" = "1 MB 以下";
 "Expand" = "展开";
 "Collapse" = "折叠";
+"Allow Full Disk Access" = "允许完全磁盘访问权限";
+"Full Disk Access is on" = "完全磁盘访问权限已开启";
+"Finder Plus is a file manager, so it needs to reach all of your folders. With Full Disk Access you are asked once, instead of separately for Desktop, Documents, Downloads, external drives and network volumes." = "Finder Plus 是文件管理器，需要访问你的所有文件夹。开启完全磁盘访问权限后只需确认一次，而不必为桌面、文稿、下载、外置驱动器和网络宗卷分别确认。";
+"Open System Settings" = "打开系统设置";
+"Turn on Finder Plus in the list that opens. If it is not listed, add it with the + button." = "在打开的列表中开启 Finder Plus。如果列表中没有，请用“+”按钮添加。";
+"Come back here and relaunch Finder Plus." = "回到这里并重新启动 Finder Plus。";
+"Relaunch Finder Plus" = "重新启动 Finder Plus";
+"Not Now" = "以后";
+"Continue" = "继续";
+"Without it, macOS asks for each folder the first time you open it. You can turn it on later in System Settings → Privacy & Security." = "不开启时，macOS 会在你首次打开每个文件夹时分别询问。你可以稍后在“系统设置”→“隐私与安全性”中开启。";

@@ -993,3 +993,13 @@
 "Under 1 MB" = "Menos de 1 MB";
 "Expand" = "Expandir";
 "Collapse" = "Contraer";
+"Allow Full Disk Access" = "Permitir acceso total al disco";
+"Full Disk Access is on" = "El acceso total al disco está activado";
+"Finder Plus is a file manager, so it needs to reach all of your folders. With Full Disk Access you are asked once, instead of separately for Desktop, Documents, Downloads, external drives and network volumes." = "Finder Plus es un gestor de archivos, así que necesita acceder a todas tus carpetas. Con el acceso total al disco se te pregunta una sola vez, en lugar de por separado para Escritorio, Documentos, Descargas, unidades externas y volúmenes de red.";
+"Open System Settings" = "Abrir Ajustes del Sistema";
+"Turn on Finder Plus in the list that opens. If it is not listed, add it with the + button." = "Activa Finder Plus en la lista que se abre. Si no aparece, añádelo con el botón +.";
+"Come back here and relaunch Finder Plus." = "Vuelve aquí y reinicia Finder Plus.";
+"Relaunch Finder Plus" = "Reiniciar Finder Plus";
+"Not Now" = "Ahora no";
+"Continue" = "Continuar";
+"Without it, macOS asks for each folder the first time you open it. You can turn it on later in System Settings → Privacy & Security." = "Sin él, macOS pregunta por cada carpeta la primera vez que la abres. Puedes activarlo más tarde en Ajustes del Sistema → Privacidad y seguridad.";

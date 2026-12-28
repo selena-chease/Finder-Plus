@@ -993,3 +993,13 @@
 "Under 1 MB" = "1 MB未満";
 "Expand" = "展開";
 "Collapse" = "折りたたむ";
+"Allow Full Disk Access" = "フルディスクアクセスを許可";
+"Full Disk Access is on" = "フルディスクアクセスはオンです";
+"Finder Plus is a file manager, so it needs to reach all of your folders. With Full Disk Access you are asked once, instead of separately for Desktop, Documents, Downloads, external drives and network volumes." = "Finder Plusはファイルマネージャなので、すべてのフォルダにアクセスする必要があります。フルディスクアクセスを許可すると、デスクトップ、書類、ダウンロード、外部ドライブ、ネットワークボリュームごとではなく、一度だけの確認で済みます。";
+"Open System Settings" = "システム設定を開く";
+"Turn on Finder Plus in the list that opens. If it is not listed, add it with the + button." = "開いたリストでFinder Plusをオンにします。リストにない場合は「+」ボタンで追加してください。";
+"Come back here and relaunch Finder Plus." = "ここに戻ってFinder Plusを再起動します。";
+"Relaunch Finder Plus" = "Finder Plusを再起動";
+"Not Now" = "今はしない";
+"Continue" = "続ける";
+"Without it, macOS asks for each folder the first time you open it. You can turn it on later in System Settings → Privacy & Security." = "許可しない場合、フォルダを初めて開くたびにmacOSが確認します。あとで「システム設定」→「プライバシーとセキュリティ」でオンにできます。";

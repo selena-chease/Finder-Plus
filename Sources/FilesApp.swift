@@ -11,7 +11,8 @@ struct FilesApp: App {
 
     var body: some Scene {
         WindowGroup(id: "main") {
-            RootView()
+            // On first start this asks for Full Disk Access before any folder is read.
+            StartGate()
                 .environmentObject(store)
                 .environmentObject(folderStats)
                 .frame(minWidth: 1080, minHeight: 640)
@@ -31,6 +32,23 @@ private struct SettingsScene: View {
 
     var body: some View {
         SettingsView().environment(\.locale, store.locale)
+    }
+}
+
+/// Stands in for the main window on first start, before any folder is read, so
+/// that one switch replaces macOS's separate questions for Desktop, Documents,
+/// Downloads, external drives and network volumes.
+struct StartGate: View {
+    @EnvironmentObject var store: AppStore
+    @State private var granted = FullDiskAccess.isGranted()
+
+    var body: some View {
+        if FullDiskAccess.shouldAsk(declined: store.fullDiskAccessDeclined, granted: granted) {
+            FullDiskAccessSetupView(granted: $granted)
+                .environment(\.locale, store.locale)
+        } else {
+            RootView()
+        }
     }
 }
 
