@@ -476,7 +476,12 @@ struct FinderPlusBrowsingRegressions {
         let browser = BrowserModel(directory: dir, autoLoad: false)
         precondition(browser.items.isEmpty)
         await browser.reload()
-        precondition(browser.items.map(\.name) == ["Sub", "a.txt", "b.txt", "c.png"] && !browser.isLoading)
+        // Icons mix folders with files; the other views keep folders first.
+        precondition(browser.viewMode == .icons)
+        precondition(browser.items.map(\.name) == ["a.txt", "b.txt", "c.png", "Sub"] && !browser.isLoading)
+        browser.viewMode = .list
+        await browser.reload()
+        precondition(browser.items.map(\.name) == ["Sub", "a.txt", "b.txt", "c.png"])
         precondition(browser.files.map(\.name) == ["a.txt", "b.txt", "c.png"])
 
         browser.sortKey = .size
