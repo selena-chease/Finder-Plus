@@ -21,6 +21,51 @@ enum FolderIconStyle: String, CaseIterable {
     static let shared = FolderIconSettings()
 }
 
+/// Window background palette options for Dark and Light modes.
+enum DarkWindowBackground: String, CaseIterable, Identifiable {
+    case classic
+    case warmGrey
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .classic: return "Default"
+        case .warmGrey: return "Warm Grey"
+        }
+    }
+    var windowBG: UInt32 { self == .warmGrey ? 0x3B3934 : 0x141417 }
+    var sidebarBG: UInt32 { self == .warmGrey ? 0x32302B : 0x1C1C21 }
+    var card: UInt32 { self == .warmGrey ? 0x45433D : 0x202026 }
+    var cardHover: UInt32 { self == .warmGrey ? 0x4E4B44 : 0x26262E }
+    var elevated: UInt32 { self == .warmGrey ? 0x535049 : 0x2A2A32 }
+    var listRowAlt: UInt32 { self == .warmGrey ? 0x44423C : 0x222228 }
+}
+
+enum LightWindowBackground: String, CaseIterable, Identifiable {
+    case classic
+    case lightBeige
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .classic: return "Default"
+        case .lightBeige: return "Light Beige"
+        }
+    }
+    var windowBG: UInt32 { self == .lightBeige ? 0xF5EFE6 : 0xF6F6F9 }
+    var sidebarBG: UInt32 { self == .lightBeige ? 0xECE4D8 : 0xECECF2 }
+    var card: UInt32 { self == .lightBeige ? 0xFCF9F4 : 0xFFFFFF }
+    var cardHover: UInt32 { self == .lightBeige ? 0xEFE8DC : 0xF0F0F5 }
+    var elevated: UInt32 { self == .lightBeige ? 0xFCF9F4 : 0xFFFFFF }
+    var listRowAlt: UInt32 { self == .lightBeige ? 0xEAE2D5 : 0xEAEAF0 }
+}
+
+@Observable final class WindowBackgroundPalette {
+    var dark: DarkWindowBackground = .classic
+    var light: LightWindowBackground = .classic
+    static let shared = WindowBackgroundPalette()
+}
+
 enum Theme {
     private static func dynamic(light: UInt32, dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
@@ -36,11 +81,26 @@ enum Theme {
         })
     }
 
-    static let windowBG = dynamic(light: 0xF6F6F9, dark: 0x141417)
-    static let sidebarBG = dynamic(light: 0xECECF2, dark: 0x1C1C21)
-    static let card = dynamic(light: 0xFFFFFF, dark: 0x202026)
-    static let cardHover = dynamic(light: 0xF0F0F5, dark: 0x26262E)
-    static let elevated = dynamic(light: 0xFFFFFF, dark: 0x2A2A32)
+    static var windowBG: Color {
+        let p = WindowBackgroundPalette.shared
+        return dynamic(light: p.light.windowBG, dark: p.dark.windowBG)
+    }
+    static var sidebarBG: Color {
+        let p = WindowBackgroundPalette.shared
+        return dynamic(light: p.light.sidebarBG, dark: p.dark.sidebarBG)
+    }
+    static var card: Color {
+        let p = WindowBackgroundPalette.shared
+        return dynamic(light: p.light.card, dark: p.dark.card)
+    }
+    static var cardHover: Color {
+        let p = WindowBackgroundPalette.shared
+        return dynamic(light: p.light.cardHover, dark: p.dark.cardHover)
+    }
+    static var elevated: Color {
+        let p = WindowBackgroundPalette.shared
+        return dynamic(light: p.light.elevated, dark: p.dark.elevated)
+    }
     static let stroke = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.09, darkAlpha: 0.08)
     static let hairline = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.06, darkAlpha: 0.05)
     static let text = dynamic(light: 0x18181D, dark: 0xF2F2F5)
@@ -59,9 +119,10 @@ enum Theme {
     // Slightly stronger zebra striping while retaining the browser's base
     // surface and the native selection highlight.
     static func listRowBackground(alternate: Bool, dark: Bool) -> NSColor {
+        let p = WindowBackgroundPalette.shared
         let hex: UInt32 = dark
-            ? (alternate ? 0x222228 : 0x141417)
-            : (alternate ? 0xEAEAF0 : 0xF6F6F9)
+            ? (alternate ? p.dark.listRowAlt : p.dark.windowBG)
+            : (alternate ? p.light.listRowAlt : p.light.windowBG)
         return NSColor(srgbRed: CGFloat((hex >> 16) & 255) / 255,
                        green: CGFloat((hex >> 8) & 255) / 255,
                        blue: CGFloat(hex & 255) / 255, alpha: 1)

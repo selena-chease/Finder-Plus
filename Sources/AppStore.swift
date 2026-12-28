@@ -133,6 +133,8 @@ struct PersistedState: Codable {
     var openLastFolderOnLaunch: Bool?
     var iconDensity: String?
     var appearance: String?
+    var darkBackground: String?
+    var lightBackground: String?
     var themeAccent: UInt32?
     var folderIconStyle: String?
     var customLocationPaths: [String]?
@@ -207,6 +209,12 @@ final class AppStore: ObservableObject {
     @Published var openLastFolderOnLaunch = false { didSet { save() } }
     @Published var iconDensity = "medium" { didSet { save() } }
     @Published var appearance = "dark" { didSet { save(); applyAppearance() } }
+    @Published var darkBackground = DarkWindowBackground.classic {
+        didSet { WindowBackgroundPalette.shared.dark = darkBackground; save() }
+    }
+    @Published var lightBackground = LightWindowBackground.classic {
+        didSet { WindowBackgroundPalette.shared.light = lightBackground; save() }
+    }
     @Published var themeAccent: UInt32 = Theme.defaultAccent { didSet { Theme.setAccent(themeAccent); save() } }
     @Published var folderIconStyle = FolderIconStyle.glass {
         didSet { FolderIconSettings.shared.style = folderIconStyle; save() }
@@ -358,6 +366,8 @@ final class AppStore: ObservableObject {
         openLastFolderOnLaunch = state.openLastFolderOnLaunch ?? false
         iconDensity = state.iconDensity ?? "medium"
         appearance = state.appearance ?? "dark"
+        darkBackground = state.darkBackground.flatMap(DarkWindowBackground.init) ?? .classic
+        lightBackground = state.lightBackground.flatMap(LightWindowBackground.init) ?? .classic
         themeAccent = (state.themeAccent ?? Theme.defaultAccent) & 0xFFFFFF
         folderIconStyle = state.folderIconStyle.flatMap(FolderIconStyle.init) ?? .glass
         customLocationPaths = state.customLocationPaths ?? []
@@ -483,6 +493,8 @@ final class AppStore: ObservableObject {
         state.openLastFolderOnLaunch = openLastFolderOnLaunch
         state.iconDensity = iconDensity
         state.appearance = appearance
+        state.darkBackground = darkBackground.rawValue
+        state.lightBackground = lightBackground.rawValue
         state.themeAccent = themeAccent
         state.folderIconStyle = folderIconStyle.rawValue
         state.customLocationPaths = customLocationPaths

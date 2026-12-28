@@ -289,6 +289,26 @@ struct SettingsView: View {
 
                 Divider().overlay(Theme.hairline)
 
+                if store.appearance == "dark" {
+                    settingsRow(L("Window background"), subtitle: L("Background color for dark mode windows")) {
+                        darkBackgroundPicker
+                    }
+                } else if store.appearance == "light" {
+                    settingsRow(L("Window background"), subtitle: L("Background color for light mode windows")) {
+                        lightBackgroundPicker
+                    }
+                } else {
+                    settingsRow(L("Dark background"), subtitle: L("Window background color in dark mode")) {
+                        darkBackgroundPicker
+                    }
+                    Divider().overlay(Theme.hairline)
+                    settingsRow(L("Light background"), subtitle: L("Window background color in light mode")) {
+                        lightBackgroundPicker
+                    }
+                }
+
+                Divider().overlay(Theme.hairline)
+
                 settingsRow("Accent color", subtitle: "Highlights active tabs, folders, and buttons") {
                     HStack(spacing: 8) {
                         ForEach([Theme.defaultAccent, 0x0A84FF, 0x30A46C, 0xE5484D, 0xF5A524, 0xD946A8] as [UInt32], id: \.self) { hex in
@@ -345,6 +365,54 @@ struct SettingsView: View {
                     .environmentObject(store)
             }
         }
+    }
+
+    private var darkBackgroundPicker: some View {
+        HStack(spacing: 8) {
+            ForEach(DarkWindowBackground.allCases) { option in
+                backgroundOptionButton(
+                    title: L10n.ui(option.title),
+                    swatch: Color(hex: option.windowBG),
+                    selected: store.darkBackground == option
+                ) {
+                    store.darkBackground = option
+                }
+            }
+        }
+    }
+
+    private var lightBackgroundPicker: some View {
+        HStack(spacing: 8) {
+            ForEach(LightWindowBackground.allCases) { option in
+                backgroundOptionButton(
+                    title: L10n.ui(option.title),
+                    swatch: Color(hex: option.windowBG),
+                    selected: store.lightBackground == option
+                ) {
+                    store.lightBackground = option
+                }
+            }
+        }
+    }
+
+    private func backgroundOptionButton(title: String, swatch: Color, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(swatch)
+                    .frame(width: 14, height: 14)
+                    .overlay(Circle().strokeBorder(Theme.text.opacity(0.25), lineWidth: 1))
+                Text(title)
+                    .font(.system(size: 12, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(Theme.text)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(RoundedRectangle(cornerRadius: 7).fill(selected ? Theme.accentSoft : Theme.subtleFill))
+            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(selected ? Theme.accent : Theme.stroke, lineWidth: selected ? 1.5 : 1))
+            .contentShape(RoundedRectangle(cornerRadius: 7))
+        }
+        .buttonStyle(.plain)
     }
 
     private var windowTabsPane: some View {
