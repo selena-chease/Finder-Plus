@@ -308,7 +308,7 @@ Source: `Sources/SmartCleanView.swift`, `SpaceLensView.swift`, `AIAgentsView.swi
 | SR-02 | `launcherText` for a path containing `$(touch pwned)`, a backtick and a newline; run it with `/bin/zsh` in a scratch folder | Script runs; no `pwned` file created | ✓ |
 | SR-03 | `shebang` of `#!/bin/sh; rm x` and `#!python` | `nil` for both | ✓ |
 | SR-04 | Turn `store.runScriptsOnOpen` off and on (in `StateUnitTests.swift`) | `ScriptRunner.runsOnOpen` follows | ✓ |
-| FM-01 | `Formatters.size(0)`, `amount(0)` | Empty, `0 …` | ✓ |
+| FM-01 | `Formatters.size(0)`, `amount(0)`, the size of an empty folder | Empty, `0 …`, `0 …` | ✓ |
 | FM-02 | `RelativeDate.string` for nil, now, yesterday | Empty, `Today, HH:mm`, `Yesterday` | ✓ |
 | FM-03 | `shortPath` for the home folder and `home/a/b` | `~`, `~/a/b` | ✓ |
 | FM-04 | `shortPath` for a sibling: home is `/Users/anna`, path is `/Users/annabel/x` | Full path | ✓ (was KD-5) |

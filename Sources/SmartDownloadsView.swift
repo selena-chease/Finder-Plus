@@ -141,7 +141,7 @@ struct SmartDownloadsView: View {
                                 FolderIcon(
                                     color: col,
                                     countText: L("\(entry.count) file\(L10n.s(entry.count))"),
-                                    sizeText: ByteCountFormatter.string(fromByteCount: entry.size, countStyle: .file),
+                                    sizeText: Formatters.amount(entry.size),
                                     width: 112
                                 )
                                 Text(L10n.ui(entry.name))
@@ -149,7 +149,7 @@ struct SmartDownloadsView: View {
                                     .foregroundStyle(Theme.text)
                                 // The glass folder shows these on its front.
                                 if FolderIconSettings.shared.style == .finder {
-                                    Text("\(entry.count) file\(L10n.s(entry.count)) · \(ByteCountFormatter.string(fromByteCount: entry.size, countStyle: .file))")
+                                    Text("\(entry.count) file\(L10n.s(entry.count)) · \(Formatters.amount(entry.size))")
                                         .font(.system(size: 10.5))
                                         .foregroundStyle(Theme.secondary)
                                 }

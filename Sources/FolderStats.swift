@@ -10,7 +10,7 @@ final class FolderStats: ObservableObject {
         /// False if macOS or the file permissions keep the folder closed.
         var readable = true
 
-        var sizeText: String { ByteCountFormatter.string(fromByteCount: size, countStyle: .file) }
+        var sizeText: String { Formatters.amount(size) }
         /// The line under a folder's name: item count and size.
         var summary: String { readable ? L("\(count) items · \(sizeText)") : L("No access") }
     }

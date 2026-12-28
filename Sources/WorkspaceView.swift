@@ -126,7 +126,7 @@ struct WorkspaceView: View {
                                         L("\(images.count + docs.count) file\(L10n.s(images.count + docs.count))"),
                                         L("\(notes.count) notes"),
                                         L("\(webpages.count) webpages"),
-                                        totalSize > 0 ? ByteCountFormatter.string(fromByteCount: totalSize, countStyle: .file) : nil,
+                                        totalSize > 0 ? Formatters.amount(totalSize) : nil,
                                         lastModified.map { L("changed \(RelativeDate.string($0))") }
                                     ].compactMap { $0 }
                                     Text(summaryParts.joined(separator: " · "))

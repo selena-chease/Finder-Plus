@@ -142,7 +142,8 @@ import Foundation
     // MARK: Text
 
     static func formatting() {
-        Unit.check("FM-01", Formatters.size(0).isEmpty && Formatters.amount(0).hasPrefix("0"), Formatters.size(0))
+        Unit.check("FM-01", Formatters.size(0).isEmpty && Formatters.amount(0).hasPrefix("0")
+                   && FolderStats.Stat(count: 0, size: 0, dominant: .other, symbol: "folder").sizeText.hasPrefix("0"), Formatters.amount(0))
         let now = Date(), yesterday = Calendar.current.date(byAdding: .day, value: -1, to: now)
         Unit.check("FM-02", RelativeDate.string(nil).isEmpty && RelativeDate.string(now).hasPrefix("Today, ")
             && RelativeDate.string(yesterday) == "Yesterday", RelativeDate.string(now))

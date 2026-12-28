@@ -1237,7 +1237,7 @@ struct StatusBar: View {
                 if !browser.selection.isEmpty {
                     let selected = browser.selectedItems
                     let total = selected.reduce(Int64(0)) { $0 + $1.size }
-                    Text("· " + L("\(selected.count) selected") + (total > 0 ? " (\(ByteCountFormatter.string(fromByteCount: total, countStyle: .file)))" : ""))
+                    Text("· " + L("\(selected.count) selected") + (total > 0 ? " (\(Formatters.amount(total)))" : ""))
                 }
                 if let free = freeSpace {
                     Text("· \(free) \(store.t("browser.available"))")
@@ -1258,7 +1258,7 @@ struct StatusBar: View {
         .background(Theme.sidebarBG.opacity(0.5))
         .task(id: browser.directory) {
             let dir = browser.directory
-            freeSpace = await DiskSpace.read(dir).map { ByteCountFormatter.string(fromByteCount: $0.free, countStyle: .file) }
+            freeSpace = await DiskSpace.read(dir).map { Formatters.amount($0.free) }
         }
     }
 }

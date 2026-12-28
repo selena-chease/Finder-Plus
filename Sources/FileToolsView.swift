@@ -73,7 +73,7 @@ extension WindowState {
             if created > 0 {
                 var text = String(format: store.t(done), created)
                 if showsSizes {
-                    let sizes = [result.bytesBefore, result.bytesAfter].map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) }
+                    let sizes = [result.bytesBefore, result.bytesAfter].map { Formatters.amount($0) }
                     text += " (\(sizes[0]) → \(sizes[1]))"
                 }
                 parts.append(text)
@@ -335,7 +335,7 @@ struct ReduceFileSizeSheet: View {
             if hasImages {
                 Picker(store.t("Largest size per picture"), selection: $maxBytes) {
                     ForEach([100_000, 250_000, 500_000, 1_000_000, 2_000_000], id: \.self) { size in
-                        Text(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)).tag(size)
+                        Text(Formatters.amount(Int64(size))).tag(size)
                     }
                 }
                 .pickerStyle(.segmented)

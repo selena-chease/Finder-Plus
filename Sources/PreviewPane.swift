@@ -313,7 +313,7 @@ struct CurrentFolderInspector: View {
                         .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(Theme.text)
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
-                        Text(ByteCountFormatter.string(fromByteCount: totalSize, countStyle: .file))
+                        Text(Formatters.amount(totalSize))
                             .font(.system(size: 24, weight: .bold, design: .rounded))
                             .foregroundStyle(Theme.text)
                         Text("in all")
@@ -342,7 +342,7 @@ struct CurrentFolderInspector: View {
                                         .foregroundStyle(Theme.text)
                                         .lineLimit(1)
                                     Spacer()
-                                    Text(ByteCountFormatter.string(fromByteCount: entry.size, countStyle: .file))
+                                    Text(Formatters.amount(entry.size))
                                         .font(.system(size: 11).monospacedDigit())
                                         .foregroundStyle(Theme.secondary)
                                 }
@@ -374,7 +374,7 @@ struct CurrentFolderInspector: View {
                         if !installedInstallers.isEmpty {
                             let installerSize = installedInstallers.reduce(Int64(0)) { $0 + $1.size }
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("\(installedInstallers.count) installer\(L10n.s(installedInstallers.count)) · \(ByteCountFormatter.string(fromByteCount: installerSize, countStyle: .file))")
+                                Text("\(installedInstallers.count) installer\(L10n.s(installedInstallers.count)) · \(Formatters.amount(installerSize))")
                                     .font(.system(size: 12, weight: .semibold))
                                     .foregroundStyle(Theme.text)
                                 Text(installedInstallers.first?.name ?? "")
@@ -403,7 +403,7 @@ struct CurrentFolderInspector: View {
                                 Text("\(staleFiles.count) file\(L10n.s(staleFiles.count)) older than 90 days")
                                     .font(.system(size: 12, weight: .semibold))
                                     .foregroundStyle(Theme.text)
-                                Text("\(ByteCountFormatter.string(fromByteCount: staleSize, countStyle: .file)) you may not need")
+                                Text("\(Formatters.amount(staleSize)) you may not need")
                                     .font(.system(size: 10.5))
                                     .foregroundStyle(Theme.secondary)
                                 Button("Review") {

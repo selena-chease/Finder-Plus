@@ -218,7 +218,7 @@ struct SidebarView: View {
                                 }
                             }
                             .frame(height: 3)
-                            Text("\(ByteCountFormatter.string(fromByteCount: diskFree, countStyle: .file)) \(store.t("sidebar.free"))")
+                            Text("\(Formatters.amount(diskFree)) \(store.t("sidebar.free"))")
                                 .font(.system(size: 9.5))
                                 .foregroundStyle(Theme.tertiary)
                         }
@@ -565,7 +565,7 @@ struct SidebarView: View {
                     Spacer(minLength: 0)
                     if let hint = store.freeableHint, hint > 0 {
                         ViewThatFits(in: .horizontal) {
-                            Text(ByteCountFormatter.string(fromByteCount: hint, countStyle: .file))
+                            Text(Formatters.amount(hint))
                                 .font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.green)
                                 .fixedSize()
                             Color.clear.frame(width: 0, height: 0)

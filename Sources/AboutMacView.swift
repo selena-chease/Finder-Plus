@@ -97,9 +97,9 @@ struct AboutMacView: View {
                         if info.diskTotal > 0 {
                             let used = max(0, info.diskTotal - info.diskFree)
                             HStack(spacing: 18) {
-                                metric("Free", ByteCountFormatter.string(fromByteCount: info.diskFree, countStyle: .file))
-                                metric("Used", ByteCountFormatter.string(fromByteCount: used, countStyle: .file))
-                                metric("Capacity", ByteCountFormatter.string(fromByteCount: info.diskTotal, countStyle: .file))
+                                metric("Free", Formatters.amount(info.diskFree))
+                                metric("Used", Formatters.amount(used))
+                                metric("Capacity", Formatters.amount(info.diskTotal))
                             }
                             GeometryReader { geo in
                                 ZStack(alignment: .leading) {

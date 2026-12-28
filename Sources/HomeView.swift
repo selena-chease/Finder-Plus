@@ -642,11 +642,11 @@ struct HomeView: View {
                     }
                     .frame(width: 52, height: 52)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("\(ByteCountFormatter.string(fromByteCount: diskFree, countStyle: .file)) \(store.t("sidebar.free"))")
+                        Text("\(Formatters.amount(diskFree)) \(store.t("sidebar.free"))")
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(Theme.text)
                         if let hint = store.freeableHint, hint > 0 {
-                            Text("\(ByteCountFormatter.string(fromByteCount: hint, countStyle: .file)) \(store.t("home.couldBeFreed"))")
+                            Text("\(Formatters.amount(hint)) \(store.t("home.couldBeFreed"))")
                                 .font(.system(size: 10))
                                 .foregroundStyle(Theme.green)
                         }
