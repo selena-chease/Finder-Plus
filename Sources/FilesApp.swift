@@ -520,6 +520,8 @@ struct FilesCommands: Commands {
     @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
+        // Commands that would do nothing are dimmed.
+        let can = FileCommandState(window)
         CommandGroup(replacing: .newItem) {
             Button("New Window") { openWindow(id: "main") }
                 .keyboardShortcut("n")
@@ -531,9 +533,11 @@ struct FilesCommands: Commands {
             .keyboardShortcut("n", modifiers: [.command, .shift])
             Button("New Folder with Selection…") { window?.newFolderWithSelection(window?.selectedFiles ?? []) }
                 .keyboardShortcut("n", modifiers: [.command, .control])
+                .disabled(!can.actOnFiles)
             Button("New File") {
                 if let window, window.folderOnScreen != nil { window.newFile(in: window.currentToolFolder) }
             }
+            .disabled(!can.changeFolder)
             Button("New Workspace…") { window?.showNewWorkspace = true }
                 .keyboardShortcut("n", modifiers: [.command, .option])
             Divider()
@@ -588,18 +592,24 @@ struct FilesCommands: Commands {
             Divider()
             Button("as Icons") { window?.focusedBrowser.viewMode = .icons }
                 .keyboardShortcut("1")
+                .disabled(!can.changeFolder)
             Button("as List") { window?.focusedBrowser.viewMode = .list }
                 .keyboardShortcut("2")
+                .disabled(!can.changeFolder)
             Button("as Tree") { window?.focusedBrowser.viewMode = .tree }
                 .keyboardShortcut("5")
+                .disabled(!can.changeFolder)
             Button("as Columns") { window?.focusedBrowser.viewMode = .columns }
                 .keyboardShortcut("4")
+                .disabled(!can.changeFolder)
             Button("as Gallery") { window?.focusedBrowser.viewMode = .gallery }
                 .keyboardShortcut("3")
+                .disabled(!can.changeFolder)
             Button("Toggle Hidden Files") {
                 if let window { window.focusedBrowser.showHidden.toggle() }
             }
             .keyboardShortcut(".", modifiers: [.command, .shift])
+            .disabled(!can.changeFolder)
             Divider()
             Button("Refresh") {
                 if let window { Task { await window.focusedBrowser.reload() } }
@@ -612,8 +622,10 @@ struct FilesCommands: Commands {
                 if let window { window.open(window.selectedFiles, in: window.focusedBrowser) }
             }
             .keyboardShortcut("o")
+            .disabled(!can.actOnFiles)
             Button("Quick Look") { window?.quickLookSelection() }
                 .keyboardShortcut("y")
+                .disabled(!can.actOnFiles)
             if let window, let shareBrowser {
                 FileShareMenuItem(urls: FileShareTargets.toolbar(in: window, browser: shareBrowser),
                                   title: store?.t("browser.share") ?? "Share")
@@ -627,7 +639,7 @@ struct FilesCommands: Commands {
             Button("Protect Selection…") {
                 if let window { window.protect(window.selectedFiles) }
             }
-            .disabled(window?.selectedFiles.isEmpty != false)
+            .disabled(!can.actOnFiles)
             Button("Unlock Protected Item…") {
                 guard let window else { return }
                 let selected = window.selectedFiles.filter(ProtectedArchive.isProtected)
@@ -647,34 +659,44 @@ struct FilesCommands: Commands {
                     window.sheet = .rename(item)
                 }
             }
-            .disabled((window?.selectedFiles.count ?? 0) > 1)
+            .disabled(can.files.count != 1)
             if let window, let store {
-                FileToolMenuItems(urls: window.selectedFiles, window: window, store: store)
+                FileToolMenuItems(urls: can.files, window: window, store: store)
             }
             Divider()
             Button("Get Info") { window?.showInfo() }
                 .keyboardShortcut("i")
+                .disabled(!can.showInfo)
             Button("Duplicate") { window?.duplicate(window?.selectedFiles ?? []) }
                 .keyboardShortcut("d", modifiers: [.command, .shift])
+                .disabled(!can.actOnFiles)
             Button("Make Alias") { window?.makeAliases(window?.selectedFiles ?? []) }
                 .keyboardShortcut("a", modifiers: [.command, .control])
+                .disabled(!can.actOnFiles)
             Button("Move to Trash") { window?.trashSelection() }
+                .disabled(!can.actOnFiles)
             Button("Put Back") { window?.putBack(window?.selectedFiles ?? []) }
+                .disabled(!can.putBack)
             Button("Empty Trash…") { window?.confirmEmptyTrash() }
                 .keyboardShortcut(.delete, modifiers: [.command, .shift])
             Divider()
             Button("Compress") { window?.compressSelection() }
+                .disabled(!can.actOnFiles)
             Button("Extract") { window?.extractSelection() }
+                .disabled(!can.extract)
             Button("Add Selection to Favorites") {
                 guard let window, let store else { return }
                 for url in window.favoriteTargets { store.bookmarkFolder(url) }
             }
             .keyboardShortcut("l", modifiers: [.command, .shift])
+            .disabled(!can.showInfo)
             Divider()
             Button("Copy to Other Pane") { window?.copyToOtherPane(move: false) }
                 .keyboardShortcut(KeyEquivalent(Character(UnicodeScalar(0xF708)!)), modifiers: [])
+                .disabled(!can.useOtherPane)
             Button("Move to Other Pane") { window?.copyToOtherPane(move: true) }
                 .keyboardShortcut(KeyEquivalent(Character(UnicodeScalar(0xF709)!)), modifiers: [])
+                .disabled(!can.useOtherPane)
         }
         CommandMenu("Go") {
             Button("Back") { window?.goBack() }

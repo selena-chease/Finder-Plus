@@ -172,6 +172,21 @@ import SwiftUI
         var info: [URL] = []
         if case .info(let urls) = w.sheet { info = urls }
         Unit.check("PG-05", info.map(path) == [path(root)], info)
+        w.sheet = nil
+        // The menu offers only what would do something.
+        let nothing = FileCommandState(w)
+        w.focusedBrowser.selection = [plain]
+        let one = FileCommandState(w)
+        w.setPaneLayout(.dualVertical)
+        let panes = FileCommandState(w)
+        w.setPaneLayout(.single)
+        w.selection = .home
+        let home = FileCommandState(w)
+        w.selection = w.sidebarItem(for: root)
+        w.focusedBrowser.selection = []
+        Unit.check("PG-10", !nothing.actOnFiles && nothing.changeFolder && nothing.showInfo && one.actOnFiles && !one.putBack && !one.extract && !one.useOtherPane
+            && panes.useOtherPane && !home.actOnFiles && !home.changeFolder && !home.showInfo && !FileCommandState(nil).changeFolder
+            && w.canPutBack([store.trashURL.appendingPathComponent("a")]), [nothing, one, panes, home])
         // Back leaves a page for the folder it was opened from, not for the one before.
         w.sheet = nil
         let inner = try folder("inner", in: root)
