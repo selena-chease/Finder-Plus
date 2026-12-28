@@ -13,8 +13,14 @@ struct ScreenshotRenderer {
             let appIcon = NSImage(contentsOf: iconURL) ?? NSImage()
 
             render(WindowFrame(active: "Home", appIcon: appIcon) { HomeMock() }, to: outDir.appendingPathComponent("home.png"))
+            render(WindowFrame(active: "Home", appIcon: appIcon) { HomeCustomizeMock() }, to: outDir.appendingPathComponent("home-customize.png"))
             render(WindowFrame(active: "Downloads", appIcon: appIcon, folderSearch: "Downloads") { BrowserMock() }, to: outDir.appendingPathComponent("browser.png"))
+            render(WindowFrame(active: "Finder-Plus", appIcon: appIcon, folderSearch: "Finder-Plus") { TreeViewMock() }, to: outDir.appendingPathComponent("tree-view.png"))
             render(WindowFrame(active: "Downloads", appIcon: appIcon, folderSearch: "Downloads") { DualPaneMock() }, to: outDir.appendingPathComponent("dual-pane.png"))
+            render(WindowFrame(active: "Product Launch", appIcon: appIcon) { WorkspacesMock() }, to: outDir.appendingPathComponent("workspaces.png"))
+            render(WindowFrame(active: "Private Vault", appIcon: appIcon) { PrivateVaultMock() }, to: outDir.appendingPathComponent("private-vault.png"))
+            render(WindowFrame(active: "Launch-plan.md", appIcon: appIcon) { MarkdownEditorMock() }, to: outDir.appendingPathComponent("markdown-editor.png"))
+            render(DropShelfMock(appIcon: appIcon), to: outDir.appendingPathComponent("drop-shelf.png"))
             render(WindowFrame(active: "Free Up Space", appIcon: appIcon) { SmartCleanMock() }, to: outDir.appendingPathComponent("smart-clean.png"))
             render(WindowFrame(active: "Space Lens", appIcon: appIcon) { SpaceLensMock() }, to: outDir.appendingPathComponent("space-lens.png"))
             render(WindowFrame(active: "Space Lens", appIcon: appIcon) { SpaceLensSunburstMock() }, to: outDir.appendingPathComponent("space-lens-sunburst.png"))
@@ -25,8 +31,9 @@ struct ScreenshotRenderer {
             render(WindowFrame(active: "Installed", appIcon: appIcon) { PackagesMock() }, to: outDir.appendingPathComponent("packages.png"))
             render(WindowFrame(active: "AI Agents", appIcon: appIcon) { AIAgentsMock() }, to: outDir.appendingPathComponent("ai-agents.png"))
             render(SettingsMock(appIcon: appIcon), to: outDir.appendingPathComponent("settings.png"), size: CGSize(width: 900, height: 640))
+            render(SettingsWindowTabsMock(appIcon: appIcon), to: outDir.appendingPathComponent("settings-window-tabs.png"), size: CGSize(width: 900, height: 640))
 
-            print("Rendered 13 screenshots to \(outDir.path)")
+            print("Rendered 20 screenshots to \(outDir.path)")
         }
     }
 
@@ -2050,5 +2057,802 @@ struct SpaceLensSunburstMock: View {
             Text(size).font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.68))
         }
         .padding(.vertical, 3)
+    }
+}
+
+
+// MARK: - 14. Tree View (⌘5)
+
+struct TreeViewMock: View {
+    private struct TreeRow: Identifiable {
+        let id = UUID()
+        let depth: Int
+        let name: String
+        let kind: String
+        let size: String
+        let modified: String
+        let isFolder: Bool
+        let expanded: Bool
+        let selected: Bool
+        let symbol: String
+        let color: Color
+    }
+
+    private let rows: [TreeRow] = [
+        TreeRow(depth: 0, name: "Sources", kind: "Folder", size: "58 items", modified: "Today, 11:32", isFolder: true, expanded: true, selected: false, symbol: "folder.fill", color: Theme.accent),
+        TreeRow(depth: 1, name: "FileTree.swift", kind: "Swift Source", size: "14.2 KB", modified: "Today, 11:20", isFolder: false, expanded: false, selected: true, symbol: "swift", color: Theme.orange),
+        TreeRow(depth: 1, name: "HomeWidgets.swift", kind: "Swift Source", size: "28.6 KB", modified: "Today, 10:45", isFolder: false, expanded: false, selected: false, symbol: "swift", color: Theme.orange),
+        TreeRow(depth: 1, name: "BrowserView.swift", kind: "Swift Source", size: "81.4 KB", modified: "Yesterday", isFolder: false, expanded: false, selected: false, symbol: "swift", color: Theme.orange),
+        TreeRow(depth: 1, name: "SyncEngine.swift", kind: "Swift Source", size: "11.8 KB", modified: "Yesterday", isFolder: false, expanded: false, selected: false, symbol: "swift", color: Theme.orange),
+        TreeRow(depth: 0, name: "Resources", kind: "Folder", size: "11 items", modified: "Yesterday", isFolder: true, expanded: true, selected: false, symbol: "folder.fill", color: Theme.accent),
+        TreeRow(depth: 1, name: "Info.plist", kind: "Property List", size: "1.9 KB", modified: "Yesterday", isFolder: false, expanded: false, selected: false, symbol: "doc.text.fill", color: Theme.blue),
+        TreeRow(depth: 1, name: "de.lproj", kind: "Folder", size: "1 item", modified: "Yesterday", isFolder: true, expanded: false, selected: false, symbol: "folder.fill", color: Theme.accent),
+        TreeRow(depth: 1, name: "hu.lproj", kind: "Folder", size: "1 item", modified: "Yesterday", isFolder: true, expanded: false, selected: false, symbol: "folder.fill", color: Theme.accent),
+        TreeRow(depth: 0, name: "docs", kind: "Folder", size: "2 items", modified: "Today, 09:07", isFolder: true, expanded: true, selected: false, symbol: "folder.fill", color: Theme.accent),
+        TreeRow(depth: 1, name: "index.html", kind: "HTML Document", size: "27.6 KB", modified: "Today, 09:07", isFolder: false, expanded: false, selected: false, symbol: "chevron.left.forwardslash.chevron.right", color: Theme.teal),
+        TreeRow(depth: 1, name: "assets", kind: "Folder", size: "14 items", modified: "Today, 09:07", isFolder: true, expanded: false, selected: false, symbol: "folder.fill", color: Theme.accent),
+        TreeRow(depth: 0, name: "Scripts", kind: "Folder", size: "6 items", modified: "Yesterday", isFolder: true, expanded: false, selected: false, symbol: "folder.fill", color: Theme.accent),
+        TreeRow(depth: 0, name: "build.sh", kind: "Shell Script", size: "1.8 KB", modified: "Yesterday", isFolder: false, expanded: false, selected: false, symbol: "terminal.fill", color: Theme.green),
+        TreeRow(depth: 0, name: "README.md", kind: "Markdown", size: "21.4 KB", modified: "Yesterday", isFolder: false, expanded: false, selected: false, symbol: "doc.richtext.fill", color: Theme.blue),
+    ]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // View mode bar highlighting Tree (⌘5)
+            HStack(spacing: 10) {
+                HStack(spacing: 6) {
+                    Image(systemName: "square.grid.2x2").foregroundStyle(Color(hex: 0x9A9AA5))
+                    Image(systemName: "list.bullet").foregroundStyle(Color(hex: 0x9A9AA5))
+                    Image(systemName: "rectangle.split.1x2").foregroundStyle(Color(hex: 0x9A9AA5))
+                    Image(systemName: "rectangle.split.3x1").foregroundStyle(Color(hex: 0x9A9AA5))
+                    Image(systemName: "list.bullet.indent").foregroundStyle(Theme.accent).padding(4)
+                        .background(RoundedRectangle(cornerRadius: 5).fill(Theme.accentSoft))
+                }
+                .font(.system(size: 11))
+                .padding(.horizontal, 6).padding(.vertical, 3)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.05)))
+
+                StatusPill(text: "Tree View · ⌘5", color: Theme.accent, symbol: "list.bullet.indent")
+
+                Spacer()
+
+                Text("→ expand · ← collapse · Space peek")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color(hex: 0x6E6E7A))
+            }
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .background(Color(hex: 0x1C1C21).opacity(0.65))
+
+            Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1)
+
+            // Column headers
+            HStack(spacing: 8) {
+                Text("Name").frame(maxWidth: .infinity, alignment: .leading)
+                Text("Kind").frame(width: 120, alignment: .leading)
+                Text("Size").frame(width: 85, alignment: .trailing)
+                Text("Date Modified").frame(width: 110, alignment: .trailing)
+            }
+            .font(.system(size: 10.5, weight: .semibold))
+            .foregroundStyle(Color(hex: 0x6E6E7A))
+            .padding(.horizontal, 16).padding(.vertical, 7)
+            .background(Color(hex: 0x18181D))
+
+            Rectangle().fill(Color.white.opacity(0.06)).frame(height: 1)
+
+            VStack(spacing: 2) {
+                ForEach(rows) { row in
+                    HStack(spacing: 8) {
+                        HStack(spacing: 6) {
+                            Spacer().frame(width: CGFloat(row.depth) * 20)
+                            if row.isFolder {
+                                Image(systemName: row.expanded ? "chevron.down" : "chevron.right")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(Color(hex: 0x9A9AA5))
+                                    .frame(width: 12)
+                            } else {
+                                Spacer().frame(width: 12)
+                            }
+                            Image(systemName: row.symbol)
+                                .font(.system(size: 13))
+                                .foregroundStyle(row.selected ? .white : row.color)
+                                .frame(width: 18)
+                            Text(row.name)
+                                .font(.system(size: 12.5, weight: row.isFolder || row.selected ? .semibold : .regular))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                        Text(row.kind).font(.system(size: 11)).foregroundStyle(row.selected ? .white.opacity(0.85) : Color(hex: 0x9A9AA5)).frame(width: 120, alignment: .leading)
+                        Text(row.size).font(.system(size: 11)).foregroundStyle(row.selected ? .white.opacity(0.85) : Color(hex: 0x9A9AA5)).frame(width: 85, alignment: .trailing)
+                        Text(row.modified).font(.system(size: 11)).foregroundStyle(row.selected ? .white.opacity(0.8) : Color(hex: 0x6E6E7A)).frame(width: 110, alignment: .trailing)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 6.5)
+                    .background(RoundedRectangle(cornerRadius: 7).fill(row.selected ? Theme.accent.opacity(0.85) : Color.clear))
+                }
+            }
+            .padding(.horizontal, 6).padding(.vertical, 6)
+
+            Spacer()
+
+            Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1)
+            HStack {
+                Text("Macintosh HD › Projects › Finder-Plus").font(.system(size: 11)).foregroundStyle(Color(hex: 0x9A9AA5))
+                Spacer()
+                Text("15 visible · 1 selected (14.2 KB)").font(.system(size: 11)).foregroundStyle(Color(hex: 0x9A9AA5))
+            }
+            .padding(.horizontal, 14).padding(.vertical, 6)
+            .background(Color(hex: 0x1C1C21).opacity(0.55))
+        }
+    }
+}
+
+// MARK: - 15. Workspaces
+
+struct WorkspacesMock: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            // Cover banner
+            ZStack(alignment: .bottomLeading) {
+                LinearGradient(colors: [Color(hex: 0x1F1E4D), Color(hex: 0x3D2E8C), Color(hex: 0x1C3B57)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                RadialGradient(colors: [Theme.accent.opacity(0.5), .clear], center: .topTrailing, startRadius: 10, endRadius: 360)
+                HStack(alignment: .bottom) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("WORKSPACE").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.7))
+                        Text("Product Launch").font(.system(size: 28, weight: .bold)).foregroundStyle(.white)
+                        Text("8 files · 2 notes · 3 web pages · Originals stay on disk").font(.system(size: 12)).foregroundStyle(.white.opacity(0.8))
+                    }
+                    Spacer()
+                    FileOSPillButton(title: "Add Note", symbol: "note.text.badge.plus") {}
+                    FileOSPillButton(title: "Add Link", symbol: "globe") {}
+                    FileOSPillButton(title: "Add Files", symbol: "plus", prominent: true) {}
+                }
+                .padding(18)
+            }
+            .frame(height: 146)
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+
+            HStack(spacing: 8) {
+                Chip(label: "All", count: 13, active: true)
+                Chip(label: "Files & Folders", count: 8, symbol: "folder")
+                Chip(label: "Notes", count: 2, symbol: "note.text")
+                Chip(label: "Web Pages", count: 3, symbol: "globe")
+                Spacer()
+            }
+
+            HStack(alignment: .top, spacing: 14) {
+                // Files & Folders column
+                VStack(alignment: .leading, spacing: 10) {
+                    SectionHeader(title: "Files & Folders", count: 8)
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                        wsItem("Brand Assets", "Folder · 42 items", "folder.fill", Theme.accent)
+                        wsItem("Launch-plan.md", "Markdown · 14 KB", "doc.text.fill", Theme.blue)
+                        wsItem("Press-Kit-2026.zip", "ZIP · 84 MB", "doc.zipper", Theme.orange)
+                        wsItem("Demo-Cut-4K.mov", "Video · 1.2 GB", "film.fill", Theme.teal)
+                        wsItem("Pricing-Model.xlsx", "Spreadsheet · 64 KB", "tablecells.fill", Theme.green)
+                        wsItem("App-Store-Shots", "Folder · 12 items", "folder.fill", Theme.accent)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+
+                // Notes & Web pages column
+                VStack(alignment: .leading, spacing: 12) {
+                    SectionHeader(title: "Pinned Notes", count: 2)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Release Checklist").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                        Text("✓ Finalize v1.3 release notes\n✓ Export 2x product page screenshots\n○ Publish GitHub release zip")
+                            .font(.system(size: 11.5)).foregroundStyle(Color(hex: 0xC8C8D2)).lineSpacing(3)
+                    }
+                    .padding(13).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 11).fill(Color(hex: 0x202026)))
+                    .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(Color.white.opacity(0.08)))
+
+                    SectionHeader(title: "Web Pages", count: 3)
+                    VStack(spacing: 6) {
+                        webRow("GitHub Release Draft", "github.com/selena-chease/Finder-Plus")
+                        webRow("Product Landing Page", "selena-chease.github.io/Finder-Plus")
+                        webRow("Launch Post Outline", "notion.so/launch-2026")
+                    }
+                }
+                .frame(width: 310)
+            }
+            Spacer()
+        }
+        .padding(20)
+    }
+
+    private func wsItem(_ name: String, _ meta: String, _ symbol: String, _ color: Color) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).font(.system(size: 18)).foregroundStyle(color).frame(width: 24)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                Text(meta).font(.system(size: 10.5)).foregroundStyle(Color(hex: 0x9A9AA5)).lineLimit(1)
+            }
+            Spacer()
+        }
+        .padding(11)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color(hex: 0x202026)))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.white.opacity(0.07)))
+    }
+
+    private func webRow(_ title: String, _ url: String) -> some View {
+        HStack(spacing: 9) {
+            Image(systemName: "globe").font(.system(size: 13)).foregroundStyle(Theme.blue)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(.white).lineLimit(1)
+                Text(url).font(.system(size: 10)).foregroundStyle(Color(hex: 0x6E6E7A)).lineLimit(1)
+            }
+            Spacer()
+            Image(systemName: "arrow.up.right").font(.system(size: 10)).foregroundStyle(Color(hex: 0x6E6E7A))
+        }
+        .padding(.horizontal, 11).padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 9).fill(Color(hex: 0x202026)))
+        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.white.opacity(0.07)))
+    }
+}
+
+// MARK: - 16. Private Vault
+
+struct PrivateVaultMock: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "lock.open.fill").font(.system(size: 18)).foregroundStyle(Theme.green)
+                        Text("Private Vault").font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
+                        StatusPill(text: "AES-256-GCM", color: Theme.green)
+                    }
+                    Text("Encrypted locally with your master key. Auto-locks on sleep, screen lock, or inactivity (⌃⌘⇧L).")
+                        .font(.system(size: 12)).foregroundStyle(Color(hex: 0x9A9AA5))
+                }
+                Spacer()
+                HStack(spacing: 8) {
+                    FileOSPillButton(title: "Import", symbol: "square.and.arrow.down") {}
+                    FileOSPillButton(title: "New", symbol: "plus", prominent: true) {}
+                    FileOSPillButton(title: "Lock", symbol: "lock.fill") {}
+                }
+            }
+
+            HStack(spacing: 8) {
+                Chip(label: "All", count: 14, active: true)
+                Chip(label: "Logins", count: 4, symbol: "key.fill")
+                Chip(label: "API Keys", count: 3, symbol: "chevron.left.forwardslash.chevron.right")
+                Chip(label: "IDs & Passports", count: 2, symbol: "person.text.rectangle")
+                Chip(label: "Cards", count: 2, symbol: "creditcard.fill")
+                Chip(label: "Expiring", count: 1, color: Theme.orange, symbol: "exclamationmark.triangle.fill")
+                Spacer()
+            }
+
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                vaultCard("EU Passport", "ID / Passport · Travel", "Number: •••• •••• 4821", badge: "Expires in 24 days", badgeColor: Theme.orange, symbol: "person.text.rectangle.fill", tint: Theme.orange)
+                vaultCard("Production Deploy Key", "API Key · Engineering", "Secret: sk-live-••••••••••••9f3a", badge: "Copied clears in 30s", badgeColor: Theme.accent, symbol: "key.fill", tint: Theme.accent)
+                vaultCard("Home NAS Admin", "Login · Network", "User: admin · Pass: ••••••••••••", badge: "Keychain-free local", badgeColor: Theme.blue, symbol: "server.rack", tint: Theme.blue)
+                vaultCard("Company Amex", "Payment Card · Finance", "•••• •••••• •4092 · Exp 08/28", badge: "Finance", badgeColor: Theme.green, symbol: "creditcard.fill", tint: Theme.green)
+                vaultCard("Recovery Codes", "Secure Note · Accounts", "10 single-use backup codes stored in memory", badge: "Security", badgeColor: Theme.teal, symbol: "note.text", tint: Theme.teal)
+                vaultCard("Signed-Lease-2026.pdf", "Encrypted File · 1.8 MB", "Previews in memory without writing plaintext", badge: "In-memory PDF", badgeColor: Theme.pink, symbol: "doc.richtext.fill", tint: Theme.pink)
+            }
+
+            Spacer()
+
+            HStack {
+                Image(systemName: "shield.lefthalf.filled").foregroundStyle(Theme.green)
+                Text("4.2 MB of 64 MiB vault capacity · Stored separately in Protection/collections.fpvault")
+                    .font(.system(size: 11)).foregroundStyle(Color(hex: 0x9A9AA5))
+                Spacer()
+                Text("⌃⌘⇧L Lock Now").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.accent)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color(hex: 0x202026)))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.white.opacity(0.08)))
+        }
+        .padding(22)
+    }
+
+    private func vaultCard(_ title: String, _ sub: String, _ detail: String, badge: String, badgeColor: Color, symbol: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 10) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8).fill(tint.opacity(0.18)).frame(width: 32, height: 32)
+                    Image(systemName: symbol).font(.system(size: 14)).foregroundStyle(tint)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(.white)
+                    Text(sub).font(.system(size: 10.5)).foregroundStyle(Color(hex: 0x9A9AA5))
+                }
+                Spacer()
+                Image(systemName: "doc.on.doc").font(.system(size: 12)).foregroundStyle(Color(hex: 0x9A9AA5))
+            }
+            Text(detail).font(.system(size: 11.5, design: .monospaced)).foregroundStyle(Color(hex: 0xC8C8D4)).lineLimit(1)
+            StatusPill(text: badge, color: badgeColor)
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0x202026)))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.white.opacity(0.08)))
+    }
+}
+
+// MARK: - 17. Markdown Viewer & Editor
+
+struct MarkdownEditorMock: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            // Markdown top bar
+            HStack(spacing: 10) {
+                HStack(spacing: 5) {
+                    Image(systemName: "chevron.left").font(.system(size: 11, weight: .semibold))
+                    Text("Back").font(.system(size: 12, weight: .medium))
+                }
+                .foregroundStyle(Color(hex: 0xD8D8E0))
+                .padding(.horizontal, 9).padding(.vertical, 5)
+                .background(RoundedRectangle(cornerRadius: 7).fill(Color.white.opacity(0.06)))
+
+                Text("Launch-plan.md").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                StatusPill(text: "Edited", color: Theme.orange)
+
+                Spacer()
+
+                HStack(spacing: 2) {
+                    Text("Preview").padding(.horizontal, 9).padding(.vertical, 4).foregroundStyle(Color(hex: 0x9A9AA5))
+                    Text("Edit").padding(.horizontal, 9).padding(.vertical, 4).foregroundStyle(Color(hex: 0x9A9AA5))
+                    Text("Split").padding(.horizontal, 9).padding(.vertical, 4).foregroundStyle(.white).background(RoundedRectangle(cornerRadius: 6).fill(Theme.accent))
+                }
+                .font(.system(size: 11, weight: .semibold)).padding(2)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.06)))
+
+                FileOSPillButton(title: "Revert", symbol: "arrow.uturn.backward") {}
+                FileOSPillButton(title: "Save", symbol: "checkmark", prominent: true) {}
+            }
+            .padding(.horizontal, 14).padding(.vertical, 9)
+            .background(Color(hex: 0x1C1C21).opacity(0.75))
+
+            Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1)
+
+            HStack(spacing: 0) {
+                // Left: raw Markdown editor
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("# Finder Plus v1.3 Launch").foregroundStyle(Theme.accent).fontWeight(.bold)
+                    Text("Native macOS file manager with tabs, multi-pane layouts, tree view, and local file tools.").foregroundStyle(Color(hex: 0xD8D8E0))
+                    Text("## Release Checklist").foregroundStyle(Theme.blue).fontWeight(.semibold).padding(.top, 6)
+                    Text("- [x] Add Tree view (`⌘5`) with arrow navigation").foregroundStyle(Color(hex: 0xC8C8D2))
+                    Text("- [x] Ship 18 customizable Home widgets").foregroundStyle(Color(hex: 0xC8C8D2))
+                    Text("- [x] Render 2x screenshots for product page").foregroundStyle(Color(hex: 0xC8C8D2))
+                    Text("- [ ] Publish signed release zip on GitHub").foregroundStyle(Color(hex: 0xC8C8D2))
+                    Text("## Verification").foregroundStyle(Theme.blue).fontWeight(.semibold).padding(.top, 6)
+                    Text("```sh\n./Scripts/test_core.sh\n./Scripts/test_protection.sh\n./Scripts/test_file_tools.sh\n```")
+                        .foregroundStyle(Theme.green)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.04)))
+                    Spacer()
+                }
+                .font(.system(size: 12, design: .monospaced))
+                .padding(18)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .background(Color(hex: 0x121216))
+
+                Rectangle().fill(Color.white.opacity(0.08)).frame(width: 1)
+
+                // Middle: rendered preview with interactive checkboxes
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Finder Plus v1.3 Launch").font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
+                    Text("Native macOS file manager with tabs, multi-pane layouts, tree view, and local file tools.")
+                        .font(.system(size: 13)).foregroundStyle(Color(hex: 0xC8C8D2))
+
+                    Text("Release Checklist").font(.system(size: 16, weight: .bold)).foregroundStyle(.white).padding(.top, 6)
+                    checkRow("Add Tree view (⌘5) with arrow navigation", checked: true)
+                    checkRow("Ship 18 customizable Home widgets", checked: true)
+                    checkRow("Render 2x screenshots for product page", checked: true)
+                    checkRow("Publish signed release zip on GitHub", checked: false)
+
+                    Text("Verification").font(.system(size: 16, weight: .bold)).foregroundStyle(.white).padding(.top, 6)
+                    Text("./Scripts/test_core.sh\n./Scripts/test_protection.sh\n./Scripts/test_file_tools.sh")
+                        .font(.system(size: 11.5, design: .monospaced))
+                        .foregroundStyle(Color(hex: 0xD8D8E0))
+                        .padding(11).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(Color(hex: 0x202026)))
+                        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.white.opacity(0.08)))
+                    Spacer()
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+
+                Rectangle().fill(Color.white.opacity(0.08)).frame(width: 1)
+
+                // Right: On This Page outline
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("ON THIS PAGE").font(.system(size: 9.5, weight: .bold)).foregroundStyle(Color(hex: 0x6E6E7A))
+                    Text("Finder Plus v1.3 Launch").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accent)
+                    Text("Release Checklist").font(.system(size: 11.5)).foregroundStyle(Color(hex: 0xC8C8D2)).padding(.leading, 8)
+                    Text("Verification").font(.system(size: 11.5)).foregroundStyle(Color(hex: 0xC8C8D2)).padding(.leading, 8)
+                    Spacer()
+                }
+                .padding(16)
+                .frame(width: 185, alignment: .topLeading)
+                .background(Color(hex: 0x18181D))
+            }
+        }
+    }
+
+    private func checkRow(_ text: String, checked: Bool) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: checked ? "checkmark.square.fill" : "square")
+                .font(.system(size: 14))
+                .foregroundStyle(checked ? Theme.green : Color(hex: 0x6E6E7A))
+            Text(text)
+                .font(.system(size: 12.5))
+                .foregroundStyle(checked ? Color(hex: 0x9A9AA5) : .white)
+                .strikethrough(checked)
+        }
+    }
+}
+
+// MARK: - 18. Notch Drop Shelf (⌥Space)
+
+struct DropShelfMock: View {
+    let appIcon: NSImage
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            WindowFrame(active: "Downloads", appIcon: appIcon, folderSearch: "Downloads") {
+                BrowserMock()
+            }
+            .opacity(0.45)
+
+            // Top-center floating Notch Drop Shelf drawer
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    HStack(spacing: 7) {
+                        Image(systemName: "tray.and.arrow.down.fill").foregroundStyle(Theme.accent)
+                        Text("Drop Shelf").font(.system(size: 13.5, weight: .bold)).foregroundStyle(.white)
+                        Text("⌥Space").font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(Color(hex: 0x9A9AA5))
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.08)))
+                    }
+                    Spacer()
+                    StatusPill(text: "Moved 2 items to Invoices · Undo", color: Theme.green)
+                }
+
+                // Pinned Glass Folders row
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("DROP ON A FOLDER TO MOVE (HOLD ⌥ TO COPY)")
+                        .font(.system(size: 9.5, weight: .bold)).foregroundStyle(Color(hex: 0x6E6E7A))
+                    HStack(spacing: 12) {
+                        shelfFolder("Invoices 2026", Theme.accent, "doc.richtext")
+                        shelfFolder("Product Launch", Theme.blue, "rocket")
+                        shelfFolder("Design Assets", Theme.pink, "paintbrush")
+                        shelfFolder("Backups", Theme.green, "externaldrive")
+                    }
+                }
+
+                Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1)
+
+                // Holding tray
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("HOLDING TRAY · 4 ITEMS").font(.system(size: 9.5, weight: .bold)).foregroundStyle(Color(hex: 0x6E6E7A))
+                        Spacer()
+                        Text("Shared with Sidebar & Home widget").font(.system(size: 10)).foregroundStyle(Color(hex: 0x6E6E7A))
+                        Text("Clear").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Theme.accent)
+                    }
+                    HStack(spacing: 10) {
+                        heldTile("Invoice-0923.pdf", "doc.richtext.fill", Theme.red)
+                        heldTile("logo-final.png", "photo.fill", Theme.orange)
+                        heldTile("Launch-plan.md", "doc.text.fill", Theme.blue)
+                        heldTile("Demo-Cut.mov", "film.fill", Theme.teal)
+                        Spacer()
+                    }
+                }
+            }
+            .padding(18)
+            .frame(width: 620)
+            .background(RoundedRectangle(cornerRadius: 20).fill(Color(hex: 0x18181F).opacity(0.97)))
+            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color.white.opacity(0.16), lineWidth: 1.2))
+            .shadow(color: .black.opacity(0.65), radius: 32, y: 18)
+            .padding(.top, 38)
+        }
+    }
+
+    private func shelfFolder(_ name: String, _ color: Color, _ symbol: String) -> some View {
+        VStack(spacing: 6) {
+            GlassFolderIcon(color: color, symbol: symbol, width: 76)
+            Text(name).font(.system(size: 11, weight: .medium)).foregroundStyle(.white).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 11).fill(Color.white.opacity(0.05)))
+        .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(Color.white.opacity(0.08)))
+    }
+
+    private func heldTile(_ name: String, _ symbol: String, _ color: Color) -> some View {
+        HStack(spacing: 7) {
+            Image(systemName: symbol).font(.system(size: 14)).foregroundStyle(color)
+            Text(name).font(.system(size: 11, weight: .medium)).foregroundStyle(.white).lineLimit(1)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 9).fill(Color(hex: 0x24242E)))
+        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.white.opacity(0.09)))
+    }
+}
+
+// MARK: - 19. Home Customization (18 Widgets & 9 Backdrops)
+
+struct HomeCustomizeMock: View {
+    private let backdrops: [(name: String, colors: [Color], selected: Bool)] = [
+        ("Aurora", [Color(hex: 0x1A1B3A), Color(hex: 0x5B4FD0)], false),
+        ("Sunset", [Color(hex: 0x2A1B4A), Color(hex: 0xB0563F)], true),
+        ("Ocean", [Color(hex: 0x0B2A45), Color(hex: 0x176582)], false),
+        ("Forest", [Color(hex: 0x16302D), Color(hex: 0x24504A)], false),
+        ("Autumn", [Color(hex: 0x3B2230), Color(hex: 0x8A5530)], false),
+        ("Cherry Blossom", [Color(hex: 0x3A2747), Color(hex: 0x8F5B78)], false),
+        ("Christmas", [Color(hex: 0x0B1B33), Color(hex: 0x1D4250)], false),
+    ]
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: 0x2A1B4A), Color(hex: 0x7A3358), Color(hex: 0xB0563F), Color(hex: 0x2B1528)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            Color.black.opacity(0.24)
+
+            VStack(alignment: .leading, spacing: 18) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Customize Home").font(.system(size: 24, weight: .bold)).foregroundStyle(.white)
+                        Text("Choose from 9 procedural backdrops or your own picture, and drag-and-drop 18 widgets.").font(.system(size: 12)).foregroundStyle(.white.opacity(0.8))
+                    }
+                    Spacer()
+                    Text("Done")
+                        .font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.white)
+                        .padding(.horizontal, 16).padding(.vertical, 7)
+                        .background(Capsule().fill(Theme.accent))
+                }
+
+                // Backdrop strip
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("BACKDROP · 9 BUILT-IN + CUSTOM PHOTO").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.7))
+                    HStack(spacing: 10) {
+                        ForEach(backdrops, id: \.name) { bg in
+                            VStack(spacing: 5) {
+                                RoundedRectangle(cornerRadius: 9)
+                                    .fill(LinearGradient(colors: bg.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+                                    .frame(height: 48)
+                                    .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(bg.selected ? .white : Color.white.opacity(0.2), lineWidth: bg.selected ? 2.5 : 1))
+                                Text(bg.name).font(.system(size: 10, weight: bg.selected ? .bold : .medium)).foregroundStyle(.white.opacity(bg.selected ? 1 : 0.78)).lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+                .padding(14)
+                .background(RoundedRectangle(cornerRadius: 14).fill(Color.black.opacity(0.38)))
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.white.opacity(0.14)))
+
+                // 6-card showcase of the newest widgets
+                Text("18 DRAG-AND-DROP WIDGETS").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.7))
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                    wCard("TO-DO", "checklist") {
+                        todoRow("Ship Finder Plus v1.3", done: true)
+                        todoRow("Update product webpage", done: true)
+                        todoRow("Review PR #42", done: false)
+                    }
+                    wCard("COUNTDOWN", "timer") {
+                        Text("14").font(.system(size: 34, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                        Text("days until Kyoto Trip").font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white.opacity(0.85))
+                        Text("April 12, 2026").font(.system(size: 10)).foregroundStyle(.white.opacity(0.6))
+                    }
+                    wCard("AI USAGE · 7D", "chart.bar.fill") {
+                        HStack(alignment: .bottom, spacing: 10) {
+                            Text("9.4M").font(.system(size: 28, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                            Spacer()
+                            HStack(alignment: .bottom, spacing: 3) {
+                                ForEach([18, 28, 14, 34, 24, 30, 22] as [CGFloat], id: \.self) { h in
+                                    RoundedRectangle(cornerRadius: 2).fill(Theme.accent).frame(width: 7, height: h)
+                                }
+                            }
+                        }
+                        Text("Claude 7.1M · Codex 2.3M").font(.system(size: 10)).foregroundStyle(.white.opacity(0.68))
+                    }
+                    wCard("QUICK NOTE", "note.text") {
+                        Text("Remember to export the 4K trailer before Friday’s review and sync Backups drive.")
+                            .font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.86)).lineLimit(4)
+                    }
+                    wCard("LOCAL SERVERS", "dot.radiowaves.left.and.right") {
+                        srvMini(":3000", "next dev")
+                        srvMini(":5173", "vite")
+                        srvMini(":8000", "uvicorn")
+                    }
+                    wCard("TAGS & DROP SHELF", "tag") {
+                        HStack(spacing: 6) {
+                            tagChip("Important", Theme.red)
+                            tagChip("Work", Theme.blue)
+                            tagChip("Design", Theme.accent)
+                        }
+                        Text("Plus Calendar, Favorites, Weather, World Clock, Photo Frame & Sync")
+                            .font(.system(size: 10)).foregroundStyle(.white.opacity(0.65)).padding(.top, 4)
+                    }
+                }
+                Spacer()
+            }
+            .padding(24)
+        }
+    }
+
+    private func wCard<C: View>(_ title: String, _ symbol: String, @ViewBuilder content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack {
+                Label(title, systemImage: symbol).font(.system(size: 9.5, weight: .bold)).foregroundStyle(.white.opacity(0.65))
+                Spacer()
+                Image(systemName: "line.3.horizontal").font(.system(size: 10)).foregroundStyle(.white.opacity(0.45))
+            }
+            content()
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, minHeight: 132, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 13).fill(Color(hex: 0x1E1E26).opacity(0.85)))
+        .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(Color.white.opacity(0.14)))
+    }
+
+    private func todoRow(_ text: String, done: Bool) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: done ? "checkmark.circle.fill" : "circle").font(.system(size: 11)).foregroundStyle(done ? Theme.green : .white.opacity(0.45))
+            Text(text).font(.system(size: 11)).foregroundStyle(.white.opacity(done ? 0.6 : 0.92)).strikethrough(done).lineLimit(1)
+        }
+    }
+
+    private func srvMini(_ port: String, _ name: String) -> some View {
+        HStack {
+            Text(port).font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundStyle(Theme.green)
+            Text(name).font(.system(size: 11)).foregroundStyle(.white)
+            Spacer()
+        }
+    }
+
+    private func tagChip(_ name: String, _ color: Color) -> some View {
+        HStack(spacing: 4) {
+            Circle().fill(color).frame(width: 6, height: 6)
+            Text(name).font(.system(size: 10, weight: .medium)).foregroundStyle(.white)
+        }
+        .padding(.horizontal, 7).padding(.vertical, 3)
+        .background(Capsule().fill(Color.white.opacity(0.12)))
+    }
+}
+
+// MARK: - 20. Settings: Window & Tabs
+
+struct SettingsWindowTabsMock: View {
+    let appIcon: NSImage
+
+    var body: some View {
+        HStack(spacing: 0) {
+            // Left sidebar
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 7) {
+                    Circle().fill(Color(hex: 0xFF5F57)).frame(width: 11, height: 11)
+                    Circle().fill(Color(hex: 0xFEBC2E)).frame(width: 11, height: 11)
+                    Circle().fill(Color(hex: 0x28C840)).frame(width: 11, height: 11)
+                    Spacer()
+                }
+                .padding(.bottom, 10)
+
+                HStack(spacing: 9) {
+                    Image(nsImage: appIcon)
+                        .resizable()
+                        .frame(width: 30, height: 30)
+                        .clipShape(RoundedRectangle(cornerRadius: 7))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Finder Plus").font(.system(size: 13.5, weight: .bold)).foregroundStyle(.white)
+                        Text("Settings").font(.system(size: 10.5)).foregroundStyle(Color(hex: 0x9A9AA5))
+                    }
+                }
+                .padding(.bottom, 12)
+
+                navRow("General", symbol: "gearshape.fill", tint: Theme.accent, active: false)
+                navRow("Appearance", symbol: "paintbrush.fill", tint: Theme.pink, active: false)
+                navRow("Window & Tabs", symbol: "macwindow", tint: Theme.blue, active: true)
+                navRow("Protection", symbol: "lock.shield.fill", tint: Theme.green, active: false)
+                navRow("Shortcuts", symbol: "keyboard.fill", tint: Theme.orange, active: false)
+                navRow("Support", symbol: "heart.fill", tint: Theme.red, active: false)
+
+                Spacer()
+                Text("v1.3 · macOS").font(.system(size: 10.5)).foregroundStyle(Color(hex: 0x6E6E7A))
+            }
+            .padding(16)
+            .frame(width: 205)
+            .background(Color(hex: 0x1C1C21))
+
+            Rectangle().fill(Color.white.opacity(0.08)).frame(width: 1)
+
+            // Right pane
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Window & Tabs").font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
+                    Text("Startup behavior, quick preview mode, sidebar Drop Shelf, and tab bar layout.").font(.system(size: 12)).foregroundStyle(Color(hex: 0x9A9AA5))
+                }
+
+                // Startup & Behavior
+                VStack(spacing: 0) {
+                    toggleRow("Open last folder on launch", detail: "Reopen your previous location instead of Home", on: true)
+                    Divider().overlay(Color.white.opacity(0.07))
+                    toggleRow("Restore open tabs", detail: "Keep pinned and open tabs across launches", on: true)
+                    Divider().overlay(Color.white.opacity(0.07))
+                    toggleRow("Show Inspector by default", detail: "Display folder breakdown and file metadata on the right", on: true)
+                    Divider().overlay(Color.white.opacity(0.07))
+                    segRow("Quick Preview (Space)", detail: "Choose built-in Peek or native macOS Quick Look", options: ["Peek", "Quick Look"], selected: 0)
+                }
+                .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0x202026)))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.white.opacity(0.08)))
+
+                // Sidebar
+                VStack(spacing: 0) {
+                    toggleRow("Drop Shelf in sidebar", detail: "Show an area at the top of the sidebar that holds files you drop on it", on: true)
+                }
+                .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0x202026)))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.white.opacity(0.08)))
+
+                // Tabs
+                VStack(spacing: 0) {
+                    segRow("Tab bar position", detail: "Show open tabs in the top bar or inside the sidebar", options: ["Top Tab Bar", "In Sidebar"], selected: 0)
+                    Divider().overlay(Color.white.opacity(0.07))
+                    segRow("Tab style", detail: "Finder tabs share the full width of the top bar", options: ["Liquid Glass", "Finder"], selected: 0)
+                }
+                .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0x202026)))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.white.opacity(0.08)))
+
+                Spacer()
+            }
+            .padding(22)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Color(hex: 0x141417))
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+    }
+
+    private func navRow(_ title: String, symbol: String, tint: Color, active: Bool) -> some View {
+        HStack(spacing: 8) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 6).fill(active ? Color.white.opacity(0.22) : tint.opacity(0.18)).frame(width: 22, height: 22)
+                Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(active ? .white : tint)
+            }
+            Text(title).font(.system(size: 12.5, weight: active ? .semibold : .regular)).foregroundStyle(active ? .white : Color(hex: 0xD8D8E0))
+            Spacer()
+        }
+        .padding(.horizontal, 10).padding(.vertical, 6)
+        .background(RoundedRectangle(cornerRadius: 8).fill(active ? Theme.accent : Color.clear))
+    }
+
+    private func toggleRow(_ title: String, detail: String, on: Bool) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                Text(detail).font(.system(size: 11)).foregroundStyle(Color(hex: 0x9A9AA5))
+            }
+            Spacer()
+            Capsule().fill(on ? Theme.accent : Color.white.opacity(0.16)).frame(width: 34, height: 19)
+                .overlay(Circle().fill(.white).frame(width: 15, height: 15).offset(x: on ? 7 : -7))
+        }
+        .padding(.horizontal, 14).padding(.vertical, 11)
+    }
+
+    private func segRow(_ title: String, detail: String, options: [String], selected: Int) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                Text(detail).font(.system(size: 11)).foregroundStyle(Color(hex: 0x9A9AA5))
+            }
+            Spacer()
+            HStack(spacing: 2) {
+                ForEach(Array(options.enumerated()), id: \.offset) { idx, opt in
+                    Text(opt).padding(.horizontal, 9).padding(.vertical, 4)
+                        .foregroundStyle(idx == selected ? .white : Color(hex: 0x9A9AA5))
+                        .background(RoundedRectangle(cornerRadius: 6).fill(idx == selected ? Theme.accent : Color.clear))
+                }
+            }
+            .font(.system(size: 11, weight: .medium)).padding(2)
+            .background(RoundedRectangle(cornerRadius: 7).fill(Color.white.opacity(0.06)))
+        }
+        .padding(.horizontal, 14).padding(.vertical, 11)
     }
 }

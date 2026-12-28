@@ -169,6 +169,7 @@ footer a:hover{color:var(--text)}
     <a class="brand" href="#top"><img src="assets/app-icon.png" alt="" width="26" height="26">Finder Plus</a>
     <a class="hide" href="#tour">Tour</a>
     <a class="hide" href="#space-lens">Space Lens</a>
+    <a class="hide" href="#customize">Customize</a>
     <a class="hide" href="#tools">Tools</a>
     <a class="hide" href="#privacy">Privacy</a>
     <a href="https://github.com/selena-chease/Finder-Plus">GitHub</a>
@@ -217,6 +218,16 @@ footer a:hover{color:var(--text)}
             <li>Peek with <kbd>Space</kbd>, Quick Look with <kbd>⌘Y</kbd></li>
           </ul>
           <img class="shot" loading="lazy" src="assets/browser.png" width="1920" height="1216" alt="Downloads folder with tabs, folders grouped by kind and a space inspector">
+        </article>
+        <article class="step">
+          <h3>Expand folders in place with Tree view</h3>
+          <p>Inspect nested project folders without losing your place or opening extra tabs.</p>
+          <ul>
+            <li>Switch to Tree view with <kbd>⌘5</kbd></li>
+            <li>Expand folders with <kbd>→</kbd> and collapse them with <kbd>←</kbd></li>
+            <li>Copy, move, rename, tag and Peek files directly across nested levels</li>
+          </ul>
+          <img class="shot" loading="lazy" src="assets/tree-view.png" width="1920" height="1216" alt="Tree view showing expanded project folders and nested source files">
         </article>
         <article class="step">
           <h3>Two, three or four panes</h3>
@@ -285,51 +296,79 @@ footer a:hover{color:var(--text)}
   </div>
 </section>
 
-<section id="tools" class="chapter">
+<section id="customize" class="chapter">
+  <div class="wrap">
+    <div class="head">
+      <h2>Make it yours.</h2>
+      <p class="big">Tune the theme, folder style, icon density, Home widgets, backdrops, tabs and sidebar — everything stays local.</p>
+    </div>
+    <div class="index" data-tabs>
+      <div class="list" role="tablist" aria-label="Customization and settings" aria-orientation="vertical">
+        <button role="tab" id="t-app" aria-controls="p-app"><b>Appearance &amp; Icons</b><span>Dark, Light or System theme, preset or custom accent color, Liquid Glass or Traditional Finder folders, 7-step icon density, item cards and 5 live App Icon variants.</span></button>
+        <button role="tab" id="t-home" aria-controls="p-home"><b>Home &amp; 18 Widgets</b><span>Choose from 9 procedural backdrops or your own picture, and arrange 18 widgets including To-Do, Countdown, Calendar, Quick Note, Mac Status, Sync, Drop Shelf, Local Servers and AI Usage.</span></button>
+        <button role="tab" id="t-win" aria-controls="p-win"><b>Window, Tabs &amp; Sidebar</b><span>Top or Sidebar tabs, Liquid Glass or full-width Finder tab style, Sidebar Drop Shelf, Peek vs native Quick Look, right-click rename/hide/restore for sidebar rows and 10 languages.</span></button>
+      </div>
+      <div class="views">
+        <figure role="tabpanel" id="p-app" aria-labelledby="t-app"><img class="shot" loading="lazy" src="assets/settings.png" width="1800" height="1280" alt="Finder Plus Appearance settings with theme, accent color, folder icons, icon density and 5 app icon variants"><figcaption>Appearance settings: theme, accent color, folder icons, icon density and 5 live App Icon variants.</figcaption></figure>
+        <figure role="tabpanel" id="p-home" aria-labelledby="t-home"><img class="shot" loading="lazy" src="assets/home-customize.png" width="1920" height="1216" alt="Customize Home view with 9 procedural backdrops and drag-and-drop widgets"><figcaption>Customize Home: 9 procedural backdrops or your own image, plus 18 reorderable widgets.</figcaption></figure>
+        <figure role="tabpanel" id="p-win" aria-labelledby="t-win"><img class="shot" loading="lazy" src="assets/settings-window-tabs.png" width="1800" height="1280" alt="Window and Tabs settings showing startup options, Quick Preview mode, Sidebar Drop Shelf and tab style"><figcaption>Window &amp; Tabs settings: startup behavior, Quick Preview mode, Sidebar Drop Shelf and tab styles.</figcaption></figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="tools" class="chapter" style="padding-top:0">
   <div class="wrap">
     <div class="head">
       <h2>The jobs that usually need a second app.</h2>
     </div>
     <div class="index" data-tabs>
       <div class="list" role="tablist" aria-label="More tools" aria-orientation="vertical">
-        <button role="tab" id="t-mem" aria-controls="p-mem"><b>Memories</b><span>Trips and events as month-grouped timelines. Originals stay where they are.</span></button>
-        <button role="tab" id="t-tags" aria-controls="p-tags"><b>All Tags</b><span>Every native Finder tag in one searchable grid.</span></button>
-        <button role="tab" id="t-pkg" aria-controls="p-pkg"><b>Installed packages</b><span>Homebrew, npm, pip, Cargo and Go, with cleanup commands you run yourself.</span></button>
-        <button role="tab" id="t-ai" aria-controls="p-ai"><b>AI agents</b><span>Local token usage for Claude Code and Codex, and your localhost servers.</span></button>
-        <button role="tab" id="t-set" aria-controls="p-set"><b>Settings</b><span>Appearance, accent color, folder style, app icons and 10 languages. A few screens are English only.</span></button>
+        <button role="tab" id="t-ws" aria-controls="p-ws"><b>Workspaces</b><span>Gather files, folders, editable notes and web pages for a project on one cover-banner page.</span></button>
+        <button role="tab" id="t-shelf" aria-controls="p-shelf"><b>Drop Shelf</b><span>Press ⌥Space for a notch drawer that holds files or moves them into pinned folders — also in the sidebar and Home.</span></button>
+        <button role="tab" id="t-md" aria-controls="p-md"><b>Markdown editor</b><span>Read and edit .md files in Preview, Edit or Split mode with interactive checklists and an outline.</span></button>
+        <button role="tab" id="t-mem" aria-controls="p-mem"><b>Memories</b><span>Trips and events as month-grouped timelines with cover banners and stories. Originals stay on disk.</span></button>
+        <button role="tab" id="t-tags" aria-controls="p-tags"><b>All Tags</b><span>Every native Finder tag in one searchable grid with per-tag sidebar visibility toggles.</span></button>
+        <button role="tab" id="t-pkg" aria-controls="p-pkg"><b>Installed packages</b><span>Homebrew, npm, pip, Cargo and Go, with reverse-dependency badges and copyable cleanup commands.</span></button>
+        <button role="tab" id="t-ai" aria-controls="p-ai"><b>AI agents</b><span>Local token usage for Claude Code and Codex, agent-configured projects and listening localhost servers.</span></button>
       </div>
       <div class="views">
+        <figure role="tabpanel" id="p-ws" aria-labelledby="t-ws"><img class="shot" loading="lazy" src="assets/workspaces.png" width="1920" height="1216" alt="Product Launch workspace combining local folders, files, checklists and web pages"><figcaption>Workspaces: files, folders, notes and web pages on one project page.</figcaption></figure>
+        <figure role="tabpanel" id="p-shelf" aria-labelledby="t-shelf"><img class="shot" loading="lazy" src="assets/drop-shelf.png" width="1920" height="1216" alt="Notch Drop Shelf drawer with pinned glass folders and holding tray"><figcaption>Drop Shelf: floating notch drawer with pinned folders and holding tray.</figcaption></figure>
+        <figure role="tabpanel" id="p-md" aria-labelledby="t-md"><img class="shot" loading="lazy" src="assets/markdown-editor.png" width="1920" height="1216" alt="Split-view Markdown editor with live preview, checklists and heading outline"><figcaption>Markdown editor: Preview, Edit and Split modes with interactive checklists.</figcaption></figure>
         <figure role="tabpanel" id="p-mem" aria-labelledby="t-mem"><img class="shot" loading="lazy" src="assets/memories.png" width="1920" height="1216" alt="Memories timeline for a trip with a cover banner"><figcaption>Memories: trips and events as timelines.</figcaption></figure>
         <figure role="tabpanel" id="p-tags" aria-labelledby="t-tags"><img class="shot" loading="lazy" src="assets/all-tags.png" width="1920" height="1216" alt="Grid of all Finder tags"><figcaption>All Tags: every Finder tag in one grid.</figcaption></figure>
         <figure role="tabpanel" id="p-pkg" aria-labelledby="t-pkg"><img class="shot" loading="lazy" src="assets/packages.png" width="1920" height="1216" alt="List of installed developer packages"><figcaption>Installed packages: Homebrew, npm, pip, Cargo and Go.</figcaption></figure>
         <figure role="tabpanel" id="p-ai" aria-labelledby="t-ai"><img class="shot" loading="lazy" src="assets/ai-agents.png" width="1920" height="1216" alt="AI agent token usage chart and local servers"><figcaption>AI agents: token usage and local servers.</figcaption></figure>
-        <figure role="tabpanel" id="p-set" aria-labelledby="t-set"><img class="shot" loading="lazy" src="assets/settings.png" width="1800" height="1280" alt="Finder Plus settings window"><figcaption>Settings: appearance and 10 languages (a few screens are English only).</figcaption></figure>
       </div>
     </div>
 
     <dl class="specs">
-      <div><dt>Home</dt><dd>Search with <kbd>⌘K</kbd>, arrange 18 widgets and choose a backdrop or your own picture.</dd></div>
-      <div><dt>Drop Shelf</dt><dd>Press <kbd>⌥Space</kbd> for a drawer that holds files or drops them into pinned folders.</dd></div>
-      <div><dt>Workspaces</dt><dd>Files, folders, notes and web pages for a project on one page.</dd></div>
-      <div><dt>iPhone import</dt><dd>Browse photos and videos over USB and see which are not on your Mac yet.</dd></div>
-      <div><dt>Network drives</dt><dd>Discover and mount SMB or NAS shares, with passwords kept in Keychain. Beta.</dd></div>
-      <div><dt>Markdown</dt><dd>Read and edit <code>.md</code> files with split view, checklists and an outline.</dd></div>
+      <div><dt>iPhone USB import</dt><dd>Browse photos, videos and screenshots over USB, filter by <em>Not on Mac yet</em> and copy with Undo.</dd></div>
+      <div><dt>Network drives (Beta)</dt><dd>On-demand Bonjour SMB/NAS discovery, NetFS mounting and endpoint-scoped Keychain passwords.</dd></div>
+      <div><dt>Run shell scripts</dt><dd>Opening <code>.sh</code>, <code>.bash</code>, <code>.zsh</code> or <code>.command</code> files runs them in your chosen Terminal app, with a warning for quarantined downloads and <em>Edit Script</em> in the menu.</dd></div>
+      <div><dt>Smart Downloads</dt><dd>Press <kbd>⌥⌘T</kbd> to preview sorting loose files into kind folders while skipping active downloads and conflicts, with Undo.</dd></div>
+      <div><dt>Trash &amp; Put Back</dt><dd>Search trashed items from Home (with Full Disk Access) and restore files back to their original folder.</dd></div>
+      <div><dt>About This Mac</dt><dd>Chip, memory, uptime, FileVault, SIP, Firewall, Battery Health, Startup Disk and display refresh rates in one view.</dd></div>
     </dl>
   </div>
 </section>
 
 <section id="privacy" class="chapter" style="padding-top:0">
-  <div class="wrap split">
-    <div>
-      <h2>Your files stay on your Mac.</h2>
-      <p class="big" style="margin-top:22px">No account to create and no telemetry.</p>
+  <div class="wrap">
+    <div class="split">
+      <div>
+        <h2>Your files stay on your Mac.</h2>
+        <p class="big" style="margin-top:22px">No account to create and no telemetry.</p>
+      </div>
+      <div class="rows">
+        <div><h3>Encrypted archives</h3><p>Protect files and folders as AES-256-GCM <code>.finderlock</code> archives. There is no password reset, so back up your recovery record.</p></div>
+        <div><h3>Private Vault</h3><p>Notes, logins, API keys, IDs, passports, payment cards and documents in an encrypted collection that previews images and PDFs in memory, clears copied secrets after 30 seconds, and locks on sleep or inactivity (<kbd>⌃⌘⇧L</kbd>).</p></div>
+        <div><h3>Asks before it scans</h3><p>Cleanup, package, iPhone and network scans start when you open them, not at launch. ZIP extraction propagates macOS quarantine attributes safely without following symlinks.</p></div>
+        <div><h3>When it goes online</h3><p>For things like network shares and web pages you add. The Weather widget, on by default, asks Open-Meteo for the forecast; remove it from Home to stop that.</p></div>
+      </div>
     </div>
-    <div class="rows">
-      <div><h3>Encrypted archives</h3><p>Protect files and folders as AES-256-GCM <code>.finderlock</code> archives. There is no password reset, so back up your recovery record.</p></div>
-      <div><h3>Private Vault</h3><p>Notes, logins, IDs and documents in an encrypted collection that locks on sleep and inactivity.</p></div>
-      <div><h3>Asks before it scans</h3><p>Cleanup, package and network scans start when you open them, not at launch.</p></div>
-      <div><h3>When it goes online</h3><p>For things like network shares and web pages you add. The Weather widget, on by default, asks Open-Meteo for the forecast; remove it from Home to stop that.</p></div>
-    </div>
+    <img class="shot" loading="lazy" src="assets/private-vault.png" width="1920" height="1216" alt="Private Vault encrypted collection showing IDs, API keys, logins, payment cards, expiry alerts and in-memory PDF previews" style="margin-top:clamp(48px,6vw,84px)">
   </div>
 </section>
 
@@ -341,11 +380,14 @@ footer a:hover{color:var(--text)}
         <tr><td><kbd>⌘K</kbd></td><td>Search this folder or your Mac</td></tr>
         <tr><td><kbd>⌘L</kbd></td><td>Jump to a path</td></tr>
         <tr><td><kbd>⌘1</kbd> – <kbd>⌘5</kbd></td><td>Icons, List, Gallery, Columns, Tree</td></tr>
-        <tr><td><kbd>⌘D</kbd></td><td>Side-by-side panes</td></tr>
+        <tr><td><kbd>⌘D</kbd></td><td>Side-by-side panes (<kbd>⌘U</kbd> to swap)</td></tr>
+        <tr><td><kbd>F5</kbd> / <kbd>F6</kbd></td><td>Copy or move selection to the other pane</td></tr>
         <tr><td><kbd>Return</kbd></td><td>Rename the selected items</td></tr>
+        <tr><td><kbd>⌥Space</kbd></td><td>Toggle Notch Drop Shelf</td></tr>
+        <tr><td><kbd>⌃⌘⇧L</kbd></td><td>Lock Private Vault immediately</td></tr>
         <tr><td><kbd>⌥⌘K</kbd></td><td>Smart Clean</td></tr>
         <tr><td><kbd>⌥⌘T</kbd></td><td>Tidy loose downloads into folders</td></tr>
-        <tr><td><kbd>⌥⇧⌘T</kbd></td><td>Open in Terminal</td></tr>
+        <tr><td><kbd>⌥⇧⌘T</kbd> / <kbd>⌥⇧⌘E</kbd></td><td>Open in Terminal or Editor</td></tr>
         <tr><td><kbd>⇧⌘.</kbd></td><td>Show hidden files</td></tr>
       </tbody>
     </table>
