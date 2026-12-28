@@ -1,0 +1,623 @@
+# Finder Plus – részletes felhasználói útmutató
+
+2026. december 28. · Finder Plus 1.3
+
+## Bevezetés
+
+A Finder Plus egy natív macOS fájlkezelő: ugyanazokat a fájlokat mutatja, mint a Finder, de lapokkal, több panellel, halmazműveletekkel, tárhely-optimalizálással és titkosítással egészíti ki. A fájljai a helyükön maradnak; a program nem épít belőlük saját könyvtárat.
+
+Az útmutató az 1.3-as verzió forráskódja alapján készült. Minden funkciónál szerepel a használat, és az is, hogy a program mi alapján dönt.
+
+### Telepítés
+
+A programhoz macOS 14 vagy újabb kell. Forráskódból egy paranccsal elkészíthető; ehhez az Xcode parancssori eszközeire van szükség, teljes Xcode-projektre nem.
+
+```bash
+./build.sh
+```
+
+A kész `Finder Plus.app` a projekt mappájába kerül. Az alkalmazás helyben van aláírva, és nem fut homokozóban, mert különben nem érné el a mappáit, a hálózati meghajtókat és a Terminalt.
+
+### Engedélyek
+
+A program engedély nélkül is elindul, de a macOS a védett mappáknál rákérdez. Ha ezt el szeretné kerülni, adjon neki **Teljes lemezhozzáférést**: Rendszerbeállítások → Adatvédelem és biztonság → Teljes lemezhozzáférés, majd indítsa újra a programot.
+
+| Funkció | Kell hozzá Teljes lemezhozzáférés? |
+| --- | --- |
+| Böngészés, másolás, keresés névre | Nem, legfeljebb mappánként kérdez a macOS |
+| A Kuka megnyitása, keresés a Kukában, visszahelyezés, ürítés | Igen |
+| A Kuka kategória a tárhelytisztításban | Igen |
+| Mail-mellékletek a tárhelytisztításban | Igen, a Mail mappája védett |
+
+### Mi megy ki az internetre?
+
+A fájlkezelés, a keresés, a képkonvertálás és a titkosítás teljes egészében a gépen fut. A program az alábbi esetekben használ hálózatot:
+
+- Az időjárás-widget a kiválasztott város koordinátáit küldi el az Open-Meteo szolgáltatásnak. Az Ön tartózkodási helyét nem kérdezi le.
+- A hálózati szerverek keresése és csatolása csak akkor indul, ha Ön kéri.
+- A Markdown-dokumentumok távoli képeit letiltja, amíg egyenként be nem tölti őket.
+
+## A felület
+
+Az ablak négy részből áll: bal oldalon az oldalsáv, felül a lapok és a műveletek, középen a mappa tartalma, jobb oldalon a kikapcsolható infópanel. Az alsó sávban az útvonal, az elemek száma, a kijelölés mérete és a szabad hely látszik.
+
+### Oldalsáv
+
+Az oldalsáv csoportjai: Kezdőlap, Helyek, Munkaterületek, Gyűjtemények, Kedvencek, Címkék, Hálózat és Eszközök. A **⌥⌘S** elrejti vagy visszahozza.
+
+- A sorokat egy csoporton belül húzással rendezheti át.
+- Jobb kattintással átnevezheti vagy eltávolíthatja őket. Az átnevezés csak az oldalsáv feliratát érinti, a mappát nem.
+- Az eltávolított beépített sorokat a csoport fejlécén jobb kattintással, az **Eltávolított elemek megjelenítése** paranccsal hozhatja vissza.
+
+### Lapok
+
+Minden lap saját mappával, nézettel és panelelrendezéssel rendelkezik. Új lap: **⌘T**, bezárás: **⌘W**, váltás: **⌃Tab** és **⌃⇧Tab**. Jobb kattintással rögzítheti, megkettőzheti, átnevezheti vagy színezheti a lapot. A rögzített lapot a ⌘W nem zárja be. A program alapesetben a következő indításkor visszaállítja a lapokat.
+
+### Nézetek
+
+| Nézet | Billentyű | Mire jó? |
+| --- | --- | --- |
+| Ikonok | ⌘1 | Áttekintés előnézeti képekkel; csak itt lehet csoportosítani |
+| Lista | ⌘2 | Sok fájl, oszlopokkal |
+| Galéria | ⌘3 | Képek és dokumentumok nagy előnézettel |
+| Oszlopok | ⌘4 | Mélyen egymásba ágyazott mappák |
+| Fa | ⌘5 | A mappák helyben nyílnak ki a → és ← billentyűvel; a program megjegyzi, melyik volt nyitva |
+
+### Rendezés és csoportosítás
+
+Név, típus, módosítás, létrehozás, hozzáadás, méret, kiterjesztés és címke szerint rendezhet. A mappák előre kerülnek, az egyenlő elemeket a program név szerint rendezi, a számokat értékük szerint (a „kép 2” megelőzi a „kép 10”-et). Csökkenő sorrendnél a teljes lista megfordul, így a mappák a végére kerülnek.
+
+A csoportosítás ugyanezeket a tulajdonságokat használja:
+
+- **Név:** az első betű, a nem betűvel kezdődők a „#” alatt.
+- **Dátum:** naponként, külön Ma és Tegnap csoporttal.
+- **Méret:** 1 GB felett, 100 MB–1 GB, 10–100 MB, 1–10 MB, 1 MB alatt.
+- **Címke:** egy több címkés fájl minden címkéjénél megjelenik.
+
+A méret mindenhol a lemezen ténylegesen elfoglalt helyet jelenti, ezért eltérhet a fájl névleges méretétől. A mappát a program folyamatosan figyeli, a változások kb. 0,3 másodperc múlva látszanak. A rejtett fájlokat a **⇧⌘.** kapcsolja be.
+
+### Több panel egy ablakban
+
+A **⌘D** két panelre osztja az ablakot; a Panelelrendezés menüben egymás alatti, három- és négypaneles elrendezés is van. A **Tab** a következő panelre lép, a **⌘U** felcseréli őket. Az **F5** a kijelölt elemeket a következő panel mappájába másolja, az **F6** áthelyezi. A gyakran használt elrendezést a **Jelenlegi elrendezés mentése…** paranccsal elmentheti; ez a panelek mappáit is megjegyzi.
+
+### Infópanel
+
+A **⇧⌘P** kapcsolja be. Kijelölt fájlnál előnézetet és adatokat, kijelölt mappánál kétszintű fát mutat. Kijelölés nélkül az aktuális mappát elemzi:
+
+- **Mi foglalja a helyet:** az almappák és fájltípusok közül az öt legnagyobb. Egy almappában legfeljebb 4000 fájlt mér, ezért nagyon nagy mappánál a szám alsó becslés.
+- **Javaslatok, telepítők:** a mappa összes DMG-, PKG- és MPKG-fájlja. Itt a program nem ellenőrzi, hogy az alkalmazás telepítve van-e.
+- **Javaslatok, régi fájlok:** a 90 napnál régebben módosított fájlok. A gomb csak kijelöli őket, nem töröl.
+
+### Mappajegyzet
+
+Minden mappához írhat jegyzetet az alsó sávból. A jegyzet átnevezéskor és áthelyezéskor is a mappával marad. A `- [ ] teendő` formájú sorok teendővé válnak, és a Kezdőlap Teendők widgetjében is megjelennek.
+
+## Kezdőlap és widgetek
+
+A Kezdőlap (**⇧⌘H**) a keresőt, a gyorskeresőket, a widgeteket, a legutóbb megnyitott elemeket (legfeljebb 40), a meghajtókat és a munkaterületeket gyűjti egy helyre. Szerkesztő módban a widgetek ki- és bekapcsolhatók, húzással átrendezhetők. A kikapcsolt widget nem olvassa a hozzá tartozó mappát.
+
+| Widget | Honnan veszi az adatot? |
+| --- | --- |
+| Letöltések | A Letöltések mappában az elmúlt 7 napban létrehozott vagy módosított fájlok |
+| Időjárás | Open-Meteo, a választott városra; alapértéke Budapest |
+| Képkeret | A kiválasztott mappa felső szintjének képei; naponta egy, a nap sorszáma alapján körbejárva |
+| Tárhely | A rendszerlemez szabad helye és a legutóbbi tárhelytisztító vizsgálat eredménye |
+| Rögzített mappa | Az első rögzített mappa első négy eleme |
+| Mac állapota | Akkumulátor, memória és működési idő, 10 másodpercenként frissítve |
+| Szinkronizálás | A mentett szinkronok közül az első négy; egy kattintás elindítja |
+| Gyorsjegyzet | A programban tárolt saját jegyzet |
+| Teendők | A gyorsjegyzet és a mappajegyzetek nyitott `- [ ]` sorai; kattintásra a jegyzetben is kipipálja |
+| MI-használat | A Claude Code és a Codex helyi naplói, az utolsó 7 napra |
+| Helyi szerverek | A gépen figyelő hálózati portok, 30 másodpercenként |
+| Ma, Világóra, Címkék, Ejtőpolc, Naptár, Visszaszámláló, Kedvencek | A program saját beállításai és a rendszeróra |
+
+Háttérnek kilenc beépített rajz közül választhat, vagy saját képet állíthat be. Matricát (emojit vagy képet) szabadon elhelyezhet a lapon.
+
+## Keresés és gyorskeresők
+
+A Finder Plus kétféleképpen keres: az aktuális mappában közvetlenül a lemezt olvassa végig, minden más esetben a macOS Spotlight indexét kérdezi le. Ezért adhat a két mód eltérő eredményt ugyanarra a szóra.
+
+A keresőt a **⌘K** nyitja meg. A keresés a gépelés után kb. negyed másodperccel magától indul. A ↑ és ↓ billentyűvel lépkedhet a találatok között, a **Return** megnyitja a kijelöltet, a **⌥Return** a tartalmazó mappában mutatja meg, az **Esc** bezárja a keresőt.
+
+### Keresés az aktuális mappában
+
+Ha egy mappából indítja a keresést, a hatókör alapból maga a mappa („Itt: …”). A program ilyenkor nem használ indexet, ezért olyan meghajtón is talál, amelyet a Spotlight nem indexel.
+
+| Kérdés | Működés |
+| --- | --- |
+| Mit vizsgál? | A fájl vagy mappa nevét; elég, ha a név tartalmazza a beírt szöveget. A kis- és nagybetű nem számít. |
+| Milyen mélyen? | Az összes almappában. |
+| Mit hagy ki? | A rejtett fájlokat, a csomagok (például alkalmazások) belsejét és a Fotók-könyvtárat. |
+| Meddig megy? | Legfeljebb 50 000 elemet néz át, és legfeljebb 300 találatot ad. |
+| Milyen a sorrend? | Elöl a mappa közvetlen elemei, azon belül a mappák, majd név szerint. |
+
+A **Fájltartalom** kapcsolóval a szöveges fájlok belsejében is keres. Ilyenkor minden fájlnak az első 100 000 bájtját olvassa be, és csak ezeket a típusokat: txt, md, markdown, swift, py, js, ts, json, xml, yml, yaml, sh, c, h, m, csv, log, toml, html, css. PDF- és Word-fájlok tartalmát ez a mód nem látja; ahhoz az **Összes fájl** hatókör kell.
+
+### Keresés az egész gépen
+
+Az **Összes fájl** hatókör a Spotlightot kérdezi, és az első 500 találatot mutatja. A kis- és nagybetű, valamint az ékezet sem számít: az „arviz” megtalálja az „Árvíz” nevű fájlt. A **Fájltartalom** kapcsolóval mindenben keres, aminek a szövegét a Spotlight indexelte, így PDF-ben és irodai dokumentumokban is.
+
+Ez a mód a fájlok mellett a munkaterületek nevét, jegyzeteit és hivatkozásait, valamint a kedvencek nevét és útvonalát is átnézi. Amit a Spotlight nem indexel (például egyes külső és hálózati meghajtókat), az itt nem jelenik meg.
+
+### Mi alapján működnek a gyorskeresők?
+
+A kezdőlap gyorskeresői előre beállított szűrők. Keresőszó nélkül mindent felsorolnak, ami megfelel a feltételnek (a találati korlátig); ha gépelni kezd, a listán belül szűkítenek.
+
+| Gyorskereső | Pontos feltétel | Amire figyeljen |
+| --- | --- | --- |
+| Ezen a héten | A tartalom utolsó módosítása az elmúlt 7 × 24 órában történt. | Nem a naptári hetet nézi, és nem azt, mikor került a fájl a gépre. Egy ma letöltött, de régen módosított fájl kimaradhat. |
+| Képernyőképek | A macOS képernyőfotóként jelölte meg a fájlt, vagy olyan kép, amelynek a neve a képernyőfotó szokásos nevével kezdődik (például „Képernyőfotó” vagy „Screenshot”). | Az átnevezett képernyőfotót is megtalálja, amíg a macOS jelölése rajta van; másoláskor vagy küldéskor ez elveszhet. |
+| Nagy fájlok | A méret nagyobb, mint 500 MB (500 000 000 bájt). | A Spotlight által nyilvántartott fájlméret számít. |
+| PDF-ek | A fájl típusa PDF. | A típust a rendszer állapítja meg, nem a név. |
+| Képek | A fájl típusa valamilyen kép (JPG, PNG, HEIC, nyers formátumok stb.). | A Spotlight által képnek ismert összes formátum beletartozik. |
+| Videók | A fájl típusa valamilyen videó (MP4, MOV stb.). |  |
+| Kukában | A Kuka mappáit közvetlenül olvassa: a sajátját, az iCloud Drive-ét és minden csatlakoztatott meghajtóét. | A Spotlight nem indexeli a Kukát. Teljes lemezhozzáférés nélkül a lista üres lehet. |
+
+A Kukában talált dokumentumot a macOS nem engedi megnyitni, ezért a program ilyenkor csak megmutatja a helyét.
+
+### Találatok szűrése és előnézete
+
+A találatok fölötti címkékkel típus szerint szűkíthet: Munkaterületek, Mappák, Képek, Videók, Zene, Dokumentumok, Kedvencek. Mindegyik mellett látszik a darabszám. Tartalmi keresésnél a program a találat környezetét is megmutatja, a keresett szót félkövérrel. Ehhez szövegfájlból az első 200 000 bájtot, PDF-ből az első 30 oldalt olvassa el, tehát egy hosszú dokumentum végén lévő találatnál a részlet hiányozhat.
+
+### Ugrás mappára
+
+A **⌘L** egy ismert mappához visz el. Ha a beírt szöveg `/` vagy `~` jellel kezdődik, a program útvonalként kezeli, és a **Tab** billentyűvel kiegészíti. Egyébként mappanévre keres a Spotlighttal, és legfeljebb 24 mappát ajánl, elöl a pontos egyezéssel.
+
+## Mappák metszete, uniója és különbsége
+
+Két mappa metszetébe azok a fájlok kerülnek, amelyek mindkettőben ugyanazon a relatív útvonalon, ugyanazzal a névvel és bájtra azonos tartalommal szerepelnek. Ha a három feltétel közül egy is hiányzik, a fájl kimarad.
+
+```mermaid
+flowchart LR
+    A["Ugyanaz a relatív útvonal?"] -->|igen| B["Ugyanaz a név?<br/>(kis/nagybetű nem számít)"]
+    B -->|igen| C["Bájtra azonos a tartalom?"]
+    C -->|igen| D["Bekerül a metszetbe"]
+    A -->|nem| E["Kimarad a metszetből"]
+    B -->|nem| E
+    C -->|nem| E
+```
+
+### Használat
+
+1. Jelöljön ki legalább két mappát.
+2. Jobb kattintás, majd **Halmazműveletek**, és válassza ki a műveletet.
+3. Az eredmény a vágólapra kerül. Illessze be **⌘V**-vel oda, ahová szeretné, akár a Finderben is.
+
+Az eredeti mappák nem változnak. Ha nincs eredmény, a vágólap is a régi marad.
+
+### A műveletek
+
+| Művelet | Mi kerül az eredménybe? | Hány mappa? |
+| --- | --- | --- |
+| Metszet | Ami minden kijelölt mappában azonosan megvan. A példány az első mappából származik. | 2 vagy több |
+| Unió | Minden. Az azonos fájl egyszer szerepel; az azonos nevű, de eltérő tartalmúból mindkét változat megmarad („név 2.txt”). | 2 vagy több |
+| Különbség | Ami a megnevezett mappában megvan, de a másikban nincs, vagy ott más a tartalma. Mindkét irányban kérhető. | Pontosan 2 |
+| Lapos másolás | Minden fájl bármilyen mélységből, mappák nélkül egy szintre rendezve. Az ütköző nevek sorszámot kapnak. | 1 vagy több |
+
+### Példa
+
+| Fájl | „A” mappa | „B” mappa | Metszet | Unió | Különbség: csak „A” |
+| --- | --- | --- | --- | --- | --- |
+| jelentés.docx | megvan | ugyanaz | igen | egyszer | nem |
+| képek/nyár.jpg | megvan | ugyanaz | igen, a „képek” mappával | egyszer | nem |
+| terv.txt | régi változat | új változat | nem | mindkettő | igen, az „A” változata |
+| számla.pdf | a gyökérben | a „régi” almappában | nem | mindkettő, a saját helyén | igen |
+| jegyzet.md | megvan | nincs | nem | igen | igen |
+
+### Hogyan dönti el, hogy két fájl azonos?
+
+A program először a méretet hasonlítja össze, és csak egyezésnél olvassa végig a tartalmat, 1 MB-os darabokban. Ez pontos, de nagy fájloknál eltarthat egy ideig; közben megszakítható.
+
+| Szempont | Számít? |
+| --- | --- |
+| Tartalom | Igen, bájtra pontosan |
+| Név és relatív útvonal | Igen, de a kis- és nagybetű nem számít |
+| Módosítás dátuma, címkék, jogosultságok | Nem |
+| Rejtett fájlok | Igen, részt vesznek; csak a `.DS_Store` és a `.localized` marad ki |
+| Alkalmazások és más csomagok | Egyetlen fájlnak számítanak; csak akkor azonosak, ha a teljes belsejük egyezik |
+| Szimbolikus hivatkozások | Akkor azonosak, ha ugyanoda mutatnak |
+
+Ebből következik, hogy az átnevezett vagy másik almappába tett másolatot a metszet nem ismeri fel. Az ilyen ismétlődések keresésére a tárhelytisztítás Ismétlődések kategóriája való, bár az csak három mappát vizsgál.
+
+### Hol készül el az eredmény?
+
+A változatlanul átvehető elemek eredeti példánya kerül a vágólapra. A részben egyező mappákat a program ideiglenesen összeállítja a `~/Library/Caches/Finder Plus/Set Operations` mappában. A korábbi összeállításokat egy óra után, a következő műveletnél törli, ezért az eredményt lehetőleg rögtön illessze be.
+
+## Fájlműveletek
+
+A legtöbb fájlművelet visszavonható: a program törlés helyett a Kukát használja, és ablakonként megjegyzi az utolsó 50 műveletet. A kivételeket a szakasz végén találja.
+
+### Másolás és áthelyezés
+
+A **⌘C**, **⌘X** és **⌘V** a Finderrel közös vágólapot használja. A kivágást azonban csak a Finder Plus érti: ha egy kivágott fájlt a Finderben illeszt be, ott másolat készül.
+
+| Húzás | Eredmény |
+| --- | --- |
+| Ugyanazon a meghajtón | Áthelyezés |
+| Másik meghajtóra | Másolás |
+| ⌥ nyomva tartásával | Mindig másolás |
+| ⌘ nyomva tartásával | Mindig áthelyezés |
+
+A program nem engedi, hogy egy mappát önmagába másoljon, vagy hogy a csere felülírja a forrást tartalmazó mappát.
+
+### Ha már van ilyen nevű elem
+
+| Választás | Mi történik? |
+| --- | --- |
+| Mindkettő megtartása | Az új elem sorszámot kap („név 2”). |
+| Csere | A meglévő elem a Kukába kerül, az új a helyére. Visszavonható. |
+| Meglévők kihagyása | Csak az ütközés nélküli elemek mennek át. |
+| Egyesítés | Csak mappáknál. A két mappa tartalma összeolvad, és a program a belső ütközésekre külön rákérdez. |
+
+### Létrehozás és átnevezés
+
+- **Új mappa:** ⇧⌘N. **Új mappa a kijelölt elemekkel…:** ⌃⌘N; a mappa az első kijelölt elem mellé kerül.
+- **Új fájl:** üres szövegfájl, a nevét rögtön megadhatja.
+- **Duplikálás:** ⇧⌘D. **Alias létrehozása:** ⌃⌘A; az alias az eredeti áthelyezése után is működik.
+- **Átnevezés:** Return. A név nem tartalmazhat `/` és `:` karaktert.
+
+### Csoportos átnevezés
+
+Jelöljön ki több elemet, és nyomja meg a **Return** billentyűt. Két mód van:
+
+- **Név és sorszám:** alapnév, kezdőszám és 1–6 számjegy. A sorrend lehet a látható sorrend, a név vagy a készítés dátuma. Az utóbbi a kép EXIF-adatából jön, ennek hiányában a fájl létrehozási dátumából.
+- **Keresés és csere:** a néven belül cserél, a kiterjesztést nem érinti. Itt a kis- és nagybetű számít.
+
+Az előnézet jelzi az érvénytelen, az ismétlődő és a már létező neveket. A kiterjesztés sosem változik, és egy Live Photo képe és videója közös sorszámot kap. A teljes csoport egyetlen visszavonással visszaállítható.
+
+### Képek konvertálása
+
+A **Képek konvertálása…** JPG, PNG vagy HEIC formátumba ment. Az új fájl az eredeti mellé kerül, meglévő fájlt nem ír felül, és megőrzi a készítés dátumát és a GPS-adatokat. JPG esetén az átlátszó részek fehérek lesznek. A már megfelelő formátumú képet a program kihagyja.
+
+### Fájlméret csökkentése
+
+Képnél 100 KB, 250 KB, 500 KB, 1 MB vagy 2 MB a választható felső határ. A program először a JPG-minőséget csökkenti (92%-ról legfeljebb 60%-ig), és csak ha ez kevés, akkor kicsinyíti a kép méreteit. Az átlátszó kép PNG marad.
+
+PDF-nél nincs célméret: a program csak a beágyazott képeket tömöríti, a szöveg kijelölhető marad. Az eredményt csak akkor menti, ha legalább 5%-kal kisebb. Jelszóval védett PDF-et nem módosít.
+
+### Tömörítés és kicsomagolás
+
+A **Tömörítés** ZIP-et készít; több elem egy közös archívumba kerül. A **Kicsomagolás** a ZIP, TAR (gz, bz2, xz, zst), 7z, GZ és BZ2 formátumot ismeri, a RAR-t nem. A tartalom az archívum melletti új helyre kerül, meglévő fájlt nem ír felül. Az internetről letöltött archívum fájljai megőrzik a macOS biztonsági jelölését. Az **Archívum tartalma…** kicsomagolás nélkül is felsorolja a fájlokat.
+
+### Kuka
+
+- **⌘⌫** a Kukába helyez, a Kukában pedig visszahelyez.
+- A visszahelyezés a program saját feljegyzéséből vagy a Finder adataiból tudja az eredeti helyet, ezért a Finderben törölt fájloknál is működik. Ha az eredeti mappa már nincs meg, hibát jelez.
+- **⇧⌘⌫** véglegesen üríti a Kukát, a csatlakoztatott meghajtókét is. Megerősítést kér, és utána nincs visszavonás.
+
+### Infó megjelenítése
+
+A **⌘I** a méretet, a dátumokat, a címkéket és a megnyitó alkalmazást mutatja, több elemre összesítve is. Itt zárolhat egy elemet, módosíthatja a jogosultságokat, és kiszámíthatja egy fájl SHA-256 ellenőrző összegét, amellyel két fájl vagy egy letöltés azonossága igazolható. Zárat és jogosultságot csak az elem tulajdonosa módosíthat.
+
+### Visszavonás
+
+A **⌘Z** visszavon, a **⇧⌘Z** újra végrehajt. Egy másolás visszavonásakor a másolat a Kukába kerül. Új művelet után a korábbi „újra” lépések elvesznek.
+
+Nem vonható vissza:
+
+- a Kuka ürítése, a tárhelytisztításból indítva sem;
+- a zárolás és a jogosultságok módosítása;
+- a szinkronizálás által felülírt fájl;
+- a címke átnevezése vagy törlése minden fájlon;
+- a gyűjteményből törölt rekord.
+
+## Tárhely-optimalizálás: mit töröl és mit nem
+
+A tárhelytisztítás semmit sem töröl magától: kilenc kategóriában javaslatot tesz, és csak a jóváhagyott kategóriák elemeit helyezi a Kukába. Egyetlen kivétel van: a Kuka kategória véglegesen töröl.
+
+Megnyitás: **⌥⌘K**, vagy Eszközök az oldalsávon. A vizsgálat megnyitáskor elindul.
+
+### Menete
+
+1. Nézze át a kategóriákat. A **Vizsgálat** gomb felsorolja az első 150 elemet, és megmutatja a helyüket.
+2. Jelölje ki, amit törölne. Egész kategóriát lehet kijelölni, egyes fájlokat nem.
+3. Erősítse meg. Utána a **Visszavonás** a Kukába helyezett elemeket visszateszi.
+4. Ürítse a Kukát. A hely csak ekkor szabadul fel ténylegesen.
+
+### Biztonságosan törölhető kategóriák
+
+Ezek alapból ki vannak jelölve, mert a tartalmuk újra előállítható vagy újra letölthető.
+
+| Kategória | Pontosan mi kerül bele? |
+| --- | --- |
+| Fejlesztői gyorsítótárak | Az Xcode (DerivedData, iOS DeviceSupport, szimulátor-gyorsítótár), az npm, a Homebrew, a pip, a Yarn és a CocoaPods gyorsítótárának tartalma |
+| Telepítők | A Letöltések felső szintjén lévő DMG-, PKG- és MPKG-fájlok, ha a nevük egy telepített alkalmazás nevével kezdődik, **vagy** 30 napnál régebben módosultak |
+| Alkalmazás-gyorsítótárak | A `~/Library/Caches` első 80 eleme, a fent említett fejlesztői mappák nélkül |
+
+A telepítőknél a második feltétel önmagában is elég: egy 30 napnál régebbi telepítő akkor is bekerül, ha az alkalmazás nincs a gépen. Ha szüksége van rá, előbb tegye másik mappába.
+
+A gyorsítótárak törlése után az érintett alkalmazások első indítása vagy az első fordítás lassabb lehet.
+
+### Ön dönt: ezeket át kell nézni
+
+Ezek nincsenek előre kijelölve, mert saját fájlokat is tartalmazhatnak.
+
+| Kategória | Pontosan mi kerül bele? |
+| --- | --- |
+| Ismétlődések | A Letöltések, az Íróasztal és a Dokumentumok felső szintjén lévő, legalább 1 MB-os, bájtra azonos fájlok, egy megtartott példány kivételével |
+| Kuka | A saját Kuka teljes tartalma. **Végleges törlés.** |
+| Mail-mellékletek | A Mailben megnyitott mellékletek helyi másolatai; a levelekben a melléklet megmarad |
+| Nagy fájlok | A Letöltések és az Íróasztal felső szintjén lévő, 500 MB-nál nagyobb fájlok |
+| Nem használt alkalmazások | Az Alkalmazások mappa programjai, amelyeket a macOS adatai szerint több mint 180 napja nem nyitottak meg. Ha nincs ilyen adat, a program nem kerül a listára. |
+| Régi letöltések | A Letöltések felső szintjén lévő, 90 napnál régebben módosított fájlok, a telepítők nélkül |
+
+### Hogyan találja meg az ismétlődéseket?
+
+A program méret szerint csoportosít, majd az azonos méretű fájlok teljes tartalmából SHA-256 ujjlenyomatot számol. A név nem számít, csak a tartalom. Az útvonal szerinti ábécérendben első példányt tartja meg, a többit javasolja törlésre.
+
+Közvetlenül a törlés előtt újra összeveti a két fájlt. Ha közben bármelyik megváltozott, vagy a megtartandó példány is törlésre került volna, a fájlt kihagyja. Az almappákat, a rejtett fájlokat és a hivatkozásokat nem vizsgálja.
+
+### Amihez nem nyúl
+
+- Az almappákban lévő dokumentumokhoz: a saját fájlokat kereső kategóriák csak a felső szintet nézik.
+- A Képek, Zene és Filmek mappához, valamint a Fotók könyvtárához.
+- A rendszer mappáihoz (/System, /Library). A saját Library mappájában lévő Apple-gyorsítótárak viszont bekerülhetnek az Alkalmazás-gyorsítótárak közé.
+- Más felhasználók fájljaihoz.
+- A Beállításokban megadott egyéni letöltési mappához; a tisztítás mindig a `~/Downloads` mappát vizsgálja.
+
+### Mennyire pontosak a számok?
+
+- A kategóriák mérete becslés, mert a program mappánként csak korlátozott számú fájlt mér meg.
+- A tárhelysávon a saját fájlok és a rendszer aránya nem mérés: a fennmaradó foglalt helyet a program mindig 65–35% arányban osztja el.
+- A Kuka mérete a benne lévő mappákat és különálló fájlokat is tartalmazza, de csak a saját Kukáét, a külső meghajtókét nem.
+
+## Tárhelylencse: mi foglalja a helyet?
+
+A Tárhelylencse egy mappa tényleges lemezfoglalását rajzolja ki, és bármit a Kukába helyezhet belőle. Alapból a saját mappából indul, de meghajtót vagy más mappát is választhat.
+
+- **Buborékok:** a kör területe arányos a mérettel. A 14 legnagyobb elem külön látszik, a többi az „Egyéb elemek” buborékban.
+- **Napsugár-diagram:** egyszerre több mappaszintet mutat, mappánként legfeljebb 16 elemmel.
+
+Mappára kattintva beljebb lép, fájlra kattintva kijelöli azt. Az **Áttekintés és eltávolítás** előbb felsorolja a kijelölt elemeket, majd a Kukába teszi őket; ez visszavonható. A mérés a rejtett fájlokat is számolja, a szimbolikus hivatkozásokat és a Fotók-könyvtárat viszont kihagyja, ezért a végösszeg kisebb lehet a lemez foglaltságánál. Az eredményt a program megjegyzi; friss adathoz kattintson az **Újbóli vizsgálat** gombra.
+
+## Mappák rendbetétele
+
+A **Rendrakás** (**⌥⌘T**) egy mappa különálló fájljait típus szerinti almappákba helyezi. A Letöltésekhez készült, de bármelyik mappán működik: jobb kattintás, majd **A mappa rendbetétele…**.
+
+A besorolás kizárólag a kiterjesztés alapján történik, a program nem olvas bele a fájlokba. Az almappák neve a lemezen angol:
+
+| Almappa | Kiterjesztések |
+| --- | --- |
+| Images | png, jpg, jpeg, heic, gif, webp, tiff, bmp, svg |
+| Videos | mp4, mov, mkv, avi, webm, m4v |
+| Audio | mp3, m4a, flac, wav, aac, ogg |
+| PDFs | pdf |
+| Documents | doc, docx, xls, xlsx, ppt, pptx, pages, numbers, key, csv, txt, md, rtf |
+| Archives | zip, tar, gz, tgz, 7z, rar, bz2, xz |
+| Installers | dmg, pkg, mpkg |
+| Code | swift, py, js, ts, json, html, css, sh, rs, go |
+| Other | minden más |
+
+A meglévő almappákat, a rejtett fájlokat és a folyamatban lévő letöltéseket (.download, .crdownload, .part, .tmp) nem mozgatja. Ha a célmappában már van ilyen nevű fájl, az elem a helyén marad. Az áthelyezés előtt előnézetet lát, utána visszavonhatja.
+
+## Szinkronizálás
+
+A szinkronizálás egyirányú: a forrásmappa új és megváltozott fájljait átmásolja a célba, de a célból soha nem töröl. Csak akkor fut, ha Ön elindítja; időzítés nincs.
+
+1. Eszközök → Szinkronizálás → **Új szinkron**.
+2. Adjon nevet, majd válassza ki a forrást és a célt.
+3. Mentse, és kattintson a **Szinkronizálás most** gombra. A Kezdőlap widgetjéből is indítható.
+
+A háttérben a macOS beépített `rsync` programja fut. Egy fájlt akkor másol át újra, ha a mérete vagy a módosítási ideje eltér a célban lévőtől.
+
+| Beállítás | Hatása |
+| --- | --- |
+| Kihagyás | Vesszővel elválasztott minták, bármilyen mélységben. Alapértéke `.git`. |
+| Csak a tartalom másolása | Bekapcsolva a fájlok közvetlenül a célba kerülnek; kikapcsolva a célban létrejön a forrásmappa. |
+| A célban újabb fájlok megtartása | A célban frissebb fájlt nem írja felül. |
+
+A megváltozott fájl felülírja a célban lévő régit, és ez nem vonható vissza. Ha a célban is dolgozik, kapcsolja be az újabb fájlok megtartását. A forrásból törölt fájl a célban megmarad, ezért ez biztonsági másolatnak jó, tükrözésnek nem.
+
+A program nem indítja el a szinkront, ha a forrás hiányzik, a célmeghajtó nincs csatlakoztatva, vagy a cél a forráson belül van.
+
+## Címkék
+
+A Finder Plus a macOS saját címkéit használja, ezért a Finderben adott címke itt is látszik, és fordítva. Kivétel a szín: azt a Finder Plus külön tárolja, és a Finderben nem változik meg.
+
+- Címkét a fájl helyi menüjében, a **Címkék** pontban adhat vagy vehet el.
+- Az oldalsáv címkéjére kattintva a program minden ilyen fájlt felsorol. Ehhez a Spotlight indexét használja.
+- Az **Összes címke** oldalon az oldalsávról elrejtett címkék is megvannak.
+- Az átnevezés és a törlés minden érintett fájlon végigmegy. A törlés csak a címkét veszi le, a fájl megmarad.
+
+Ha néhány fájlt nem sikerül módosítani, a címke megmarad, és a program kiírja, hány elem maradt ki.
+
+## Munkaterületek
+
+A munkaterület egy projekt anyagait gyűjti egy oldalra: mappákat, fájlokat, jegyzeteket és weboldalakat. Csak hivatkozásokat tárol, a lemezen semmi nem mozdul el.
+
+Új munkaterület: **⌥⌘N**. Elemeket húzással vagy a Hozzáadás menüből vehet fel. A **⌃1–⌃9** az első kilenc munkaterület között vált. Eltávolításkor vagy a munkaterület törlésekor az eredeti fájlok megmaradnak. Ha egy fájlt a Finder Plusban helyez át, a hivatkozás követi; ha máshol, az elem eltűnik az oldalról.
+
+## Gyűjtemények
+
+Kétféle gyűjtemény van: az Emlékek a fényképek hivatkozásait rendezi, a privát rekordok pedig a gyűjteményben tárolják az adatot.
+
+### Emlékek
+
+Fotókat, videókat és mappákat húzhat egy gyűjteménybe. A fájlok a helyükön maradnak. A gyűjtemény nem követi az áthelyezést: az átnevezett vagy elmozgatott fájl hiányzóként szerepel, és újra hozzá kell adni. A program hónapok szerint csoportosít, és fájlonként a létrehozás és a módosítás dátuma közül a korábbit használja, mert másoláskor a felvétel napja gyakran csak a módosítási dátumban marad meg. Hozzáadott mappából az almappák tartalma is bekerül, összesen legfeljebb 5000 elem.
+
+Borítót, helyszínt és történetet is megadhat. A **Lejátszás** az aktuális szűrő elemein léptet végig.
+
+### Privát széf és privát rekordok
+
+A széf jegyzetet, bejelentkezést, API-kulcsot, útlevelet, személyi igazolványt, bankkártyát és fájlt tárol. Importáláskor másolat készül, az eredeti titkosítatlanul a helyén marad.
+
+| Tulajdonság | Működés |
+| --- | --- |
+| Titkosítás | Létrehozáskor dől el, később nem módosítható. A Privát széf mindig titkosított. |
+| Méretkorlát | Gyűjteményenként 64 MiB, a mellékletekkel együtt |
+| Lejáró | Minden, ami már lejárt vagy 30 napon belül lejár |
+| Keresés | Címben, mappában, címkében és a típus angol nevében (például „Login”); a jelszavakban és jegyzetekben nem keres |
+| Automatikus zárolás | Tétlenségnél (alapból 5 perc), a program elrejtésekor, alvásnál, képernyőzárnál és az oldal elhagyásakor |
+| Vágólap | A kimásolt értéket alapból 30 másodperc után törli |
+
+Zároláskor a még el nem mentett szerkesztés elvész. Az azonnali zárolás billentyűje **⌃⇧⌘L**. A titkosítatlan gyűjtemény rejtett mezői is olvasható formában vannak a lemezen, ezért abba ne tegyen jelszót.
+
+A **Hiányzó elemek visszaállítása…** egy mentésből csak azt pótolja, ami nincs meg; a meglévő rekordokat nem írja felül.
+
+## Jelszavas védelem
+
+A védelem titkosított `.finderlock` másolatot készít egy fájlról vagy mappáról. Az eredeti alapesetben titkosítatlanul megmarad, ezért a védelem csak akkor teljes, ha azt is eltávolítja.
+
+### Használat
+
+1. Állítson be mesterjelszót: Beállítások → Védelem.
+2. Mentse el a helyreállítási rekordot egy másik eszközre.
+3. Jobb kattintás a fájlra, majd **Jelszavas védelem…**.
+4. Feloldáshoz nyissa meg a `.finderlock` fájlt, és adja meg a jelszót. A program feloldott másolatot készít, a titkosított fájl megmarad.
+
+### Hogyan működik?
+
+A program egy véletlen 256 bites mesterkulcsot hoz létre, és ezzel titkosít (AES-256-GCM). A jelszó csak ezt a kulcsot védi: a jelszóból 600 000 körös PBKDF2-számítás készíti a zárat. A jelszót a program sehol nem tárolja.
+
+- Jelszócserekor a védett fájlokat nem kell újratitkosítani, mert a mesterkulcs ugyanaz marad.
+- Egy régi helyreállítási rekord a régi jelszóval továbbra is működik. Ha a régi jelszó kitudódott, a régi mentést is törölje.
+- A titkosítás után a program visszaellenőrzi a kész fájlt. Az eredetit csak ezután helyezi a Kukába, és csak ha ezt kérte, és a fájl közben nem változott.
+- A Kukába tett eredeti az ürítésig olvasható.
+- A tartalom rejtve van, de a fájl neve és hozzávetőleges mérete látszik.
+
+**Elfelejtett jelszó esetén nincs visszaállítás.** Másik gépen vagy újratelepítés után a helyreállítási rekord és a hozzá tartozó jelszó együtt kell. Új mesterjelszó beállítása nem nyitja meg a régi fájlokat.
+
+## iPhone, hálózat és Ejtőpolc
+
+### Saját iPhone
+
+Csatlakoztassa a telefont USB-kábellel, és oldja fel. A program a fotókat és videókat napok szerint mutatja, és csak másol: a telefonon semmi nem változik. A célmappa alapból a Képek mappa.
+
+- **Még nincs a Macen:** azt mutatja, amit ezzel a programmal még nem másolt át. A Fotókba vagy más módon importált képeket nem ismeri fel.
+- **Képernyőfotók:** minden PNG, valamint az, aminek a nevében szerepel a „screenshot” szó.
+
+### Hálózati szerverek
+
+A **⇧⌘K** SMB-, AFP- vagy NFS-szerverhez csatlakozik, például `smb://szerver.local/megosztás` címmel. A **Közeli szerverek felderítése** a helyi hálózaton hirdetett SMB-szervereket keresi meg. A jelszót a macOS Kulcskarika tárolja, ha ezt kéri. Nevet és jelszót a címbe ne írjon: a program az ilyen címet elutasítja. A funkció béta állapotú.
+
+### Ejtőpolc
+
+Az Ejtőpolc fájlok ideiglenes gyűjtőhelye, amelyet a **⌥Szóköz** bármelyik alkalmazásból megnyit a képernyő tetején. A ráhúzott fájlokat csak megjegyzi, nem mozgatja, és onnan bárhová továbbhúzhatja őket. Ha a fájlt a polc egyik rögzített mappájára ejti, a program át is helyezi vagy másolja; ez a polcról visszavonható.
+
+## Előnézet és megosztás
+
+A **Szóköz** a Bepillantást, a **⌘Y** a macOS Gyorsnézetét nyitja meg. A Bepillantásban a ← és → a fájlok között lép. A beállításokban választhatja, hogy a Szóköz is a Gyorsnézetet nyissa meg.
+
+A szövegfájlokból az első 512 KB látszik. A program a képeket, PDF-eket, hangokat, videókat és szövegeket maga jeleníti meg, a többit a macOS megjelenítőjével.
+
+A `.md` fájlok beépített szerkesztőben nyílnak meg, Előnézet, Szerkesztés és Osztott móddal. A szerkesztő 8 MB-ig nyit meg fájlt. Az előnézetben kipipált jelölőnégyzet azonnal mentődik. A szerkesztett szöveget a **Mentés** írja a fájlba, de a lap elhagyásakor a program magától is ment. Ha nem kéri a módosítást, távozás előtt válassza a **Visszaállás** gombot.
+
+A **Megosztás** a macOS saját megosztási menüje, és a teljes kijelölést egyben adja át.
+
+## Fejlesztői eszközök
+
+### Terminal, szerkesztő és szkriptek
+
+A **⌥⇧⌘T** a kiválasztott Terminalt, a **⌥⇧⌘E** a szerkesztőt nyitja meg az aktuális mappában. Egy `.sh`, `.bash`, `.zsh` vagy `.command` fájl megnyitása **lefuttatja** a szkriptet a saját mappájában. Ha csak megnézné, válassza a **Szkript szerkesztése** parancsot. Az internetről letöltött szkriptnél a program előbb rákérdez.
+
+### Git-állapot
+
+Az alsó sávban az aktuális ág és a módosított fájlok száma kérhető le. A program minden alkalommal külön jóváhagyást kér, mert egy idegen tároló Git-beállításai kódot is futtathatnak.
+
+### Telepített csomagok
+
+Egy listában mutatja a Homebrew, npm, pip, Cargo és Go csomagjait. A törlési és takarítási parancsokat csak a vágólapra másolja, sosem futtatja.
+
+- **Mással együtt jött:** olyan Homebrew-csomag, amelyet egy másik igényelt.
+- **Két egyforma:** ugyanabból a csomagból több verzió is telepítve van.
+- **Rég nem futott:** a csomag mappája 180 napnál régebben módosult. Ez a telepítés vagy frissítés ideje, nem a tényleges használaté.
+- A pip-csomagok méretét a program nem méri, náluk 0 szerepel.
+
+### MI-ügynökök
+
+A lap a Claude Code és a Codex helyi naplóiból számolja a tokenhasználatot, felsorolja a gépen futó helyi szervereket és az ügynökökhöz beállított projekteket.
+
+- A token-szám tájékoztató: egy munkamenet teljes használata a napló utolsó módosításának napjára kerül, és a nagyon nagy naplófájlok kimaradnak.
+- A költség durva becslés: egységesen 4,2 dollár millió tokenenként, modelltől függetlenül.
+- Projektnek az a mappa számít, amelyben van `CLAUDE.md`, `AGENTS.md`, `.mcp.json` vagy hasonló beállításfájl. A program a saját mappában két szint mélyen keres; mást kézzel vehet fel.
+- A szerver leállítása megerősítést kér. A program leállás előtt ellenőrzi, hogy ugyanaz a folyamat figyel-e még a porton.
+
+### A Mac névjegye
+
+A gép típusát, chipjét, memóriáját, akkumulátorának állapotát, lemezét, kijelzőit és biztonsági beállításait mutatja. Csak olvas, semmit nem módosít.
+
+## Beállítások és adatkezelés
+
+A beállítások (**⌘,**) hat lapon vannak: Általános, Megjelenés, Ablak és lapok, Védelem, Billentyűparancsok, Támogatás.
+
+| Beállítás | Hol? | Megjegyzés |
+| --- | --- | --- |
+| Nyelv | Általános | 10 nyelv; azonnal vált |
+| Terminal és szerkesztő | Általános | Csak a telepített alkalmazások közül választhat |
+| Letöltések mappa | Általános | A rendrakásra és a widgetre hat, a tárhelytisztításra nem |
+| Téma, kiemelőszín, mappaikon, alkalmazásikon | Megjelenés | Sötét, világos vagy a rendszert követő téma |
+| Ikonméret | Megjelenés | 7 fokozat |
+| Lapok és mappa visszaállítása indításkor | Ablak és lapok |  |
+| Ejtőpolc az oldalsávon | Ablak és lapok |  |
+| Lapsáv helye és stílusa | Ablak és lapok | Felül vagy az oldalsávban |
+
+### Hol tárolja az adatokat?
+
+Minden a `~/Library/Application Support/Finder Plus` mappában van.
+
+| Fájl | Tartalom |
+| --- | --- |
+| store.json | Beállítások, munkaterületek, kedvencek, mappajegyzetek, címkeszínek, szinkronok |
+| trash-origins.json | A Kukába tett elemek eredeti helye |
+| Protection/master-key.json | A titkosított mesterkulcs, azaz a helyreállítási rekord |
+| Protection/collections.fpvault | A Privát széf |
+| Collections/ | A többi rekordgyűjtemény |
+
+Ha a store.json megsérül, a program félreteszi `store.corrupt-…` néven, és alapbeállításokkal indul. Biztonsági mentéshez a teljes mappát érdemes elmenteni.
+
+## Billentyűparancsok
+
+A fájlműveletek parancsai a kijelölt elemekre hatnak; szöveg írása közben a ⌘C, ⌘V és ⌘Z a szövegre vonatkozik.
+
+| Művelet | Billentyű |
+| --- | --- |
+| Keresés | ⌘K |
+| Ugrás mappára | ⌘L |
+| Vissza, előre, szülőmappa | ⌘\[ , ⌘\] , ⌘↑ |
+| Kezdőlap | ⇧⌘H |
+| Új ablak, új lap | ⌘N, ⌘T |
+| Új mappa, új mappa a kijelöltekkel | ⇧⌘N, ⌃⌘N |
+| Új munkaterület, váltás munkaterületre | ⌥⌘N, ⌃1–⌃9 |
+| Megnyitás, Bepillantás, Gyorsnézet | ⌘O, Szóköz, ⌘Y |
+| Infó megjelenítése | ⌘I |
+| Átnevezés | Return |
+| Duplikálás, alias | ⇧⌘D, ⌃⌘A |
+| Kukába vagy vissza a helyére | ⌘⌫ |
+| Kuka ürítése | ⇧⌘⌫ |
+| Visszavonás, újra | ⌘Z, ⇧⌘Z |
+| Hozzáadás a kedvencekhez | ⇧⌘L |
+| Panelek, felcserélés, váltás | ⌘D, ⌘U, Tab |
+| Másolás, áthelyezés a másik panelbe | F5, F6 |
+| Nézetek | ⌘1–⌘5 |
+| Oldalsáv, infópanel | ⌥⌘S, ⇧⌘P |
+| Rejtett fájlok, frissítés | ⇧⌘. , ⌘R |
+| Rendrakás, tárhelytisztítás | ⌥⌘T, ⌥⌘K |
+| Terminal, szerkesztő | ⌥⇧⌘T, ⌥⇧⌘E |
+| Csatlakozás szerverhez | ⇧⌘K |
+| Ejtőpolc, bármely alkalmazásból | ⌥Szóköz |
+| Széf zárolása | ⌃⇧⌘L |
+| Beállítások | ⌘, |
+
+## Hibaelhárítás és gyakori kérdések
+
+A legtöbb meglepő eredmény mögött hiányzó engedély, a Spotlight indexe vagy egy szándékos korlát áll.
+
+| Jelenség | Ok | Megoldás |
+| --- | --- | --- |
+| Üres a Kuka, vagy nem találja a benne lévő fájlt | Nincs Teljes lemezhozzáférés | Adja meg a Rendszerbeállításokban, majd indítsa újra a programot |
+| Egy fájl létezik, de az Összes fájl keresés nem találja | A Spotlight nem indexelte a helyet | Nyissa meg a mappát, és keressen az aktuális mappában |
+| A Képernyőképek gyorskereső nem talál meg egy képet | A képet átnevezték, és a macOS jelölése is elveszett róla | Keressen a fájl nevére, vagy használja a Képek gyorskeresőt |
+| Két azonosnak tűnő fájl nincs a metszetben | Más a nevük, az almappájuk vagy a tartalmuk | Hasonlítsa össze a SHA-256 értéküket az Infó ablakban |
+| Törlés után nem nőtt a szabad hely | Az elemek a Kukában vannak | Ürítse a Kukát |
+| A Kuka nem jelenik meg a tárhelytisztításban | A program nem olvashatja a Kukát, vagy a Kuka üres | Adjon Teljes lemezhozzáférést, majd indítsa újra a programot |
+| A szinkron után a törölt fájl megmaradt a célban | A szinkron sosem töröl a célból | Törölje kézzel |
+| A szkript megnyitáskor lefutott | Ez a megnyitás alapértelmezett működése | Használja a Szkript szerkesztése parancsot |
+| A RAR nem csomagolható ki | A formátum nem támogatott | Használjon külön kicsomagolót |
+
+**Elveszhet fájl a tárhelytisztítás miatt?** A Kuka kategórián kívül minden visszahozható, amíg a Kukát ki nem üríti. Mielőtt ürítené, nézze át a Telepítők kategóriát, mert az előre ki van jelölve.
+
+**Mi történik, ha egy nagy művelet közben megszakítom a másolást?** A már átmásolt fájlok megmaradnak, és ezt a részt is visszavonhatja.
+
+**Látják más programok a jegyzeteimet, munkaterületeimet és kedvenceimet?** A Finder nem mutatja őket, mert a Finder Plus saját fájljában vannak. A címkék viszont közösek.
+
+**Elveszítem a fájljaimat, ha törlöm a programot?** Nem, mert a fájlok a helyükön vannak. A Privát széf és a `.finderlock` fájlok megnyitásához azonban kell a program, a helyreállítási rekord és a jelszó.
