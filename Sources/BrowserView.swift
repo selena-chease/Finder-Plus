@@ -1456,6 +1456,14 @@ struct BrowserPane: View {
         window.focusedPaneIndex == paneIndex
     }
 
+    private var emptyText: String {
+        switch browser.obstacle {
+        case .noAccess: return "browser.noAccess"
+        case .missing: return "browser.missing"
+        case nil: return browser.filter.isEmpty ? "browser.emptyFolder" : "browser.noMatches"
+        }
+    }
+
     var body: some View {
         ZStack {
             Theme.windowBG
@@ -1476,10 +1484,10 @@ struct BrowserPane: View {
                 ProgressView().controlSize(.small)
             } else if browser.items.isEmpty && browser.treeRows.isEmpty && !browser.isLoading {
                 VStack(spacing: 8) {
-                    Image(systemName: "folder")
+                    Image(systemName: browser.obstacle == .noAccess ? "lock" : "folder")
                         .font(.system(size: 34))
                         .foregroundStyle(Theme.tertiary)
-                    Text(browser.filter.isEmpty ? store.t("browser.emptyFolder") : store.t("browser.noMatches"))
+                    Text(store.t(emptyText))
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(Theme.secondary)
                 }

@@ -55,6 +55,8 @@ final class BrowserModel: ObservableObject {
     @Published var filter = "" { didSet { resort() } }
     @Published var showHidden = false { didSet { Task { await reload() } } }
     @Published var isLoading = false
+    /// Why the open folder shows nothing, when it isn't just empty.
+    @Published private(set) var obstacle: DirectoryLoader.Obstacle?
 
     private var backStack: [URL] = []
     private var forwardStack: [URL] = []
@@ -341,6 +343,9 @@ final class BrowserModel: ObservableObject {
             }
         }
         let loaded = fresh
+        let found = loaded.isEmpty ? await Task.detached(priority: .userInitiated) { DirectoryLoader.obstacle(url) }.value : nil
+        guard token == loadToken else { return }
+        if obstacle != found { obstacle = found }
         // Coming back to the app and most folder events change nothing here.
         // Publishing an identical listing would still redraw every item.
         // With a filter or sort still under way, `resort` finishes the job.

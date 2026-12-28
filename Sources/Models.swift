@@ -169,6 +169,20 @@ enum DirectoryLoader {
                                             uniquingKeysWith: { first, _ in first }))
     }
 
+    /// Why a folder can't be listed. `load` returns nothing then, like for an empty one.
+    enum Obstacle { case noAccess, missing }
+
+    static func obstacle(_ url: URL) -> Obstacle? {
+        do {
+            _ = try FileManager.default.contentsOfDirectory(atPath: url.path)
+            return nil
+        } catch let error as CocoaError where error.code == .fileReadNoPermission {
+            return .noAccess
+        } catch {
+            return FileManager.default.fileExists(atPath: url.path) ? nil : .missing
+        }
+    }
+
     static func load(_ url: URL, showHidden: Bool) -> [FileItem] {
         guard let urls = try? SystemApplications.contents(
             of: SystemApplications.sources(of: url),

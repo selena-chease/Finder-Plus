@@ -345,6 +345,9 @@ No case here sends anything to the Trash.
 | TD-02 | Undo once after sorting | The files are back; the rename stays | ✓ |
 | TD-03 | Sort when a name was taken after planning | Stops, overwrites nothing, and the finished part can be undone | ✓ |
 | SB-01 | `⌥⌘S`, held down, `⌘S`, `⇧⌥⌘S`, `⌥⌘K`, and `⌥⌘S` in another window | Only the first toggles this window's sidebar | ✓ |
+| OB-01 | Why a folder can't be listed: no permission, deleted, empty, readable | no access, missing, nothing, nothing | ✓ |
+| OB-02 | Open a folder without permission, then allow it and refresh | The reason, then its files | ✓ |
+| OB-03 | Both reasons in every language | Translated | ✓ |
 | TB-01 | Restore tabs with an unknown layout and focus indexes 9 and -4 | Single pane; index kept in range | ✓ |
 | TB-02 | Restore a tab with only one stored pane folder | The others use the tab's folder | ✓ |
 | TB-03 | Restore a session with a relative path and active index 40 | That tab left out; the last one active | ✓ |

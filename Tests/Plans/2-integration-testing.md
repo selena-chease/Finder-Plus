@@ -307,7 +307,7 @@ Use only the made-up password `qa-Test-1234`.
 5. Installed Packages. → Lists or an empty state. Copy a command. → Copied, not run.
 
 ### US-19 Failure handling (P0)
-1. `chmod 000 A/Beta`, open it. → Record what is shown. *Known gap: looks empty instead of explaining.* Restore with `chmod 755`.
+1. `chmod 000 A/Beta`, open it. → Says that you don't have permission, not that the folder is empty. Restore with `chmod 755`.
 2. Make a small disk image, open it, copy `Large` plus a file bigger than its free space. → Error, Undo offered, nothing half-copied left unexplained:
    `hdiutil create -size 5m -fs APFS -volname QASmall "$QA/small.dmg" && hdiutil attach "$QA/small.dmg"`
 3. While browsing it, `hdiutil detach /Volumes/QASmall -force`. → No crash or freeze.

@@ -35,6 +35,7 @@ import SwiftUI
         try await renaming(store, in: folder("renaming", in: root))
         try await tidy(store, in: folder("tidy", in: root))
         sidebarShortcut()
+        try await unreadable(store, in: folder("unreadable", in: root))
         tabs(store, in: root)
         try places(store, in: folder("places", in: root))
         try await spaceLens(in: folder("lens", in: root))
@@ -270,6 +271,26 @@ import SwiftUI
         let error = Unit.error { _ = try DownloadClassifier.apply(plans.sorted { $0.category < $1.category }) } as? TransferBatchError
         let kept = try String(contentsOf: root.appendingPathComponent("Images/photo.jpg"), encoding: .utf8)
         Unit.check("TD-03", error?.journal.map(\.from.lastPathComponent) == ["notes.txt"] && kept == "new" && exists("photo.jpg", in: root), error as Any)
+    }
+
+    @MainActor static func unreadable(_ store: AppStore, in root: URL) async throws {
+        try file("one.txt", in: root)
+        let locked = try folder("locked", in: root), empty = try folder("empty", in: root)
+        try file("hidden.txt", in: locked)
+        try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+        defer { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
+        let gone = root.appendingPathComponent("gone")
+        let found = [locked, gone, empty, root].map(DirectoryLoader.obstacle)
+        Unit.check("OB-01", found == [.noAccess, .missing, nil, nil], found)
+
+        let browser = await window(store, at: root).focusedBrowser
+        browser.navigate(to: locked)
+        let closed = await Unit.settle { browser.obstacle == .noAccess && browser.items.isEmpty }
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+        await browser.reload()
+        Unit.check("OB-02", closed && browser.obstacle == nil && browser.items.count == 1, [closed, browser.items.count] as [Any])
+        let texts = AppLanguage.allCases.flatMap { language in ["browser.noAccess", "browser.missing"].map { L10n.t($0, language: language.rawValue) } }
+        Unit.check("OB-03", !texts.contains { $0.isEmpty || $0.hasPrefix("browser.") } && Set(texts).count >= 20, Set(texts).count)
     }
 
     @MainActor static func sidebarShortcut() {
