@@ -51,6 +51,7 @@
 "File previews" = "Podglądy plików";
 "Filled" = "Wypełnione";
 "How files look in icon view: filled previews, or drawn as in Finder" = "Wygląd plików w widoku ikon: wypełnione podglądy lub takie jak w Finderze";
+"Larger icons" = "Większe ikony";
 "Only %lld results are shown. Type more to narrow them down." = "Pokazano tylko tyle wyników: %lld. Wpisz więcej, aby je zawęzić.";
 "%lld seconds" = "%lld s";
 "%lld selected" = "Zaznaczone: %lld";
@@ -180,6 +181,7 @@
 "Set Operations" = "Operacje na zbiorach";
 "Seven steps for the gap between items in icon view" = "Siedem poziomów odstępu między elementami w widoku ikon";
 "Show Archive Contents…" = "Pokaż zawartość archiwum…";
+"Smaller icons" = "Mniejsze ikony";
 "Some items could not be deleted. They may be locked or in use:" = "Nie udało się usunąć niektórych elementów. Mogą być zablokowane lub używane:";
 "Space between icons" = "Odstęp między ikonami";
 "The Trash is already empty" = "Kosz jest już pusty";

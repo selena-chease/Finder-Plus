@@ -1275,27 +1275,30 @@ struct IconSizeSlider: View {
     }
 
     var body: some View {
-        HStack(spacing: compact ? 4 : 7) {
-            stepButton("square.grid.3x3", delta: -1, size: compact ? 9 : 11)
+        HStack(spacing: compact ? 1 : 3) {
+            stepButton("square.grid.3x3", L("Smaller icons"), delta: -1, size: compact ? 9 : 11)
             Slider(value: step, in: 0...Double(AppStore.iconSizeSteps.count - 1), step: 1)
                 .controlSize(compact ? .mini : .small)
                 .frame(width: width)
                 .labelsHidden()
                 .accessibilityLabel(store.t("settings.iconDensity"))
-            stepButton("square.grid.2x2", delta: 1, size: compact ? 11 : 13)
+            stepButton("square.grid.2x2", L("Larger icons"), delta: 1, size: compact ? 11 : 13)
         }
         .fixedSize()
         .help(store.t("settings.iconDensity"))
     }
 
-    private func stepButton(_ symbol: String, delta: Int, size: CGFloat) -> some View {
+    private func stepButton(_ symbol: String, _ label: String, delta: Int, size: CGFloat) -> some View {
         Button { store.iconSizeStep += delta } label: {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: .medium))
                 .foregroundStyle(Theme.secondary)
+                .frame(width: 20, height: 20)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help(label)
+        .accessibilityLabel(label)
     }
 }
 

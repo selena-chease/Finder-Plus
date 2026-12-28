@@ -51,6 +51,7 @@
 "File previews" = "ファイルのプレビュー";
 "Filled" = "全面表示";
 "How files look in icon view: filled previews, or drawn as in Finder" = "アイコン表示でのファイルの見た目：全面プレビューまたはFinderと同じ表示";
+"Larger icons" = "アイコンを大きく";
 "Only %lld results are shown. Type more to narrow them down." = "%lld件の結果だけを表示しています。さらに入力して絞り込んでください。";
 "%lld seconds" = "%lld秒";
 "%lld selected" = "%lld項目を選択中";
@@ -180,6 +181,7 @@
 "Set Operations" = "集合演算";
 "Seven steps for the gap between items in icon view" = "アイコン表示での項目の間隔を7段階で調整します";
 "Show Archive Contents…" = "アーカイブの内容を表示…";
+"Smaller icons" = "アイコンを小さく";
 "Some items could not be deleted. They may be locked or in use:" = "一部の項目を削除できませんでした。ロックされているか使用中の可能性があります：";
 "Space between icons" = "アイコンの間隔";
 "The Trash is already empty" = "ゴミ箱はすでに空です";

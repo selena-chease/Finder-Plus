@@ -51,6 +51,7 @@
 "File previews" = "文件预览";
 "Filled" = "填充";
 "How files look in icon view: filled previews, or drawn as in Finder" = "图标视图中文件的外观：填充预览，或与“访达”相同";
+"Larger icons" = "放大图标";
 "Only %lld results are shown. Type more to narrow them down." = "仅显示 %lld 个结果。输入更多内容以缩小范围。";
 "%lld seconds" = "%lld 秒";
 "%lld selected" = "已选择 %lld 个";
@@ -180,6 +181,7 @@
 "Set Operations" = "集合运算";
 "Seven steps for the gap between items in icon view" = "图标视图中项目间距的七个级别";
 "Show Archive Contents…" = "显示归档内容…";
+"Smaller icons" = "缩小图标";
 "Some items could not be deleted. They may be locked or in use:" = "部分项目无法删除，可能已锁定或正在使用：";
 "Space between icons" = "图标间距";
 "The Trash is already empty" = "废纸篓已是空的";

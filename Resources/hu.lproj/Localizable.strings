@@ -51,6 +51,7 @@
 "File previews" = "Fájlelőnézetek";
 "Filled" = "Kitöltött";
 "How files look in icon view: filled previews, or drawn as in Finder" = "A fájlok megjelenése ikonnézetben: kitöltött előnézet vagy a Finderben megszokott";
+"Larger icons" = "Nagyobb ikonok";
 "Only %lld results are shown. Type more to narrow them down." = "Csak %lld találat látható. Írjon be többet a szűkítéshez.";
 "%lld seconds" = "%lld másodperc";
 "%lld selected" = "%lld kijelölve";
@@ -180,6 +181,7 @@
 "Set Operations" = "Halmazműveletek";
 "Seven steps for the gap between items in icon view" = "Hét fokozat az elemek közötti távolsághoz ikonnézetben";
 "Show Archive Contents…" = "Archívum tartalma…";
+"Smaller icons" = "Kisebb ikonok";
 "Some items could not be deleted. They may be locked or in use:" = "Néhány elemet nem sikerült törölni. Lehet, hogy zároltak vagy használatban vannak:";
 "Space between icons" = "Ikonok közötti távolság";
 "The Trash is already empty" = "A Kuka már üres";
