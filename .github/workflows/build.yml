@@ -1,0 +1,48 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Finder Plus.app
+    # The macOS 27 image: macos-latest is still macOS 26, whose Xcode has no macOS 27 SDK.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Show toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Build
+        run: ./build.sh
+
+      # Zipped with ditto, because the artifact upload drops the executable bit.
+      - name: Package
+        run: |
+          version="$(plutil -extract CFBundleShortVersionString raw 'Finder Plus.app/Contents/Info.plist')"
+          ditto -c -k --keepParent 'Finder Plus.app' "Finder-Plus-${version}-$(uname -m).zip"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Finder-Plus
+          path: Finder-Plus-*.zip
+          if-no-files-found: error
+          retention-days: 14
