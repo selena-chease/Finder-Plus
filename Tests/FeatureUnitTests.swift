@@ -562,6 +562,8 @@ import SwiftUI
         let area = IconHitArea(iconWidth: 60, topGap: 10)
         Unit.check("IC-01", area.area(in: CGRect(x: 10, y: 0, width: 100, height: 100)) == CGRect(x: 30, y: 22, width: 60, height: 66)
             && area.area(in: CGRect(x: 0, y: 0, width: 40, height: 20)) == CGRect(x: 0, y: 22, width: 40, height: 0))
+        // What the key itself sends, as an event carries it.
+        Unit.check("KN-21", BrowserPane.deleteKeys.contains(KeyEquivalent(Character(UnicodeScalar(NSDeleteCharacter)!))))
         let keys: [KeyEquivalent] = [.leftArrow, .rightArrow, .upArrow, .downArrow, .home, .end]
         Unit.check("KN-20", keys.compactMap(KeyMove.init) == [.left, .right, .up, .down, .first, .last] && KeyMove(.tab) == nil
             && keys.compactMap(KeyMove.init).map(\.isBackward) == [true, false, true, false, true, false])

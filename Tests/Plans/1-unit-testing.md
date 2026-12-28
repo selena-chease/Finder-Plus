@@ -393,6 +393,7 @@ No case here sends anything to the Trash.
 | ER-02 | `isCancellation` | Only for a cancelled transfer | ✓ |
 | IC-01 | Clickable part of a normal and a tiny icon card | Centred; never a negative height | ✓ |
 | KN-20 | Keys to moves | Arrows, Home and End only | ✓ |
+| KN-21 | The character the Delete key sends | Counts as Delete, so `⌘⌫` moves to the Trash | ✓ |
 
 ### 5.5 Already covered, don't duplicate
 

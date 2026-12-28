@@ -1537,8 +1537,9 @@ struct BrowserPane: View {
             }
             return .handled
         }
-        .onKeyPress(keys: [.delete]) { press in
-            guard isFocused, press.modifiers.contains(.command) else { return .ignored }
+        .onKeyPress(keys: Self.deleteKeys) { press in
+            // While a name is typed, `⌘⌫` deletes text and must not touch the file.
+            guard isFocused, renamingURL == nil, press.modifiers.contains(.command) else { return .ignored }
             if window.isTrash(browser.directory) { window.putBack(Array(browser.selection)) }
             else { window.trash(urls: Array(browser.selection)) }
             return .handled
@@ -1557,6 +1558,9 @@ struct BrowserPane: View {
             return true
         }
     }
+
+    /// The Delete key types U+007F, while SwiftUI's `.delete` is U+0008.
+    static let deleteKeys: Set<KeyEquivalent> = [.delete, KeyEquivalent("\u{7F}")]
 
     /// Arrows, Home, End, `⌘↓` and typing a name.
     private func navigate(_ press: KeyPress) -> KeyPress.Result {
