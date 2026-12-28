@@ -1497,8 +1497,8 @@ struct BrowserPane: View {
     private func pressEmptySpace(keepSelection: Bool) {
         if renamingURL != nil { commitRename() }
         if !keepSelection, !browser.selection.isEmpty { browser.selection = [] }
-        window.focusedPaneIndex = paneIndex
-        hasKeyboard = true
+        if !isFocused { window.focusedPaneIndex = paneIndex }
+        if !hasKeyboard { hasKeyboard = true }
     }
 
     private func select(_ item: FileItem) {
@@ -1520,8 +1520,8 @@ struct BrowserPane: View {
             browser.selection = [item.url]
         }
         anchor = item.url
-        window.focusedPaneIndex = paneIndex
-        hasKeyboard = true
+        if !isFocused { window.focusedPaneIndex = paneIndex }
+        if !hasKeyboard { hasKeyboard = true }
     }
 }
 
@@ -1711,55 +1711,81 @@ struct CardGridView: View {
         let mixed = items.contains { !$0.isBrowsable }
         return LazyVGrid(columns: columns, spacing: 14) {
             ForEach(items) { item in
-                if item.isBrowsable { folderCell(item, tall: mixed) } else { fileCell(item) }
+                cell(item, tall: mixed)
             }
         }
     }
 
-    @ViewBuilder
-    private func folderCell(_ item: FileItem, tall: Bool) -> some View {
-        MeasuredFolderCard(
-            item: item,
-            selected: browser.selection.contains(item.url),
-            width: store.iconPx,
-            tall: tall,
-            renaming: renamingURL == item.url,
-            renameText: $renameText,
-            commitRename: commitRename,
-            cancelRename: { renamingURL = nil },
-            showInfo: {
+    private func cell(_ item: FileItem, tall: Bool) -> some View {
+        IconCell(item: item, selected: browser.selection.contains(item.url), renaming: renamingURL == item.url,
+                 width: store.iconPx, tall: tall, browser: browser, window: window,
+                 renameText: $renameText, commitRename: commitRename,
+                 cancelRename: { renamingURL = nil }, select: { select(item) })
+            .equatable()
+    }
+}
+
+/// One card of the icon view. Compared by what it shows, so selecting an item
+/// redraws that card and not every card on screen.
+private struct IconCell: View, Equatable {
+    let item: FileItem
+    let selected: Bool
+    let renaming: Bool
+    let width: CGFloat
+    let tall: Bool
+    // Not observed here: the window changes far more often than a card.
+    let browser: BrowserModel
+    let window: WindowState
+    @Binding var renameText: String
+    let commitRename: () -> Void
+    let cancelRename: () -> Void
+    let select: () -> Void
+
+    nonisolated static func == (a: IconCell, b: IconCell) -> Bool {
+        a.item == b.item && a.selected == b.selected && !a.renaming && !b.renaming
+            && a.width == b.width && a.tall == b.tall && a.browser === b.browser && a.window === b.window
+    }
+
+    var body: some View {
+        if item.isBrowsable {
+            base.dropDestination(for: URL.self) { urls, _ in
+                let copy = NSEvent.modifierFlags.contains(.option)
+                window.drop(urls, onto: item.url, copy: copy)
+                return true
+            }
+        } else { base }
+    }
+
+    private var base: some View {
+        card
+            .onTapGesture(count: 2) { window.open([item.url], in: browser) }
+            .fileDragSource(item.url, in: browser) { if !renaming { select() } }
+            .contextMenu { SelectionContextMenu(url: item.url, browser: browser) }
+    }
+
+    @ViewBuilder private var card: some View {
+        if item.isBrowsable {
+            MeasuredFolderCard(item: item, selected: selected, width: width, tall: tall, renaming: renaming,
+                               renameText: $renameText, commitRename: commitRename, cancelRename: cancelRename, showInfo: {
                 if let index = (0..<window.paneLayout.paneCount).first(where: { window.browser(at: $0) === browser }) {
                     window.focusedPaneIndex = index
                 }
                 browser.selection = [item.url]
                 window.showPreview = true
-            }
-        )
-        .onTapGesture(count: 2) { window.open([item.url], in: browser) }
-        .fileDragSource(item.url, in: browser) { if renamingURL != item.url { select(item) } }
-        .dropDestination(for: URL.self) { urls, _ in
-            let copy = NSEvent.modifierFlags.contains(.option)
-            window.drop(urls, onto: item.url, copy: copy)
-            return true
+            })
+        } else {
+            FileCard(item: item, selected: selected, width: width, renaming: renaming,
+                     renameText: $renameText, commitRename: commitRename, cancelRename: cancelRename)
         }
-        .contextMenu { ItemContextMenu(urls: browser.targets(clicked: item.url), browser: browser) }
     }
+}
 
-    @ViewBuilder
-    private func fileCell(_ item: FileItem) -> some View {
-        FileCard(
-            item: item,
-            selected: browser.selection.contains(item.url),
-            width: store.iconPx,
-            renaming: renamingURL == item.url,
-            renameText: $renameText,
-            commitRename: commitRename,
-            cancelRename: { renamingURL = nil }
-        )
-        .onTapGesture(count: 2) { window.open([item.url], in: browser) }
-        .fileDragSource(item.url, in: browser) { if renamingURL != item.url { select(item) } }
-        .contextMenu { ItemContextMenu(urls: browser.targets(clicked: item.url), browser: browser) }
-    }
+/// The menu of an item, always for the selection as it is now.
+private struct SelectionContextMenu: View {
+    let url: URL
+    @ObservedObject var browser: BrowserModel
+
+    var body: some View { ItemContextMenu(urls: browser.targets(clicked: url), browser: browser) }
 }
 
 /// A folder card with its measured size. Only this view watches the size
