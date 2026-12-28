@@ -21,6 +21,7 @@ struct FinderPlusFileOperationsRegressions {
         try redo(in: folder("redo", root))
         try drops(in: folder("drops", root))
         try trash(in: folder("trash", root))
+        try cleanSizes(in: folder("clean-sizes", root))
         try finderStore()
         try archives(in: folder("archives", root))
         try attributes(in: folder("attributes", root))
@@ -497,6 +498,34 @@ struct FinderPlusFileOperationsRegressions {
             precondition(escaped.isEmpty)
         }
         print("PASS: one ZIP for a selection, tar, tgz, bz2, xz, 7z and gz with accents and quarantine, listings, broken and hostile archives")
+    }
+
+    /// Only reads what the scan lists; nothing is cleaned.
+    static func cleanSizes(in dir: URL) throws {
+        let content = String(repeating: "x", count: 10_000)
+        let loose = try file("loose.txt", dir, content)
+        precondition(FileOps.directorySize(loose) >= 10_000, "A file has a size of its own")
+        try fm.createSymbolicLink(at: dir.appendingPathComponent("link"), withDestinationURL: loose)
+        precondition(FileOps.directorySize(dir.appendingPathComponent("link")) == 0, "A link takes no space")
+        let sub = try folder("sub", dir)
+        try file("inside.txt", sub, content)
+        precondition(FileOps.directorySize(sub) >= 10_000 && FileOps.directorySize(dir.appendingPathComponent("missing")) == 0)
+
+        guard let fake = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] else { fatalError("run through the script: this needs a home of its own") }
+        let home = fm.homeDirectoryForCurrentUser
+        precondition(home.standardizedFileURL.path == URL(fileURLWithPath: fake).standardizedFileURL.path)
+        let trash = home.appendingPathComponent(".Trash"), mail = home.appendingPathComponent("Library/Mail Downloads")
+        for folder in [trash, mail] {
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            try file("loose.txt", folder, content)
+        }
+        defer { for folder in [trash, mail] { try? fm.removeItem(at: folder) } }
+        let found = CleanScanner.scan()
+        for id in ["trash", "mail"] {
+            let category = found.first { $0.id == id }
+            precondition((category?.size ?? 0) >= 10_000 && category?.urls.count == 1, "\(id) with only a loose file")
+        }
+        print("PASS: loose files count in folder sizes and in Smart Clean's Trash and Mail categories")
     }
 
     static func attributes(in dir: URL) throws {

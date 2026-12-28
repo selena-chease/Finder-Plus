@@ -432,7 +432,10 @@ func spaceSizeText(_ bytes: Int64) -> String {
     bytes <= 0 ? "0 KB" : Formatters.bytes.string(fromByteCount: bytes)
 }
 
-private let lensFolderTint = LinearGradient(
+/// Marks what is selected in either chart.
+let lensSelection = Color(hex: 0xFF4FB8)
+
+let lensFolderTint = LinearGradient(
     colors: [Color(hex: 0x7FD6FF), Color(hex: 0x3AA3F2)], startPoint: .top, endPoint: .bottom
 )
 
@@ -473,8 +476,8 @@ struct SpaceBubbleView: View {
                 lineWidth: 1.2
             )
             if selected {
-                Circle().strokeBorder(Color(hex: 0xFF4FB8), lineWidth: 3.5)
-                Circle().fill(Color(hex: 0xFF4FB8).opacity(0.12))
+                Circle().strokeBorder(lensSelection, lineWidth: 3.5)
+                Circle().fill(lensSelection.opacity(0.12))
             }
         }
     }

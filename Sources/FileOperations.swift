@@ -586,10 +586,15 @@ enum FileOps {
         (try? url.resourceValues(forKeys: [.volumeIdentifierKey]))?.volumeIdentifier
     }
 
+    /// Space a folder's contents take up, or the file itself when `url` is one.
     static func directorySize(_ url: URL, maxFiles: Int = 50_000) -> Int64 {
         var total: Int64 = 0
         var count = 0
         let keys: [URLResourceKey] = [.totalFileAllocatedSizeKey, .fileSizeKey, .isRegularFileKey]
+        // The enumerator below finds nothing in a file.
+        if let rv = try? url.resourceValues(forKeys: Set(keys)), rv.isRegularFile == true {
+            return Int64(rv.totalFileAllocatedSize ?? rv.fileSize ?? 0)
+        }
         if let en = FileManager.default.enumerator(
             at: url,
             includingPropertiesForKeys: keys,

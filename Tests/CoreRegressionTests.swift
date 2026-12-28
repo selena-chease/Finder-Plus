@@ -685,6 +685,7 @@ struct FinderPlusRegressions {
         try syncRegressions(in: root)
         try toolFolderRegressions(in: root)
         try trashSearchRegressions(in: root)
+        screenshotSearchRegressions()
         try await collectionSaveRegressions(in: root)
         try previewTextRegressions(in: root)
         try sunburstRegressions(in: root)
@@ -777,6 +778,22 @@ struct FinderPlusRegressions {
         }
         precondition(lines == (0..<450).map { "line \($0)" })
         print("PASS: long preview lines are wrapped and long code listings are split without loss")
+    }
+
+    @MainActor private static func screenshotSearchRegressions() {
+        func matches(_ name: String, type: String = "public.image", marked: Bool = false) -> Bool {
+            var item: [String: Any] = ["kMDItemDisplayName": name, "kMDItemContentTypeTree": type]
+            if marked { item["kMDItemIsScreenCapture"] = 1 }
+            return SearchModel.screenshotPredicate.evaluate(with: item)
+        }
+        precondition(matches("holiday.png", marked: true), "macOS marks screenshots whatever they are called")
+        for name in ["Screenshot 2026-01-02 at 10.00.00.png", "Képernyőfotó 2026-01-02 - 10.00.00.png",
+                     "Képernyőfotó 1.png".decomposedStringWithCanonicalMapping, "Bildschirmfoto 1.png", "截屏 1.png"] {
+            precondition(matches(name), name)
+        }
+        precondition(!matches("holiday.png"))
+        precondition(!matches("Képernyőfotó", type: "com.apple.application"), "The Screenshot app is not a screenshot")
+        print("PASS: screenshots are found by the macOS mark or by name in every language")
     }
 
     private static func trashSearchRegressions(in root: URL) throws {

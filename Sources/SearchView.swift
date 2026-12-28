@@ -177,7 +177,7 @@ final class SearchModel: NSObject, ObservableObject {
         case .largeFiles:
             scopePreds.append(NSPredicate(format: "kMDItemFSSize > 500000000"))
         case .screenshots:
-            scopePreds.append(NSPredicate(format: "kMDItemDisplayName LIKE[c] 'Screenshot*'"))
+            scopePreds.append(Self.screenshotPredicate)
         case .images:
             scopePreds.append(NSPredicate(format: "kMDItemContentTypeTree == 'public.image'"))
         case .videos:
@@ -208,6 +208,25 @@ final class SearchModel: NSObject, ObservableObject {
         gatheringFinished = false
         isSearching = true
         if !q.start() { stop() }
+    }
+
+    /// What macOS calls a screenshot in the languages the app speaks.
+    private static let screenshotNames = [
+        "Screenshot", "Screen Shot", "Képernyőfotó", "Bildschirmfoto", "Captura de pantalla", "Capture d’écran",
+        "Captura de tela", "Captura de ecrã", "Zrzut ekranu", "スクリーンショット", "截屏", "截圖", "螢幕截圖",
+    ]
+
+    /// macOS marks the screenshots it takes, whatever they are called. Copies
+    /// can lose the mark, so pictures with a screenshot's name count as well.
+    static var screenshotPredicate: NSPredicate {
+        let named = screenshotNames.map { NSPredicate(format: "kMDItemDisplayName LIKE[cd] %@", $0 + "*") }
+        return NSCompoundPredicate(orPredicateWithSubpredicates: [
+            NSPredicate(format: "kMDItemIsScreenCapture == 1"),
+            NSCompoundPredicate(andPredicateWithSubpredicates: [
+                NSPredicate(format: "kMDItemContentTypeTree == 'public.image'"),
+                NSCompoundPredicate(orPredicateWithSubpredicates: named),
+            ]),
+        ])
     }
 
     nonisolated private static func makeResult(_ url: URL, rv: URLResourceValues?) -> SearchResult {

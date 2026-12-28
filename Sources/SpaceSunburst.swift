@@ -10,8 +10,8 @@ struct SunburstSegment: Identifiable {
     let ring: Int
     let start: Double
     let end: Double
-    /// Position of the first-ring ancestor, which sets the colour.
-    let hue: Double
+    /// Which first-ring item this is, or is inside of. Sets the colour.
+    let group: Int
 }
 
 enum SunburstLayout {
@@ -26,26 +26,26 @@ enum SunburstLayout {
         var result: [SunburstSegment] = []
         var angle = 0.0, other: Int64 = 0
 
-        func add(_ entry: SpaceEntry, ring: Int, start: Double, span: Double, hue: Double) {
-            result.append(SunburstSegment(id: entry.id, entry: entry, size: entry.size, ring: ring, start: start, end: start + span, hue: hue))
+        func add(_ entry: SpaceEntry, ring: Int, start: Double, span: Double, group: Int) {
+            result.append(SunburstSegment(id: entry.id, entry: entry, size: entry.size, ring: ring, start: start, end: start + span, group: group))
             guard ring + 1 < rings, entry.size > 0 else { return }
             var position = start
             for child in entry.children.sorted(by: { $0.size > $1.size }) {
                 let width = span * Double(child.size) / Double(entry.size)
                 guard width >= smallest else { break }
-                add(child, ring: ring + 1, start: position, span: width, hue: hue)
+                add(child, ring: ring + 1, start: position, span: width, group: group)
                 position += width
             }
         }
 
-        for entry in sized {
+        for (index, entry) in sized.enumerated() {
             let span = Double(entry.size) / total
             if span < smallest { other += entry.size; continue }
-            add(entry, ring: 0, start: angle, span: span, hue: angle + span / 2)
+            add(entry, ring: 0, start: angle, span: span, group: index)
             angle += span
         }
         if other > 0 {
-            result.append(SunburstSegment(id: "__other__", entry: nil, size: other, ring: 0, start: angle, end: 1, hue: 1))
+            result.append(SunburstSegment(id: "__other__", entry: nil, size: other, ring: 0, start: angle, end: 1, group: sized.count))
         }
         return result
     }
@@ -75,13 +75,50 @@ enum SunburstLayout {
         return found.map { .segment($0.id) } ?? .nothing
     }
 
+    /// Whether one of the two lies inside the other, or they are the same.
+    static func related(_ a: SunburstSegment, _ b: SunburstSegment) -> Bool {
+        guard a.group == b.group else { return false }
+        if a.ring == b.ring { return a.id == b.id }
+        let (outer, inner) = a.ring < b.ring ? (a, b) : (b, a)
+        let middle = (inner.start + inner.end) / 2
+        return middle >= outer.start && middle < outer.end
+    }
+
+    /// The arc as drawn: rounded corners, and a gap of even width around it.
     static func path(_ segment: SunburstSegment, in size: CGSize) -> Path {
         let band = radii(ring: segment.ring, outer: outerRadius(in: size))
         let center = CGPoint(x: size.width / 2, y: size.height / 2)
-        let start = Angle(radians: segment.start * 2 * .pi - .pi / 2), end = Angle(radians: segment.end * 2 * .pi - .pi / 2)
+        let inner = band.inner + 1, outer = max(band.inner + 1.5, band.outer - 1)
+        let start = segment.start * 2 * .pi, end = segment.end * 2 * .pi, span = end - start
+
+        func arc(_ path: inout Path, _ radius: CGFloat, _ from: Double, _ to: Double) {
+            path.addArc(center: center, radius: radius, startAngle: .radians(from - .pi / 2),
+                        endAngle: .radians(to - .pi / 2), clockwise: to < from)
+        }
+        func point(_ radius: CGFloat, _ angle: Double) -> CGPoint {
+            CGPoint(x: center.x + radius * sin(angle), y: center.y - radius * cos(angle))
+        }
+
         var path = Path()
-        path.addArc(center: center, radius: band.outer, startAngle: start, endAngle: end, clockwise: false)
-        path.addArc(center: center, radius: band.inner, startAngle: end, endAngle: start, clockwise: true)
+        if span > 2 * .pi - 0.0001 {
+            // A single item fills the ring: no sides, so no gap or corners.
+            arc(&path, outer, start, end)
+            arc(&path, inner, end, start)
+            path.closeSubpath()
+            return path
+        }
+        // Slivers keep most of their width, so they stay visible.
+        let innerGap = min(1.25 / inner, span * 0.2), outerGap = min(1.25 / outer, span * 0.2)
+        let corner = min(5, (outer - inner) * 0.3, inner * (span - 2 * innerGap) * 0.3)
+        let innerTurn = corner / inner, outerTurn = corner / outer
+        arc(&path, outer, start + outerGap + outerTurn, end - outerGap - outerTurn)
+        path.addQuadCurve(to: point(outer - corner, end - outerGap), control: point(outer, end - outerGap))
+        path.addLine(to: point(inner + corner, end - innerGap))
+        path.addQuadCurve(to: point(inner, end - innerGap - innerTurn), control: point(inner, end - innerGap))
+        arc(&path, inner, end - innerGap - innerTurn, start + innerGap + innerTurn)
+        path.addQuadCurve(to: point(inner + corner, start + innerGap), control: point(inner, start + innerGap))
+        path.addLine(to: point(outer - corner, start + outerGap))
+        path.addQuadCurve(to: point(outer, start + outerGap + outerTurn), control: point(outer, start + outerGap))
         path.closeSubpath()
         return path
     }
@@ -142,41 +179,102 @@ struct SpaceSunburstField: View {
     private func centerLabel(_ segment: SunburstSegment?, radius: CGFloat) -> some View {
         let size = segment?.size ?? model.totalSize
         return VStack(spacing: 3) {
-            if segment == nil, model.canGoUp {
-                Image(systemName: "chevron.up").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.6))
-            }
+            if radius > 52 { centerIcon(segment, size: min(34, radius * 0.36)).padding(.bottom, 2) }
             Text(segment.map { $0.entry?.name ?? L10n.ui("Other items") } ?? model.current.displayName)
                 .font(.system(size: 12.5, weight: .semibold))
-                .lineLimit(2)
+                .lineLimit(radius > 70 ? 2 : 1)
                 .truncationMode(.middle)
                 .multilineTextAlignment(.center)
-            Text(spaceSizeText(size)).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.85))
-            if segment != nil, model.totalSize > 0 {
-                Text((Double(size) / Double(model.totalSize)).formatted(.percent.precision(.fractionLength(1))))
-                    .font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.6))
+            HStack(spacing: 4) {
+                Text(spaceSizeText(size)).foregroundStyle(.white.opacity(0.85))
+                if segment != nil, model.totalSize > 0 {
+                    Text("· " + (Double(size) / Double(model.totalSize)).formatted(.percent.precision(.fractionLength(1)).locale(L10n.locale)))
+                        .foregroundStyle(.white.opacity(0.6))
+                }
             }
+            .font(.system(size: 11.5, weight: .medium))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
         }
         .foregroundStyle(.white)
-        .frame(width: radius * 1.55)
+        .frame(width: radius * 1.6)
+        .overlay(alignment: .top) {
+            if segment == nil, model.canGoUp {
+                Image(systemName: "chevron.up").font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.white.opacity(hovered == .center ? 0.95 : 0.5))
+                    .offset(y: -15)
+            }
+        }
         .allowsHitTesting(false)
     }
 
-    private func draw(_ segments: [SunburstSegment], _ context: GraphicsContext, _ size: CGSize) {
-        for segment in segments {
-            let path = SunburstLayout.path(segment, in: size)
-            let selected = segment.ring == 0 && segment.entry.map { model.selection.contains($0.id) } == true
-            context.fill(path, with: .color(color(segment)))
-            if hovered == .segment(segment.id) { context.fill(path, with: .color(.white.opacity(0.28))) }
-            context.stroke(path, with: .color(selected ? Color(hex: 0xFF4FB8) : Color(hex: 0x1A0A48)), lineWidth: selected ? 3 : 1)
+    @ViewBuilder private func centerIcon(_ segment: SunburstSegment?, size: CGFloat) -> some View {
+        Group {
+            if let segment {
+                if let entry = segment.entry {
+                    if entry.isDirectory { FolderGlyph(url: entry.url, size: size * 0.8, color: lensFolderTint) }
+                    else { AsyncFileIcon(url: entry.url).aspectRatio(contentMode: .fit).frame(width: size, height: size) }
+                } else {
+                    Image(systemName: "square.stack.3d.up.fill").font(.system(size: size * 0.7)).foregroundStyle(.white.opacity(0.7))
+                }
+            } else {
+                FolderGlyph(url: model.current, size: size * 0.8, color: lensFolderTint)
+            }
         }
-        for segment in segments { label(segment, context, size, segments) }
-        let hole = SunburstLayout.radii(ring: 0, outer: SunburstLayout.outerRadius(in: size)).inner
-        let disc = Path(ellipseIn: CGRect(x: size.width / 2 - hole, y: size.height / 2 - hole, width: hole * 2, height: hole * 2))
-        context.fill(disc, with: .color(.white.opacity(hovered == .center && model.canGoUp ? 0.16 : 0.08)))
+        .frame(height: size)
+    }
+
+    private func draw(_ segments: [SunburstSegment], _ context: GraphicsContext, _ size: CGSize) {
+        let center = CGPoint(x: size.width / 2, y: size.height / 2), outer = SunburstLayout.outerRadius(in: size)
+        func disc(_ radius: CGFloat) -> Path {
+            Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
+        }
+        // The same light from the top left as on the bubbles and panels.
+        func rim(_ radius: CGFloat, _ strength: Double) -> GraphicsContext.Shading {
+            .linearGradient(Gradient(colors: [.white.opacity(strength), .white.opacity(strength * 0.15)]),
+                            startPoint: CGPoint(x: center.x - radius, y: center.y - radius),
+                            endPoint: CGPoint(x: center.x + radius, y: center.y + radius))
+        }
+
+        let plate = disc(outer + 7)
+        context.fill(plate, with: .color(.white.opacity(0.05)))
+        context.stroke(plate, with: rim(outer + 7, 0.22), lineWidth: 1)
+
+        let focus = segment(hovered, in: segments)
+        for segment in segments {
+            var layer = context
+            // Pointing at an item keeps what it is in and what it holds lit.
+            if let focus, !SunburstLayout.related(focus, segment) { layer.opacity = 0.35 }
+            let path = SunburstLayout.path(segment, in: size)
+            let band = SunburstLayout.radii(ring: segment.ring, outer: outer)
+            let tint = color(segment)
+            layer.fill(path, with: .radialGradient(Gradient(colors: [tint.opacity(0.72), tint]), center: center,
+                                                   startRadius: band.inner, endRadius: band.outer))
+            if focus?.id == segment.id { layer.fill(path, with: .color(.white.opacity(0.22))) }
+            layer.stroke(path, with: rim(outer, focus?.id == segment.id ? 0.95 : 0.5), lineWidth: 0.8)
+        }
+        for segment in segments where segment.ring == 0 && segment.entry.map({ model.selection.contains($0.id) }) == true {
+            let path = SunburstLayout.path(segment, in: size)
+            context.fill(path, with: .color(lensSelection.opacity(0.18)))
+            context.stroke(path, with: .color(lensSelection), lineWidth: 2.5)
+        }
+        for segment in segments {
+            var layer = context
+            if let focus, !SunburstLayout.related(focus, segment) { layer.opacity = 0.45 }
+            label(segment, layer, size)
+        }
+
+        let hole = SunburstLayout.radii(ring: 0, outer: outer).inner - 4
+        let glass = disc(hole)
+        context.fill(glass, with: .radialGradient(
+            Gradient(colors: [.white.opacity(0.28), Color(hex: 0x9366FF).opacity(0.30), Color(hex: 0x4A2AB8).opacity(0.42)]),
+            center: CGPoint(x: center.x - hole * 0.7, y: center.y - hole * 0.7), startRadius: 2, endRadius: hole * 2))
+        if hovered == .center, model.canGoUp { context.fill(glass, with: .color(.white.opacity(0.10))) }
+        context.stroke(glass, with: rim(hole, 0.6), lineWidth: 1.2)
     }
 
     /// Names a segment only where the whole text fits inside it.
-    private func label(_ segment: SunburstSegment, _ context: GraphicsContext, _ size: CGSize, _ segments: [SunburstSegment]) {
+    private func label(_ segment: SunburstSegment, _ context: GraphicsContext, _ size: CGSize) {
         guard let name = segment.entry?.name, segment.end - segment.start > 0.03 else { return }
         let band = SunburstLayout.radii(ring: segment.ring, outer: SunburstLayout.outerRadius(in: size))
         let angle = (segment.start + segment.end) * .pi, radius = (band.inner + band.outer) / 2
@@ -194,12 +292,15 @@ struct SpaceSunburstField: View {
         }
     }
 
+    /// Neighbours differ clearly. No pink: that marks the selection.
+    private static let palette: [Color] = [0x8B6CFF, 0x2F93E6, 0x1FA898, 0xD98336, 0x5566F0, 0xA856D8, 0x4FA565, 0x3C9DB8]
+        .map { Color(hex: $0) }
+
     private func color(_ segment: SunburstSegment) -> Color {
-        guard let entry = segment.entry else { return Color.white.opacity(0.18) }
-        let depth = Double(segment.ring)
-        // Files are paler than folders, so it is clear what can be opened.
-        return Color(hue: (0.55 + segment.hue * 0.85).truncatingRemainder(dividingBy: 1),
-                     saturation: entry.isDirectory ? 0.62 - depth * 0.07 : 0.25,
-                     brightness: (entry.isDirectory ? 0.80 : 0.62) - depth * 0.07)
+        // Files are plain glass and folders tinted, so it is clear what opens.
+        guard let entry = segment.entry, entry.isDirectory else {
+            return .white.opacity(segment.entry == nil ? 0.12 : 0.24 - Double(segment.ring) * 0.04)
+        }
+        return Self.palette[segment.group % Self.palette.count].opacity(0.95 - Double(segment.ring) * 0.17)
     }
 }
