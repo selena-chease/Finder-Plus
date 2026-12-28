@@ -1312,14 +1312,14 @@ struct IconSpacingSlider: View {
 
     var body: some View {
         HStack(spacing: 7) {
-            stepButton("arrow.right.and.line.vertical.and.arrow.left", delta: -1)
+            stepButton("arrow.right.and.line.vertical.and.arrow.left", L("Less space between icons"), delta: -1)
             Slider(value: Binding(get: { Double(store.iconSpacing) }, set: { set(Int($0.rounded())) }),
                    in: 0...Double(AppStore.iconSpacings.count - 1), step: 1)
                 .controlSize(.small)
                 .frame(width: width)
                 .labelsHidden()
                 .accessibilityLabel(L("Space between icons"))
-            stepButton("arrow.left.and.line.vertical.and.arrow.right", delta: 1)
+            stepButton("arrow.left.and.line.vertical.and.arrow.right", L("More space between icons"), delta: 1)
         }
         .fixedSize()
         .help(L("Space between icons"))
@@ -1330,14 +1330,17 @@ struct IconSpacingSlider: View {
         if step != store.iconSpacing { store.iconSpacing = step }
     }
 
-    private func stepButton(_ symbol: String, delta: Int) -> some View {
+    private func stepButton(_ symbol: String, _ label: String, delta: Int) -> some View {
         Button { set(store.iconSpacing + delta) } label: {
             Image(systemName: symbol)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Theme.secondary)
+                .frame(width: 20, height: 20)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help(label)
+        .accessibilityLabel(label)
     }
 }
 

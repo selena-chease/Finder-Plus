@@ -52,6 +52,8 @@
 "Filled" = "Ausgefüllt";
 "How files look in icon view: filled previews, or drawn as in Finder" = "Aussehen von Dateien in der Symbolansicht: ausgefüllte Vorschau oder wie im Finder";
 "Larger icons" = "Größere Symbole";
+"Less space between icons" = "Weniger Abstand zwischen Symbolen";
+"More space between icons" = "Mehr Abstand zwischen Symbolen";
 "Only %lld results are shown. Type more to narrow them down." = "Nur %lld Ergebnisse werden angezeigt. Gib mehr ein, um sie einzugrenzen.";
 "%lld seconds" = "%lld Sekunden";
 "%lld selected" = "%lld ausgewählt";

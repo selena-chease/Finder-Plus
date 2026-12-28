@@ -52,6 +52,8 @@
 "Filled" = "Rellenas";
 "How files look in icon view: filled previews, or drawn as in Finder" = "Aspecto de los archivos en la vista de iconos: vistas previas rellenas o como en el Finder";
 "Larger icons" = "Iconos más grandes";
+"Less space between icons" = "Menos espacio entre iconos";
+"More space between icons" = "Más espacio entre iconos";
 "Only %lld results are shown. Type more to narrow them down." = "Solo se muestran %lld resultados. Escribe más para acotarlos.";
 "%lld seconds" = "%lld segundos";
 "%lld selected" = "%lld seleccionados";

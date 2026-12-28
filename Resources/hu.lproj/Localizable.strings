@@ -52,6 +52,8 @@
 "Filled" = "Kitöltött";
 "How files look in icon view: filled previews, or drawn as in Finder" = "A fájlok megjelenése ikonnézetben: kitöltött előnézet vagy a Finderben megszokott";
 "Larger icons" = "Nagyobb ikonok";
+"Less space between icons" = "Kisebb távolság az ikonok között";
+"More space between icons" = "Nagyobb távolság az ikonok között";
 "Only %lld results are shown. Type more to narrow them down." = "Csak %lld találat látható. Írjon be többet a szűkítéshez.";
 "%lld seconds" = "%lld másodperc";
 "%lld selected" = "%lld kijelölve";
