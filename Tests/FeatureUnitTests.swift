@@ -72,8 +72,8 @@ import SwiftUI
 
         w.rename(old, to: "taken.txt")
         let refused = await Unit.settle { w.errorMessage != nil }
-        Unit.check("WA-02", refused && !w.canUndo && exists("old.txt", in: root)
-            && (try String(contentsOf: root.appendingPathComponent("taken.txt"), encoding: .utf8)) == "keep", w.errorMessage as Any)
+        Unit.check("WA-02", try refused && !w.canUndo && exists("old.txt", in: root)
+            && String(contentsOf: root.appendingPathComponent("taken.txt"), encoding: .utf8) == "keep", w.errorMessage as Any)
         w.errorMessage = nil
 
         for name in ["untitled.txt", "untitled 2.txt"] {
@@ -399,7 +399,7 @@ import SwiftUI
         let saved = try Data(contentsOf: store.recordURL)
         if case .unsafeOutput? = Unit.error({ try store.backup(to: store.recordURL) }) as? ProtectionError { unsafe = true }
         let mode = (try fm.attributesOfItem(atPath: store.recordURL.path)[.posixPermissions] as? NSNumber)?.intValue
-        Unit.check("PR-02", unsafe && (try Data(contentsOf: store.recordURL)) == saved && mode == 0o600, mode as Any)
+        Unit.check("PR-02", try unsafe && Data(contentsOf: store.recordURL) == saved && mode == 0o600, mode as Any)
 
         // Records asking for too little or too much work are refused before any of it is done.
         let record = try JSONDecoder().decode(ProtectionMasterRecord.self, from: saved)
@@ -418,9 +418,9 @@ import SwiftUI
         let sealed = FileCollection(id: UUID(), name: "S", encrypted: true), open = FileCollection(id: UUID(), name: "O", encrypted: false)
         let entry = VaultEntry(kind: .note, title: "Hidden title")
         let key = SymmetricKey(size: .bits256), data = try sealed.encode([entry], key: key), plain = try open.encode([entry], key: nil)
-        Unit.check("VS-04", Unit.error { _ = try sealed.encode([entry], key: nil) } != nil && Unit.error { _ = try sealed.decode(data, key: nil) } != nil
+        Unit.check("VS-04", try Unit.error { _ = try sealed.encode([entry], key: nil) } != nil && Unit.error { _ = try sealed.decode(data, key: nil) } != nil
             && Unit.error { _ = try sealed.decode(plain, key: key) } != nil && data.range(of: Data("Hidden title".utf8)) == nil
-            && (try sealed.decode(data, key: key)).first?.title == "Hidden title" && (try open.decode(plain, key: nil)).first?.id == entry.id)
+            && sealed.decode(data, key: key).first?.title == "Hidden title" && open.decode(plain, key: nil).first?.id == entry.id)
     }
 
     // MARK: Finder tags
