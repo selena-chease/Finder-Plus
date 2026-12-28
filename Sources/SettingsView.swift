@@ -574,7 +574,7 @@ private struct AppIconSettingsTab: View {
                 .font(.system(size: 11.5))
                 .foregroundStyle(Theme.secondary)
 
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 5), spacing: 10) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
                 ForEach(AppIconVariant.allCases) { variant in
                     let selected = store.appIcon == variant.rawValue
                     Button {

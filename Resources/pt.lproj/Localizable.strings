@@ -123,6 +123,8 @@
 "Battery Health" = "Estado da bateria";
 "Big files" = "Ficheiros grandes";
 "Blue" = "Azul";
+"Blue on Black" = "Azul sobre preto";
+"Blue on White" = "Azul sobre branco";
 "Box" = "Box";
 "Build" = "Compilação";
 "Caches %@" = "Caches: %@";
@@ -370,6 +372,8 @@
 "File contents" = "Conteúdo dos ficheiros";
 "FileVault Off" = "FileVault desativado";
 "Files" = "Ficheiros";
+"Files Dark" = "Ficheiros escuro";
+"Files Light" = "Ficheiros claro";
 "Files go to %@" = "Os ficheiros vão para %@";
 "Files in both folders stay where they are." = "Os ficheiros em ambas as pastas permanecem onde estão.";
 "Filter tags" = "Filtrar etiquetas";

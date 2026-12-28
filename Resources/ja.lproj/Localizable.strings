@@ -123,6 +123,8 @@
 "Battery Health" = "バッテリーの状態";
 "Big files" = "大きなファイル";
 "Blue" = "ブルー";
+"Blue on Black" = "黒地に青";
+"Blue on White" = "白地に青";
 "Box" = "Box";
 "Build" = "ビルド";
 "Caches %@" = "キャッシュ: %@";
@@ -370,6 +372,8 @@
 "File contents" = "ファイルの内容";
 "FileVault Off" = "FileVaultオフ";
 "Files" = "ファイル";
+"Files Dark" = "ファイル（ダーク）";
+"Files Light" = "ファイル（ライト）";
 "Files go to %@" = "ファイルの移動先: %@";
 "Files in both folders stay where they are." = "両方のフォルダのファイルはそのまま残ります。";
 "Filter tags" = "タグを絞り込む";

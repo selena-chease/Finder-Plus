@@ -7,6 +7,8 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
     case midnightFinder
     case sunsetFinder
     case emeraldFinder
+    case filesLight
+    case filesDark
 
     var id: String { rawValue }
 
@@ -17,6 +19,8 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
         case .midnightFinder: return "Midnight"
         case .sunsetFinder: return "Sunset"
         case .emeraldFinder: return "Emerald"
+        case .filesLight: return "Files Light"
+        case .filesDark: return "Files Dark"
         }
     }
 
@@ -27,6 +31,8 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
         case .midnightFinder: return "Dark Neon"
         case .sunsetFinder: return "Warm Coral"
         case .emeraldFinder: return "Mint Jade"
+        case .filesLight: return "Blue on White"
+        case .filesDark: return "Blue on Black"
         }
     }
 
@@ -54,9 +60,7 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
                 leftBottom: NSColor(srgbRed: 0.075, green: 0.455, blue: 0.960, alpha: 1),
                 rightTop: NSColor(srgbRed: 0.965, green: 0.985, blue: 1.000, alpha: 1),
                 rightBottom: NSColor(srgbRed: 0.855, green: 0.925, blue: 0.995, alpha: 1),
-                feature: NSColor(srgbRed: 0.08, green: 0.13, blue: 0.22, alpha: 0.92),
-                badgeTop: NSColor(srgbRed: 0.54, green: 0.46, blue: 0.98, alpha: 1),
-                badgeBottom: NSColor(srgbRed: 0.34, green: 0.25, blue: 0.85, alpha: 1)
+                feature: NSColor(srgbRed: 0.08, green: 0.13, blue: 0.22, alpha: 0.92)
             )
         case .midnightFinder:
             drawFinderVariant(
@@ -65,9 +69,7 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
                 leftBottom: NSColor(srgbRed: 0.08, green: 0.11, blue: 0.21, alpha: 1),
                 rightTop: NSColor(srgbRed: 0.11, green: 0.14, blue: 0.22, alpha: 1),
                 rightBottom: NSColor(srgbRed: 0.05, green: 0.07, blue: 0.12, alpha: 1),
-                feature: NSColor(srgbRed: 0.39, green: 0.83, blue: 1.00, alpha: 0.96),
-                badgeTop: NSColor(srgbRed: 0.22, green: 0.74, blue: 0.97, alpha: 1),
-                badgeBottom: NSColor(srgbRed: 0.11, green: 0.48, blue: 0.86, alpha: 1)
+                feature: NSColor(srgbRed: 0.39, green: 0.83, blue: 1.00, alpha: 0.96)
             )
         case .sunsetFinder:
             drawFinderVariant(
@@ -76,9 +78,7 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
                 leftBottom: NSColor(srgbRed: 0.91, green: 0.24, blue: 0.48, alpha: 1),
                 rightTop: NSColor(srgbRed: 1.00, green: 0.96, blue: 0.94, alpha: 1),
                 rightBottom: NSColor(srgbRed: 1.00, green: 0.86, blue: 0.82, alpha: 1),
-                feature: NSColor(srgbRed: 0.24, green: 0.08, blue: 0.16, alpha: 0.92),
-                badgeTop: NSColor(srgbRed: 1.00, green: 0.68, blue: 0.18, alpha: 1),
-                badgeBottom: NSColor(srgbRed: 0.95, green: 0.42, blue: 0.12, alpha: 1)
+                feature: NSColor(srgbRed: 0.24, green: 0.08, blue: 0.16, alpha: 0.92)
             )
         case .emeraldFinder:
             drawFinderVariant(
@@ -87,9 +87,23 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
                 leftBottom: NSColor(srgbRed: 0.02, green: 0.59, blue: 0.41, alpha: 1),
                 rightTop: NSColor(srgbRed: 0.93, green: 0.99, blue: 0.96, alpha: 1),
                 rightBottom: NSColor(srgbRed: 0.82, green: 0.97, blue: 0.90, alpha: 1),
-                feature: NSColor(srgbRed: 0.05, green: 0.20, blue: 0.16, alpha: 0.92),
-                badgeTop: NSColor(srgbRed: 0.08, green: 0.72, blue: 0.65, alpha: 1),
-                badgeBottom: NSColor(srgbRed: 0.05, green: 0.46, blue: 0.53, alpha: 1)
+                feature: NSColor(srgbRed: 0.05, green: 0.20, blue: 0.16, alpha: 0.92)
+            )
+        case .filesLight:
+            drawFilesFolder(
+                px: px,
+                backgroundTop: .white,
+                backgroundBottom: .white,
+                rim: NSColor.black.withAlphaComponent(0.13),
+                paper: .white
+            )
+        case .filesDark:
+            drawFilesFolder(
+                px: px,
+                backgroundTop: NSColor(srgbRed: 0.20, green: 0.20, blue: 0.21, alpha: 1),
+                backgroundBottom: NSColor(srgbRed: 0.07, green: 0.07, blue: 0.08, alpha: 1),
+                rim: NSColor.white.withAlphaComponent(0.16),
+                paper: NSColor(srgbRed: 0.90, green: 0.94, blue: 0.98, alpha: 1)
             )
         }
         NSGraphicsContext.restoreGraphicsState()
@@ -104,9 +118,7 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
         leftBottom: NSColor,
         rightTop: NSColor,
         rightBottom: NSColor,
-        feature: NSColor,
-        badgeTop: NSColor,
-        badgeBottom: NSColor
+        feature: NSColor
     ) {
         let ctx = NSGraphicsContext.current!.cgContext
         let s = CGFloat(px) / 1024.0
@@ -174,33 +186,6 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
         NSColor.white.withAlphaComponent(0.32).setStroke()
         squircle.lineWidth = max(1, 4 * s)
         squircle.stroke()
-
-        // Plus badge
-        let badgeRect = rc(656, 86, 286, 286)
-        let badgeCircle = NSBezierPath(ovalIn: badgeRect)
-
-        ctx.saveGState()
-        let badgeShadow = NSShadow()
-        badgeShadow.shadowColor = NSColor.black.withAlphaComponent(0.32)
-        badgeShadow.shadowOffset = NSSize(width: 0, height: -10 * s)
-        badgeShadow.shadowBlurRadius = 22 * s
-        badgeShadow.set()
-        badgeBottom.setFill()
-        badgeCircle.fill()
-        ctx.restoreGState()
-
-        NSGradient(colors: [badgeTop, badgeBottom])!.draw(in: badgeCircle, angle: -90)
-        NSColor.white.withAlphaComponent(0.45).setStroke()
-        badgeCircle.lineWidth = max(1, 6 * s)
-        badgeCircle.stroke()
-
-        NSColor.white.setFill()
-        let cx = badgeRect.midX
-        let cy = badgeRect.midY
-        let armLen = 148 * s
-        let armThick = 34 * s
-        NSBezierPath(roundedRect: NSRect(x: cx - armLen / 2, y: cy - armThick / 2, width: armLen, height: armThick), xRadius: armThick / 2, yRadius: armThick / 2).fill()
-        NSBezierPath(roundedRect: NSRect(x: cx - armThick / 2, y: cy - armLen / 2, width: armThick, height: armLen), xRadius: armThick / 2, yRadius: armThick / 2).fill()
     }
 
     private func drawGlassFolder(px: Int) {
@@ -243,5 +228,88 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
         NSColor.white.withAlphaComponent(0.50).setStroke()
         frontPath.lineWidth = max(1, 5 * s)
         frontPath.stroke()
+    }
+
+    /// A blue folder with a sheet of paper showing, in the style of Apple's Files app.
+    private func drawFilesFolder(
+        px: Int,
+        backgroundTop: NSColor,
+        backgroundBottom: NSColor,
+        rim: NSColor,
+        paper: NSColor
+    ) {
+        let ctx = NSGraphicsContext.current!.cgContext
+        let s = CGFloat(px) / 1024.0
+        func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * s, y: y * s) }
+        func rc(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> NSRect {
+            NSRect(x: x * s, y: y * s, width: w * s, height: h * s)
+        }
+
+        let iconRect = rc(100, 100, 824, 824)
+        let squircle = NSBezierPath(roundedRect: iconRect, xRadius: 188 * s, yRadius: 188 * s)
+
+        ctx.saveGState()
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.28)
+        shadow.shadowOffset = NSSize(width: 0, height: -18 * s)
+        shadow.shadowBlurRadius = 36 * s
+        shadow.set()
+        backgroundBottom.setFill()
+        squircle.fill()
+        ctx.restoreGState()
+
+        NSGradient(colors: [backgroundTop, backgroundBottom])!.draw(in: squircle, angle: -90)
+        rim.setStroke()
+        squircle.lineWidth = max(1, 4 * s)
+        squircle.stroke()
+
+        // Back of the folder, with its tab on the left
+        let back = NSBezierPath()
+        back.move(to: pt(209, 600))
+        back.line(to: pt(209, 707))
+        back.curve(to: pt(249, 747), controlPoint1: pt(209, 731), controlPoint2: pt(225, 747))
+        back.line(to: pt(362, 747))
+        back.curve(to: pt(432, 707), controlPoint1: pt(394, 747), controlPoint2: pt(400, 707))
+        back.line(to: pt(775, 707))
+        back.curve(to: pt(815, 667), controlPoint1: pt(799, 707), controlPoint2: pt(815, 691))
+        back.line(to: pt(815, 600))
+        back.close()
+        NSGradient(
+            starting: NSColor(srgbRed: 0.098, green: 0.710, blue: 0.973, alpha: 1),
+            ending: NSColor(srgbRed: 0.106, green: 0.560, blue: 0.965, alpha: 1)
+        )!.draw(in: back, angle: -90)
+
+        // Sheet of paper between the back and the front
+        paper.setFill()
+        NSBezierPath(roundedRect: rc(232, 600, 560, 71), xRadius: 14 * s, yRadius: 14 * s).fill()
+
+        // Front of the folder: nearly square on top, rounded at the bottom
+        let front = NSBezierPath()
+        front.move(to: pt(209, 636))
+        front.curve(to: pt(221, 648), controlPoint1: pt(209, 643), controlPoint2: pt(214, 648))
+        front.line(to: pt(803, 648))
+        front.curve(to: pt(815, 636), controlPoint1: pt(810, 648), controlPoint2: pt(815, 643))
+        front.line(to: pt(815, 317))
+        front.curve(to: pt(775, 277), controlPoint1: pt(815, 293), controlPoint2: pt(799, 277))
+        front.line(to: pt(249, 277))
+        front.curve(to: pt(209, 317), controlPoint1: pt(225, 277), controlPoint2: pt(209, 293))
+        front.close()
+
+        // The front casts a faint shadow on the paper
+        NSGraphicsContext.saveGraphicsState()
+        back.addClip()
+        let frontShadow = NSShadow()
+        frontShadow.shadowColor = NSColor(srgbRed: 0.05, green: 0.35, blue: 0.70, alpha: 0.35)
+        frontShadow.shadowOffset = NSSize(width: 0, height: 3 * s)
+        frontShadow.shadowBlurRadius = 10 * s
+        frontShadow.set()
+        NSColor(srgbRed: 0.094, green: 0.761, blue: 0.984, alpha: 1).setFill()
+        front.fill()
+        NSGraphicsContext.restoreGraphicsState()
+
+        NSGradient(
+            starting: NSColor(srgbRed: 0.094, green: 0.761, blue: 0.984, alpha: 1),
+            ending: NSColor(srgbRed: 0.114, green: 0.455, blue: 0.949, alpha: 1)
+        )!.draw(in: front, angle: -90)
     }
 }

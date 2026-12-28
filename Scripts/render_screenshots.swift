@@ -1242,14 +1242,12 @@ struct SettingsMock: View {
                     HStack {
                         Text("APP ICON").font(.system(size: 10.5, weight: .bold)).foregroundStyle(Color(hex: 0x9A9AA5))
                         Spacer()
-                        Text("5 live variants").font(.system(size: 11)).foregroundStyle(Color(hex: 0x6E6E7A))
+                        Text("\(AppIconVariant.allCases.count) live variants").font(.system(size: 11)).foregroundStyle(Color(hex: 0x6E6E7A))
                     }
-                    HStack(spacing: 12) {
-                        iconCard("Finder Plus", [Color(hex: 0x2D8CFF), Color(hex: 0x1A56DB)], symbol: "plus", selected: true)
-                        iconCard("Glass Folder", [Color(hex: 0x7C5CFF), Color(hex: 0x4F3CC9)], symbol: "folder.fill", selected: false)
-                        iconCard("Midnight", [Color(hex: 0x1E2235), Color(hex: 0x0F111A)], symbol: "moon.stars.fill", selected: false)
-                        iconCard("Sunset", [Color(hex: 0xFF7A59), Color(hex: 0xD6336C)], symbol: "sun.horizon.fill", selected: false)
-                        iconCard("Emerald", [Color(hex: 0x10B981), Color(hex: 0x047857)], symbol: "leaf.fill", selected: false)
+                    HStack(spacing: 8) {
+                        ForEach(AppIconVariant.allCases) { variant in
+                            iconCard(variant, selected: variant == .finderPlus)
+                        }
                     }
                 }
                 .padding(14)
@@ -1293,14 +1291,13 @@ struct SettingsMock: View {
         .padding(.horizontal, 14).padding(.vertical, 12)
     }
 
-    private func iconCard(_ title: String, _ colors: [Color], symbol: String, selected: Bool) -> some View {
-        VStack(spacing: 8) {
-            RoundedRectangle(cornerRadius: 14)
-                .fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-                .frame(width: 60, height: 60)
-                .overlay(Image(systemName: symbol).font(.system(size: 24, weight: .semibold)).foregroundStyle(.white.opacity(0.92)))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(selected ? .white : Color.white.opacity(0.15), lineWidth: selected ? 2 : 1))
-            Text(title).font(.system(size: 11, weight: selected ? .semibold : .regular)).foregroundStyle(selected ? .white : Color(hex: 0x9A9AA5))
+    private func iconCard(_ variant: AppIconVariant, selected: Bool) -> some View {
+        VStack(spacing: 6) {
+            Image(nsImage: variant.image(size: 256))
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 70, height: 70)
+            Text(variant.title).font(.system(size: 11, weight: selected ? .semibold : .regular)).foregroundStyle(selected ? .white : Color(hex: 0x9A9AA5))
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)

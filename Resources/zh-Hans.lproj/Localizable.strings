@@ -123,6 +123,8 @@
 "Battery Health" = "电池健康";
 "Big files" = "大文件";
 "Blue" = "蓝色";
+"Blue on Black" = "黑底蓝色";
+"Blue on White" = "白底蓝色";
 "Box" = "Box";
 "Build" = "构建版本";
 "Caches %@" = "缓存：%@";
@@ -370,6 +372,8 @@
 "File contents" = "文件内容";
 "FileVault Off" = "文件保险箱已关闭";
 "Files" = "文件";
+"Files Dark" = "文件（深色）";
+"Files Light" = "文件（浅色）";
 "Files go to %@" = "文件将移到 %@";
 "Files in both folders stay where they are." = "两个文件夹中的文件都保留在原处。";
 "Filter tags" = "过滤标签";

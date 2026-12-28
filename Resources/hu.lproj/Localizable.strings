@@ -123,6 +123,8 @@
 "Battery Health" = "Akkumulátor állapota";
 "Big files" = "Nagy fájlok";
 "Blue" = "Kék";
+"Blue on Black" = "Kék fekete alapon";
+"Blue on White" = "Kék fehér alapon";
 "Box" = "Box";
 "Build" = "Build";
 "Caches %@" = "Gyorsítótárak: %@";
@@ -370,6 +372,8 @@
 "File contents" = "Fájltartalom";
 "FileVault Off" = "FileVault kikapcsolva";
 "Files" = "Fájlok";
+"Files Dark" = "Fájlok, sötét";
+"Files Light" = "Fájlok, világos";
 "Files go to %@" = "A fájlok ide kerülnek: %@";
 "Files in both folders stay where they are." = "A két mappában lévő fájlok a helyükön maradnak.";
 "Filter tags" = "Címkék szűrése";

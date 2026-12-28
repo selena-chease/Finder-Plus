@@ -123,41 +123,6 @@ func png(_ px: Int) -> Data? {
     squircle.lineWidth = max(1, 4 * s)
     squircle.stroke()
 
-    // "Plus" badge in the bottom-right corner (vibrant indigo-violet circle with crisp white +)
-    let badgeRect = rc(656, 86, 286, 286)
-    let badgeCircle = NSBezierPath(ovalIn: badgeRect)
-
-    ctx.saveGState()
-    let badgeShadow = NSShadow()
-    badgeShadow.shadowColor = NSColor.black.withAlphaComponent(0.32)
-    badgeShadow.shadowOffset = NSSize(width: 0, height: -10 * s)
-    badgeShadow.shadowBlurRadius = 22 * s
-    badgeShadow.set()
-    NSColor(srgbRed: 0.44, green: 0.36, blue: 0.94, alpha: 1.0).setFill()
-    badgeCircle.fill()
-    ctx.restoreGState()
-
-    let badgeGrad = NSGradient(colors: [
-        NSColor(srgbRed: 0.54, green: 0.46, blue: 0.98, alpha: 1.0),
-        NSColor(srgbRed: 0.34, green: 0.25, blue: 0.85, alpha: 1.0),
-    ])!
-    badgeGrad.draw(in: badgeCircle, angle: -90)
-
-    NSColor.white.withAlphaComponent(0.45).setStroke()
-    badgeCircle.lineWidth = max(1, 6 * s)
-    badgeCircle.stroke()
-
-    // White "+" symbol inside badge
-    NSColor.white.setFill()
-    let cx = badgeRect.midX
-    let cy = badgeRect.midY
-    let armLen = 148 * s
-    let armThick = 34 * s
-    let hBar = NSBezierPath(roundedRect: NSRect(x: cx - armLen / 2, y: cy - armThick / 2, width: armLen, height: armThick), xRadius: armThick / 2, yRadius: armThick / 2)
-    let vBar = NSBezierPath(roundedRect: NSRect(x: cx - armThick / 2, y: cy - armLen / 2, width: armThick, height: armLen), xRadius: armThick / 2, yRadius: armThick / 2)
-    hBar.fill()
-    vBar.fill()
-
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])
 }
