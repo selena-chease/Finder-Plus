@@ -374,8 +374,7 @@ struct SmartCleanView: View {
                         let remainingUsed = max(0, Double(used) - reclaim)
                         let segs: [StorageSegment] = [
                             StorageSegment(label: "Could be freed", value: reclaim, color: Theme.green, detail: ByteCountFormatter.string(fromByteCount: selectedSize, countStyle: .file), striped: true),
-                            StorageSegment(label: "Your files & apps", value: remainingUsed * 0.65, color: Theme.accent, detail: ByteCountFormatter.string(fromByteCount: Int64(remainingUsed * 0.65), countStyle: .file)),
-                            StorageSegment(label: "macOS & system", value: remainingUsed * 0.35, color: Theme.blue, detail: ByteCountFormatter.string(fromByteCount: Int64(remainingUsed * 0.35), countStyle: .file)),
+                            StorageSegment(label: "Used", value: remainingUsed, color: Theme.accent, detail: ByteCountFormatter.string(fromByteCount: Int64(remainingUsed), countStyle: .file)),
                             StorageSegment(label: "Free", value: Double(diskFree), color: Theme.orange, detail: ByteCountFormatter.string(fromByteCount: diskFree, countStyle: .file)),
                         ]
                         SegmentedStorageBar(segments: segs, total: Double(diskTotal), height: 18)
