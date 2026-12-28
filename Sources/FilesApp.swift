@@ -99,9 +99,11 @@ struct RootView: View {
         }
         .ignoresSafeArea(.container, edges: .top)
         .environmentObject(window)
-        .focusedObject(window)
-        .focusedObject(store)
-        .focusedObject(window.focusedBrowser)
+        // For the whole window: the menus must work even when nothing in it has
+        // the keyboard, such as on Home, after a dialog or on a tool's page.
+        .focusedSceneObject(window)
+        .focusedSceneObject(store)
+        .focusedSceneObject(window.focusedBrowser)
         .tint(Theme.accent)
         .environment(\.locale, store.locale)
         .onAppear {
