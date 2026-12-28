@@ -124,8 +124,6 @@
 "Battery Health" = "État de la batterie";
 "Big files" = "Gros fichiers";
 "Blue" = "Bleu";
-"Blue on Black" = "Bleu sur noir";
-"Blue on White" = "Bleu sur blanc";
 "Box" = "Boîte";
 "Build" = "Build";
 "Caches %@" = "Caches : %@";
@@ -276,7 +274,6 @@
 "Created" = "Créé";
 "Created %lld archive%@" = "%lld archive%@ créées";
 "Created “%@”" = "« %@ » créé";
-"Current" = "Actuel";
 "Current Charge" = "Charge actuelle";
 "Current folder" = "Dossier actuel";
 "Current password" = "Mot de passe actuel";
@@ -289,7 +286,6 @@
 "Disk Space" = "Espace disque";
 "DMG" = "DMG";
 "DOC" = "DOC";
-"Dark Neon" = "Néon sombre";
 "Date" = "Date";
 "Delete" = "Supprimer";
 "Delete Collection…" = "Supprimer la collection…";
@@ -480,7 +476,6 @@
 "Max Capacity" = "Capacité max.";
 "Memories" = "Souvenirs";
 "Midnight" = "Minuit";
-"Mint Jade" = "Jade menthe";
 "Model identifier" = "Identifiant du modèle";
 "Modified" = "Modifié";
 "Month" = "Mois";
@@ -522,7 +517,6 @@
 "No Items Selected" = "Aucun élément sélectionné";
 "No agent-configured projects found. Click “Add a Project…” to track any folder." = "Aucun projet configuré pour un agent trouvé. Cliquez sur « Ajouter un projet… » pour suivre un dossier.";
 "No caches, duplicates, old installers or large clutter found." = "Aucun cache, doublon, ancien programme d’installation ni fichier encombrant trouvé.";
-"No color" = "Aucune couleur";
 "No editor found. Pick one in Settings › General." = "Aucun éditeur trouvé. Choisissez-en un dans Réglages › Général.";
 "No items match this filter." = "Aucun élément ne correspond à ce filtre.";
 "No listening TCP servers detected." = "Aucun serveur TCP en écoute détecté.";
@@ -669,7 +663,6 @@
 "Restore Recovery Record…" = "Restaurer l’enregistrement de secours…";
 "Restore to" = "Restaurer dans";
 "Restore your recovery record in Settings → Protection before unlocking this item. Creating a different master password will not unlock existing protected files." = "Restaurez votre enregistrement de secours dans Réglages → Protection avant de déverrouiller cet élément. La création d’un autre mot de passe principal ne déverrouillera pas les fichiers déjà protégés.";
-"Restored %lld file%@" = "%lld fichier%@ restaurés";
 "Reveal" = "Afficher";
 "Reveal in Finder" = "Afficher dans le Finder";
 "Reveal values" = "Afficher les valeurs";
@@ -873,7 +866,6 @@
 "Webpages imported from your previous bookmarks." = "Pages web importées de vos anciens signets.";
 "Website" = "Site web";
 "WHAT TAKES THE SPACE" = "CE QUI OCCUPE L’ESPACE";
-"Warm Coral" = "Corail chaud";
 "Webpages" = "Pages web";
 "Week" = "Semaine";
 "What Homebrew, npm, pip, Cargo and Go installed, in one list. Cleanup commands are copied, never run." = "Tout ce que Homebrew, npm, pip, Cargo et Go ont installé, dans une seule liste. Les commandes de nettoyage sont copiées, jamais exécutées.";

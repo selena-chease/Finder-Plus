@@ -124,8 +124,6 @@
 "Battery Health" = "Kondycja baterii";
 "Big files" = "Duże pliki";
 "Blue" = "Niebieski";
-"Blue on Black" = "Niebieski na czarnym";
-"Blue on White" = "Niebieski na białym";
 "Box" = "Box";
 "Build" = "Kompilacja";
 "Caches %@" = "Pamięć podręczna: %@";
@@ -276,7 +274,6 @@
 "Created" = "Utworzono";
 "Created %lld archive%@" = "Utworzone archiwa: %lld%@";
 "Created “%@”" = "Utworzono „%@”";
-"Current" = "Bieżące";
 "Current Charge" = "Bieżące naładowanie";
 "Current folder" = "Bieżący folder";
 "Current password" = "Bieżące hasło";
@@ -289,7 +286,6 @@
 "Disk Space" = "Miejsce na dysku";
 "DMG" = "DMG";
 "DOC" = "DOC";
-"Dark Neon" = "Ciemny neon";
 "Date" = "Data";
 "Delete" = "Usuń";
 "Delete Collection…" = "Usuń kolekcję…";
@@ -480,7 +476,6 @@
 "Max Capacity" = "Maks. pojemność";
 "Memories" = "Wspomnienia";
 "Midnight" = "Północ";
-"Mint Jade" = "Miętowy jadeit";
 "Model identifier" = "Identyfikator modelu";
 "Modified" = "Zmieniono";
 "Month" = "Miesiąc";
@@ -522,7 +517,6 @@
 "No Items Selected" = "Nie zaznaczono żadnych rzeczy";
 "No agent-configured projects found. Click “Add a Project…” to track any folder." = "Nie znaleziono projektów skonfigurowanych dla agentów. Kliknij „Dodaj projekt…”, aby śledzić dowolny folder.";
 "No caches, duplicates, old installers or large clutter found." = "Nie znaleziono pamięci podręcznych, duplikatów, starych instalatorów ani dużych zbędnych plików.";
-"No color" = "Bez koloru";
 "No editor found. Pick one in Settings › General." = "Nie znaleziono edytora. Wybierz go w Ustawienia › Ogólne.";
 "No items match this filter." = "Żadna rzecz nie pasuje do tego filtra.";
 "No listening TCP servers detected." = "Nie wykryto nasłuchujących serwerów TCP.";
@@ -669,7 +663,6 @@
 "Restore Recovery Record…" = "Przywróć rekord odzyskiwania…";
 "Restore to" = "Przywróć do";
 "Restore your recovery record in Settings → Protection before unlocking this item. Creating a different master password will not unlock existing protected files." = "Przed odblokowaniem tej rzeczy przywróć rekord odzyskiwania (Ustawienia → Ochrona). Utworzenie innego hasła głównego nie odblokuje istniejących chronionych plików.";
-"Restored %lld file%@" = "Przywrócone pliki: %lld%@";
 "Reveal" = "Pokaż";
 "Reveal in Finder" = "Pokaż w Finderze";
 "Reveal values" = "Pokaż wartości";
@@ -873,7 +866,6 @@
 "Webpages imported from your previous bookmarks." = "Strony internetowe zaimportowane z poprzednich zakładek.";
 "Website" = "Witryna";
 "WHAT TAKES THE SPACE" = "CO ZAJMUJE MIEJSCE";
-"Warm Coral" = "Ciepły koral";
 "Webpages" = "Strony";
 "Week" = "Tydzień";
 "What Homebrew, npm, pip, Cargo and Go installed, in one list. Cleanup commands are copied, never run." = "To, co zainstalowały Homebrew, npm, pip, Cargo i Go, na jednej liście. Polecenia czyszczące są kopiowane, nigdy uruchamiane.";

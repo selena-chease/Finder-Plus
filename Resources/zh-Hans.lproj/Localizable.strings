@@ -124,8 +124,6 @@
 "Battery Health" = "电池健康";
 "Big files" = "大文件";
 "Blue" = "蓝色";
-"Blue on Black" = "黑底蓝色";
-"Blue on White" = "白底蓝色";
 "Box" = "Box";
 "Build" = "构建版本";
 "Caches %@" = "缓存：%@";
@@ -276,7 +274,6 @@
 "Created" = "创建时间";
 "Created %lld archive%@" = "已创建 %lld 个归档%@";
 "Created “%@”" = "已创建“%@”";
-"Current" = "当前";
 "Current Charge" = "当前电量";
 "Current folder" = "当前文件夹";
 "Current password" = "当前密码";
@@ -289,7 +286,6 @@
 "Disk Space" = "磁盘空间";
 "DMG" = "DMG";
 "DOC" = "DOC";
-"Dark Neon" = "暗色霓虹";
 "Date" = "日期";
 "Delete" = "删除";
 "Delete Collection…" = "删除收藏集…";
@@ -480,7 +476,6 @@
 "Max Capacity" = "最大容量";
 "Memories" = "回忆";
 "Midnight" = "午夜";
-"Mint Jade" = "薄荷玉";
 "Model identifier" = "型号标识符";
 "Modified" = "修改时间";
 "Month" = "月";
@@ -522,7 +517,6 @@
 "No Items Selected" = "未选择任何项目";
 "No agent-configured projects found. Click “Add a Project…” to track any folder." = "未找到配置了智能体的项目。点按“添加项目…”以跟踪任意文件夹。";
 "No caches, duplicates, old installers or large clutter found." = "未发现缓存、重复项、旧安装器或大量杂项。";
-"No color" = "无颜色";
 "No editor found. Pick one in Settings › General." = "未找到编辑器。请在“设置”›“通用”中选取。";
 "No items match this filter." = "没有符合此过滤条件的项目。";
 "No listening TCP servers detected." = "未检测到正在监听的 TCP 服务器。";
@@ -669,7 +663,6 @@
 "Restore Recovery Record…" = "恢复恢复记录…";
 "Restore to" = "恢复到";
 "Restore your recovery record in Settings → Protection before unlocking this item. Creating a different master password will not unlock existing protected files." = "解锁此项目前，请在“设置”→“保护”中恢复您的恢复记录。创建其他主密码无法解锁现有的受保护文件。";
-"Restored %lld file%@" = "已恢复 %lld 个文件%@";
 "Reveal" = "显示";
 "Reveal in Finder" = "在 Finder 中显示";
 "Reveal values" = "显示值";
@@ -873,7 +866,6 @@
 "Webpages imported from your previous bookmarks." = "从以前的书签导入的网页。";
 "Website" = "网站";
 "WHAT TAKES THE SPACE" = "空间占用情况";
-"Warm Coral" = "暖珊瑚色";
 "Webpages" = "网页";
 "Week" = "周";
 "What Homebrew, npm, pip, Cargo and Go installed, in one list. Cleanup commands are copied, never run." = "将 Homebrew、npm、pip、Cargo 和 Go 安装的内容汇总到一个列表中。清理命令仅供拷贝，绝不会运行。";

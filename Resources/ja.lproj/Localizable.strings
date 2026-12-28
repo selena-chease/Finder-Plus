@@ -124,8 +124,6 @@
 "Battery Health" = "バッテリーの状態";
 "Big files" = "大きなファイル";
 "Blue" = "ブルー";
-"Blue on Black" = "黒地に青";
-"Blue on White" = "白地に青";
 "Box" = "Box";
 "Build" = "ビルド";
 "Caches %@" = "キャッシュ: %@";
@@ -276,7 +274,6 @@
 "Created" = "作成日";
 "Created %lld archive%@" = "%lld個のアーカイブ%@を作成しました";
 "Created “%@”" = "“%@”を作成しました";
-"Current" = "現在";
 "Current Charge" = "現在の充電量";
 "Current folder" = "現在のフォルダ";
 "Current password" = "現在のパスワード";
@@ -289,7 +286,6 @@
 "Disk Space" = "ディスク容量";
 "DMG" = "DMG";
 "DOC" = "DOC";
-"Dark Neon" = "ダークネオン";
 "Date" = "日付";
 "Delete" = "削除";
 "Delete Collection…" = "コレクションを削除…";
@@ -480,7 +476,6 @@
 "Max Capacity" = "最大容量";
 "Memories" = "メモリー";
 "Midnight" = "ミッドナイト";
-"Mint Jade" = "ミントジェイド";
 "Model identifier" = "機種ID";
 "Modified" = "変更日";
 "Month" = "月";
@@ -522,7 +517,6 @@
 "No Items Selected" = "項目が選択されていません";
 "No agent-configured projects found. Click “Add a Project…” to track any folder." = "エージェント設定のあるプロジェクトは見つかりません。“プロジェクトを追加…”をクリックすると任意のフォルダを追跡できます。";
 "No caches, duplicates, old installers or large clutter found." = "キャッシュ、重複、古いインストーラ、大きな不要ファイルは見つかりませんでした。";
-"No color" = "カラーなし";
 "No editor found. Pick one in Settings › General." = "エディタが見つかりません。“設定”›“一般”で選択してください。";
 "No items match this filter." = "このフィルタに一致する項目はありません。";
 "No listening TCP servers detected." = "待ち受け中のTCPサーバは検出されませんでした。";
@@ -669,7 +663,6 @@
 "Restore Recovery Record…" = "復旧レコードを復元…";
 "Restore to" = "復元先";
 "Restore your recovery record in Settings → Protection before unlocking this item. Creating a different master password will not unlock existing protected files." = "この項目のロックを解除する前に、“設定”→“保護”で復旧レコードを復元してください。別のマスターパスワードを作成しても、保護済みのファイルのロックは解除できません。";
-"Restored %lld file%@" = "%lld個のファイル%@を復元しました";
 "Reveal" = "表示";
 "Reveal in Finder" = "Finderに表示";
 "Reveal values" = "値を表示";
@@ -873,7 +866,6 @@
 "Webpages imported from your previous bookmarks." = "以前のブックマークから読み込んだWebページです。";
 "Website" = "Webサイト";
 "WHAT TAKES THE SPACE" = "容量を使っている項目";
-"Warm Coral" = "ウォームコーラル";
 "Webpages" = "Webページ";
 "Week" = "週";
 "What Homebrew, npm, pip, Cargo and Go installed, in one list. Cleanup commands are copied, never run." = "Homebrew、npm、pip、Cargo、Goがインストールしたものを1つのリストに表示します。クリーンアップコマンドはコピーするだけで、実行されることはありません。";

@@ -3,10 +3,11 @@ import Foundation
 
 enum AppIconVariant: String, CaseIterable, Identifiable {
     case finderPlus
-    case glassFolder
+    case finderDark
     case midnightFinder
     case sunsetFinder
     case emeraldFinder
+    case glassFolder
     case filesLight
     case filesDark
 
@@ -14,25 +15,14 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .finderPlus: return "Finder Plus"
-        case .glassFolder: return "Glass Folder"
+        case .finderPlus: return "Finder Light"
+        case .finderDark: return "Finder Dark"
         case .midnightFinder: return "Midnight"
         case .sunsetFinder: return "Sunset"
         case .emeraldFinder: return "Emerald"
+        case .glassFolder: return "Glass Folder"
         case .filesLight: return "Files Light"
         case .filesDark: return "Files Dark"
-        }
-    }
-
-    var subtitle: String {
-        switch self {
-        case .finderPlus: return "Current"
-        case .glassFolder: return "Previous"
-        case .midnightFinder: return "Dark Neon"
-        case .sunsetFinder: return "Warm Coral"
-        case .emeraldFinder: return "Mint Jade"
-        case .filesLight: return "Blue on White"
-        case .filesDark: return "Blue on Black"
         }
     }
 
@@ -61,6 +51,15 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
                 rightTop: NSColor(srgbRed: 0.965, green: 0.985, blue: 1.000, alpha: 1),
                 rightBottom: NSColor(srgbRed: 0.855, green: 0.925, blue: 0.995, alpha: 1),
                 feature: NSColor(srgbRed: 0.08, green: 0.13, blue: 0.22, alpha: 0.92)
+            )
+        case .finderDark:
+            drawFinderVariant(
+                px: px,
+                leftTop: NSColor(srgbRed: 0.14, green: 0.48, blue: 0.94, alpha: 1),
+                leftBottom: NSColor(srgbRed: 0.06, green: 0.27, blue: 0.68, alpha: 1),
+                rightTop: NSColor(srgbRed: 0.22, green: 0.23, blue: 0.26, alpha: 1),
+                rightBottom: NSColor(srgbRed: 0.10, green: 0.11, blue: 0.13, alpha: 1),
+                feature: NSColor(srgbRed: 0.84, green: 0.92, blue: 1.00, alpha: 0.95)
             )
         case .midnightFinder:
             drawFinderVariant(

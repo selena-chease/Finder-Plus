@@ -667,11 +667,6 @@ private struct AppIconSettingsTab: View {
                                 .lineLimit(L10n.ui(variant.title).contains(" ") ? 2 : 1)
                                 .minimumScaleFactor(0.75)
                                 .frame(height: 28)
-                            Text(L10n.ui(variant.subtitle))
-                                .multilineTextAlignment(.center)
-                                .font(.system(size: 9))
-                                .foregroundStyle(Theme.tertiary)
-                                .lineLimit(2, reservesSpace: true)
                         }
                         .padding(.vertical, 8)
                         .padding(.horizontal, 4)

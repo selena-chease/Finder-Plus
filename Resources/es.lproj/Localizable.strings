@@ -124,8 +124,6 @@
 "Battery Health" = "Estado de la batería";
 "Big files" = "Archivos grandes";
 "Blue" = "Azul";
-"Blue on Black" = "Azul sobre negro";
-"Blue on White" = "Azul sobre blanco";
 "Box" = "Caja";
 "Build" = "Compilación";
 "Caches %@" = "Cachés: %@";
@@ -276,7 +274,6 @@
 "Created" = "Creado";
 "Created %lld archive%@" = "%lld archivo%@ comprimidos creados";
 "Created “%@”" = "Se ha creado “%@”";
-"Current" = "Actual";
 "Current Charge" = "Carga actual";
 "Current folder" = "Carpeta actual";
 "Current password" = "Contraseña actual";
@@ -289,7 +286,6 @@
 "Disk Space" = "Espacio en disco";
 "DMG" = "DMG";
 "DOC" = "DOC";
-"Dark Neon" = "Neón oscuro";
 "Date" = "Fecha";
 "Delete" = "Eliminar";
 "Delete Collection…" = "Eliminar colección…";
@@ -480,7 +476,6 @@
 "Max Capacity" = "Capacidad máx.";
 "Memories" = "Recuerdos";
 "Midnight" = "Medianoche";
-"Mint Jade" = "Jade menta";
 "Model identifier" = "Identificador del modelo";
 "Modified" = "Modificado";
 "Month" = "Mes";
@@ -522,7 +517,6 @@
 "No Items Selected" = "Ningún elemento seleccionado";
 "No agent-configured projects found. Click “Add a Project…” to track any folder." = "No hay proyectos con agentes configurados. Haz clic en “Añadir un proyecto…” para seguir cualquier carpeta.";
 "No caches, duplicates, old installers or large clutter found." = "No se han encontrado cachés, duplicados, instaladores antiguos ni grandes acumulaciones.";
-"No color" = "Sin color";
 "No editor found. Pick one in Settings › General." = "No se ha encontrado ningún editor. Elige uno en Ajustes › General.";
 "No items match this filter." = "Ningún elemento coincide con este filtro.";
 "No listening TCP servers detected." = "No se han detectado servidores TCP en escucha.";
@@ -669,7 +663,6 @@
 "Restore Recovery Record…" = "Restaurar registro de recuperación…";
 "Restore to" = "Restaurar en";
 "Restore your recovery record in Settings → Protection before unlocking this item. Creating a different master password will not unlock existing protected files." = "Restaura tu registro de recuperación en Ajustes → Protección antes de desbloquear este elemento. Crear otra contraseña maestra no desbloqueará los archivos ya protegidos.";
-"Restored %lld file%@" = "%lld archivo%@ restaurados";
 "Reveal" = "Mostrar";
 "Reveal in Finder" = "Mostrar en el Finder";
 "Reveal values" = "Mostrar valores";
@@ -873,7 +866,6 @@
 "Webpages imported from your previous bookmarks." = "Páginas web importadas de tus marcadores anteriores.";
 "Website" = "Sitio web";
 "WHAT TAKES THE SPACE" = "QUÉ OCUPA EL ESPACIO";
-"Warm Coral" = "Coral cálido";
 "Webpages" = "Páginas web";
 "Week" = "Semana";
 "What Homebrew, npm, pip, Cargo and Go installed, in one list. Cleanup commands are copied, never run." = "Lo que han instalado Homebrew, npm, pip, Cargo y Go, en una sola lista. Los comandos de limpieza se copian, nunca se ejecutan.";

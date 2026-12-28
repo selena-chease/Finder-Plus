@@ -124,8 +124,6 @@
 "Battery Health" = "Estado da bateria";
 "Big files" = "Ficheiros grandes";
 "Blue" = "Azul";
-"Blue on Black" = "Azul sobre preto";
-"Blue on White" = "Azul sobre branco";
 "Box" = "Box";
 "Build" = "Compilação";
 "Caches %@" = "Caches: %@";
@@ -276,7 +274,6 @@
 "Created" = "Criado";
 "Created %lld archive%@" = "%lld arquivo%@ criados";
 "Created “%@”" = "“%@” criado";
-"Current" = "Atual";
 "Current Charge" = "Carga atual";
 "Current folder" = "Pasta atual";
 "Current password" = "Palavra-passe atual";
@@ -289,7 +286,6 @@
 "Disk Space" = "Espaço em disco";
 "DMG" = "DMG";
 "DOC" = "DOC";
-"Dark Neon" = "Néon escuro";
 "Date" = "Data";
 "Delete" = "Eliminar";
 "Delete Collection…" = "Eliminar coleção…";
@@ -480,7 +476,6 @@
 "Max Capacity" = "Capacidade máx.";
 "Memories" = "Memórias";
 "Midnight" = "Meia-noite";
-"Mint Jade" = "Jade menta";
 "Model identifier" = "Identificador do modelo";
 "Modified" = "Modificado";
 "Month" = "Mês";
@@ -522,7 +517,6 @@
 "No Items Selected" = "Nenhum elemento selecionado";
 "No agent-configured projects found. Click “Add a Project…” to track any folder." = "Nenhum projeto configurado para agentes encontrado. Clique em “Adicionar um projeto…” para acompanhar qualquer pasta.";
 "No caches, duplicates, old installers or large clutter found." = "Não foram encontradas caches, duplicados, instaladores antigos nem grande acumulação.";
-"No color" = "Sem cor";
 "No editor found. Pick one in Settings › General." = "Nenhum editor encontrado. Escolha um em Definições › Geral.";
 "No items match this filter." = "Nenhum elemento corresponde a este filtro.";
 "No listening TCP servers detected." = "Nenhum servidor TCP à escuta detetado.";
@@ -669,7 +663,6 @@
 "Restore Recovery Record…" = "Restaurar registo de recuperação…";
 "Restore to" = "Recuperar para";
 "Restore your recovery record in Settings → Protection before unlocking this item. Creating a different master password will not unlock existing protected files." = "Restaure o registo de recuperação em Definições → Proteção antes de desbloquear este elemento. Criar uma palavra-passe principal diferente não desbloqueia os ficheiros já protegidos.";
-"Restored %lld file%@" = "%lld ficheiro%@ restaurados";
 "Reveal" = "Mostrar";
 "Reveal in Finder" = "Mostrar no Finder";
 "Reveal values" = "Mostrar valores";
@@ -873,7 +866,6 @@
 "Webpages imported from your previous bookmarks." = "Páginas web importadas dos seus marcadores anteriores.";
 "Website" = "Site";
 "WHAT TAKES THE SPACE" = "O QUE OCUPA O ESPAÇO";
-"Warm Coral" = "Coral quente";
 "Webpages" = "Páginas web";
 "Week" = "Semana";
 "What Homebrew, npm, pip, Cargo and Go installed, in one list. Cleanup commands are copied, never run." = "O que o Homebrew, npm, pip, Cargo e Go instalaram, numa única lista. Os comandos de limpeza são copiados, nunca executados.";

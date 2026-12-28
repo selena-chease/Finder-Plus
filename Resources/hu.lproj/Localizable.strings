@@ -124,8 +124,6 @@
 "Battery Health" = "Akkumulátor állapota";
 "Big files" = "Nagy fájlok";
 "Blue" = "Kék";
-"Blue on Black" = "Kék fekete alapon";
-"Blue on White" = "Kék fehér alapon";
 "Box" = "Box";
 "Build" = "Build";
 "Caches %@" = "Gyorsítótárak: %@";
@@ -276,7 +274,6 @@
 "Created" = "Létrehozva";
 "Created %lld archive%@" = "%lld archívum%@ létrehozva";
 "Created “%@”" = "Létrehozva: „%@”";
-"Current" = "Jelenlegi";
 "Current Charge" = "Jelenlegi töltöttség";
 "Current folder" = "Aktuális mappa";
 "Current password" = "Jelenlegi jelszó";
@@ -289,7 +286,6 @@
 "Disk Space" = "Lemezterület";
 "DMG" = "DMG";
 "DOC" = "DOC";
-"Dark Neon" = "Sötét neon";
 "Date" = "Dátum";
 "Delete" = "Törlés";
 "Delete Collection…" = "Gyűjtemény törlése…";
@@ -480,7 +476,6 @@
 "Max Capacity" = "Max. kapacitás";
 "Memories" = "Emlékek";
 "Midnight" = "Éjfél";
-"Mint Jade" = "Mentazöld jade";
 "Model identifier" = "Modellazonosító";
 "Modified" = "Módosítva";
 "Month" = "Hónap";
@@ -522,7 +517,6 @@
 "No Items Selected" = "Nincs kijelölt elem";
 "No agent-configured projects found. Click “Add a Project…” to track any folder." = "Nem található ügynökhöz beállított projekt. Bármely mappa követéséhez kattintson a „Projekt hozzáadása…” gombra.";
 "No caches, duplicates, old installers or large clutter found." = "Nem található gyorsítótár, másodpéldány, régi telepítő vagy nagy felesleges fájl.";
-"No color" = "Nincs szín";
 "No editor found. Pick one in Settings › General." = "Nem található szerkesztő. Válasszon egyet a Beállítások › Általános részben.";
 "No items match this filter." = "Egy elem sem felel meg a szűrőnek.";
 "No listening TCP servers detected." = "Nem észlelhető figyelő TCP-szerver.";
@@ -669,7 +663,6 @@
 "Restore Recovery Record…" = "Helyreállítási rekord visszaállítása…";
 "Restore to" = "Visszaállítás ide";
 "Restore your recovery record in Settings → Protection before unlocking this item. Creating a different master password will not unlock existing protected files." = "Az elem feloldása előtt állítsa vissza a helyreállítási rekordot a Beállítások → Védelem részben. Más mesterjelszó létrehozása nem oldja fel a meglévő védett fájlokat.";
-"Restored %lld file%@" = "%lld fájl%@ visszaállítva";
 "Reveal" = "Megjelenítés";
 "Reveal in Finder" = "Megjelenítés a Finderben";
 "Reveal values" = "Értékek megjelenítése";
@@ -873,7 +866,6 @@
 "Webpages imported from your previous bookmarks." = "A korábbi könyvjelzőiből importált weboldalak.";
 "Website" = "Webhely";
 "WHAT TAKES THE SPACE" = "MI FOGLALJA A HELYET";
-"Warm Coral" = "Meleg korall";
 "Webpages" = "Weboldalak";
 "Week" = "Hét";
 "What Homebrew, npm, pip, Cargo and Go installed, in one list. Cleanup commands are copied, never run." = "Amit a Homebrew, npm, pip, Cargo és Go telepített, egy listában. A törlőparancsok csak másolódnak, sosem futnak le.";
