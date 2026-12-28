@@ -65,7 +65,7 @@ Minden lap saját mappával, nézettel és panelelrendezéssel rendelkezik. Új 
 | Oszlopok | ⌘4 | Mélyen egymásba ágyazott mappák |
 | Fa | ⌘5 | A mappák helyben nyílnak ki a → és ← billentyűvel; a program megjegyzi, melyik volt nyitva |
 
-Ikonnézetben az üres területről indított húzás minden elemet kijelöl, amelyet a téglalap érint. A **⇧** megtartja a korábbi kijelölést, a **⌘** megfordítja az érintett elemekét; a nézet szélénél a mappa magától gördül.
+Ikonnézetben az üres területről indított húzás minden elemet kijelöl, amelyet a téglalap érint. Üres területnek számít a kártyákon az ikon és a név körüli margó is. A **⇧** megtartja a korábbi kijelölést, a **⌘** megfordítja az érintett elemekét; a nézet szélénél a mappa magától gördül.
 
 A kijelölés billentyűzettel is mozgatható, és a nézet követi:
 

@@ -4,7 +4,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
-[[ $# -gt 0 ]] || set -- Operations State Tools
+[[ $# -gt 0 ]] || set -- Operations State Tools Feature
 sources=()
 for source in "$ROOT"/Sources/*.swift; do
     [[ "$(basename "$source")" == "FilesApp.swift" ]] || sources+=("$source")

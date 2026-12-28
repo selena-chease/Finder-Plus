@@ -1,0 +1,520 @@
+import AppKit
+import CryptoKit
+import SwiftUI
+
+/// Window actions, Space Lens, search, previews, sync state and helpers. Case IDs: Tests/Plans/1-unit-testing.md
+@main struct FeatureUnitTests {
+    static let fm = FileManager.default
+    static let home = fm.homeDirectoryForCurrentUser
+
+    static func folder(_ path: String, in parent: URL) throws -> URL {
+        let url = parent.appendingPathComponent(path, isDirectory: true)
+        try fm.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+    @discardableResult
+    static func file(_ name: String, in parent: URL, _ text: String = "x") throws -> URL {
+        let url = parent.appendingPathComponent(name)
+        try text.write(to: url, atomically: true, encoding: .utf8)
+        return url
+    }
+    static func exists(_ name: String, in parent: URL) -> Bool { fm.fileExists(atPath: parent.appendingPathComponent(name).path) }
+    static func path(_ url: URL) -> String { url.standardizedFileURL.path }
+    static func names(_ urls: some Sequence<URL>) -> [String] { urls.map(\.lastPathComponent).sorted() }
+
+    @MainActor static func main() async throws {
+        L10n.setActive(language: "en")
+        let root = try Unit.scratch("features")
+        let store = AppStore()
+        try await fileActions(store, in: folder("actions", in: root))
+        try pages(store, in: folder("pages", in: root))
+        tabs(store, in: root)
+        try places(store, in: folder("places", in: root))
+        try await spaceLens(in: folder("lens", in: root))
+        try await search(in: folder("search", in: root))
+        try await previews(in: folder("previews", in: root))
+        try await sync(store, in: folder("sync", in: root))
+        try protection(in: folder("protection", in: root))
+        try tags(in: folder("tags", in: root))
+        try await tools(in: folder("tools", in: root))
+        try agents()
+        small()
+        try fm.removeItem(at: root)
+        Unit.finish()
+    }
+
+    // MARK: Window actions. None of these sends anything to the Trash.
+
+    @MainActor static func window(_ store: AppStore, at folder: URL) async -> WindowState {
+        let w = WindowState(initialDirectory: folder, autoLoad: false)
+        store.persistedTabs = []
+        w.attach(store: store)
+        w.openFolder(folder)
+        _ = await Unit.settle { !w.focusedBrowser.items.isEmpty }
+        return w
+    }
+
+    @MainActor static func fileActions(_ store: AppStore, in root: URL) async throws {
+        let old = try file("old.txt", in: root)
+        try file("taken.txt", in: root, "keep")
+        let w = await window(store, at: root)
+        func selected() -> [String] { names(w.focusedBrowser.selection) }
+
+        store.setNote("n", for: old)
+        w.rename(old, to: "new.txt")
+        let renamed = await Unit.settle { selected() == ["new.txt"] }
+        let new = root.appendingPathComponent("new.txt")
+        Unit.check("WA-01", renamed && w.statusMessage == "Renamed to “new.txt”" && w.canUndo && store.note(for: new) == "n" && store.note(for: old) == nil,
+                   [w.statusMessage as Any, selected()])
+        w.undoLast()
+        let undone = await Unit.settle { w.canRedo }
+        Unit.check("WA-01 undo", undone && exists("old.txt", in: root) && !exists("new.txt", in: root) && store.note(for: old) == "n")
+
+        w.rename(old, to: "taken.txt")
+        let refused = await Unit.settle { w.errorMessage != nil }
+        Unit.check("WA-02", refused && !w.canUndo && exists("old.txt", in: root)
+            && (try String(contentsOf: root.appendingPathComponent("taken.txt"), encoding: .utf8)) == "keep", w.errorMessage as Any)
+        w.errorMessage = nil
+
+        for name in ["untitled.txt", "untitled 2.txt"] {
+            w.sheet = nil
+            w.newFile(in: root)
+            let asked = await Unit.settle { if case .rename = w.sheet { return true } else { return false } }
+            var item: String?
+            if case .rename(let made) = w.sheet { item = made.url.lastPathComponent }
+            Unit.check("WA-03 \(name)", asked && item == name && selected() == [name], [item as Any, selected()])
+        }
+        w.newFolder(in: root, named: "  Made ")
+        let made = await Unit.settle { selected() == ["Made"] }
+        Unit.check("WA-04", made && w.statusMessage == "Created “Made”", [w.statusMessage as Any, selected()])
+
+        w.compress(urls: [old, root.appendingPathComponent("taken.txt")])
+        let packed = await Unit.settle { w.statusMessage == "Created 1 archive" }
+        Unit.check("WA-05", packed && exists("Archive.zip", in: root), w.statusMessage as Any)
+
+        // The first archive is fine and the second broken: what was finished can be undone.
+        let steps = w.undoSteps.count
+        let broken = try file("broken.zip", in: root, "not a zip")
+        w.extract([root.appendingPathComponent("Archive.zip"), old, broken])
+        let failed = await Unit.settle { w.errorMessage != nil }
+        Unit.check("WA-06", failed && exists("Archive/old.txt", in: root) && !exists("broken", in: root)
+            && w.undoSteps.count == steps + 1 && names(w.undoSteps.last!.map(\.to)) == ["Archive"], w.errorMessage as Any)
+        w.extract([old])
+        Unit.check("WA-07 not an archive", w.undoSteps.count == steps + 1)
+
+        // Copy to the other pane; in a single pane there is none.
+        let other = try folder("other", in: root)
+        w.focusedBrowser.selection = [old]
+        w.copyToOtherPane(move: false)
+        let single = w.transferProgress == nil && w.pendingConflict == nil
+        w.setPaneLayout(.dualHorizontal)
+        w.otherBrowser.navigate(to: other)
+        w.focusedBrowser.selection = [old]
+        w.copyToOtherPane(move: false)
+        let copied = await Unit.settle { exists("old.txt", in: other) }
+        Unit.check("WA-08", single && copied && exists("old.txt", in: root))
+        w.setPaneLayout(.single)
+    }
+
+    @MainActor static func pages(_ store: AppStore, in root: URL) throws {
+        let plain = try file("a.txt", in: root), locked = try file("b.finderlock", in: root)
+        let w = WindowState(initialDirectory: root, autoLoad: false)
+        w.attach(store: store)
+
+        w.selection = .packages
+        w.openMarkdown(root.appendingPathComponent("1.md"))
+        w.openMarkdown(root.appendingPathComponent("2.md"))
+        w.closeMarkdown()
+        Unit.check("PG-01", w.selection == .packages && store.recentPaths.first == root.appendingPathComponent("2.md").path, w.selection as Any)
+
+        w.protect([locked])
+        let none = w.sheet == nil
+        w.protect([plain, locked, URL(string: "https://example.com/x")!])
+        var chosen: [URL] = []
+        if case .protect(let urls) = w.sheet { chosen = urls }
+        Unit.check("PG-02", none && chosen == [plain], chosen)
+        w.sheet = nil
+        w.open([plain, locked])
+        var asked: [URL] = []
+        if case .unlock(let urls) = w.sheet { asked = urls }
+        Unit.check("PG-03", asked == [locked], asked)
+
+        // Commands act only on files the user can see.
+        w.sheet = nil
+        w.focusedBrowser.selection = [plain]
+        w.selection = .home
+        w.showInfo()
+        let onHome = w.selectedFiles.isEmpty && w.sheet == nil
+        w.selection = w.sidebarItem(for: root)
+        let onFolder = w.selectedFiles == [plain]
+        w.focusSearch()
+        let searching = w.selectedFiles.isEmpty && w.searchScope == .currentFolder
+        w.closeSearch()
+        w.peekState = PeekState(urls: [plain], index: 0)
+        let peeking = w.selectedFiles.isEmpty
+        w.peekState = nil
+        Unit.check("PG-04", onHome && onFolder && searching && peeking, [onHome, onFolder, searching, peeking])
+        w.focusedBrowser.selection = []
+        w.showInfo()
+        var info: [URL] = []
+        if case .info(let urls) = w.sheet { info = urls }
+        Unit.check("PG-05", info.map(path) == [path(root)], info)
+        Unit.check("PG-06", PeekState(urls: [plain], index: 1).url == nil && PeekState(urls: [], index: 0).url == nil && PeekState(urls: [plain], index: 0).url == plain)
+    }
+
+    @MainActor static func tabs(_ store: AppStore, in root: URL) {
+        let odd = TabModel(persisted: PersistedTab(path: "/tmp", paneLayout: "seven", focusedPaneIndex: 9))
+        let high = TabModel(persisted: PersistedTab(path: "/tmp", paneLayout: "three", panePaths: ["/usr"], focusedPaneIndex: 9))
+        let low = TabModel(persisted: PersistedTab(path: "/tmp", paneLayout: "four", focusedPaneIndex: -4))
+        Unit.check("TB-01", odd.paneLayout == .single && odd.focusedPaneIndex == 0 && high.focusedPaneIndex == 2 && low.focusedPaneIndex == 0,
+                   [odd.focusedPaneIndex, high.focusedPaneIndex, low.focusedPaneIndex])
+        Unit.check("TB-02", high.extraPanes.map(\.directory.path) == ["/usr", "/tmp", "/tmp"], high.extraPanes.map(\.directory.path))
+
+        // A damaged entry is left out, and a wrong active index doesn't matter.
+        store.restoreTabs = true
+        store.persistedTabs = [PersistedTab(path: "relative"), PersistedTab(path: "/usr"), PersistedTab(path: "/tmp", title: "T")]
+        store.activeTabIndex = 40
+        let w = WindowState(initialDirectory: root, autoLoad: false)
+        w.attach(store: store)
+        Unit.check("TB-03", w.tabs.map(\.browser.directory.path) == ["/usr", "/tmp"] && w.activeTab?.title == "T", w.tabs.map(\.browser.directory.path))
+
+        w.setPaneLayout(.three)
+        var focus: [Int] = []
+        for _ in 0..<4 { w.cyclePaneFocus(); focus.append(w.focusedPaneIndex) }
+        w.focusedPaneIndex = 99
+        focus.append(w.focusedPaneIndex)
+        w.setPaneLayout(.dualVertical)
+        focus.append(w.focusedPaneIndex)
+        w.setPaneLayout(.single)
+        w.cyclePaneFocus()
+        focus.append(w.focusedPaneIndex)
+        Unit.check("TB-04", focus == [1, 2, 0, 1, 2, 0, 0], focus)
+        store.persistedTabs = []
+    }
+
+    // MARK: Favorites, locations and tags in the store
+
+    @MainActor static func places(_ store: AppStore, in root: URL) throws {
+        store.folderBookmarks = []
+        let twisted = URL(fileURLWithPath: root.path + "/x/../")
+        store.toggleBookmark(root)
+        let known = store.isBookmarked(twisted)
+        store.bookmarkFolder(twisted)
+        store.bookmarkFolder(URL(string: "https://example.com")!)
+        let count = store.folderBookmarks.count
+        store.toggleBookmark(twisted)
+        Unit.check("PL-01", known && count == 1 && store.folderBookmarks.isEmpty, count)
+
+        store.customLocationPaths = []
+        for url in [root, twisted, try file("f", in: root), root.appendingPathComponent("missing"), URL(string: "https://example.com")!] { store.addLocation(url) }
+        Unit.check("PL-02", store.customLocationPaths == [path(root)], store.customLocationPaths)
+
+        let w = WindowState(initialDirectory: root, autoLoad: false)
+        w.store = store
+        let items = [root, store.trashURL, URL(fileURLWithPath: "/usr")].map(w.sidebarItem)
+        Unit.check("PL-03", items == [.location(path(root)), .trash, .folder("/usr")], items)
+
+        let before = store.downloadsFolder
+        store.downloadsFolder = nil
+        let standard = store.downloadsURL
+        store.downloadsFolder = "/elsewhere"
+        Unit.check("PL-04", standard.path == home.path + "/Downloads" && store.downloadsURL.path == "/elsewhere", standard)
+        store.downloadsFolder = before
+
+        // Renaming a tag to one that exists joins the two; the existing one keeps its colour.
+        store.tagColors = ["Old": 1, "New": 2]
+        store.sidebarGroupOrders["tags"] = ["Old", "A", "New"]
+        store.hiddenSidebarItems = ["tags/Old"]
+        store.deletedTags = ["New"]
+        store.tagRenamed("Old", to: "New")
+        Unit.check("PL-05", store.tagColors == ["New": 2] && store.sidebarGroupOrders["tags"] == ["A", "New"]
+            && store.hiddenSidebarItems == ["tags/New"] && store.deletedTags == ["Old"], [store.tagColors, store.hiddenSidebarItems, store.deletedTags] as [Any])
+        store.tagRenamed("New", to: nil)
+        Unit.check("PL-06", store.tagColors.isEmpty && store.sidebarGroupOrders["tags"] == ["A"] && store.hiddenSidebarItems.isEmpty
+            && Set(store.deletedTags) == ["Old", "New"], store.deletedTags)
+    }
+
+    // MARK: Space Lens
+
+    @MainActor static func spaceLens(in root: URL) async throws {
+        let a = try folder("a", in: root), b = try folder("b", in: root)
+        try Data(count: 300_000).write(to: a.appendingPathComponent("big"))
+        try Data(count: 40_000).write(to: root.appendingPathComponent("small.bin"))
+        try file("inside", in: folder("P.photoslibrary", in: root), "private")
+        try fm.createSymbolicLink(at: root.appendingPathComponent("link"), withDestinationURL: a)
+
+        let library = SpaceScanner.entry(for: root.appendingPathComponent("P.photoslibrary"), atRoot: false)
+        let link = SpaceScanner.entry(for: root.appendingPathComponent("link"), atRoot: false)
+        Unit.check("SM-01", library.skipped && library.size == 0 && !link.skipped && link.size == 0 && !link.isDirectory)
+
+        let model = SpaceLensModel(start: root)
+        func ready() async -> Bool { await Unit.settle { !model.isScanning } }
+        let scanned = await ready()
+        Unit.check("SM-02 largest first", scanned && model.entries.count == 5 && model.entries.prefix(2).map(\.url.lastPathComponent) == ["a", "small.bin"]
+            && model.totalSize >= 340_000, model.entries.map(\.url.lastPathComponent))
+
+        model.selectAll()
+        let all = model.selection.count
+        model.selectFolders()
+        let folders = names(model.selectedEntries.map(\.url))
+        model.selectFiles()
+        let files = names(model.selectedEntries.map(\.url))
+        model.selectNone()
+        model.toggle(model.entries[0])
+        let one = model.selectedSize == model.entries[0].size
+        model.toggle(model.entries[0])
+        Unit.check("SM-03", all == 4 && folders == ["a", "b"] && files == ["link", "small.bin"] && one && model.selection.isEmpty, [all, folders, files] as [Any])
+
+        model.open(root)
+        let ignored = !model.canGoBack
+        model.open(a); _ = await ready()
+        model.goBack(); _ = await ready()
+        let back = path(model.current) == path(root) && model.canGoForward
+        model.goForward(); _ = await ready()
+        let forward = path(model.current) == path(a)
+        model.goUp(); _ = await ready()
+        let up = path(model.current) == path(root)
+        model.goBack(); _ = await ready()
+        model.open(b); _ = await ready()
+        Unit.check("SM-04", ignored && back && forward && up && !model.canGoForward && path(model.current) == path(b), [ignored, back, forward, up])
+        model.open(URL(fileURLWithPath: "/")); model.goUp()
+        Unit.check("SM-05", !model.canGoUp && model.current.path == "/")
+
+        model.open(root); _ = await ready()
+        model.selectAll()
+        model.removeEntries([a, root.appendingPathComponent("small.bin")])
+        Unit.check("SM-06", names(model.entries.map(\.url)) == ["P.photoslibrary", "b", "link"] && model.selection.count == 2, names(model.entries.map(\.url)))
+        try file("late", in: root)
+        model.rescan()
+        let again = await ready()
+        Unit.check("SM-07", again && model.entries.count == 6, model.entries.count)
+    }
+
+    // MARK: Search inside a folder
+
+    @MainActor static func search(in root: URL) async throws {
+        let deep = try folder("deep", in: root)
+        try file("needle z.txt", in: root)
+        try file("a needle.txt", in: deep)
+        try file("body.txt", in: root, "first line\n  the NEEDLE is here  \nlast")
+        try file("body.bin", in: root, "needle")
+        try file(".needle", in: root)
+        _ = try folder("needles", in: root)
+        try file("needle inside", in: folder("Tool.app/Contents", in: root))
+        func found(_ contents: Bool) -> [String] { SearchModel.scan(root, for: "Needle", contents: contents).compactMap { $0.url?.lastPathComponent } }
+        Unit.check("SE-01", found(false) == ["needles", "needle z.txt", "a needle.txt"], found(false))
+        Unit.check("SE-02", found(true) == ["needles", "body.txt", "needle z.txt", "a needle.txt"], found(true))
+
+        let model = SearchModel()
+        model.search(" needle ", includeContents: true, workspaces: [], bookmarks: [], scope: .currentFolder, currentFolder: root)
+        let done = await Unit.settle { !model.isSearching }
+        Unit.check("SE-03", done && model.results.count == 4 && model.counts == [.folder: 1, .document: 3], model.counts)
+        let body = model.results.first { $0.url?.lastPathComponent == "body.txt" }
+        let line = body == nil ? nil : await model.snippet(for: body!)
+        Unit.check("SE-04", line == "the NEEDLE is here", line as Any)
+        model.search("needle", includeContents: false, workspaces: [], bookmarks: [], scope: .currentFolder, currentFolder: root)
+        _ = await Unit.settle { !model.isSearching }
+        let noLine = body == nil ? nil : await model.snippet(for: body!)
+        model.search("  ", includeContents: false, workspaces: [], bookmarks: [], scope: .currentFolder, currentFolder: root)
+        Unit.check("SE-05", noLine == nil && model.results.isEmpty && model.counts.isEmpty && !model.isSearching)
+        Unit.check("SE-06", SearchScope.currentFolder.title(for: "Trip") == "In “Trip”" && SearchScope.currentFolder.title(for: "") == "Current folder"
+            && SearchScope.all.title(for: "Trip") == "All files")
+    }
+
+    // MARK: Previews
+
+    static func png(_ side: Int) -> Data {
+        NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                         isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!.representation(using: .png, properties: [:])!
+    }
+
+    static func previews(in root: URL) async throws {
+        func text(_ data: Data) throws -> String? {
+            let url = root.appendingPathComponent("t.txt")
+            try data.write(to: url)
+            return FilePreviewPayload.boundedText(url)
+        }
+        let utf16 = Data([0xFF, 0xFE]) + "Árvíz".data(using: .utf16LittleEndian)!
+        let wide = [try text(utf16), try text(utf16 + Data([0x41]))]
+        Unit.check("PV-01", wide.allSatisfy { $0?.contains("Árvíz") == true }, wide)
+        Unit.check("PV-02", try text(Data([0x41, 0, 0x42])) == nil && text(Data()) == "")
+        // The limit falls in the middle of a two-byte letter.
+        let limit = FilePreviewPayload.maximumTextBytes
+        let exact = try text(Data(repeating: 0x61, count: limit))
+        let cut = try text(Data(repeating: 0x61, count: limit - 1) + Data("áb".utf8))
+        Unit.check("PV-03", exact?.count == limit && cut?.hasPrefix("aaa") == true && cut?.hasSuffix("… Preview limited to the first 512 KB.") == true, cut?.suffix(60) as Any)
+
+        func isUnavailable(_ url: URL) -> Bool { if case .unavailable = FilePreviewPayload.read(url).content { return true } else { return false } }
+        func isLocked(_ url: URL) -> Bool { if case .protectedItem = FilePreviewPayload.read(url).content { return true } else { return false } }
+        Unit.check("PV-04", isUnavailable(root.appendingPathComponent("gone.txt")) && isLocked(try file("a.finderlock", in: root)))
+
+        // A picture that was saved again is shown again, not taken from memory.
+        let picture = root.appendingPathComponent("p.png")
+        try png(8).write(to: picture)
+        let first = ImageFileCache.image(atPath: picture.path)?.representations.first?.pixelsWide
+        try png(20).write(to: picture)
+        let second = ImageFileCache.image(atPath: picture.path)?.representations.first?.pixelsWide
+        Unit.check("PV-05", first == 8 && second == 20 && ImageFileCache.recent(atPath: picture.path)?.representations.first?.pixelsWide == 20
+            && ImageFileCache.image(atPath: root.path + "/none.png") == nil, [first, second] as [Any?])
+    }
+
+    // MARK: Sync
+
+    @MainActor static func sync(_ store: AppStore, in root: URL) async throws {
+        let source = try folder("source", in: root), target = try folder("target", in: root)
+        for name in ["1", "2"] { try file(name, in: source) }
+        let good = SyncAutomation(name: "good", source: source.path, target: target.path)
+        let bad = SyncAutomation(name: "bad", source: root.path + "/gone", target: target.path)
+        store.syncAutomations = [good, bad]
+        let runner = SyncRunner.shared
+        runner.run(good, store: store)
+        runner.run(good, store: store)
+        runner.run(bad, store: store)
+        let running = runner.isRunning(good.id) && runner.isRunning(bad.id)
+        let done = await Unit.settle { !runner.isRunning(good.id) && !runner.isRunning(bad.id) }
+        let results = store.syncAutomations.map(\.lastResult)
+        Unit.check("SY-08", running && done && results[0]?.copied == 2 && results[0]?.error == nil && results[0]?.tagged == nil && exists("source/2", in: target), results)
+        Unit.check("SY-09", results[1]?.copied == 0 && results[1]?.error?.contains("gone") == true, results[1] as Any)
+        store.syncAutomations = []
+
+        let job = SyncJob()
+        job.cancel()
+        try file("3", in: source)
+        Unit.check("SY-10", Unit.error { _ = try job.run(good) } is CancellationError && !exists("source/3", in: target))
+        let lines = [">f+++++++ a/b c.txt", "cd+++++++ dir/", #".f..t.... odd\#012name"#, "cL+++++++ link -> x", "short", ">f+++++++"]
+        let listed = lines.map { SyncJob.listedPath(Data($0.utf8)) }
+        Unit.check("SY-11", listed == ["a/b c.txt", "dir/", "odd\nname", nil, nil, nil], listed)
+    }
+
+    // MARK: Protection and vault
+
+    static func protection(in root: URL) throws {
+        func isInvalid(_ body: () throws -> Void) -> Bool { if case .invalidRecord? = Unit.error(body) as? ProtectionError { return true } else { return false } }
+        let store = ProtectionKeyStore(recordURL: root.appendingPathComponent("key/master.json"))
+        var none = false, unsafe = false, empty = false
+        if case .noMaster? = Unit.error({ _ = try store.unlock(password: "p") }) as? ProtectionError { none = true }
+        if case .emptyPassword? = Unit.error({ try store.create(password: "") }) as? ProtectionError { empty = true }
+        Unit.check("PR-01", none && empty && !store.isConfigured)
+        try store.create(password: "right")
+        let saved = try Data(contentsOf: store.recordURL)
+        if case .unsafeOutput? = Unit.error({ try store.backup(to: store.recordURL) }) as? ProtectionError { unsafe = true }
+        let mode = (try fm.attributesOfItem(atPath: store.recordURL.path)[.posixPermissions] as? NSNumber)?.intValue
+        Unit.check("PR-02", unsafe && (try Data(contentsOf: store.recordURL)) == saved && mode == 0o600, mode as Any)
+
+        // Records asking for too little or too much work are refused before any of it is done.
+        let record = try JSONDecoder().decode(ProtectionMasterRecord.self, from: saved)
+        let started = Date()
+        let refused = [1, 599_999, 2_000_001, UInt32.max].allSatisfy { rounds in
+            isInvalid { _ = try ProtectionMasterRecord(version: 1, salt: record.salt, rounds: rounds, wrappedKey: record.wrappedKey).unwrap(password: "right") }
+        }
+        let version = isInvalid { _ = try ProtectionMasterRecord(version: 2, salt: record.salt, rounds: record.rounds, wrappedKey: record.wrappedKey).unwrap(password: "right") }
+        Unit.check("PR-03", refused && version && Date().timeIntervalSince(started) < 1)
+        let other = ProtectionKeyStore(recordURL: root.appendingPathComponent("other/master.json"))
+        let large = try file("large.json", in: root, String(repeating: " ", count: 20_000)), junk = try file("junk.json", in: root, "{}")
+        Unit.check("PR-04", isInvalid { try other.restore(from: large, password: "right") } && isInvalid { try other.restore(from: junk, password: "right") } && !other.isConfigured)
+
+        func due(_ days: Double?) -> Bool { VaultEntry(kind: .passport, expiry: days.map { Date().addingTimeInterval($0 * 86_400) }).due }
+        Unit.check("VS-03", [due(-1), due(29), due(31), due(nil)] == [true, true, false, false])
+        let sealed = FileCollection(id: UUID(), name: "S", encrypted: true), open = FileCollection(id: UUID(), name: "O", encrypted: false)
+        let entry = VaultEntry(kind: .note, title: "Hidden title")
+        let key = SymmetricKey(size: .bits256), data = try sealed.encode([entry], key: key), plain = try open.encode([entry], key: nil)
+        Unit.check("VS-04", Unit.error { _ = try sealed.encode([entry], key: nil) } != nil && Unit.error { _ = try sealed.decode(data, key: nil) } != nil
+            && Unit.error { _ = try sealed.decode(plain, key: key) } != nil && data.range(of: Data("Hidden title".utf8)) == nil
+            && (try sealed.decode(data, key: key)).first?.title == "Hidden title" && (try open.decode(plain, key: nil)).first?.id == entry.id)
+    }
+
+    // MARK: Finder tags
+
+    static func tags(in root: URL) throws {
+        let url = try file("t", in: root)
+        for tag in ["One\n6", "Two"] { try FinderTag.set(FinderTag.decode(tag), enabled: true, on: url) }
+        try FinderTag.set(FinderTagDefinition(name: "One", colorIndex: 2), enabled: true, on: url)
+        Unit.check("TG-01", try FinderTag.rawTags(on: url) == ["One\n6", "Two\n0"], (try? FinderTag.rawTags(on: url)) as Any)
+        let absent = try FinderTag.replace("Nine", with: "Ten", on: url), joined = try FinderTag.replace("One", with: "Two", on: url)
+        Unit.check("TG-02", !absent && joined && FinderTag.names(on: url) == ["Two"], FinderTag.names(on: url))
+        try FinderTag.removeAll(on: url)
+        Unit.check("TG-03", FinderTag.names(on: url).isEmpty && FinderTag.decode("a\n9").name == "a\n9" && FinderTag.decode("a\nb\n3") == FinderTagDefinition(name: "a\nb", colorIndex: 3))
+
+        // Finder's synchronised database: the newest usable record counts.
+        func list(_ tags: [[String: Any]]) throws -> String {
+            let inner = try PropertyListSerialization.data(fromPropertyList: ["FinderTags": tags], format: .binary, options: 0)
+            return try PropertyListSerialization.data(fromPropertyList: ["value": inner], format: .binary, options: 0).map { String(format: "%02x", $0) }.joined()
+        }
+        let old = try list([["n": "Old", "l": 1]])
+        let new = try list([["n": "Red", "l": 6], ["n": "Text", "l": "3"], ["n": "Bad", "l": 8], ["n": "", "l": 1], ["l": 2]])
+        let db = root.appendingPathComponent("tags.sqlite")
+        let sql = "CREATE TABLE ZSYDMANAGEDKEYVALUE(Z_PK INTEGER PRIMARY KEY, ZKEY TEXT, ZPLISTDATAVALUE BLOB);"
+            + [("FinderTagDict", old), ("FinderTagDict", new), ("Other", old), ("FinderTagDict", "00")].map { "INSERT INTO ZSYDMANAGEDKEYVALUE(ZKEY,ZPLISTDATAVALUE) VALUES('\($0.0)',x'\($0.1)');" }.joined()
+        let made = Shell.run("/usr/bin/sqlite3", [db.path, sql]) != nil
+        let read = FinderTagPreferences.readDatabase(db)
+        Unit.check("TG-04", made && read == [FinderTagDefinition(name: "Red", colorIndex: 6), FinderTagDefinition(name: "Text", colorIndex: 3)], read)
+        Unit.check("TG-05", FinderTagPreferences.readDatabase(url).isEmpty && FinderTagPreferences.readDatabase(root.appendingPathComponent("none")).isEmpty && !exists("none", in: root))
+    }
+
+    // MARK: Shell, Git, disk
+
+    static func tools(in root: URL) async throws {
+        Unit.check("UT-01", Shell.run("/bin/echo", ["a b", "$HOME"]) == "a b $HOME\n" && Shell.run("/no/such/tool", []) == nil)
+        let fail = ["-c", "echo out; exit 3"]
+        Unit.check("UT-02", Shell.run("/bin/sh", fail) == nil && Shell.run("/bin/sh", fail, requireSuccess: false) == "out\n")
+        let started = Date(), stuck = Shell.run("/bin/sleep", ["30"], timeout: 0.3)
+        Unit.check("UT-03", stuck == nil && Date().timeIntervalSince(started) < 10)
+        let large = Shell.run("/usr/bin/head", ["-c", "300000", "/dev/zero"])
+        Unit.check("UT-04", large?.utf8.count == 300_000, large?.utf8.count as Any)
+
+        let repo = try folder("repo", in: root)
+        _ = Shell.run("/usr/bin/git", ["-C", repo.path, "init", "-q"])
+        _ = Shell.run("/usr/bin/git", ["-C", repo.path, "symbolic-ref", "HEAD", "refs/heads/qa/branch"])
+        _ = Shell.run("/usr/bin/git", ["-C", repo.path, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+                                       "-c", "core.hooksPath=/dev/null", "commit", "-q", "--allow-empty", "-m", "x"])
+        for name in ["1", "2"] { try file(name, in: repo) }
+        let info = await GitStatus.info(for: repo, approvedDirectory: repo)
+        Unit.check("GI-01", info?.branch == "qa/branch" && info?.changes == 2 && GitStatus.localBranch(for: repo) == "qa/branch", info as Any)
+        _ = Shell.run("/usr/bin/git", ["-C", repo.path, "checkout", "-q", "--detach"])
+        let pointer = try folder("pointer", in: root)
+        try file(".git", in: pointer, "gitdir: \(repo.path)/.git")
+        Unit.check("GI-02", GitStatus.localBranch(for: repo) == nil && GitStatus.localBranch(for: pointer) == nil && GitStatus.localBranch(for: root) == nil)
+
+        let disk = await DiskSpace.read(root), missing = await DiskSpace.read(root.appendingPathComponent("missing"))
+        Unit.check("UT-05", disk.map { $0.total > 0 && $0.free > 0 && $0.free <= $0.total } == true && missing == nil, disk as Any)
+    }
+
+    // MARK: AI Agents
+
+    static func agents() throws {
+        let app = try folder("qa-app", in: home)
+        func port(_ cwd: String) -> String? {
+            let server = LocalServer(pid: 1, command: "node", port: "3000", address: "*", cwd: cwd)
+            return AgentScanner.projects(customPaths: [app.path], servers: [server]).first { $0.path == app.path }?.activePort
+        }
+        Unit.check("AG-06", port(app.path) == "3000" && port(app.path + "/web") == "3000" && port("") == nil && port("/elsewhere") == nil)
+        Unit.known("AG-07", "KD-6", port(app.path + "-old") == nil)
+    }
+
+    // MARK: Small rules
+
+    static func small() {
+        var reports: [Int64] = []
+        let meter = TransferMeter(total: 100) { done, _, _ in reports.append(done) }
+        for bytes: Int64 in [10, 5, 60, 900] { meter.advance(to: bytes, name: "f") }
+        TransferMeter(total: 0) { _, _, _ in reports.append(-1) }.advance(to: 5, name: "f")
+        Unit.check("TP-01", reports == [10, 10, 60, 100], reports)
+        func fraction(_ current: Int, _ total: Int, _ bytes: Int64, _ all: Int64) -> Double? {
+            TransferProgress(label: "", current: current, total: total, fileName: "", bytes: bytes, totalBytes: all, cancelFlag: CancellationFlag()).fraction
+        }
+        Unit.check("TP-02", fraction(1, 4, 0, 0) == 0.25 && fraction(1, 4, 50, 100) == 0.5 && fraction(0, 0, 0, 0) == nil)
+
+        let item = FileJournalEntry(from: URL(fileURLWithPath: "/a"), to: URL(fileURLWithPath: "/b"))
+        func message(_ count: Int, _ cause: Error = FileOpsError.invalidName) -> TransferBatchError { TransferBatchError(journal: Array(repeating: item, count: count), cause: cause) }
+        let texts = [0, 1, 2].map { message($0).localizedDescription }, reason = FileOpsError.invalidName.localizedDescription
+        Unit.check("ER-01", texts == [reason, "1 item finished before stopping. Undo is available. " + reason, "2 items finished before stopping. Undo is available. " + reason], texts)
+        Unit.check("ER-02", message(1, FileOpsError.cancelled).isCancellation && !message(1).isCancellation)
+
+        let area = IconHitArea(iconWidth: 60, topGap: 10)
+        Unit.check("IC-01", area.area(in: CGRect(x: 10, y: 0, width: 100, height: 100)) == CGRect(x: 30, y: 22, width: 60, height: 66)
+            && area.area(in: CGRect(x: 0, y: 0, width: 40, height: 20)) == CGRect(x: 0, y: 22, width: 40, height: 0))
+        let keys: [KeyEquivalent] = [.leftArrow, .rightArrow, .upArrow, .downArrow, .home, .end]
+        Unit.check("KN-07", keys.compactMap(KeyMove.init) == [.left, .right, .up, .down, .first, .last] && KeyMove(.tab) == nil
+            && keys.compactMap(KeyMove.init).map(\.isBackward) == [true, false, true, false, true, false])
+    }
+}
