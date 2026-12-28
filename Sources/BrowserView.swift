@@ -1088,7 +1088,10 @@ struct PathBreadcrumbsView: View {
                 }
             }
             // The end of a long path says where you are; the start can be scrolled to.
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in proxy.scrollTo(Self.end, anchor: .trailing) }
+            // Scrolling has to wait until the new width is laid out.
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in
+                Task { proxy.scrollTo(Self.end, anchor: .trailing) }
+            }
             .onChange(of: browser.directory) { _, _ in
                 Task { proxy.scrollTo(Self.end, anchor: .trailing) }
             }
