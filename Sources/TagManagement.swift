@@ -178,7 +178,7 @@ struct TagRequestHandler: ViewModifier {
                 Text("“\(item.name)” is removed from every file and folder that has it. The files themselves are not deleted.")
             }
             .alert("Tag", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
-                Button("OK", role: .cancel) { problem = nil }
+                Button("OK") { problem = nil }.keyboardShortcut(.defaultAction)
             } message: { Text(problem ?? "") }
             .sheet(isPresented: coloring) {
                 if let name = request?.name { TagColorSheet(name: name).environmentObject(store) }

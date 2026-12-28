@@ -188,7 +188,7 @@ struct RootView: View {
             Text("Gather files, folders, notes and webpages in one place. Nothing moves on disk.")
         }
         .alert("Something went wrong", isPresented: errorPresented) {
-            Button("OK", role: .cancel) {}
+            Button("OK") {}.keyboardShortcut(.defaultAction)
         } message: {
             Text(L10n.ui(window.errorMessage ?? "", store.locale))
         }
