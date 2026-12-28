@@ -1759,7 +1759,7 @@ struct ColumnBrowserView: View {
                                                 }
                                             }
                                         }
-                                        .contextMenu { ItemContextMenu(urls: [item.url], browser: browser) }
+                                        .contextMenu { ItemContextMenu(urls: browser.targets(clicked: item.url), browser: browser) }
                                     }
                                 }
                                 .padding(.vertical, 6)
