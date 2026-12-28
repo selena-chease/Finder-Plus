@@ -230,7 +230,7 @@ struct ConnectServerSheet: View {
                     Text("Address").font(.system(size: 12)).foregroundStyle(Theme.secondary)
                     TextField("smb://server.local/share", text: Binding(get: { address }, set: updateAddress))
                         .textFieldStyle(.roundedBorder)
-                        .frame(width: 340)
+                        .frame(minWidth: 340)
                 }
                 GridRow {
                     Text("Name").font(.system(size: 12)).foregroundStyle(Theme.secondary)

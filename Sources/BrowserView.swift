@@ -2576,7 +2576,7 @@ struct NewFolderSheet: View {
             Text("New Folder in “\(parent.displayName)”").font(.headline)
             TextField("Name", text: $name)
                 .textFieldStyle(.roundedBorder)
-                .frame(width: 340)
+                .frame(minWidth: 340)
                 .onSubmit(create)
             HStack {
                 Spacer()
@@ -2609,7 +2609,7 @@ struct RenameSheet: View {
             Text("Rename “\(item.name)”").font(.headline)
             TextField("New name", text: $name)
                 .textFieldStyle(.roundedBorder)
-                .frame(width: 340)
+                .frame(minWidth: 340)
                 .onSubmit(rename)
             HStack {
                 Spacer()
