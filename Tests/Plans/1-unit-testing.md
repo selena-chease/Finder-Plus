@@ -247,6 +247,7 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | AS-19 | Load a store in which only the recents could be folded | They stay folded | ✓ |
 | AS-20 | `nearestEnd` for a sidebar row dropped over a group below, above, its own, and with no rows | End, start, `nil`, `nil` | ✓ |
 | AS-21 | `reorderSidebar` while some saved rows are away | They keep their place in the saved order | ✓ |
+| AS-22 | Rename a folder in `/tmp` that has a note; macOS reports it as `/private/tmp` | The note follows | ✓ |
 | WS-01 | `transfer` onto a clash without a resolution | `pendingConflict` set; no file changed | ✓ |
 | WS-02 | `transfer` as a move with `.replace` | New content in place, `Moved 1 item to …` | ✓ |
 | WS-03 | `undoLast` after WS-02 | Both original files back; `Undid last action (1 item)`; `canRedo` is true | ✓ |

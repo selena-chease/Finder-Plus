@@ -267,6 +267,12 @@ import Foundation
         Unit.check("AS-02", store.pinnedFolders == [new + "/in"] && store.recentPaths == [new] && store.workspaces[0].paths == [new + "/in"])
         Unit.check("AS-03", store.folderBookmarks.map(\.name) == ["new", "Mine"] && store.folderBookmarks.map(\.path) == [new, new + "/in"], store.folderBookmarks)
 
+        // A listing names the items of /tmp and /var with /private in front.
+        let short = root.standardizedFileURL.path, listed = "/private" + short
+        store.folderNotes = [short + "/before": "n"]
+        store.moveNote(from: listed + "/before", to: listed + "/after")
+        Unit.check("AS-22", !short.hasPrefix("/private") && store.folderNotes == [short + "/after": "n"], store.folderNotes)
+
         store.setNote("  hi ", for: root)
         let note = store.note(for: root)
         store.setNote("  ", for: root)

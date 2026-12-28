@@ -605,9 +605,18 @@ final class AppStore: ObservableObject {
         }
     }
 
+    /// macOS lists what is in /tmp as /private/tmp, but folders are shown and
+    /// stored without that. The item itself may be gone, its folder is not.
+    private static func shownPath(_ path: String) -> String {
+        guard path.hasPrefix("/private/") else { return path }
+        let url = URL(fileURLWithPath: path)
+        return url.deletingLastPathComponent().standardizedFileURL.appendingPathComponent(url.lastPathComponent).path
+    }
+
     /// Follows a rename or move: updates every stored path that is the item
     /// itself or lies inside it.
     func moveNote(from oldPath: String, to newPath: String) {
+        let oldPath = Self.shownPath(oldPath), newPath = Self.shownPath(newPath)
         guard oldPath != newPath, !oldPath.isEmpty else { return }
         let prefix = oldPath.hasSuffix("/") ? oldPath : oldPath + "/"
         func moved(_ path: String) -> String? {
