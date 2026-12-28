@@ -4,6 +4,7 @@
 "%@ is tidy" = "A(z) %@ rendben van";
 "%@ of %@ used" = "%@ / %@ foglalt";
 "%@ on your Mac, from %lld tool%@" = "%@ a Macen, %lld eszközből%@";
+"%@ selected" = "%@ kijelölve";
 "%@ will be freed once you empty the Trash. You can undo right after." = "%@ szabadul fel a Kuka ürítése után. Közvetlenül utána visszavonhatja.";
 "%@ you may not need" = "%@, amelyre talán nincs szüksége";
 "%@ | %lld items" = "%@ | %lld elem";

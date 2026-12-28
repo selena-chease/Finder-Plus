@@ -4,6 +4,7 @@
 "%@ is tidy" = "%@已整理好";
 "%@ of %@ used" = "已使用 %1$@（共 %2$@）";
 "%@ on your Mac, from %lld tool%@" = "Mac 上占用 %1$@，来自 %2$lld 个工具%3$@";
+"%@ selected" = "已选择 %@";
 "%@ will be freed once you empty the Trash. You can undo right after." = "清倒废纸篓后将释放 %@。操作后可立即撤销。";
 "%@ you may not need" = "%@ 可能不再需要";
 "%@ | %lld items" = "%@ | %lld 个项目";

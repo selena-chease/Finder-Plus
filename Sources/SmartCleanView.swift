@@ -366,7 +366,7 @@ struct SmartCleanView: View {
                                 .foregroundStyle(Theme.secondary)
                             Spacer()
                             if selectedSize > 0 {
-                                StatusPill(text: "\(ByteCountFormatter.string(fromByteCount: selectedSize, countStyle: .file)) selected", color: Theme.green)
+                                StatusPill(text: L("\(ByteCountFormatter.string(fromByteCount: selectedSize, countStyle: .file)) selected"), color: Theme.green)
                             }
                         }
 

@@ -4,6 +4,7 @@
 "%@ is tidy" = "W „%@” panuje porządek";
 "%@ of %@ used" = "Użyte: %@ z %@";
 "%@ on your Mac, from %lld tool%@" = "%@ na Twoim Macu, z narzędzi: %lld%@";
+"%@ selected" = "Zaznaczone: %@";
 "%@ will be freed once you empty the Trash. You can undo right after." = "%@ zostanie zwolnione po opróżnieniu Kosza. Możesz to od razu cofnąć.";
 "%@ you may not need" = "%@ może być niepotrzebne";
 "%@ | %lld items" = "%@ | Rzeczy: %lld";

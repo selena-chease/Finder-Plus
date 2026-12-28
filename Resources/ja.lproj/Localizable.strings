@@ -4,6 +4,7 @@
 "%@ is tidy" = "%@は整理されています";
 "%@ of %@ used" = "%2$@中%1$@使用中";
 "%@ on your Mac, from %lld tool%@" = "Mac上に%@（%lld個のツール%@）";
+"%@ selected" = "%@を選択中";
 "%@ will be freed once you empty the Trash. You can undo right after." = "ゴミ箱を空にすると%@の空き容量が増えます。直後であれば取り消せます。";
 "%@ you may not need" = "%@は不要かもしれません";
 "%@ | %lld items" = "%@ | %lld項目";

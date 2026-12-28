@@ -4,6 +4,7 @@
 "%@ is tidy" = "%@ está en orden";
 "%@ of %@ used" = "%@ de %@ usados";
 "%@ on your Mac, from %lld tool%@" = "%@ en tu Mac, de %lld herramienta%@";
+"%@ selected" = "%@ seleccionados";
 "%@ will be freed once you empty the Trash. You can undo right after." = "Se liberarán %@ al vaciar la Papelera. Puedes deshacerlo justo después.";
 "%@ you may not need" = "%@ que quizá no necesites";
 "%@ | %lld items" = "%@ | %lld elementos";
