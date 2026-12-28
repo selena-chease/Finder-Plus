@@ -926,7 +926,7 @@ struct WidgetReorderDropDelegate: DropDelegate {
               dragged != targetID,
               let from = items.firstIndex(of: dragged),
               let to = items.firstIndex(of: targetID) else { return }
-        withAnimation(.easeInOut(duration: 0.18)) {
+        withAnimation(Theme.motion(.easeInOut(duration: 0.18))) {
             items.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
         }
     }
@@ -1042,7 +1042,7 @@ private struct HomeSection<Accessory: View, Content: View>: View {
             if !collapsed { content() }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: collapsed)
+        .animation(Theme.motion(.easeInOut(duration: 0.22), reduce: reduceMotion), value: collapsed)
     }
 }
 

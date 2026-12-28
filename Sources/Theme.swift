@@ -156,6 +156,11 @@ enum Theme {
     static var accent: Color { Color(hex: AccentPalette.shared.hex) }
 
     static var accentSoft: Color { accent.opacity(0.20) }
+
+    /// An animation that is left out while Reduce Motion is on in System Settings.
+    static func motion(_ animation: Animation, reduce: Bool = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) -> Animation? {
+        reduce ? nil : animation
+    }
     static func setAccent(_ hex: UInt32) { AccentPalette.shared.hex = hex & 0xFFFFFF }
     static let green = Color(hex: 0x30D158)
     static let yellow = Color(hex: 0xFFD60A)

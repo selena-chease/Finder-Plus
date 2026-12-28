@@ -456,7 +456,7 @@ struct SpaceBubbleView: View {
         }
         .frame(width: diameter, height: diameter)
         .scaleEffect(hovering ? 1.025 : 1)
-        .animation(.easeOut(duration: 0.12), value: hovering)
+        .animation(Theme.motion(.easeOut(duration: 0.12)), value: hovering)
         .onHover { hovering = $0 }
         .contentShape(Circle())
         .help("\(item.title) · \(spaceSizeText(item.size))")
@@ -534,7 +534,7 @@ struct SpaceBubbleField: View {
                 if items.isEmpty { SpaceEmptyState(scanning: model.isScanning) }
             }
             .frame(width: geo.size.width, height: geo.size.height)
-            .animation(.spring(response: 0.55, dampingFraction: 0.82), value: items.map(\.id))
+            .animation(Theme.motion(.spring(response: 0.55, dampingFraction: 0.82)), value: items.map(\.id))
         }
     }
 

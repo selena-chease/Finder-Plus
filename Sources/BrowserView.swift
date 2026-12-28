@@ -1754,7 +1754,7 @@ struct ColumnBrowserView: View {
                                         .fileDragSource(item.url, in: browser) {
                                             select(item, atColumn: idx)
                                             if item.isBrowsable {
-                                                withAnimation(.easeOut(duration: 0.15)) {
+                                                withAnimation(Theme.motion(.easeOut(duration: 0.15))) {
                                                     proxy.scrollTo(item.url.path, anchor: .trailing)
                                                 }
                                             }

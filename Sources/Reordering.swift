@@ -83,7 +83,7 @@ private struct ReorderDrop: DropDelegate {
     func performDrop(info: DropInfo) -> Bool {
         guard let source else { return false }
         let target = target(info)
-        withAnimation(.easeInOut(duration: 0.18)) {
+        withAnimation(Theme.motion(.easeInOut(duration: 0.18))) {
             drag = ReorderDrag()
             if source != id { onMove(source, target) }
         }

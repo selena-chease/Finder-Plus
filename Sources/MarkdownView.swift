@@ -201,7 +201,7 @@ struct MarkdownRenderedView: View {
             })
             .onChange(of: scrollToHeadingID) { _, id in
                 if let id {
-                    withAnimation(.easeInOut(duration: 0.2)) {
+                    withAnimation(Theme.motion(.easeInOut(duration: 0.2))) {
                         proxy.scrollTo(id, anchor: .top)
                     }
                 }

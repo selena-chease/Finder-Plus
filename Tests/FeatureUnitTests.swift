@@ -757,6 +757,8 @@ import SwiftUI
         Unit.check("BW-01", full.first == 4 && abs(full.reduce(0, +) - 100) < 0.1 && full[1] > full[2] && part == [25.75]
             && bar([], total: 1) == [] && bar(Array(repeating: 1, count: 40), total: 40).reduce(0, +) <= 103, full)
 
+        Unit.check("MO-01", Theme.motion(.linear, reduce: true) == nil && Theme.motion(.linear, reduce: false) == .linear)
+
         let area = IconHitArea(iconWidth: 60, topGap: 10)
         Unit.check("IC-01", area.area(in: CGRect(x: 10, y: 0, width: 100, height: 100)) == CGRect(x: 30, y: 22, width: 60, height: 66)
             && area.area(in: CGRect(x: 0, y: 0, width: 40, height: 20)) == CGRect(x: 0, y: 22, width: 40, height: 0))

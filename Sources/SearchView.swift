@@ -593,7 +593,7 @@ struct UniversalSearchField: View {
         .overlay {
             RoundedRectangle(cornerRadius: compact ? 8 : 11)
                 .strokeBorder(expanded ? Theme.accent.opacity(0.75) : Theme.stroke, lineWidth: expanded ? 1.5 : 1)
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: expanded)
+                .animation(Theme.motion(.easeInOut(duration: 0.2), reduce: reduceMotion), value: expanded)
         }
         .background(SearchOutsideClickMonitor(active: focused))
         .onAppear {

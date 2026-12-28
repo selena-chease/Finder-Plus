@@ -108,7 +108,7 @@ struct RootView: View {
             .background(Theme.windowBG)
             .clipped()
             .onChange(of: window.showSidebar) { _, show in
-                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.24)) { sidebarShown = show }
+                withAnimation(Theme.motion(.easeInOut(duration: 0.24), reduce: reduceMotion)) { sidebarShown = show }
             }
         }
         .ignoresSafeArea(.container, edges: .top)

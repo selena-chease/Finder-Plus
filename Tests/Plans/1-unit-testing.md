@@ -418,6 +418,7 @@ No case here sends anything to the Trash.
 | ER-01 | Text of a transfer that stopped after 0, 1 and 2 items | Reason only; `1 item`; `2 items` | ✓ |
 | ER-02 | `isCancellation` | Only for a cancelled transfer | ✓ |
 | BW-01 | `SegmentedStorageBar.widths` with a tiny segment, one segment, none, and more than fit | A tiny segment stays visible and all fit the bar with their gaps | ✓ |
+| MO-01 | `Theme.motion` with and without Reduce Motion | No animation; the animation | ✓ |
 | IC-01 | Clickable part of a normal and a tiny icon card | Centred; never a negative height | ✓ |
 | KN-20 | Keys to moves | Arrows, Home and End only | ✓ |
 | KN-21 | The character the Delete key sends | Counts as Delete, so `⌘⌫` moves to the Trash | ✓ |
