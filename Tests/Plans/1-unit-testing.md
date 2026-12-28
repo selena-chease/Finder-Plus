@@ -264,6 +264,7 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | WS-14 | `undoLast` twice without waiting, with two steps recorded | Only the newest is undone; the second call is ignored while the first runs | ✓ |
 | WS-15 | `FolderSetMenuItems.names` for two folders both called `S` | Parent added: `q1/S`, `q2/S` | ✓ |
 | WS-16 | `replays` after two moves, an undo and a redo | 1 after the undo, 2 after the redo; new actions don't count | ✓ |
+| WS-17 | `recordings` with a full history, and a step recorded while `forgetMissingUndoSteps` runs | Goes up with every step although the count stays 50; the new step is kept | ✓ |
 | KN-01 | `GridNavigation.target` in two sections of 5 and 4 items, rows of 3 | Up and down keep the column, cross sections and stop on a short row; the ends don't wrap | ✓ |
 | KN-02 | `GridNavigation.columns` for widths around a column boundary, and 0 | As many as fit, at least 1 | ✓ |
 | KN-03 | Arrows, `⇧` with arrows, First and Last in a list | Selection moves, grows and shrinks from its anchor; the view is asked to scroll there | ✓ |

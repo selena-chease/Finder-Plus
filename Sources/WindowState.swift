@@ -247,6 +247,8 @@ final class WindowState: ObservableObject {
     }
     /// Goes up when an undo or redo has finished, for pages that list what is on disk.
     @Published private(set) var replays = 0
+    /// Goes up with every recorded operation. The number of steps stops growing at the limit.
+    @Published private(set) var recordings = 0
     private static let undoLimit = 50
     var canUndo: Bool { !undoSteps.isEmpty }
     var canRedo: Bool { !redoSteps.isEmpty }
@@ -871,6 +873,7 @@ final class WindowState: ObservableObject {
     func recordUndo(_ journal: [FileJournalEntry], message: String? = nil) {
         guard !journal.isEmpty else { return }
         undoSteps.append(journal)
+        recordings += 1
         if undoSteps.count > Self.undoLimit { undoSteps.removeFirst(undoSteps.count - Self.undoLimit) }
         // A new operation starts a new history from here.
         redoSteps = []
@@ -934,12 +937,13 @@ final class WindowState: ObservableObject {
 
     /// Forgets steps that need items the Trash no longer holds.
     func forgetMissingUndoSteps() async {
-        let undo = undoSteps, redo = redoSteps
+        let undo = undoSteps, redo = redoSteps, seen = recordings
         let (keptUndo, keptRedo) = await Task.detached(priority: .userInitiated) {
             (undo.map { $0.filter { $0.kind != .trashed || FileOps.itemExists($0.to) } },
              redo.map { step in step.allSatisfy { $0.trashedAt.map(FileOps.itemExists) ?? true } ? step : [] })
         }.value
         // Leave the history alone if it moved on in the meantime.
+        guard recordings == seen else { return }
         if undoSteps.count == undo.count { undoSteps = keptUndo.filter { !$0.isEmpty } }
         if redoSteps.count == redo.count { redoSteps = keptRedo.filter { !$0.isEmpty } }
     }

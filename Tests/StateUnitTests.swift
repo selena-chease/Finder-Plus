@@ -417,6 +417,16 @@ import Foundation
         for index in 0..<55 { w.recordUndo([entry(URL(fileURLWithPath: "/n\(index)"))]) }
         Unit.check("WS-10", w.undoSteps.count == 50 && w.undoSteps.first?.first?.to.path == "/n5"
             && w.undoSteps.last?.first?.to.path == "/n54", w.undoSteps.count)
+        // At the limit the number of steps stays the same, so a new one must show in `recordings`,
+        // and must survive a clean-up that started before it.
+        let before = w.recordings
+        w.recordUndo([entry(root.appendingPathComponent("missing"), .trashed)])
+        let cleanup = Task { await w.forgetMissingUndoSteps() }
+        await Task.yield()
+        w.recordUndo([entry(URL(fileURLWithPath: "/new"))])
+        await cleanup.value
+        Unit.check("WS-17", before == 55 && w.recordings == 57 && w.undoSteps.count == 50 && w.undoSteps.last?.first?.to.path == "/new",
+                   [before, w.recordings, w.undoSteps.count])
 
         let here = try file("here", in: root), gone = root.appendingPathComponent("gone"), other = window(store, root)
         other.recordUndo([entry(gone, .trashed)])
