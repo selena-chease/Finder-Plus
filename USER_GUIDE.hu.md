@@ -495,6 +495,7 @@ Csatlakoztassa a telefont USB-kábellel, és oldja fel. A program a fotókat és
 
 - **Még nincs a Macen:** azt mutatja, amit ezzel a programmal még nem másolt át. A Fotókba vagy más módon importált képeket nem ismeri fel.
 - **Képernyőfotók:** minden PNG, valamint az, aminek a nevében szerepel a „screenshot” szó.
+- **HEIC konvertálása JPG-be:** bekapcsolva a HEIC-fotók JPG-ként kerülnek a célmappába, a készítés dátumával és a GPS-adatokkal együtt. A telefonon az eredeti HEIC marad. Ha egy kép nem konvertálható, HEIC formátumban érkezik meg, és az állapotsor jelzi. Alapból ki van kapcsolva, és a program megjegyzi a választást.
 
 ### Hálózati szerverek
 

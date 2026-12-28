@@ -214,7 +214,7 @@ These extend the existing image conversion, size reduction and Peek tools. Editi
 - [ ] **Workspace tasks and due dates** (M). Add checklists that link to files in the workspace.
 - [ ] **Workspace export** (S). Save a workspace's files, notes and links as a folder or ZIP to share.
 - [ ] **Web page titles and covers** (S). Fetch them for links saved in workspaces, only when asked.
-- [ ] **iPhone import options** (M). Import everything new, convert HEIC while copying, and sort into date folders.
+- [ ] **iPhone import options** (M). Import everything new, and sort into date folders. Converting HEIC while copying is done.
 
 ## Later: ideas to explore
 
