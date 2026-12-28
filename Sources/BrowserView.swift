@@ -2309,6 +2309,9 @@ struct FileListRowStripe: NSViewRepresentable {
 
     final class RowProbe: NSView {
         var stripeColor: NSColor = .clear
+        private weak var observedRow: NSTableRowView?
+        private var observation: NSKeyValueObservation?
+        private var applying = false
 
         override func viewDidMoveToSuperview() {
             super.viewDidMoveToSuperview()
@@ -2331,14 +2334,33 @@ struct FileListRowStripe: NSViewRepresentable {
             var ancestor = superview
             while let view = ancestor {
                 if let row = view as? NSTableRowView {
-                    if row.backgroundColor != stripeColor {
-                        row.backgroundColor = stripeColor
-                        row.needsDisplay = true
-                    }
+                    observe(row)
+                    color(row)
                     return
                 }
                 ancestor = view.superview
             }
+        }
+
+        /// The table gives the rows of a list that just opened its own background
+        /// some time after filling them; the stripe has to win.
+        private func observe(_ row: NSTableRowView) {
+            guard observedRow !== row else { return }
+            observedRow = row
+            observation = row.observe(\.backgroundColor) { [weak self] row, _ in
+                MainActor.assumeIsolated {
+                    guard let self, self.isDescendant(of: row) else { return }
+                    self.color(row)
+                }
+            }
+        }
+
+        private func color(_ row: NSTableRowView) {
+            guard !applying, row.backgroundColor != stripeColor else { return }
+            applying = true
+            row.backgroundColor = stripeColor
+            row.needsDisplay = true
+            applying = false
         }
     }
 }
