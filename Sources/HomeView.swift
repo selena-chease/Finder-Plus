@@ -81,7 +81,7 @@ struct HomeView: View {
                                         quickChip(store.t("home.pdfs"), color: Theme.red, symbol: "doc.richtext.fill") { openSearch(term: "", scope: .pdfs) }
                                         quickChip(store.t("home.images"), color: Theme.accent, symbol: "photo") { openSearch(term: "", scope: .images) }
                                         quickChip(store.t("home.videos"), color: Theme.pink, symbol: "film") { openSearch(term: "", scope: .videos) }
-                                        quickChip(store.t("Trashed"), color: Theme.secondary, symbol: "trash.fill") { openSearch(term: "", scope: .trashed) }
+                                        quickChip(store.t("Trashed"), color: hasWallpaper ? .white.opacity(0.92) : Theme.secondary, symbol: "trash.fill") { openSearch(term: "", scope: .trashed) }
                                     }
                                     .padding(.horizontal, 12)
                                     .padding(.bottom, 10)
