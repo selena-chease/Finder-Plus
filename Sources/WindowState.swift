@@ -727,7 +727,7 @@ final class WindowState: ObservableObject {
     }
 
     func quickLookSelection() {
-        if let url = focusedBrowser.selection.first { toggleQuickLook(url, in: focusedBrowser) }
+        if let url = selectedFiles.first { toggleQuickLook(url, in: focusedBrowser) }
     }
 
     /// Opens the native macOS Quick Look panel. With a browser, the panel can
@@ -837,11 +837,11 @@ final class WindowState: ObservableObject {
     // MARK: - File operations
 
     func copySelection() {
-        copyToClipboard(urls: Array(focusedBrowser.selection), cut: false)
+        copyToClipboard(urls: selectedFiles, cut: false)
     }
 
     func cutSelection() {
-        copyToClipboard(urls: Array(focusedBrowser.selection), cut: true)
+        copyToClipboard(urls: selectedFiles, cut: true)
     }
 
     func paste(into folder: URL? = nil) {
@@ -852,7 +852,7 @@ final class WindowState: ObservableObject {
     }
 
     func trashSelection() {
-        trash(urls: Array(focusedBrowser.selection))
+        trash(urls: selectedFiles)
     }
 
     func trash(urls: [URL]) {
@@ -945,7 +945,7 @@ final class WindowState: ObservableObject {
     }
 
     func compressSelection() {
-        compress(urls: Array(focusedBrowser.selection))
+        compress(urls: selectedFiles)
     }
 
     func compress(urls: [URL]) {
@@ -966,12 +966,12 @@ final class WindowState: ObservableObject {
     }
 
     func extractSelection() {
-        extract(Array(focusedBrowser.selection))
+        extract(selectedFiles)
     }
 
     func copyToOtherPane(move: Bool) {
         guard paneLayout != .single else { return }
-        let urls = Array(focusedBrowser.selection)
+        let urls = selectedFiles
         guard !urls.isEmpty else { return }
         let dest = otherBrowser.directory
         transfer(urls, to: dest, copy: !move)

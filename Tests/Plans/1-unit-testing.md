@@ -339,6 +339,7 @@ No case here sends anything to the Trash.
 | PG-06 | `PeekState.url` with an index out of range | `nil` | ✓ |
 | PG-07 | Back from a Markdown file, a tool page, Home and a search; Forward and Enclosing Folder from a page | Back returns to the folder left, then goes through its history; the folder is always on screen | ✓ |
 | PG-08 | Delete a workspace with only files, then one with a note | The first goes at once; the second only after confirming; Home is shown; files stay on disk | ✓ |
+| PG-09 | Compress, Move to Other Pane, Quick Look and Move to Trash on Home, a tool page, while searching and during Peek, with a file still selected in the folder behind; then in the folder | Nothing happens to the hidden selection; in the folder the commands work again | ✓ |
 | SH-01 | Press the default button of the New Folder sheet | The folder is made; no crash | ✓ |
 | SH-02 | The same for New Folder with Selection | Both files are inside | ✓ |
 | SH-03 | The same for Rename | No crash | ✓ |

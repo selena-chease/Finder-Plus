@@ -100,6 +100,14 @@ extension WindowState {
         return browser.selection.first.map(browser.targets(clicked:)) ?? []
     }
 
+    /// The folder on screen; `nil` when another page is shown.
+    var folderOnScreen: URL? { isBrowsingFolder && handlesFileCommands ? focusedBrowser.directory : nil }
+
+    /// What Add Selection to Favorites applies to: the selection, or the folder on screen.
+    var favoriteTargets: [URL] {
+        selectedFiles.isEmpty ? folderOnScreen.map { [$0] } ?? [] : selectedFiles
+    }
+
     func isTrash(_ folder: URL) -> Bool {
         let path = folder.standardizedFileURL.path
         if path == store?.trashURL.standardizedFileURL.path { return true }

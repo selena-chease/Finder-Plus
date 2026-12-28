@@ -517,7 +517,9 @@ struct FilesCommands: Commands {
             .keyboardShortcut("n", modifiers: [.command, .shift])
             Button("New Folder with Selection…") { window?.newFolderWithSelection(window?.selectedFiles ?? []) }
                 .keyboardShortcut("n", modifiers: [.command, .control])
-            Button("New File") { if let window { window.newFile(in: window.currentToolFolder) } }
+            Button("New File") {
+                if let window, window.folderOnScreen != nil { window.newFile(in: window.currentToolFolder) }
+            }
             Button("New Workspace…") { window?.showNewWorkspace = true }
                 .keyboardShortcut("n", modifiers: [.command, .option])
             Divider()
@@ -593,7 +595,7 @@ struct FilesCommands: Commands {
         CommandGroup(after: .newItem) {
             Divider()
             Button("Open") {
-                if let window { window.open(Array(window.focusedBrowser.selection), in: window.focusedBrowser) }
+                if let window { window.open(window.selectedFiles, in: window.focusedBrowser) }
             }
             .keyboardShortcut("o")
             Button("Quick Look") { window?.quickLookSelection() }
@@ -605,13 +607,13 @@ struct FilesCommands: Commands {
                 Button(store?.t("browser.share") ?? "Share") {}.disabled(true)
             }
             Button("Protect Selection…") {
-                if let window { window.protect(Array(window.focusedBrowser.selection)) }
+                if let window { window.protect(window.selectedFiles) }
             }
-            .disabled(window?.focusedBrowser.selection.isEmpty != false)
+            .disabled(window?.selectedFiles.isEmpty != false)
             Button("Unlock Protected Item…") {
                 guard let window else { return }
-                let selected = window.focusedBrowser.selection.filter(ProtectedArchive.isProtected)
-                if !selected.isEmpty { window.unlock(Array(selected)) }
+                let selected = window.selectedFiles.filter(ProtectedArchive.isProtected)
+                if !selected.isEmpty { window.unlock(selected) }
                 else {
                     let panel = NSOpenPanel(); panel.canChooseFiles = true; panel.canChooseDirectories = false
                     panel.allowsMultipleSelection = true; panel.prompt = L("Unlock")
@@ -623,13 +625,13 @@ struct FilesCommands: Commands {
             }
             .keyboardShortcut("t", modifiers: [.command, .option])
             Button("Rename…") {
-                if let window, let item = window.focusedBrowser.selectedItems.first {
+                if let window, !window.selectedFiles.isEmpty, let item = window.focusedBrowser.selectedItems.first {
                     window.sheet = .rename(item)
                 }
             }
-            .disabled((window?.focusedBrowser.selection.count ?? 0) > 1)
+            .disabled((window?.selectedFiles.count ?? 0) > 1)
             if let window, let store {
-                FileToolMenuItems(urls: Array(window.focusedBrowser.selection), window: window, store: store)
+                FileToolMenuItems(urls: window.selectedFiles, window: window, store: store)
             }
             Divider()
             Button("Get Info") { window?.showInfo() }
@@ -647,8 +649,7 @@ struct FilesCommands: Commands {
             Button("Extract") { window?.extractSelection() }
             Button("Add Selection to Favorites") {
                 guard let window, let store else { return }
-                let targets = window.focusedBrowser.selection.isEmpty ? [window.focusedBrowser.directory] : Array(window.focusedBrowser.selection)
-                for url in targets { store.bookmarkFolder(url) }
+                for url in window.favoriteTargets { store.bookmarkFolder(url) }
             }
             .keyboardShortcut("l", modifiers: [.command, .shift])
             Divider()

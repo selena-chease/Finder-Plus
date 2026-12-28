@@ -31,6 +31,7 @@ import SwiftUI
         L10n.setActive(language: "en")
         try await fileActions(store, in: folder("actions", in: root))
         try pages(store, in: folder("pages", in: root))
+        try await hiddenSelection(store, in: folder("hidden", in: root))
         try await sheets(store, in: folder("sheets", in: root))
         try await renaming(store, in: folder("renaming", in: root))
         try await tidy(store, in: folder("tidy", in: root))
@@ -194,6 +195,40 @@ import SwiftUI
         w.deleteWorkspace(written, confirmed: true)
         Unit.check("PG-08", held && w.store?.workspaces.isEmpty == true && w.selection == .home && fm.fileExists(atPath: plain.path), held)
         Unit.check("PG-06", PeekState(urls: [plain], index: 1).url == nil && PeekState(urls: [], index: 0).url == nil && PeekState(urls: [plain], index: 0).url == plain)
+    }
+
+    /// The File menu works on every page, so its commands must not reach a selection nobody can see.
+    @MainActor static func hiddenSelection(_ store: AppStore, in root: URL) async throws {
+        let plain = try file("plain.txt", in: root), other = try folder("other", in: root), w = await window(store, at: root)
+        // A file that isn't there: a command that reaches it fails, and nothing real can land in the Trash.
+        let gone = root.appendingPathComponent("gone.txt")
+        w.setPaneLayout(.dualHorizontal)
+        w.otherBrowser.navigate(to: other)
+        func runAll() async -> Bool {
+            w.focusedBrowser.selection = [gone]
+            w.compressSelection(); w.copyToOtherPane(move: true); w.quickLookSelection(); w.trashSelection()
+            let acted = await Unit.settle(0.4) { !w.undoSteps.isEmpty || w.errorMessage != nil || w.quickLookURL != nil }
+            return acted || w.focusedBrowser.selection != [gone] || !w.favoriteTargets.isEmpty || w.folderOnScreen != nil
+        }
+        w.selection = .home
+        let onHome = await runAll()
+        w.selection = .packages
+        let onPage = await runAll()
+        w.selection = w.sidebarItem(for: root)
+        w.focusSearch()
+        let searching = await runAll()
+        w.closeSearch()
+        w.peekState = PeekState(urls: [other], index: 0)
+        let peeking = await runAll()
+        w.peekState = nil
+        w.focusedBrowser.selection = [plain]
+        let kept = w.favoriteTargets == [plain]
+        w.compressSelection()
+        let visible = await Unit.settle { w.undoSteps.count == 1 }
+        w.focusedBrowser.selection = []
+        let folderOnly = w.favoriteTargets.map(path) == [path(root)]
+        Unit.check("PG-09", ![onHome, onPage, searching, peeking].contains(true) && kept && visible && folderOnly,
+                   [onHome, onPage, searching, peeking, kept, visible, folderOnly])
     }
 
     /// Builds the sheet the app shows and presses its default button.
