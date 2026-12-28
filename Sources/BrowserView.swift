@@ -2235,6 +2235,9 @@ struct FileListView: View {
         Table(of: FileItem.self, selection: $browser.selection) {
             TableColumn(store.t("browser.name")) { item in
                 NameCell(item: item)
+                    // As in the tree. With a cell lower than the row, the table measured
+                    // every row again while scrolling, which made it stutter.
+                    .frame(height: 18)
                     .background {
                         FileListRowStripe(color: Theme.listRowBackground(
                             alternate: browser.alternateRows.contains(item.id), dark: colorScheme == .dark))
