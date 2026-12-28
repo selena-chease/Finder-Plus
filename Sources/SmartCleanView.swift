@@ -452,7 +452,8 @@ struct SmartCleanView: View {
             isPresented: $showConfirm,
             titleVisibility: .visible
         ) {
-            Button(hasPermanent ? "Clear (Trash is permanently deleted)" : "Move to Trash") { clean() }
+            // A destructive button is red and is not what Return presses.
+            Button(hasPermanent ? "Clear (Trash is permanently deleted)" : "Move to Trash", role: hasPermanent ? .destructive : nil) { clean() }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(hasPermanent ? "Emptying the Trash cannot be undone. Other items go to the Trash and can be restored." : "Items are moved to the Trash. You can undo afterwards.")
