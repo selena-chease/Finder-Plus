@@ -447,8 +447,9 @@ struct FinderPlusRegressions {
         let resolvedFolderIcon = NativeFileIcon.resolveIcon(for: folderAliasURL)
         precondition(resolvedFolderIcon.isValid && resolvedFolderIcon.size.width >= 128, "resolved alias icon must be high-res")
         let listedItems = DirectoryLoader.load(dir, showHidden: false)
-        precondition(listedItems.first(where: { $0.url == folderAliasURL })?.isAlias == true)
-        precondition(listedItems.first(where: { $0.url == aliasTargetDir })?.isAlias == false)
+        // By name: macOS lists the items of /var with /private in front.
+        precondition(listedItems.first(where: { $0.url.lastPathComponent == folderAliasURL.lastPathComponent })?.isAlias == true)
+        precondition(listedItems.first(where: { $0.url.lastPathComponent == aliasTargetDir.lastPathComponent })?.isAlias == false)
 
         // Palette contrast remains moderate in both appearances. Verify that
         // the native row probe recolors the whole row, including after reuse.
