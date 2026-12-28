@@ -287,3 +287,35 @@ struct PlainTextEditor: NSViewRepresentable {
         view.setSelectedRange(NSRange(location: min(selection.location, length), length: 0))
     }
 }
+
+/// Handles `⌥⌘S` before the menus see it. SwiftUI keeps a hidden "Toggle Sidebar"
+/// for its own kind of sidebar in the Help menu, and that item takes the key from
+/// Hide Sidebar in the View menu and does nothing.
+struct SidebarShortcut: NSViewRepresentable {
+    let toggle: () -> Void
+
+    func makeNSView(context: Context) -> KeyView { KeyView() }
+    func updateNSView(_ view: KeyView, context: Context) { view.toggle = toggle }
+
+    final class KeyView: NSView {
+        var toggle: () -> Void = {}
+        private var monitor: Any?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = window == nil ? nil : NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                self?.handles(event) == true ? nil : event
+            }
+        }
+
+        /// Whether the key was meant for this window's sidebar. Keys typed in a dialog belong to its own window.
+        func handles(_ event: NSEvent) -> Bool {
+            guard let window, event.window === window,
+                  event.modifierFlags.intersection([.command, .option, .control, .shift]) == [.command, .option],
+                  event.charactersIgnoringModifiers?.lowercased() == "s" else { return false }
+            if !event.isARepeat { toggle() }
+            return true
+        }
+    }
+}

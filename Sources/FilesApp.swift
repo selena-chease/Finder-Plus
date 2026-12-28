@@ -98,6 +98,7 @@ struct RootView: View {
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: window.showSidebar)
         }
         .ignoresSafeArea(.container, edges: .top)
+        .background(SidebarShortcut { window.showSidebar.toggle() })
         .environmentObject(window)
         // For the whole window: the menus must work even when nothing in it has
         // the keyboard, such as on Home, after a dialog or on a tool's page.

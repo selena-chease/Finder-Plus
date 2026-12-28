@@ -34,6 +34,7 @@ import SwiftUI
         try await sheets(store, in: folder("sheets", in: root))
         try await renaming(store, in: folder("renaming", in: root))
         try await tidy(store, in: folder("tidy", in: root))
+        sidebarShortcut()
         tabs(store, in: root)
         try places(store, in: folder("places", in: root))
         try await spaceLens(in: folder("lens", in: root))
@@ -269,6 +270,27 @@ import SwiftUI
         let error = Unit.error { _ = try DownloadClassifier.apply(plans.sorted { $0.category < $1.category }) } as? TransferBatchError
         let kept = try String(contentsOf: root.appendingPathComponent("Images/photo.jpg"), encoding: .utf8)
         Unit.check("TD-03", error?.journal.map(\.from.lastPathComponent) == ["notes.txt"] && kept == "new" && exists("photo.jpg", in: root), error as Any)
+    }
+
+    @MainActor static func sidebarShortcut() {
+        func panel() -> NSWindow {
+            let panel = NSWindow(contentRect: .init(x: 0, y: 0, width: 100, height: 100), styleMask: [.titled], backing: .buffered, defer: false)
+            panel.isReleasedWhenClosed = false
+            return panel
+        }
+        let main = panel(), other = panel(), view = SidebarShortcut.KeyView()
+        var toggled = 0
+        view.toggle = { toggled += 1 }
+        main.contentView?.addSubview(view)
+        func press(_ key: String, _ modifiers: NSEvent.ModifierFlags, in window: NSWindow, again: Bool = false) -> Bool {
+            view.handles(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: window.windowNumber,
+                                          context: nil, characters: key, charactersIgnoringModifiers: key, isARepeat: again, keyCode: 1)!)
+        }
+        let used = [press("s", [.command, .option], in: main), press("s", [.command, .option], in: main, again: true),
+                    press("s", .command, in: main), press("s", [.command, .option, .shift], in: main),
+                    press("k", [.command, .option], in: main), press("s", [.command, .option], in: other)]
+        Unit.check("SB-01", used == [true, true, false, false, false, false] && toggled == 1, [used, toggled] as [Any])
+        view.removeFromSuperview()
     }
 
     @MainActor static func tabs(_ store: AppStore, in root: URL) {
