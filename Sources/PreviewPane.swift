@@ -267,7 +267,6 @@ struct FolderGlanceView: View {
             folderStats.request(folder.url)
             let url = folder.url
             let result = await Task.detached(priority: .userInitiated) { () -> ([FolderTreeNode], Int) in
-                let fm = FileManager.default
                 let children = DirectoryLoader.load(url, showHidden: false)
                 let folders = children.filter(\.isBrowsable).prefix(18)
                 let loose = children.filter { !$0.isBrowsable }.count
@@ -275,7 +274,7 @@ struct FolderGlanceView: View {
                 for f in folders {
                     let sub = DirectoryLoader.load(f.url, showHidden: false)
                     let subFolders = sub.filter(\.isBrowsable).prefix(12).map { sf in
-                        let cnt = (try? fm.contentsOfDirectory(atPath: sf.url.path))?.filter { !$0.hasPrefix(".") }.count ?? 0
+                        let cnt = (try? SystemApplications.contents(of: SystemApplications.sources(of: sf.url), options: .skipsHiddenFiles))?.count ?? 0
                         return FolderTreeNode(url: sf.url, name: sf.name, count: cnt, children: [])
                     }
                     out.append(FolderTreeNode(url: f.url, name: f.name, count: sub.count, children: Array(subFolders)))

@@ -320,10 +320,12 @@ final class SearchModel: NSObject, ObservableObject {
     }
 
     /// Name and, on request, text matches anywhere below a folder.
-    nonisolated private static func scan(_ folder: URL, for needle: String, contents: Bool) -> [SearchResult] {
+    nonisolated static func scan(_ folder: URL, for needle: String, contents: Bool) -> [SearchResult] {
         let fm = FileManager.default
         let keys: [URLResourceKey] = [.isDirectoryKey, .isPackageKey, .contentModificationDateKey]
-        let rootStd = folder.standardizedFileURL.path
+        let sources = SystemApplications.sources(of: folder)
+        /// Paths inside the sources: Utilities is in two of them but shown once.
+        var seen: Set<String> = []
         var matches: [SearchResult] = []
         var visited = 0
         let maxVisited = 50_000
@@ -333,11 +335,12 @@ final class SearchModel: NSObject, ObservableObject {
             "yml", "yaml", "sh", "c", "h", "m", "csv", "log", "toml", "html", "css",
         ]
 
-        if let enumerator = fm.enumerator(
-            at: folder,
-            includingPropertiesForKeys: keys,
-            options: [.skipsPackageDescendants, .skipsHiddenFiles]
-        ) {
+        for source in sources {
+            guard let enumerator = fm.enumerator(
+                at: source,
+                includingPropertiesForKeys: keys,
+                options: [.skipsPackageDescendants, .skipsHiddenFiles]
+            ) else { continue }
             for case let url as URL in enumerator {
                 if Task.isCancelled || visited >= maxVisited || matches.count >= maxMatches { break }
                 visited += 1
@@ -361,14 +364,16 @@ final class SearchModel: NSObject, ObservableObject {
                     }
                 }
                 if nameMatched || contentMatched {
+                    if sources.count > 1,
+                       !seen.insert(std.pathComponents.suffix(enumerator.level).joined(separator: "/")).inserted { continue }
                     matches.append(makeResult(std, rv: rv))
                 }
             }
         }
 
         return matches.sorted { a, b in
-            let aDirect = a.url?.deletingLastPathComponent().standardizedFileURL.path == rootStd
-            let bDirect = b.url?.deletingLastPathComponent().standardizedFileURL.path == rootStd
+            let aDirect = a.url.map { SystemApplications.isListed($0, in: folder) } ?? false
+            let bDirect = b.url.map { SystemApplications.isListed($0, in: folder) } ?? false
             if aDirect != bDirect { return aDirect }
             if (a.kind == .folder) != (b.kind == .folder) { return a.kind == .folder }
             return a.title.localizedStandardCompare(b.title) == .orderedAscending
@@ -918,7 +923,7 @@ struct SearchCard: View {
         .task(id: result.id) {
             guard result.kind == .folder, let url = result.url else { return }
             itemCount = await Task.detached(priority: .utility) {
-                (try? FileManager.default.contentsOfDirectory(atPath: url.path))?.filter { !$0.hasPrefix(".") }.count
+                (try? SystemApplications.contents(of: SystemApplications.sources(of: url), options: .skipsHiddenFiles))?.count
             }.value
         }
     }

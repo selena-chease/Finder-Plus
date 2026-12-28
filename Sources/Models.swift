@@ -97,6 +97,49 @@ enum KindNames {
     }
 }
 
+/// macOS keeps its own apps on the sealed system volume. Like Finder, the app
+/// lists them in Applications and Utilities, together with the installed ones.
+enum SystemApplications {
+    /// The system folders shown as part of a folder. Safari is updated apart
+    /// from macOS and has a place of its own.
+    private static let additions: [String: [URL]] = [
+        "/Applications": ["/System/Cryptexes/App/System/Applications", "/System/Applications"],
+        "/Applications/Utilities": ["/System/Applications/Utilities"],
+    ].mapValues { $0.map { URL(fileURLWithPath: $0, isDirectory: true) } }
+
+    /// The folders whose contents are listed in `folder`, itself first.
+    static func sources(of folder: URL) -> [URL] {
+        [folder] + (additions[folder.standardizedFileURL.path] ?? [])
+    }
+
+    /// Whether `url` is listed in `folder`, wherever it is on disk.
+    static func isListed(_ url: URL, in folder: URL) -> Bool {
+        let parent = url.deletingLastPathComponent().standardizedFileURL.path
+        return sources(of: folder).contains { $0.standardizedFileURL.path == parent }
+    }
+
+    /// What `sources` hold together, each name once. The first folder wins, except
+    /// that a link there gives way to the app itself: Safari has a hidden one.
+    static func contents(of sources: [URL], keys: [URLResourceKey]? = nil,
+                         options: FileManager.DirectoryEnumerationOptions = []) throws -> [URL] {
+        guard let folder = sources.first else { return [] }
+        let fm = FileManager.default
+        var urls = try fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys, options: options)
+        for source in sources.dropFirst() {
+            let added = (try? fm.contentsOfDirectory(at: source, includingPropertiesForKeys: keys, options: options)) ?? []
+            guard !added.isEmpty else { continue }
+            let names = Set(added.map { $0.lastPathComponent.lowercased() })
+            urls.removeAll { url in
+                names.contains(url.lastPathComponent.lowercased())
+                    && (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true
+            }
+            let taken = Set(urls.map { $0.lastPathComponent.lowercased() })
+            urls += added.filter { !taken.contains($0.lastPathComponent.lowercased()) }
+        }
+        return urls
+    }
+}
+
 enum DirectoryLoader {
     static let keys: Set<URLResourceKey> = [
         .isDirectoryKey, .isPackageKey, .fileSizeKey, .totalFileAllocatedSizeKey,
@@ -127,10 +170,9 @@ enum DirectoryLoader {
     }
 
     static func load(_ url: URL, showHidden: Bool) -> [FileItem] {
-        let fm = FileManager.default
-        guard let urls = try? fm.contentsOfDirectory(
-            at: url,
-            includingPropertiesForKeys: Array(keys),
+        guard let urls = try? SystemApplications.contents(
+            of: SystemApplications.sources(of: url),
+            keys: Array(keys),
             options: showHidden ? [] : [.skipsHiddenFiles]
         ) else { return [] }
         return urls.compactMap { u in

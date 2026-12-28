@@ -32,6 +32,7 @@ struct FinderPlusBrowsingRegressions {
         weather()
         try memories()
         try await listings()
+        try systemApplications()
         sectionsAndSortKeys()
         try await tree()
         try await folderSizes()
@@ -39,6 +40,53 @@ struct FinderPlusBrowsingRegressions {
         try await tags()
         try fullDiskAccess()
         try translations()
+    }
+
+    /// Applications shows macOS's own apps with the installed ones, like Finder.
+    static func systemApplications() throws {
+        let fm = FileManager.default
+        let root = try scratch("applications")
+        defer { try? fm.removeItem(at: root) }
+        let mine = root.appendingPathComponent("mine"), system = root.appendingPathComponent("system")
+        for path in ["mine/Own.app", "mine/Both.app", "mine/Utilities", "system/Both.app", "system/utilities",
+                     "system/Browser.app", "system/Clock.app"] {
+            try fm.createDirectory(at: root.appendingPathComponent(path), withIntermediateDirectories: true)
+        }
+        try fm.createSymbolicLink(at: mine.appendingPathComponent("Browser.app"), withDestinationURL: system.appendingPathComponent("Browser.app"))
+        func paths(_ sources: [URL]) throws -> [String] {
+            try SystemApplications.contents(of: sources)
+                .map { $0.pathComponents.suffix(2).joined(separator: "/") }.sorted()
+        }
+        // The first folder wins, but a link gives way to the app; a missing folder adds nothing.
+        let merged = try paths([mine, system, root.appendingPathComponent("none")]), alone = try paths([mine])
+        precondition(merged == ["mine/Both.app", "mine/Own.app", "mine/Utilities", "system/Browser.app", "system/Clock.app"])
+        precondition(alone == ["mine/Both.app", "mine/Browser.app", "mine/Own.app", "mine/Utilities"])
+        precondition((try? SystemApplications.contents(of: [root.appendingPathComponent("none"), system])) == nil)
+
+        // The real folders of this Mac.
+        let applications = URL(fileURLWithPath: "/Applications"), utilities = URL(fileURLWithPath: "/Applications/Utilities")
+        for hidden in [false, true] {
+            let items = DirectoryLoader.load(applications, showHidden: hidden)
+            let names = items.map { $0.url.lastPathComponent }
+            precondition(names.count == Set(names).count)
+            for app in ["Calculator.app", "System Settings.app", "Safari.app"] {
+                precondition(items.first { $0.url.lastPathComponent == app }?.isPackage == true, "\(app) is missing")
+            }
+            precondition(items.first { $0.url.lastPathComponent == "Utilities" }?.url.path == utilities.path)
+        }
+        precondition(DirectoryLoader.load(utilities, showHidden: false).contains { $0.url.lastPathComponent == "Terminal.app" })
+        // Only these two folders are put together.
+        precondition(SystemApplications.sources(of: root) == [root])
+
+        let found = SearchModel.scan(applications, for: "util", contents: false).compactMap(\.url)
+        precondition(found.filter { $0.lastPathComponent == "Utilities" }.map(\.path) == [utilities.path])
+        precondition(found.contains { $0.lastPathComponent == "Disk Utility.app" })
+
+        // A system app is already in Applications: moving it there does nothing.
+        let calculator = URL(fileURLWithPath: "/System/Applications/Calculator.app")
+        precondition(SystemApplications.isListed(calculator, in: applications))
+        precondition(!SystemApplications.isListed(calculator, in: utilities) && !SystemApplications.isListed(calculator, in: root))
+        print("PASS: system apps in Applications and Utilities")
     }
 
     static func sorting() {

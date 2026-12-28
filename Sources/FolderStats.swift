@@ -90,18 +90,18 @@ final class FolderStats: ObservableObject {
     }
 
     nonisolated private static func compute(_ url: URL) -> Stat {
-        let fm = FileManager.default
+        let sources = SystemApplications.sources(of: url)
         var children: [URL] = []
         do {
-            children = try fm.contentsOfDirectory(
-                at: url,
-                includingPropertiesForKeys: [.isDirectoryKey, .isPackageKey, .fileSizeKey, .totalFileAllocatedSizeKey],
+            children = try SystemApplications.contents(
+                of: sources,
+                keys: [.isDirectoryKey, .isPackageKey, .fileSizeKey, .totalFileAllocatedSizeKey],
                 options: [.skipsHiddenFiles]
             )
         } catch CocoaError.fileReadNoPermission {
             return Stat(count: 0, size: 0, dominant: .folders, symbol: "folder.fill", readable: false)
         } catch {}
-        let size = usedSpace(ofVolume: url) ?? FileOps.directorySize(url, maxFiles: 4_000)
+        let size = usedSpace(ofVolume: url) ?? sources.reduce(0) { $0 + FileOps.directorySize($1, maxFiles: 4_000) }
 
         var counts: [FileKindGroup: Int] = [:]
         for child in children.prefix(200) {

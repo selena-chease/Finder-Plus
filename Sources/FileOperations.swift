@@ -269,7 +269,7 @@ enum FileOps {
     ) throws {
         let fm = FileManager.default
         let sameFolder = url.deletingLastPathComponent().standardizedFileURL == dir.standardizedFileURL
-        if kind == .moved && sameFolder { return }
+        if kind == .moved && SystemApplications.isListed(url, in: dir) { return }
         try checkNotIntoItself(url, destination: dir)
         var dest = dir.appendingPathComponent(url.lastPathComponent)
         var replaced: FileJournalEntry?

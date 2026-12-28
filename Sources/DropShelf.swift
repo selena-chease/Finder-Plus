@@ -77,6 +77,8 @@ final class ShelfController: NSObject, ObservableObject {
 
     func dropOnPinned(_ urls: [URL], folder: URL, copy option: Bool) {
         let command = NSEvent.modifierFlags.contains(.command)
+        // Apps of macOS shown in Applications are already there, though on another volume.
+        let urls = option ? urls : urls.filter { !SystemApplications.isListed($0, in: folder) }
         Task {
             let copy = await Task.detached(priority: .userInitiated) {
                 FileOps.dropCopies(urls, to: folder, option: option, command: command)

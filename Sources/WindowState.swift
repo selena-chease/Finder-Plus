@@ -949,7 +949,7 @@ final class WindowState: ObservableObject {
             let (dir, sources, copies) = await Task.detached(priority: .userInitiated) { () -> (URL, [URL], Bool) in
                 let dir = destination.isBrowsableDirectory ? destination : destination.deletingLastPathComponent()
                 let target = dir.standardizedFileURL
-                let sources = FileOps.withoutNested(urls).filter { $0.deletingLastPathComponent().standardizedFileURL != target }
+                let sources = FileOps.withoutNested(urls).filter { !SystemApplications.isListed($0, in: target) }
                 return (dir, sources, FileOps.dropCopies(sources, to: dir, option: copy, command: forceMove))
             }.value
             guard !sources.isEmpty else { return }

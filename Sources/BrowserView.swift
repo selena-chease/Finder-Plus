@@ -1707,19 +1707,22 @@ struct CardGridView: View {
     }
 
     private func grid(_ items: [FileItem]) -> some View {
-        LazyVGrid(columns: columns, spacing: 14) {
+        // Next to files, folder cards take the same height.
+        let mixed = items.contains { !$0.isBrowsable }
+        return LazyVGrid(columns: columns, spacing: 14) {
             ForEach(items) { item in
-                if item.isBrowsable { folderCell(item) } else { fileCell(item) }
+                if item.isBrowsable { folderCell(item, tall: mixed) } else { fileCell(item) }
             }
         }
     }
 
     @ViewBuilder
-    private func folderCell(_ item: FileItem) -> some View {
+    private func folderCell(_ item: FileItem, tall: Bool) -> some View {
         MeasuredFolderCard(
             item: item,
             selected: browser.selection.contains(item.url),
             width: store.iconPx,
+            tall: tall,
             renaming: renamingURL == item.url,
             renameText: $renameText,
             commitRename: commitRename,
@@ -1765,6 +1768,7 @@ private struct MeasuredFolderCard: View {
     let item: FileItem
     let selected: Bool
     let width: CGFloat
+    let tall: Bool
     let renaming: Bool
     @Binding var renameText: String
     let commitRename: () -> Void
@@ -1773,7 +1777,7 @@ private struct MeasuredFolderCard: View {
     @EnvironmentObject var folderStats: FolderStats
 
     var body: some View {
-        FolderCard(item: item, selected: selected, width: width, stat: folderStats.stats[item.url],
+        FolderCard(item: item, selected: selected, width: width, tall: tall, stat: folderStats.stats[item.url],
                    renaming: renaming, renameText: $renameText, commitRename: commitRename,
                    cancelRename: cancelRename, showInfo: showInfo)
             // Keyed on the item, so a changed modification date measures it again.
@@ -1799,6 +1803,7 @@ struct FolderCard: View {
     let item: FileItem
     let selected: Bool
     let width: CGFloat
+    var tall = false
     let stat: FolderStats.Stat?
     var subtitle: String?
     var renaming: Bool = false
@@ -1823,6 +1828,7 @@ struct FolderCard: View {
                 infoAction: store.showFolderInfoButton ? showInfo : nil,
                 width: width
             )
+            .frame(height: tall ? width : nil)
             if renaming {
                 TextField("", text: $renameText)
                     .textFieldStyle(.plain)
