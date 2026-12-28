@@ -109,7 +109,7 @@ Afterwards the launcher was removed and the sandbox was tightened (`deny lsopen`
 
 ## Left behind on the Mac
 
-- `~/Downloads/Alpha`, from the incident.
+- `Alpha`, from the incident: moved from `~/Downloads` to the Trash afterwards, at the user's request.
 - A Terminal window opened by the incident, and entries in the system's lists of recent items.
 - Crash reports in `~/Library/Logs/DiagnosticReports`: `Finder Plus` at 12:58, 13:01 (the bug above) and 14:14 (the test copy was rebuilt while running), `Feature` at 13:31 and `slbin` at 14:23 (a small test program).
 - Temporary files in `/private/var/folders`. The clipboard was overwritten several times.
