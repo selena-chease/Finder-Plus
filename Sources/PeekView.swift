@@ -54,7 +54,7 @@ struct PeekView: View {
         .focused($focused)
         .focusEffectDisabled()
         .task { await Task.yield(); focused = true }
-        .background(PeekKeyMonitor(onKey: { code in
+        .background(PeekKeyMonitor(onOpen: { window.peekOpenedFromTable = $0 }, onKey: { code in
             switch code {
             case 53, 49: window.peekState = nil; return true
             case 123: step(-1); return true
@@ -320,6 +320,8 @@ struct PDFKitView: NSViewRepresentable {
 // Closing also returns the keyboard to a table that had it before. The other
 // folder views take it back themselves; see `BrowserPane`.
 private struct PeekKeyMonitor: NSViewRepresentable {
+    /// Told whether a table had the keyboard.
+    let onOpen: (Bool) -> Void
     let onKey: (UInt16) -> Bool
     final class Coordinator {
         var monitor: Any?
@@ -343,6 +345,7 @@ private struct PeekKeyMonitor: NSViewRepresentable {
             guard let coordinator, coordinator.window == nil else { return }
             coordinator.window = window
             coordinator.previousTable = window.firstResponder as? NSTableView
+            onOpen(coordinator.previousTable != nil)
         }
         coordinator.monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak view, weak coordinator] event in
             guard let view, let window = view.window, event.window === window,

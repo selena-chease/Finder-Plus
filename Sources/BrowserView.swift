@@ -1593,7 +1593,7 @@ struct BrowserPane: View {
     /// it nowhere, and Space can't open the next preview.
     private func takeKeyboardBack() {
         // A table gets it back from Peek.
-        guard isFocused, !window.showSearch, browser.viewMode != .list, browser.viewMode != .tree else { return }
+        guard isFocused, !window.showSearch, !window.peekOpenedFromTable else { return }
         // It may still count as focused from before, and then `true` changes nothing.
         hasKeyboard = false
         Task {

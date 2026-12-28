@@ -310,15 +310,101 @@ Source: `Sources/SmartCleanView.swift`, `SpaceLensView.swift`, `AIAgentsView.swi
 | LO-01 | `L10n.s` for 1 and 2 in `en`; 2 in `hu` | `""`, `"s"`, `""` | ✓ |
 | LO-02 | Every `AppLanguage`; every key such as `sidebar.trash` that `Sources/` asks for | `resolvedCode` is a known language; no key is shown raw in any language | ✓ |
 
-### 5.4 Already covered, don't duplicate
+### 5.4 `Tests/FeatureUnitTests.swift`: window actions, Space Lens, search, previews and helpers
+
+Source: `Sources/FileActions.swift`, `WindowState.swift`, `AppStore.swift`, `SpaceLensView.swift`, `SearchView.swift`, `CommonFilePreview.swift`, `SyncEngine.swift`, `ProtectedArchive.swift`, `CollectionModel.swift`, `TagsView.swift`, `FinderTagPreferences.swift`, `Utilities.swift`, `AIAgentsView.swift`
+
+No case here sends anything to the Trash.
+
+| ID | Case | Expected | |
+| --- | --- | --- | --- |
+| WA-01 | Rename a noted file from the window, then undo | New name selected; the note follows both ways | ✓ |
+| WA-02 | Rename to a name that is taken | Error shown, nothing to undo, both files intact | ✓ |
+| WA-03 | New File twice | `untitled.txt`, `untitled 2.txt`; each selected and its name asked for | ✓ |
+| WA-04 | New Folder named `"  Made "` | `Made` created and selected | ✓ |
+| WA-05 | Compress two files | `Archive.zip`, `Created 1 archive` | ✓ |
+| WA-06 | Extract a good archive and a broken one | Error shown; the finished part can be undone | ✓ |
+| WA-07 | Extract a file that is no archive | Nothing happens | ✓ |
+| WA-08 | Copy to the other pane, with one pane and with two | Ignored; copied | ✓ |
+| PG-01 | Open two Markdown files in a row, then close | Back to the page before the first | ✓ |
+| PG-02 | Protect a locked file, a plain file and a web link | Only the plain file is offered | ✓ |
+| PG-03 | Open a plain and a locked file together | Asks to unlock the locked one | ✓ |
+| PG-04 | Selected files on Home, in a folder, while searching, during Peek | Only in the folder | ✓ |
+| PG-05 | Get Info with nothing selected | The folder on screen | ✓ |
+| PG-06 | `PeekState.url` with an index out of range | `nil` | ✓ |
+| TB-01 | Restore tabs with an unknown layout and focus indexes 9 and -4 | Single pane; index kept in range | ✓ |
+| TB-02 | Restore a tab with only one stored pane folder | The others use the tab's folder | ✓ |
+| TB-03 | Restore a session with a relative path and active index 40 | That tab left out; the last one active | ✓ |
+| TB-04 | Cycle the focus through three panes, then use fewer | Wraps; stays in range | ✓ |
+| PL-01 | Add a favorite by two spellings of its path, and a web link | Held once; removed by either spelling | ✓ |
+| PL-02 | Add a location: folder, same folder, file, missing, web link | Only the folder, once | ✓ |
+| PL-03 | `sidebarItem` for an added location, the Trash, any folder | `.location`, `.trash`, `.folder` | ✓ |
+| PL-04 | `downloadsURL` with and without a chosen folder | Chosen folder; `~/Downloads` | ✓ |
+| PL-05 | Rename a tag to one that exists | Joined; the existing colour stays, hidden state carries over | ✓ |
+| PL-06 | Delete a tag | Colour, place and hidden state removed | ✓ |
+| SM-01 | Measure a Photos library and a link | Skipped; 0 bytes | ✓ |
+| SM-02 | Scan a folder | Every item, largest first | ✓ |
+| SM-03 | Select all, folders, files, none; toggle one | Skipped items never selected | ✓ |
+| SM-04 | Open, back, forward, up, open elsewhere | History as in a browser; opening clears forward | ✓ |
+| SM-05 | Up at `/` | No change | ✓ |
+| SM-06 | Remove entries | Gone from the list | ✓ |
+| SM-07 | Add a file, rescan | Listed | ✓ |
+| SM-08 | Remove selected entries in a folder below `/private` | No longer selected | **KD-7** |
+| SE-01 | Search names in a folder | Folders first, then this folder, then deeper; no hidden files, nothing inside apps | ✓ |
+| SE-02 | …with file contents | Text files too, not other formats | ✓ |
+| SE-03 | The same through `SearchModel` | Results counted per kind | ✓ |
+| SE-04 | Snippet of a content match | The matching line, trimmed | ✓ |
+| SE-05 | Snippet without contents search; blank search text | None; results cleared | ✓ |
+| SE-06 | Scope title with and without a folder name | `In “Trip”`; `Current folder` | ✓ |
+| PV-01 | Preview UTF-16 text, also with a stray last byte | Readable | ✓ |
+| PV-02 | Preview a binary file named `.txt` | Not shown as text | ✓ |
+| PV-03 | Text of exactly 512 KB; longer, cut inside a letter | Whole; cut, with a note | ✓ |
+| PV-04 | A missing and a protected file | Unavailable; protected | ✓ |
+| PV-05 | Show a picture, save it again, show it again | The new picture | ✓ |
+| SY-08 | Run a sync twice at once | Runs once; result saved | ✓ |
+| SY-09 | Run a sync whose source is gone | Error saved with the sync | ✓ |
+| SY-10 | Cancel a job before it starts | `CancellationError`, nothing copied | ✓ |
+| SY-11 | `listedPath` for files, folders, odd bytes, links, short lines | Paths; `nil` for the last two kinds | ✓ |
+| PR-01 | Unlock without a master password; create an empty one | `noMaster`; `emptyPassword` | ✓ |
+| PR-02 | Back up the record onto itself | Refused, unchanged; readable by the owner only | ✓ |
+| PR-03 | Records with too few or too many rounds, or another version | Refused at once | ✓ |
+| PR-04 | Restore an oversized record and a broken one | `invalidRecord`, nothing saved | ✓ |
+| VS-03 | `due` for yesterday, 29 days, 31 days, no date | `true, true, false, false` | ✓ |
+| VS-04 | Encode and decode collections, with and without a key | Encrypted ones need the key and show no plain text | ✓ |
+| TG-01 | Add a tag that is there with another colour | Unchanged | ✓ |
+| TG-02 | Rename a tag to one the file has; rename one it lacks | One tag left; `false` | ✓ |
+| TG-03 | Remove all tags; decode names with line breaks | None left; only a valid colour number is split off | ✓ |
+| TG-04 | Finder's synchronised tag database with old, new and damaged records | Newest usable record, invalid tags left out | ✓ |
+| TG-05 | …a file that is no database, and none | Empty; nothing created | ✓ |
+| UT-01…04 | `Shell.run`: arguments, missing tool, failing tool, one that hangs, 300 KB of output | Passed on as is; `nil`; `nil` or its output; stopped; complete | ✓ |
+| UT-05 | `DiskSpace` of a folder and a missing one | Free is at most the total; `nil` | ✓ |
+| GI-01 | Git branch and number of changes, approved | `qa/branch`, 2 | ✓ |
+| GI-02 | `localBranch` when detached, for a `.git` file, without Git | `nil` | ✓ |
+| AG-06 | Match a server to a project: same folder, below it, unknown, elsewhere | Port, port, none, none | ✓ |
+| AG-07 | …a server in `qa-app-old` for project `qa-app` | None | **KD-6** |
+| TP-01 | `TransferMeter` with values that go back and past the end | Never does either; silent when the total is 0 | ✓ |
+| TP-02 | `fraction` with items, bytes, neither | Items; bytes win; `nil` | ✓ |
+| ER-01 | Text of a transfer that stopped after 0, 1 and 2 items | Reason only; `1 item`; `2 items` | ✓ |
+| ER-02 | `isCancellation` | Only for a cancelled transfer | ✓ |
+| IC-01 | Clickable part of a normal and a tiny icon card | Centred; never a negative height | ✓ |
+| KN-20 | Keys to moves | Arrows, Home and End only | ✓ |
+
+### 5.5 Already covered, don't duplicate
 
 **File operations:** folder set operations, tree-view selection, the clipboard and cut marker, Duplicate, aliases, New File, New Folder with Selection, folder merge, repeated Undo and Redo, drop rules, Put Back, Empty Trash limits, archive formats and hostile archives, permissions, locks and checksums.
 
 **Other suites:** Sorting, grouping, tree view, Markdown blocks, memories, tags and translation files (Browsing). Collections encryption, sidebar ordering, tab closing, Undo after Replace, quarantine, Git approval, sunburst, sync runs and widgets (Core). Renaming, conversion and compression (File tools). `.finderlock` archives (Protection).
 
-## 6. Bugs found at the baseline, now fixed
+## 6. Bugs found
 
-All five were fixed on 28 December 2026, and their tests are normal checks. The locations are from before the fix.
+**Open.** Reported as `KNOWN` by the unit run:
+
+| ID | Bug | Where | Impact |
+| --- | --- | --- | --- |
+| KD-6 | A local server in `app-old` is shown under project `app` | `projects`, `AIAgentsView.swift` | Wrong port beside a project |
+| KD-7 | Below `/private` (such as `/tmp`), items removed in Space Lens stay selected | `removeEntries`, `SpaceLensView.swift` | Wrong number of selected items |
+
+**Found at the baseline, now fixed.** All five were fixed on 28 December 2026, and their tests are normal checks. The locations are from before the fix.
 
 | ID | Bug | Where | Impact |
 | --- | --- | --- | --- |

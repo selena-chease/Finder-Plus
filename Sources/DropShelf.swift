@@ -133,12 +133,9 @@ struct ShelfTile: View {
     var copy: (() -> Void)?
 
     var body: some View {
-        FileThumbnail(url: url, size: size, corner: 6)
+        thumbnail
             .help(copy == nil ? url.labelName : "\(url.labelName)\n\(L("Click to copy"))")
             .accessibilityLabel(url.labelName)
-            .contentShape(Rectangle())
-            .onTapGesture { copy?() }
-            .accessibilityAddTraits(copy == nil ? [] : .isButton)
             .draggable(url)
             .contextMenu {
                 if let copy { Button("Copy", action: copy) }
@@ -146,6 +143,11 @@ struct ShelfTile: View {
                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
                 Button("Remove") { ShelfController.shared.holding.removeAll { $0 == url } }
             }
+    }
+
+    @ViewBuilder private var thumbnail: some View {
+        let image = FileThumbnail(url: url, size: size, corner: 6).contentShape(Rectangle())
+        if let copy { Button(action: copy) { image }.buttonStyle(.plain) } else { image }
     }
 }
 

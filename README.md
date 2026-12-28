@@ -102,7 +102,7 @@ Run the clipboard, merge, Undo/Redo, Trash, archive, lock and permission tests w
 
 Run the everyday browsing tests (sorting, file kinds, folder listings and refreshes, folder sizes, location names, icon sizes, Markdown blocks, memories and the translation files) with `./Scripts/test_browsing.sh`.
 
-Run the unit tests (file operations, saved settings and window state, scanners and formatting) with `./Scripts/test_unit.sh`, or one suite with `./Scripts/test_unit.sh Operations`, `State` or `Tools`. A line starting with `KNOWN` is a confirmed bug that is still open.
+Run the unit tests (file operations, saved settings and window state, scanners and formatting, window actions and search) with `./Scripts/test_unit.sh`, or one suite with `./Scripts/test_unit.sh Operations`, `State`, `Tools` or `Feature`. A line starting with `KNOWN` is a confirmed bug that is still open.
 
 Run all of the above with `./Scripts/test_all.sh`.
 

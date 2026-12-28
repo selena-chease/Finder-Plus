@@ -235,6 +235,8 @@ final class WindowState: ObservableObject {
     /// Items the Quick Look panel can step through with the arrow keys.
     @Published var quickLookItems: [URL] = []
     @Published var peekState: PeekState?
+    /// Whether a table, and not the pane around it, had the keyboard when Peek opened.
+    var peekOpenedFromTable = false
     @Published var errorMessage: String?
     /// Finished operations, oldest first. `undoLast` takes the newest.
     @Published private(set) var undoSteps: [[FileJournalEntry]] = []
