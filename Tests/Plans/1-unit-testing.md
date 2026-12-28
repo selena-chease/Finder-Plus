@@ -233,6 +233,7 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Co
 | AS-16 | Load a store from before the Drives section | Drive order, names and removals move to `drives`; the old Locations order is dropped once | ✓ |
 | AS-17 | `locationRows` with and without a phone | Applications, AirDrop, (iCloud Drive), Downloads, Desktop, Pictures, Music, Documents, iPhone if connected, Trash, added folders | ✓ |
 | AS-18 | `quickPreview` on the same file three times, then on another twice, with Quick Look chosen | Opens, closes, opens, switches, closes | ✓ |
+| AS-19 | Load a store in which only the recents could be folded | They stay folded | ✓ |
 | WS-01 | `transfer` onto a clash without a resolution | `pendingConflict` set; no file changed | ✓ |
 | WS-02 | `transfer` as a move with `.replace` | New content in place, `Moved 1 item to …` | ✓ |
 | WS-03 | `undoLast` after WS-02 | Both original files back; `Undid last action (1 item)`; `canRedo` is true | ✓ |

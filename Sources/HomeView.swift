@@ -5,7 +5,6 @@ import UniformTypeIdentifiers
 struct HomeView: View {
     @EnvironmentObject var store: AppStore
     @EnvironmentObject var window: WindowState
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var downloads: [FileItem] = []
     @State private var diskTotal: Int64 = 0
     @State private var diskFree: Int64 = 0
@@ -113,19 +112,16 @@ struct HomeView: View {
                             recentsSection
                             HomeDrivesSection(hasWallpaper: hasWallpaper)
                             HomeWorkspacesSection(hasWallpaper: hasWallpaper)
-                            VStack(alignment: .leading, spacing: 12) {
-                                HStack {
-                                    Text(store.t("home.widgets"))
-                                        .font(.system(size: 10.5, weight: .bold))
-                                        .foregroundStyle(hasWallpaper ? Color.white.opacity(0.8) : Theme.tertiary)
-                                    Spacer()
-                                    Button(editingWidgets ? store.t("home.done") : store.t("home.edit")) {
-                                        editingWidgets.toggle()
-                                    }
-                                    .buttonStyle(.plain)
-                                    .font(.system(size: 11.5, weight: .semibold))
-                                    .foregroundStyle(hasWallpaper ? Color.white : Theme.accent)
+                            HomeTagsSection(hasWallpaper: hasWallpaper)
+                            HomeSection(id: "widgets", title: store.t("home.widgets"), count: store.enabledWidgets.count, hasWallpaper: hasWallpaper) {
+                                Button(editingWidgets ? store.t("home.done") : store.t("home.edit")) {
+                                    editingWidgets.toggle()
+                                    if editingWidgets { store.collapsedHomeSections.remove("widgets") }
                                 }
+                                .buttonStyle(.plain)
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .foregroundStyle(hasWallpaper ? Color.white : Theme.accent)
+                            } content: {
                                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 12)], spacing: 12) {
                                     ForEach(store.enabledWidgets, id: \.self) { id in
                                         widget(id)
@@ -268,84 +264,61 @@ struct HomeView: View {
     }
 
     private var recentsSection: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack {
-                Button {
-                    store.recentsCollapsed.toggle()
-                } label: {
-                    HStack(spacing: 7) {
-                        Image(systemName: store.recentsCollapsed ? "chevron.right" : "chevron.down")
-                            .font(.system(size: 10, weight: .semibold))
-                        Text(store.t("home.recent"))
-                            .font(.system(size: 12, weight: .semibold))
-                        Text("\(store.recentPaths.count)")
-                            .font(.system(size: 10, weight: .medium))
-                            .opacity(0.7)
-                        Spacer()
-                    }
-                    .foregroundStyle(hasWallpaper ? Color.white.opacity(0.85) : Theme.secondary)
-                    .padding(.vertical, 4)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help(store.recentsCollapsed ? "Expand recent items" : "Collapse recent items")
-                if !store.recentPaths.isEmpty {
-                    Button("Clear") { store.recentPaths = [] }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundStyle(hasWallpaper ? Color.white : Theme.accent)
-                        .help("Clear recent items")
-                }
+        HomeSection(id: "recents", title: store.t("home.recent"), count: store.recentPaths.count, hasWallpaper: hasWallpaper) {
+            if !store.recentPaths.isEmpty {
+                Button("Clear") { store.recentPaths = [] }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(hasWallpaper ? Color.white : Theme.accent)
+                    .help("Clear recent items")
             }
-            if !store.recentsCollapsed {
-                if store.recentPaths.isEmpty {
-                    Text(store.t("home.recentEmpty"))
-                        .font(.system(size: 11))
-                        .foregroundStyle(hasWallpaper ? Color.white.opacity(0.7) : Theme.tertiary)
-                } else {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        LazyHStack(spacing: 9) {
-                            ForEach(store.recentPaths, id: \.self) { path in
-                                let url = URL(fileURLWithPath: path)
-                                Button { window.open([url], inNewTab: true) } label: {
-                                    HStack(spacing: 10) {
-                                        AsyncFileIcon(url: url)
-                                            .aspectRatio(contentMode: .fit)
-                                            .frame(width: 34, height: 34)
-                                        VStack(alignment: .leading, spacing: 3) {
-                                            Text(url.labelName)
-                                                .font(.system(size: 12, weight: .medium))
-                                                .foregroundStyle(Theme.text)
-                                                .lineLimit(1)
-                                            Text(url.deletingLastPathComponent().labelName)
-                                                .font(.system(size: 10))
-                                                .foregroundStyle(Theme.secondary)
-                                                .lineLimit(1)
-                                        }
-                                        Spacer(minLength: 0)
+        } content: {
+            if store.recentPaths.isEmpty {
+                Text(store.t("home.recentEmpty"))
+                    .font(.system(size: 11))
+                    .foregroundStyle(hasWallpaper ? Color.white.opacity(0.7) : Theme.tertiary)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 9) {
+                        ForEach(store.recentPaths, id: \.self) { path in
+                            let url = URL(fileURLWithPath: path)
+                            Button { window.open([url], inNewTab: true) } label: {
+                                HStack(spacing: 10) {
+                                    AsyncFileIcon(url: url)
+                                        .aspectRatio(contentMode: .fit)
+                                        .frame(width: 34, height: 34)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(url.labelName)
+                                            .font(.system(size: 12, weight: .medium))
+                                            .foregroundStyle(Theme.text)
+                                            .lineLimit(1)
+                                        Text(url.deletingLastPathComponent().labelName)
+                                            .font(.system(size: 10))
+                                            .foregroundStyle(Theme.secondary)
+                                            .lineLimit(1)
                                     }
-                                    .padding(10)
-                                    .frame(width: 180, height: 58)
-                                    .background(RoundedRectangle(cornerRadius: 10).fill(hasWallpaper ? Theme.card.opacity(0.9) : Theme.card))
-                                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.stroke))
-                                    .contentShape(Rectangle())
+                                    Spacer(minLength: 0)
                                 }
-                                .buttonStyle(.plain)
-                                .contextMenu {
-                                    FileShareMenuItem(urls: [url], title: store.t("browser.share"))
-                                    Button(store.isBookmarked(url) ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) {
-                                        store.toggleBookmark(url)
-                                    }
-                                    Button(store.t("home.removeFromRecents")) { store.recentPaths.removeAll { $0 == path } }
+                                .padding(10)
+                                .frame(width: 180, height: 58)
+                                .background(RoundedRectangle(cornerRadius: 10).fill(hasWallpaper ? Theme.card.opacity(0.9) : Theme.card))
+                                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.stroke))
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .contextMenu {
+                                FileShareMenuItem(urls: [url], title: store.t("browser.share"))
+                                Button(store.isBookmarked(url) ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) {
+                                    store.toggleBookmark(url)
                                 }
+                                Button(store.t("home.removeFromRecents")) { store.recentPaths.removeAll { $0 == path } }
                             }
                         }
                     }
-                    .frame(height: 60)
                 }
+                .frame(height: 60)
             }
         }
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: store.recentsCollapsed)
     }
 
     private func openSearch(term: String, scope: SearchScope) {
@@ -1032,6 +1005,96 @@ struct WidgetCard<Content: View>: View {
     }
 }
 
+/// A part of the Home page under a heading that folds it away.
+private struct HomeSection<Accessory: View, Content: View>: View {
+    let id: String
+    let title: String
+    let count: Int
+    let hasWallpaper: Bool
+    @ViewBuilder let accessory: () -> Accessory
+    @ViewBuilder let content: () -> Content
+    @EnvironmentObject var store: AppStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var collapsed: Bool { store.collapsedHomeSections.contains(id) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Button { store.collapsedHomeSections.formSymmetricDifference([id]) } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: collapsed ? "chevron.right" : "chevron.down")
+                            .font(.system(size: 10, weight: .semibold))
+                            .frame(width: 11)
+                        Text(L10n.ui(title, store.locale)).font(.system(size: 12, weight: .semibold))
+                        Text("\(count)").font(.system(size: 10, weight: .medium)).opacity(0.7)
+                        Spacer()
+                    }
+                    .foregroundStyle(hasWallpaper ? Color.white.opacity(0.85) : Theme.secondary)
+                    .padding(.vertical, 4)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(collapsed ? "Expand" : "Collapse")
+                .accessibilityValue(Text(collapsed ? "Collapsed" : "Expanded"))
+                accessory()
+            }
+            if !collapsed { content() }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: collapsed)
+    }
+}
+
+/// The tags shown in the sidebar, in the same order.
+private struct HomeTagsSection: View {
+    @EnvironmentObject var store: AppStore
+    @EnvironmentObject var window: WindowState
+    @ObservedObject private var catalog = FinderTagCatalog.shared
+    let hasWallpaper: Bool
+
+    var body: some View {
+        let shown = catalog.tags.map(\.name).filter { !store.isSidebarHidden("tags", $0) }
+        let names = store.sidebarOrder("tags", ids: shown)
+        HomeSection(id: "tags", title: "Tags", count: names.count, hasWallpaper: hasWallpaper) {
+            Button { window.selection = .allTags } label: {
+                Label("All Tags", systemImage: "tag").font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(hasWallpaper ? .white : Theme.accent)
+            }.buttonStyle(.plain)
+        } content: {
+            if names.isEmpty {
+                Text("No tags yet")
+                    .font(.system(size: 11)).foregroundStyle(hasWallpaper ? .white.opacity(0.75) : Theme.secondary)
+            } else {
+                FlowLayout(spacing: 8) {
+                    ForEach(names, id: \.self) { name in chip(name) }
+                }
+            }
+        }
+        // The sidebar starts the catalog too, but it can be hidden.
+        .task { catalog.start() }
+    }
+
+    private func chip(_ name: String) -> some View {
+        Button { window.selection = .tag(name) } label: {
+            HStack(spacing: 7) {
+                Group {
+                    if let color = FinderTag.color(for: name) { Circle().fill(color) }
+                    else { Circle().strokeBorder(Theme.tertiary, lineWidth: 1) }
+                }
+                .frame(width: 10, height: 10)
+                Text(verbatim: name).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.text).lineLimit(1)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(Capsule().fill(Theme.card))
+            .overlay(Capsule().strokeBorder(Theme.stroke))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 private struct HomeDrivesSection: View {
     @EnvironmentObject var store: AppStore
     @EnvironmentObject var window: WindowState
@@ -1050,9 +1113,7 @@ private struct HomeDrivesSection: View {
         return urls.filter { seen.insert($0.path).inserted }
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Text("Drives").font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(hasWallpaper ? .white.opacity(0.85) : Theme.secondary)
+        HomeSection(id: "drives", title: "Drives", count: drives.count, hasWallpaper: hasWallpaper) {} content: {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 205), spacing: 10)], spacing: 10) {
                 ForEach(drives, id: \.path) { url in
                     let detail = details[url.path]
@@ -1115,16 +1176,12 @@ private struct HomeWorkspacesSection: View {
     @EnvironmentObject var window: WindowState
     let hasWallpaper: Bool
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack {
-                Text("Workspaces").font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(hasWallpaper ? .white.opacity(0.85) : Theme.secondary)
-                Spacer()
-                Button { window.showNewWorkspace = true } label: {
-                    Label("New Workspace", systemImage: "plus").font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(hasWallpaper ? .white : Theme.accent)
-                }.buttonStyle(.plain)
-            }
+        HomeSection(id: "workspaces", title: "Workspaces", count: store.workspaces.count, hasWallpaper: hasWallpaper) {
+            Button { window.showNewWorkspace = true } label: {
+                Label("New Workspace", systemImage: "plus").font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(hasWallpaper ? .white : Theme.accent)
+            }.buttonStyle(.plain)
+        } content: {
             if store.workspaces.isEmpty {
                 Text("Create a workspace to keep related files, notes and webpages together.")
                     .font(.system(size: 11)).foregroundStyle(hasWallpaper ? .white.opacity(0.75) : Theme.secondary)

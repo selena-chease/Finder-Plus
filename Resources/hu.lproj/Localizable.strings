@@ -232,7 +232,6 @@
 "Cloudy" = "Felhős";
 "Code" = "Kód";
 "Codex" = "Codex";
-"Collapse recent items" = "Legutóbbi elemek összecsukása";
 "Collection name" = "Gyűjtemény neve";
 "Color" = "Szín";
 "Columns" = "Oszlopok";
@@ -349,7 +348,6 @@
 "Enter the master password to restore a decrypted copy. The encrypted item stays locked and unchanged." = "A visszafejtett másolat visszaállításához adja meg a mesterjelszót. A titkosított elem zárolva és változatlan marad.";
 "Every project set up for Claude Code, Codex, Cursor and Gemini: their files, MCP servers, local dev servers and token usage." = "Minden Claude Code, Codex, Cursor és Gemini számára beállított projekt: fájljaik, MCP-szervereik, helyi fejlesztői szervereik és tokenhasználatuk.";
 "Exists · skipped" = "Már létezik · kihagyva";
-"Expand recent items" = "Legutóbbi elemek kibontása";
 "Expires" = "Lejárat";
 "Expiring" = "Lejáró";
 "Explore in Space Lens" = "Felfedezés a Space Lensben";
@@ -938,6 +936,8 @@
 "Info button on folders" = "Infógomb a mappákon";
 "Show a small “i” on folder icons in icon view that opens the inspector" = "Kis „i” megjelenítése a mappaikonokon ikonnézetben, amely megnyitja az infópanelt";
 "Sources" = "Forráskódok";
+"Collapsed" = "Összecsukva";
+"Expanded" = "Kibontva";
 "Clear recent items" = "Legutóbbi elemek törlése";
 "Folders and Files" = "Mappák és fájlok";
 "Opens AirDrop. Drop files here to send them." = "Megnyitja az AirDropot. Küldéshez húzzon ide fájlokat.";

@@ -232,7 +232,6 @@
 "Cloudy" = "くもり";
 "Code" = "コード";
 "Codex" = "Codex";
-"Collapse recent items" = "最近の項目を折りたたむ";
 "Collection name" = "コレクション名";
 "Color" = "カラー";
 "Columns" = "カラム";
@@ -349,7 +348,6 @@
 "Enter the master password to restore a decrypted copy. The encrypted item stays locked and unchanged." = "復号したコピーを復元するにはマスターパスワードを入力してください。暗号化された項目はロックされたまま変更されません。";
 "Every project set up for Claude Code, Codex, Cursor and Gemini: their files, MCP servers, local dev servers and token usage." = "Claude Code、Codex、Cursor、Geminiで設定されたすべてのプロジェクトの、ファイル、MCPサーバ、ローカル開発サーバ、トークン使用量。";
 "Exists · skipped" = "存在するためスキップ";
-"Expand recent items" = "最近の項目を展開";
 "Expires" = "有効期限";
 "Expiring" = "期限切れ間近";
 "Explore in Space Lens" = "Space Lensで調べる";
@@ -938,6 +936,8 @@
 "Info button on folders" = "フォルダの情報ボタン";
 "Show a small “i” on folder icons in icon view that opens the inspector" = "アイコン表示でフォルダアイコンにインスペクタを開く小さな「i」を表示します";
 "Sources" = "ソースコード";
+"Collapsed" = "折りたたみ中";
+"Expanded" = "展開中";
 "Clear recent items" = "最近使った項目を消去";
 "Folders and Files" = "フォルダとファイル";
 "Opens AirDrop. Drop files here to send them." = "AirDropを開きます。ファイルをここにドロップすると送信できます。";

@@ -102,7 +102,7 @@ Minden mappához írhat jegyzetet az alsó sávból. A jegyzet átnevezéskor é
 
 ## Kezdőlap és widgetek
 
-A Kezdőlap (**⇧⌘H**) a keresőt, a gyorskeresőket, a widgeteket, a legutóbb megnyitott elemeket (legfeljebb 40), a meghajtókat és a munkaterületeket gyűjti egy helyre. Szerkesztő módban a widgetek ki- és bekapcsolhatók, húzással átrendezhetők. A kikapcsolt widget nem olvassa a hozzá tartozó mappát.
+A Kezdőlap (**⇧⌘H**) a keresőt, a gyorskeresőket, a widgeteket, a legutóbb megnyitott elemeket (legfeljebb 40), a meghajtókat, a munkaterületeket és a címkéket gyűjti egy helyre. Minden szakasz a címére kattintva összecsukható, és a program megjegyzi az állapotát. A címkék az oldalsáv sorrendjét követik. Szerkesztő módban a widgetek ki- és bekapcsolhatók, húzással átrendezhetők. A kikapcsolt widget nem olvassa a hozzá tartozó mappát.
 
 A meghajtók és a legutóbb megnyitott mappák új lapon nyílnak meg. A legutóbbiak listáját a **Törlés** gomb üríti ki.
 

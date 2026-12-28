@@ -232,7 +232,6 @@
 "Cloudy" = "Nuageux";
 "Code" = "Code";
 "Codex" = "Codex";
-"Collapse recent items" = "Réduire les éléments récents";
 "Collection name" = "Nom de la collection";
 "Color" = "Couleur";
 "Columns" = "Colonnes";
@@ -349,7 +348,6 @@
 "Enter the master password to restore a decrypted copy. The encrypted item stays locked and unchanged." = "Saisissez le mot de passe principal pour restaurer une copie déchiffrée. L’élément chiffré reste verrouillé et inchangé.";
 "Every project set up for Claude Code, Codex, Cursor and Gemini: their files, MCP servers, local dev servers and token usage." = "Tous les projets configurés pour Claude Code, Codex, Cursor et Gemini : leurs fichiers, serveurs MCP, serveurs de développement locaux et consommation de jetons.";
 "Exists · skipped" = "Existe déjà · ignoré";
-"Expand recent items" = "Développer les éléments récents";
 "Expires" = "Expire";
 "Expiring" = "Expire bientôt";
 "Explore in Space Lens" = "Explorer dans Space Lens";
@@ -938,6 +936,8 @@
 "Info button on folders" = "Bouton d’infos sur les dossiers";
 "Show a small “i” on folder icons in icon view that opens the inspector" = "Afficher un petit « i » sur les icônes de dossier en présentation par icônes, qui ouvre l’inspecteur";
 "Sources" = "Code source";
+"Collapsed" = "Réduit";
+"Expanded" = "Développé";
 "Clear recent items" = "Effacer les éléments récents";
 "Folders and Files" = "Dossiers et fichiers";
 "Opens AirDrop. Drop files here to send them." = "Ouvre AirDrop. Déposez des fichiers ici pour les envoyer.";

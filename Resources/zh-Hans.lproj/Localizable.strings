@@ -232,7 +232,6 @@
 "Cloudy" = "多云";
 "Code" = "代码";
 "Codex" = "Codex";
-"Collapse recent items" = "收起最近项目";
 "Collection name" = "收藏集名称";
 "Color" = "颜色";
 "Columns" = "分栏";
@@ -349,7 +348,6 @@
 "Enter the master password to restore a decrypted copy. The encrypted item stays locked and unchanged." = "输入主密码以恢复解密副本。加密项目保持锁定且不作更改。";
 "Every project set up for Claude Code, Codex, Cursor and Gemini: their files, MCP servers, local dev servers and token usage." = "为 Claude Code、Codex、Cursor 和 Gemini 设置的所有项目：其文件、MCP 服务器、本地开发服务器和令牌用量。";
 "Exists · skipped" = "已存在 · 已跳过";
-"Expand recent items" = "展开最近项目";
 "Expires" = "过期时间";
 "Expiring" = "即将过期";
 "Explore in Space Lens" = "在 Space Lens 中浏览";
@@ -938,6 +936,8 @@
 "Info button on folders" = "文件夹上的信息按钮";
 "Show a small “i” on folder icons in icon view that opens the inspector" = "在图标视图的文件夹图标上显示用于打开检查器的小“i”";
 "Sources" = "源代码";
+"Collapsed" = "已折叠";
+"Expanded" = "已展开";
 "Clear recent items" = "清除最近项目";
 "Folders and Files" = "文件夹和文件";
 "Opens AirDrop. Drop files here to send them." = "打开“隔空投送”。将文件拖到此处即可发送。";

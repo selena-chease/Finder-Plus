@@ -122,6 +122,7 @@ struct PersistedState: Codable {
     var pinnedFolders: [String] = []
     var recentPaths: [String] = []
     var recentsCollapsed: Bool?
+    var collapsedHomeSections: [String]?
     var legacyWebBookmarksMigrated: Bool?
     var folderNotes: [String: String] = [:]
     var lastFolder: String?
@@ -193,7 +194,7 @@ final class AppStore: ObservableObject {
     @Published var networkServers: [NetworkServer] = [] { didSet { save() } }
     @Published var pinnedFolders: [String] = [] { didSet { save() } }
     @Published var recentPaths: [String] = [] { didSet { save() } }
-    @Published var recentsCollapsed = false { didSet { save() } }
+    @Published var collapsedHomeSections: Set<String> = [] { didSet { save() } }
     private var legacyWebBookmarksMigrated = false
     @Published var folderNotes: [String: String] = [:] { didSet { save() } }
     @Published var lastFolder: String? { didSet { save() } }
@@ -338,7 +339,8 @@ final class AppStore: ObservableObject {
         networkServers = state.networkServers
         pinnedFolders = state.pinnedFolders
         recentPaths = state.recentPaths
-        recentsCollapsed = state.recentsCollapsed ?? false
+        // Only the recents could be folded before.
+        collapsedHomeSections = Set(state.collapsedHomeSections ?? (state.recentsCollapsed == true ? ["recents"] : []))
         legacyWebBookmarksMigrated = state.legacyWebBookmarksMigrated ?? false
         folderNotes = state.folderNotes
         lastFolder = state.lastFolder
@@ -460,7 +462,8 @@ final class AppStore: ObservableObject {
         state.networkServers = networkServers
         state.pinnedFolders = pinnedFolders
         state.recentPaths = recentPaths
-        state.recentsCollapsed = recentsCollapsed
+        state.recentsCollapsed = collapsedHomeSections.contains("recents")
+        state.collapsedHomeSections = collapsedHomeSections.sorted()
         state.legacyWebBookmarksMigrated = legacyWebBookmarksMigrated
         state.folderNotes = folderNotes
         state.lastFolder = lastFolder

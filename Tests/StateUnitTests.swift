@@ -49,6 +49,7 @@ import Foundation
         state.pinnedFolders = ["/p"]
         state.recentPaths = ["/r"]
         state.recentsCollapsed = true
+        state.collapsedHomeSections = ["recents", "tags"]
         state.legacyWebBookmarksMigrated = true
         state.folderNotes = ["/n": "note"]
         state.lastFolder = "/last"
@@ -143,6 +144,11 @@ import Foundation
         let rows = split.locationRows(phoneConnected: true).filter { $0 != "icloud" }.map { ($0 as NSString).lastPathComponent }
         Unit.check("AS-17", rows == ["applications", "airdrop", "Downloads", "Desktop", "Pictures", "Music", "Documents", "iphone", "trash", "custom"]
             && !split.locationRows(phoneConnected: false).contains("iphone"), rows)
+
+        var folded = PersistedState()
+        folded.recentsCollapsed = true
+        try JSONEncoder().encode(folded).write(to: url)
+        Unit.check("AS-19", AppStore().collapsedHomeSections == ["recents"])
 
         // Resetting keeps only what the user made or collected, on screen and on disk.
         try JSONEncoder().encode(state).write(to: url)
