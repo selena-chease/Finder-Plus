@@ -241,7 +241,7 @@ Priority: **P0** data safety and core use, **P1** main features, **P2** secondar
 2. Batch rename to a name that already exists. → Flagged in the preview; can't be applied.
 3. Convert Images to PNG. → Three PNGs (check with `sips -g format`), originals kept.
 4. Reduce File Size of `qa-IMG_0003.jpg` to under 100 KB. → New file ≤ 100,000 bytes, same proportions.
-5. Compress and extract `qa-Trip v1.2`. → Content intact. Name bug KD-2 expected.
+5. Compress and extract `qa-Trip v1.2`. → `qa-Trip v1.2.zip`, extracted as `qa-Trip v1.2 2`; content intact.
 6. Select three images, Compress. → One `Archive.zip` with all three (`unzip -l`). Undo removes it.
 7. `qa-bundle.tar.gz`: Show Archive Contents…, then Extract. → The list matches `tar -tzf`; `diff -r` with `Alpha` is empty.
 

@@ -78,8 +78,10 @@ extension FileOps {
         guard let first = urls.first else { return [] }
         let parent = first.deletingLastPathComponent()
         let single = urls.count == 1
-        let name = single ? first.deletingPathExtension().lastPathComponent : L("Archive")
-        let dest = uniqueDestination(for: parent.appendingPathComponent(name + ".zip"), in: parent)
+        // A folder's name may contain dots that are not an extension.
+        let stem = isPlainFolder(first) ? first.lastPathComponent : first.deletingPathExtension().lastPathComponent
+        let name = single ? stem : L("Archive")
+        let dest = uniqueDestination(for: parent.appendingPathComponent(name + ".zip"), in: parent, isFolder: false)
         var arguments = ["-c", "-k", "--sequesterRsrc"]
         var stage: URL?
         defer { if let stage { try? FileManager.default.removeItem(at: stage) } }
@@ -130,7 +132,7 @@ extension FileOps {
         }
         guard done else { throw FileOpsError.archiveFailed(url.lastPathComponent) }
         if let quarantine { try ArchiveQuarantine.propagate(quarantine, to: output) }
-        let dest = uniqueDestination(for: parent.appendingPathComponent(base), in: parent)
+        let dest = uniqueDestination(for: parent.appendingPathComponent(base), in: parent, isFolder: isPlainFolder(output))
         try fm.moveItem(at: output, to: dest)
         return dest
     }

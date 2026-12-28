@@ -1,0 +1,348 @@
+import Foundation
+
+/// Saved settings, window operations, navigation, vault and shelf. Case IDs: Tests/Plans/1-unit-testing.md
+@main struct StateUnitTests {
+    static let fm = FileManager.default
+
+    static func folder(_ path: String, in parent: URL) throws -> URL {
+        let url = parent.appendingPathComponent(path, isDirectory: true)
+        try fm.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+    @discardableResult
+    static func file(_ name: String, in parent: URL, _ text: String = "x") throws -> URL {
+        let url = parent.appendingPathComponent(name)
+        try text.write(to: url, atomically: true, encoding: .utf8)
+        return url
+    }
+    static func text(_ url: URL) -> String? { try? String(contentsOf: url, encoding: .utf8) }
+    /// A listing writes folders with a trailing slash, so folders are compared by path.
+    static func path(_ url: URL) -> String { url.standardizedFileURL.path }
+
+    @MainActor static func main() async throws {
+        L10n.setActive(language: "en")
+        let root = try Unit.scratch("state")
+        try persistence()
+        L10n.setActive(language: "en")
+        let store = AppStore()
+        try settings(store, in: folder("settings", in: root))
+        try await transfers(store, in: folder("transfers", in: root))
+        try await panes(store, in: folder("panes", in: root))
+        try await history(store, in: folder("history", in: root))
+        try await navigation(in: folder("navigation", in: root))
+        try await vault()
+        try shelf(in: folder("shelf", in: root))
+        try fm.removeItem(at: root)
+        Unit.finish()
+    }
+
+    // MARK: Saved settings
+
+    /// Every field set to something other than its default.
+    static func fullState() -> PersistedState {
+        var state = PersistedState()
+        state.folderBookmarks = [FolderBookmark(name: "B", path: "/b")]
+        state.collections = [.original, FileCollection(id: UUID(), name: "M", encrypted: false, kind: "memories", paths: ["/m"], story: "s", place: "p", coverPath: "/c")]
+        state.workspaces = [Workspace(name: "W", paths: ["/w"], note: "n", cover: "Blue", resources: [WorkspaceResource(kind: .note, title: "t", value: "v")])]
+        state.webBookmarks = [WebBookmark(title: "T", urlString: "https://example.com")]
+        state.networkServers = [NetworkServer(name: "S", address: "smb://host/share", username: "u")]
+        state.pinnedFolders = ["/p"]
+        state.recentPaths = ["/r"]
+        state.recentsCollapsed = true
+        state.legacyWebBookmarksMigrated = true
+        state.folderNotes = ["/n": "note"]
+        state.lastFolder = "/last"
+        state.openLastFolderOnLaunch = true
+        state.iconDensity = "large"
+        state.appearance = "light"
+        state.themeAccent = 0x123456
+        state.folderIconStyle = FolderIconStyle.finder.rawValue
+        state.customLocationPaths = ["/custom"]
+        state.sidebarGroupOrders = ["tools": ["b", "a"]]
+        state.tagSeedPaths = ["/seed"]
+        state.tagColors = ["Work": 0xFF0000]
+        state.deletedTags = ["qa-deleted"]
+        state.tabBarPosition = "side"
+        state.tabStyle = TabStyle.finder.rawValue
+        state.restoreTabs = false
+        state.showPreviewByDefault = true
+        state.nativeQuickPreview = true
+        state.showItemCards = false
+        state.showSidebarShelf = false
+        state.persistedTabs = [PersistedTab(path: "/t", pinned: true, title: "T", color: "Red", paneLayout: "single", panePaths: ["/t"], focusedPaneIndex: 0)]
+        state.activeTabIndex = 0
+        state.enabledWidgets = ["todo"]
+        state.homeNote = "home"
+        state.countdown = Countdown(name: "C", date: Date(timeIntervalSince1970: 2_000_000_000))
+        state.stickers = [Sticker(emoji: "⭐️", x: 1, y: 2)]
+        state.editorApp = "Zed"
+        state.terminalApp = "iTerm"
+        state.downloadsFolder = "/downloads"
+        state.phoneCopies = ["a": "b"]
+        state.clockCities = ["Europe/Budapest"]
+        state.savedLayouts = [SavedLayout(name: "L", layoutMode: "single", paths: ["/l"])]
+        state.homeWallpaperPath = "/wallpaper"
+        state.photoFrameFolder = "/photos"
+        state.customAgentProjects = ["/agents"]
+        state.sidebarFavoriteOrder = ["x"]
+        state.hiddenSidebarItems = ["tools/clean"]
+        state.sidebarLabels = ["tools/clean": "Tidy"]
+        state.language = "hu"
+        state.appIcon = AppIconVariant.glassFolder.rawValue
+        state.weatherCity = WeatherCity.presets[3]
+        state.syncAutomations = [SyncAutomation(name: "s", source: "/a", target: "/b", lastResult: SyncResult(date: Date(timeIntervalSince1970: 1), copied: 2, error: "e"))]
+        return state
+    }
+
+    /// Fields only read from older versions; they are never written again.
+    static let legacyFields: Set = ["paneLayout", "persistedPanePaths"]
+
+    static func fields(_ state: PersistedState) throws -> [String: String] {
+        let object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as? [String: Any] ?? [:]
+        return try object.mapValues {
+            String(decoding: try JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys, .fragmentsAllowed]), as: UTF8.self)
+        }
+    }
+
+    /// Fields that did not survive loading and saving, or that this test doesn't fill in.
+    @MainActor static func persistence() throws {
+        let state = fullState(), saved = try fields(state), defaults = try fields(PersistedState())
+        let all = Set(Mirror(reflecting: state).children.compactMap(\.label)).subtracting(legacyFields)
+        let unfilled = all.filter { saved[$0] == nil || saved[$0] == defaults[$0] }.sorted()
+        Unit.check("AS-13 test covers every setting", unfilled.isEmpty, "add to fullState(): \(unfilled)")
+
+        let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Finder Plus", isDirectory: true)
+        try fm.createDirectory(at: support, withIntermediateDirectories: true)
+        let url = support.appendingPathComponent("store.json")
+        try JSONEncoder().encode(state).write(to: url)
+        AppStore().flushState()
+        let kept = try fields(JSONDecoder().decode(PersistedState.self, from: Data(contentsOf: url)))
+        let lost = all.filter { kept[$0] != saved[$0] }.sorted()
+        Unit.check("AS-13 every setting survives a restart", lost.isEmpty, lost)
+
+        try Data(#"{"folderBookmarks":[],"workspaces":[],"webBookmarks":[],"networkServers":[],"pinnedFolders":[],"recentPaths":[],"folderNotes":{}}"#.utf8).write(to: url)
+        let old = AppStore()
+        Unit.check("AS-14", old.appearance == "dark" && old.iconDensity == "medium" && old.restoreTabs && old.showItemCards
+            && old.showSidebarShelf && old.tabBarPosition == "top" && old.language == "system" && old.themeAccent == Theme.defaultAccent
+            && old.enabledWidgets == HomeWidgets.defaults && old.collections.map(\.id) == [FileCollection.original.id]
+            && !fm.enumeratorNames(support).contains { $0.hasPrefix("store.corrupt-") })
+        try fm.removeItem(at: url)
+    }
+
+    @MainActor static func settings(_ store: AppStore, in root: URL) throws {
+        let old = root.path + "/old", new = root.path + "/new"
+        store.folderNotes = [old: "n", old + "/in": "m", old + "er": "keep"]
+        store.pinnedFolders = [old + "/in"]
+        store.recentPaths = [old]
+        store.workspaces = [Workspace(name: "W", paths: [old + "/in"])]
+        store.folderBookmarks = [FolderBookmark(name: "old", path: old), FolderBookmark(name: "Mine", path: old + "/in")]
+        store.moveNote(from: old, to: new)
+        Unit.check("AS-01", store.folderNotes == [new: "n", new + "/in": "m", old + "er": "keep"], store.folderNotes)
+        Unit.check("AS-02", store.pinnedFolders == [new + "/in"] && store.recentPaths == [new] && store.workspaces[0].paths == [new + "/in"])
+        Unit.check("AS-03", store.folderBookmarks.map(\.name) == ["new", "Mine"] && store.folderBookmarks.map(\.path) == [new, new + "/in"], store.folderBookmarks)
+
+        store.setNote("  hi ", for: root)
+        let note = store.note(for: root)
+        store.setNote("  ", for: root)
+        Unit.check("AS-04", note == "hi" && store.note(for: root) == nil, note as Any)
+        let id = store.workspaces[0].id, page = URL(string: "https://example.com/x")!
+        let added = [store.addWorkspaceURL(page, to: id), store.addWorkspaceURL(page, to: id),
+                     store.addWorkspaceURL(URL(string: "ftp://example.com")!, to: id), store.addWorkspaceURL(root, to: UUID())]
+        Unit.check("AS-05", added == [true, false, false, false], added)
+
+        store.recentPaths = []
+        for index in 0..<60 { store.addRecent(root.appendingPathComponent("f\(index)")) }
+        store.addRecent(root.appendingPathComponent("f50"))
+        Unit.check("AS-06", store.recentPaths.count == 40 && Set(store.recentPaths).count == 40
+            && store.recentPaths.prefix(2) == [root.path + "/f50", root.path + "/f59"], store.recentPaths.prefix(3))
+
+        store.setSidebarLabel("tools", "clean", "  Tidy ")
+        let label = store.sidebarLabel("tools", "clean", default: "d")
+        store.setSidebarLabel("tools", "clean", " ")
+        Unit.check("AS-07", label == "Tidy" && store.sidebarLabel("tools", "clean", default: "d") == "d", label)
+        store.hideSidebarItem("tools", "clean"); store.hideSidebarItem("tools", "clean"); store.hideSidebarItem("tags", "x")
+        let hidden = store.hiddenSidebarCount("tools")
+        store.restoreHiddenSidebarItems("tools")
+        Unit.check("AS-08", hidden == 1 && store.hiddenSidebarItems == ["tags/x"], store.hiddenSidebarItems)
+        let schemes = ["light", "system", "??"].map { value in store.appearance = value; return store.colorScheme }
+        Unit.check("AS-09", schemes == [.light, nil, .dark], schemes)
+
+        store.homeNote = "persist"
+        store.flushState()
+        Unit.check("AS-10", AppStore().homeNote == "persist")
+        let url = store.supportDir.appendingPathComponent("store.json"), good = try Data(contentsOf: url)
+        try Data("{broken".utf8).write(to: url)
+        let fresh = AppStore(), kept = fm.enumeratorNames(store.supportDir).filter { $0.hasPrefix("store.corrupt-") }
+        Unit.check("AS-11", fresh.homeNote == "" && kept.count == 1
+            && text(store.supportDir.appendingPathComponent(kept.first ?? "")) == "{broken", kept)
+        try good.write(to: url)
+
+        let memories = UUID(), a = root.appendingPathComponent("a"), b = root.appendingPathComponent("b")
+        store.collections.append(FileCollection(id: memories, name: "M", encrypted: false, kind: "memories", paths: []))
+        let counts = [store.addToCollection([a, a, b], id: memories), store.addToCollection([a], id: memories)]
+        Unit.check("AS-12", counts == [2, 0], counts)
+    }
+
+    // MARK: Window
+
+    @MainActor static func window(_ store: AppStore, _ folder: URL) -> WindowState {
+        let window = WindowState(initialDirectory: folder, autoLoad: false)
+        window.attach(store: store)
+        window.openFolder(folder)
+        return window
+    }
+
+    @MainActor static func transfers(_ store: AppStore, in root: URL) async throws {
+        let from = try folder("from", in: root), to = try folder("to", in: root)
+        // The replaced file visits the real Trash until Undo, hence its name.
+        let new = try file("qa-unit.txt", in: from, "new"), old = try file("qa-unit.txt", in: to, "old")
+        let w = window(store, from)
+        w.transfer([new], to: to, copy: false)
+        let asked = await Unit.settle { w.pendingConflict != nil }
+        Unit.check("WS-01", asked && text(new) == "new" && text(old) == "old" && !w.canUndo)
+        w.pendingConflict = nil
+        w.transfer([new], to: to, copy: false, resolution: .replace)
+        let moved = await Unit.settle { w.statusMessage?.hasPrefix("Moved 1 item to") == true && w.canUndo }
+        Unit.check("WS-02", moved && text(old) == "new" && !fm.fileExists(atPath: new.path), w.statusMessage as Any)
+        w.undoLast()
+        let undone = await Unit.settle { w.statusMessage?.hasPrefix("Undid last action") == true }
+        Unit.check("WS-03", undone && w.statusMessage == "Undid last action (1 item)" && text(old) == "old" && text(new) == "new"
+            && w.canRedo && !w.canUndo, w.statusMessage as Any)
+
+        let noted = try folder("noted", in: from)
+        store.setNote("remember", for: noted)
+        w.transfer([noted], to: to, copy: false, resolution: .keepBoth)
+        _ = await Unit.settle { w.canUndo }
+        let followed = store.note(for: to.appendingPathComponent("noted")), left = store.note(for: noted)
+        w.undoLast()
+        _ = await Unit.settle { w.canRedo }
+        Unit.check("WS-08", followed == "remember" && left == nil && store.note(for: noted) == "remember"
+            && store.note(for: to.appendingPathComponent("noted")) == nil, store.folderNotes)
+
+        let one = try file("1", in: from), two = try file("2", in: from), again = window(store, from)
+        again.transfer([one], to: to, copy: false, resolution: .keepBoth)
+        _ = await Unit.settle { again.undoSteps.count == 1 }
+        again.transfer([two], to: to, copy: false, resolution: .keepBoth)
+        _ = await Unit.settle { again.undoSteps.count == 2 }
+        again.undoLast(); again.undoLast()
+        _ = await Unit.settle { again.canRedo }
+        // Time for a second Undo to do harm, if it had not been ignored.
+        try await Task.sleep(nanoseconds: 300_000_000)
+        Unit.check("WS-14", again.undoSteps.count == 1 && again.redoSteps.count == 1
+            && fm.fileExists(atPath: two.path) && !fm.fileExists(atPath: one.path), again.undoSteps.count)
+    }
+
+    @MainActor static func panes(_ store: AppStore, in root: URL) async throws {
+        let left = try folder("left", in: root), right = try folder("right", in: root), gone = try folder("gone", in: root)
+        let w = window(store, left)
+        w.setPaneLayout(.dualHorizontal)
+        w.browser(at: 1).navigate(to: right)
+        w.swapPanes()
+        Unit.check("WS-04", path(w.browser(at: 0).directory) == path(right) && path(w.browser(at: 1).directory) == path(left))
+        w.saveCurrentLayout(named: "  ")
+        let blank = store.savedLayouts.count
+        w.saveCurrentLayout(named: " L ")
+        Unit.check("WS-05", blank == 0 && store.savedLayouts.map(\.name) == ["L"] && store.savedLayouts.first?.paths.count == 2, store.savedLayouts)
+        w.setPaneLayout(.single)
+        if let layout = store.savedLayouts.first { w.applySavedLayout(layout) }
+        Unit.check("WS-06", w.paneLayout == .dualHorizontal, w.paneLayout)
+
+        try fm.removeItem(at: gone)
+        w.applySavedLayout(SavedLayout(name: "G", layoutMode: PaneLayout.dualHorizontal.rawValue, paths: [left.path, gone.path]))
+        let first = await Unit.settle { path(w.browser(at: 0).directory) == path(left) }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        Unit.check("WS-09", first && path(w.browser(at: 1).directory) == path(left), w.browser(at: 1).directory)
+        w.tidyFolder(left)
+        Unit.check("WS-07", w.selection == .smartDownloads && w.tidyTargetURL.map(path) == path(left), w.tidyTargetURL as Any)
+    }
+
+    @MainActor static func history(_ store: AppStore, in root: URL) async throws {
+        func entry(_ to: URL, _ kind: FileJournalEntry.Kind = .moved) -> FileJournalEntry {
+            FileJournalEntry(from: URL(fileURLWithPath: "/x"), to: to, kind: kind)
+        }
+        let w = window(store, root)
+        w.recordUndo([])
+        Unit.check("WS-11", !w.canUndo)
+        for index in 0..<55 { w.recordUndo([entry(URL(fileURLWithPath: "/n\(index)"))]) }
+        Unit.check("WS-10", w.undoSteps.count == 50 && w.undoSteps.first?.first?.to.path == "/n5"
+            && w.undoSteps.last?.first?.to.path == "/n54", w.undoSteps.count)
+
+        let here = try file("here", in: root), gone = root.appendingPathComponent("gone"), other = window(store, root)
+        other.recordUndo([entry(gone, .trashed)])
+        other.recordUndo([entry(here, .trashed), entry(gone, .trashed)])
+        other.recordUndo([entry(gone, .moved)])
+        await other.forgetMissingUndoSteps()
+        Unit.check("WS-12", other.undoSteps.map { $0.map(\.to) } == [[here], [gone]], other.undoSteps)
+
+        let trash = [store.trashURL, root, URL(fileURLWithPath: "/Volumes/X/.Trashes/\(getuid())"), URL(fileURLWithPath: "/Volumes/X/.Trashes/1")]
+        Unit.check("WS-13", trash.map(w.isTrash) == [true, false, true, false], trash.map(w.isTrash))
+        let names = FolderSetMenuItems.names([try folder("q1/S", in: root), try folder("q2/S", in: root)])
+        Unit.check("WS-15", names == ["q1/S", "q2/S"], names)
+    }
+
+    // MARK: Navigation
+
+    @MainActor static func navigation(in root: URL) async throws {
+        let a = try folder("a", in: root), b = try folder("b", in: root), c = try folder("c", in: root)
+        for index in 0..<500 { try file("a\(index)", in: a) }
+        try file("only-b", in: b); try file("only-c", in: c)
+        let browser = BrowserModel(directory: root, autoLoad: false)
+        browser.navigate(to: a); browser.navigate(to: b); browser.navigate(to: c)
+        _ = await Unit.settle { !browser.items.isEmpty }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        Unit.check("BM-03", browser.items.map(\.name) == ["only-c"], browser.items.map(\.name).prefix(3))
+
+        var seen: [String] = []
+        browser.goBack(); seen.append(path(browser.directory))
+        browser.goForward(); seen.append(path(browser.directory))
+        browser.goBack()
+        browser.navigate(to: root); browser.goForward(); seen.append(path(browser.directory))
+        Unit.check("BM-01", seen == [path(b), path(c), path(root)] && !browser.canGoForward, seen)
+        browser.navigate(to: a); browser.goUp()
+        let parent = path(browser.directory), top = BrowserModel(directory: URL(fileURLWithPath: "/"), autoLoad: false)
+        top.goUp()
+        Unit.check("BM-02", parent == path(root) && top.directory.path == "/" && !top.canGoBack, parent)
+    }
+
+    // MARK: Vault and shelf
+
+    @MainActor static func vault() async throws {
+        let plain = VaultSession(collection: FileCollection(id: UUID(), name: "P", encrypted: false))
+        plain.unlock("")
+        let opened = await Unit.settle { plain.unlocked }
+        plain.checkIdle(0)
+        Unit.check("VS-01", opened && plain.unlocked)
+
+        // Made up, and kept in the test's own home folder.
+        let password = "qa-Unit-1234"
+        try ProtectionKeyStore.standard.create(password: password)
+        let vault = VaultSession(collection: FileCollection(id: UUID(), name: "E", encrypted: true))
+        vault.unlock("wrong-" + password)
+        _ = await Unit.settle(20) { !vault.busy }
+        Unit.check("VS-02 wrong password", !vault.unlocked && vault.error != nil && vault.entries.isEmpty)
+        vault.unlock(password)
+        let unlocked = await Unit.settle(20) { vault.unlocked }
+        if unlocked { try await vault.commit([VaultEntry(kind: .note, title: "T")]) }
+        Unit.check("VS-02 right password", unlocked && vault.entries.map(\.title) == ["T"], vault.error as Any)
+        vault.checkIdle(1)
+        let stayed = vault.unlocked
+        vault.checkIdle(0)
+        Unit.check("VS-02 idle", stayed && !vault.unlocked && vault.entries.isEmpty)
+    }
+
+    @MainActor static func shelf(in root: URL) throws {
+        let shelf = ShelfController.shared, a = try file("a", in: root), b = try file("b", in: root)
+        shelf.holding = []
+        shelf.hold([a]); shelf.hold([a])
+        Unit.check("SH-01", shelf.holding == [a], shelf.holding)
+        shelf.hold([b, b])
+        Unit.check("SH-02", shelf.holding == [a, b])
+        shelf.holding = []
+        shelf.hold([URL(string: "https://example.com")!])
+        Unit.check("SH-03", shelf.holding.isEmpty, shelf.holding)
+    }
+}
+
+private extension FileManager {
+    func enumeratorNames(_ dir: URL) -> [String] { (try? contentsOfDirectory(atPath: dir.path)) ?? [] }
+}

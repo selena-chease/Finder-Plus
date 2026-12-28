@@ -1,0 +1,184 @@
+import Foundation
+
+/// Scanners, formatting, chart layout and translations. Case IDs: Tests/Plans/1-unit-testing.md
+@main struct ToolsUnitTests {
+    static let fm = FileManager.default
+    static let home = fm.homeDirectoryForCurrentUser
+
+    static func folder(_ path: String, in parent: URL) throws -> URL {
+        let url = parent.appendingPathComponent(path, isDirectory: true)
+        try fm.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+    @discardableResult
+    static func file(_ name: String, in parent: URL, _ text: String = "x", daysOld: Double = 0) throws -> URL {
+        let url = parent.appendingPathComponent(name)
+        try text.write(to: url, atomically: true, encoding: .utf8)
+        if daysOld > 0 { try fm.setAttributes([.modificationDate: Date().addingTimeInterval(-daysOld * 86_400)], ofItemAtPath: url.path) }
+        return url
+    }
+
+    static func main() throws {
+        L10n.setActive(language: "en")
+        let root = try Unit.scratch("tools")
+        try cleaning()
+        charts()
+        try agents()
+        network()
+        try scripts(in: root)
+        formatting()
+        notes()
+        try languages()
+        try fm.removeItem(at: root)
+        Unit.finish()
+    }
+
+    // MARK: Smart Clean. Only scans; nothing is cleaned.
+
+    static func cleaning() throws {
+        let downloads = try folder("Downloads", in: home)
+        for (names, size) in [(["1.bin", "2.bin"], 1_000_000), (["s1.bin", "s2.bin"], 999_999)] {
+            for name in names { try Data(repeating: 7, count: size).write(to: downloads.appendingPathComponent(name)) }
+        }
+        let spares = CleanScanner.findDuplicates(in: [downloads])
+        Unit.check("CL-01", spares.count == 1 && spares.first?.key.lastPathComponent == "2.bin" && spares.first?.value.lastPathComponent == "1.bin", spares)
+
+        try file("qa-old.dmg", in: downloads, daysOld: 31)
+        try file("qa-recent.dmg", in: downloads, daysOld: 29)
+        try file("qa-stale.txt", in: downloads, daysOld: 91)
+        try file("qa-fresh.txt", in: downloads, daysOld: 89)
+        try file("loose", in: folder(".Trash", in: home))
+        try file("cache", in: folder("Library/Caches/qa.app", in: home))
+        let found = Dictionary(uniqueKeysWithValues: CleanScanner.scan().map { ($0.id, $0) })
+        func names(_ id: String) -> [String] { (found[id]?.urls ?? []).map(\.lastPathComponent).sorted() }
+        Unit.check("CL-02", names("installers") == ["qa-old.dmg"] && names("old_downloads") == ["qa-stale.txt"],
+                   [names("installers"), names("old_downloads")])
+        let inside = home.resolvingSymlinksInPath().path + "/"
+        let outside = found.values.filter { $0.id != "unused_apps" }.flatMap(\.urls).filter { !$0.resolvingSymlinksInPath().path.hasPrefix(inside) }
+        Unit.check("CL-03 only this home folder", outside.isEmpty, outside)
+        Unit.check("CL-03 only the Trash is emptied", found["trash"] != nil && found["caches"] != nil
+            && found.values.allSatisfy { ($0.id == "trash") == ($0.mode == .empty) }, found.mapValues { "\($0.mode)" })
+    }
+
+    // MARK: Space Lens
+
+    static func charts() {
+        Unit.check("SL-01", BubblePacker.pack(radii: [], padding: 1).isEmpty && BubblePacker.pack(radii: [3], padding: 1) == [.zero])
+        let radii: [CGFloat] = [1, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.2, 0.2]
+        let centers = BubblePacker.pack(radii: radii, padding: 0.05)
+        Unit.check("SL-02", centers.count == 10 && !overlap(centers, radii))
+
+        let entries = (0..<20).map { index in
+            SpaceEntry(url: URL(fileURLWithPath: "/s/\(index)"), name: "\(index)", size: Int64(2_000 - index * 100), isDirectory: false, itemCount: 0, skipped: false)
+        }
+        let items = BubbleLayout.items(from: entries)
+        Unit.check("SL-03", items.count == 15 && items.last?.id == "__other__" && items.last?.size == entries.dropFirst(14).reduce(0) { $0 + $1.size }
+            && items.reduce(0) { $0 + $1.size } == entries.reduce(0) { $0 + $1.size }, items.map(\.size))
+        let size = CGSize(width: 600, height: 400), placed = BubbleLayout.place(items, in: size)
+        let inside = zip(placed.centers, placed.radii).allSatisfy { center, radius in
+            radius > 0 && center.x - radius >= 0 && center.y - radius >= 0 && center.x + radius <= size.width && center.y + radius <= size.height
+        }
+        Unit.check("SL-04", placed.centers.count == 15 && inside && !overlap(placed.centers, placed.radii)
+            && BubbleLayout.place(items, in: .zero).centers.isEmpty)
+    }
+
+    static func overlap(_ centers: [CGPoint], _ radii: [CGFloat]) -> Bool {
+        centers.indices.contains { i in
+            centers.indices.contains { j in
+                j > i && hypot(centers[i].x - centers[j].x, centers[i].y - centers[j].y) < radii[i] + radii[j] - 0.001
+            }
+        }
+    }
+
+    // MARK: AI Agents
+
+    static func agents() throws {
+        let tokens = [999, 1_000, 1_500_000].map(AgentScanner.formatTokens)
+        Unit.check("AG-01", tokens == ["999", "1.0K", "1.5M"], tokens)
+        Unit.check("AG-02", [999_949, 999_950, 999_999].map(AgentScanner.formatTokens) == ["999.9K", "1.0M", "1.0M"])
+        try file("s.jsonl", in: folder(".claude/projects/p", in: home),
+                 #"{"message":{"usage":{"input_tokens":10,"output_tokens":5,"cache_read_input_tokens":100}}}"# + "\nnot json \"usage\"\n")
+        let (week, claude, codex) = AgentScanner.usageBuckets(days: 7)
+        Unit.check("AG-03", week.count == 7 && claude == 115 && codex == 0 && week.last?.claude == 115, [claude, codex])
+        Unit.check("AG-04", AgentScanner.usageBuckets(days: 1).0.count == 1 && AgentScanner.usageBuckets(days: 30).0.count == 10)
+
+        let project = try folder("qa-project", in: home)
+        for name in ["CLAUDE.md", "AGENTS.md", ".mcp.json"] { try file(name, in: project, "{}") }
+        let found = AgentScanner.projects(customPaths: [], servers: []).filter { $0.name == "qa-project" }
+        Unit.check("AG-05", found.count == 1 && found[0].agents == ["Claude", "Codex"] && found[0].mcpCount == 1, found)
+    }
+
+    // MARK: Network addresses and scripts
+
+    static func network() {
+        Unit.check("NE-01", NetworkEndpoint("smb://u:p@h/s") == nil && NetworkEndpoint("http://h") == nil && NetworkEndpoint(" SMB://H/s ")?.scheme == "smb")
+        let clean = NetworkEndpoint.sanitizedAddress("smb://u:p@h/s?x=1#y")
+        Unit.check("NE-02", clean == "smb://h/s", clean)
+    }
+
+    static func scripts(in root: URL) throws {
+        Unit.check("SR-01", ScriptRunner.quoted("it's") == #"'it'\''s'"#, ScriptRunner.quoted("it's"))
+
+        // Names that would run a command if they were not quoted.
+        let folder = try folder("a $(touch pwned)`touch pwned`\nb", in: root)
+        let script = try file("run.sh", in: folder, "echo ran > done.txt\n")
+        let launcher = try file("launch.command", in: root, ScriptRunner.launcherText(for: script, executable: false, shebang: nil))
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/zsh")
+        process.arguments = ["-f", launcher.path]
+        process.currentDirectoryURL = root
+        process.environment = ["PATH": "/usr/bin:/bin", "TERM": "dumb"]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        let everything = try fm.subpathsOfDirectory(atPath: root.path)
+        Unit.check("SR-02", process.terminationStatus == 0 && fm.fileExists(atPath: folder.appendingPathComponent("done.txt").path)
+            && !everything.contains { ($0 as NSString).lastPathComponent == "pwned" } && !fm.fileExists(atPath: launcher.path), everything)
+        let refused = try ["#!/bin/sh; rm x\n", "#!python\n"].map { ScriptRunner.shebang(of: try file("s.sh", in: root, $0)) }
+        Unit.check("SR-03", refused == [nil, nil], refused)
+    }
+
+    // MARK: Text
+
+    static func formatting() {
+        Unit.check("FM-01", Formatters.size(0) == "--", Formatters.size(0))
+        let now = Date(), yesterday = Calendar.current.date(byAdding: .day, value: -1, to: now)
+        Unit.check("FM-02", RelativeDate.string(nil) == "—" && RelativeDate.string(now).hasPrefix("Today, ")
+            && RelativeDate.string(yesterday) == "Yesterday", RelativeDate.string(now))
+        Unit.check("FM-03", home.shortPath == "~" && home.appendingPathComponent("a/b").shortPath == "~/a/b", home.shortPath)
+        let neighbour = URL(fileURLWithPath: home.path + "bel/x")
+        Unit.check("FM-04", neighbour.shortPath == neighbour.path)
+    }
+
+    static func notes() {
+        let note = FolderNote(text: "Trip plan\n- [ ] pack\n- [x] book\n  - [X] pay")
+        Unit.check("FN-01", note.todos.count == 3 && note.doneCount == 2 && note.chipText == "Trip plan · 2 of 3", note.chipText)
+        Unit.check("FN-02", note.toggling(0).contains("- [x] pack") && note.toggling(1).contains("- [ ] book") && note.toggling(9) == note.text)
+    }
+
+    static func languages() throws {
+        let endings = [L10n.s(1), L10n.s(2)]
+        L10n.setActive(language: "hu")
+        let hungarian = L10n.s(2)
+        L10n.setActive(language: "en")
+        Unit.check("LO-01", endings == ["", "s"] && hungarian == "", endings)
+
+        Unit.check("LO-02 codes", AppLanguage.allCases.allSatisfy { $0 == .system || $0.resolvedCode == $0.rawValue }
+            && AppLanguage.allCases.map(\.rawValue).contains(AppLanguage.system.resolvedCode))
+        // Every key such as "sidebar.trash" that the code asks for must have a text.
+        let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources")
+        let pattern = try NSRegularExpression(pattern: #"\bt\("([a-z][A-Za-z]*\.[A-Za-z.]+)""#)
+        var keys: Set<String> = []
+        for url in try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil) where url.pathExtension == "swift" {
+            let code = try String(contentsOf: url, encoding: .utf8)
+            for match in pattern.matches(in: code, range: NSRange(code.startIndex..., in: code)) {
+                if let range = Range(match.range(at: 1), in: code) { keys.insert(String(code[range])) }
+            }
+        }
+        let raw = AppLanguage.allCases.flatMap { language in
+            keys.filter { L10n.t($0, language: language.rawValue) == $0 }.map { "\(language.rawValue) \($0)" }
+        }
+        Unit.check("LO-02 no key shown raw", keys.count > 100 && raw.isEmpty, raw.isEmpty ? "\(keys.count) keys" : raw.sorted())
+    }
+}

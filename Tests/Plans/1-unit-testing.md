@@ -1,5 +1,7 @@
 # Layer 1: Unit testing plan
 
+**Status:** implemented on 28 December 2026. Run it with `./Scripts/test_unit.sh`; see the [results](results/unit-2026-12-28.md). Sections 3 and 7 describe how it was set up.
+
 **Goal:** prove the app's logic with code-based tests that need no window, no clicks and no network.
 **Executor:** an AI coding agent with a shell and file editing.
 **Baseline:** commit `cf3e35c`, macOS 14+, Swift 5 language mode. If `git log -1` shows a later commit, recheck line numbers and expectations against the source first.
@@ -117,6 +119,8 @@ enum Unit {
 
     static func scratch(_ label: String) throws -> URL {
         let home = FileManager.default.homeDirectoryForCurrentUser
+        // A crash must not swallow the lines printed before it.
+        setvbuf(stdout, nil, _IOLBF, 0)
         precondition(ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] != nil, "Run through Scripts/test_unit.sh")
         let url = home.appendingPathComponent("\(label)-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -161,7 +165,7 @@ import Foundation
 
 ## 5. Test cases
 
-**Key:** ✓ = the expected result was observed at the baseline while writing this plan. ○ = derived from reading the source, so confirm it when implementing. **KD** = confirmed bug, use `Unit.known`.
+**Key:** ✓ = the expected result was observed by running the test. **KD** = confirmed bug, use `Unit.known`.
 
 ### 5.1 `Tests/OperationsUnitTests.swift`: file operations
 
@@ -173,7 +177,7 @@ Source: `Sources/FileOperations.swift`, `Archives.swift`, `BatchRename.swift`, `
 | FO-02 | …`r.txt` exists | `r 2.txt` | ✓ |
 | FO-03 | …`r.txt` and `r 2.txt` exist | `r 3.txt` | ✓ |
 | FO-04 | …folder `Folder` exists | `Folder 2` | ✓ |
-| FO-05 | …folder `Trip v1.2` exists | `Trip v1.2 2` | **KD-1** (gives `Trip v1 2.2`) |
+| FO-05 | …folder `Trip v1.2` exists | `Trip v1.2 2` | ✓ (was KD-1) |
 | FO-06 | `detectConflicts`: one of two names exists in the target | Only the clashing item | ✓ |
 | FO-07 | `detectConflicts` into the item's own folder | Empty | ✓ |
 | FO-08 | `rename` and `newFolder` with `""`, `"   "`, `"a/b"`, `"a:b"` | `FileOpsError.invalidName`, nothing changes | ✓ |
@@ -182,28 +186,28 @@ Source: `Sources/FileOperations.swift`, `Archives.swift`, `BatchRename.swift`, `
 | FO-11 | `rename` and `newFolder` with surrounding spaces | Trimmed | ✓ |
 | FO-12 | `newFolder` twice with the same name | Second throws `destinationExists` | ✓ |
 | FO-13 | `compress` folder `Data`, then `extract` | `Data.zip`, then `Data 2/Data/…`; Unicode name and content intact | ✓ |
-| FO-14 | `compress` folder `Trip v1.2` | `Trip v1.2.zip` | **KD-2** (gives `Trip v1.zip`) |
+| FO-14 | `compress` folder `Trip v1.2` | `Trip v1.2.zip` | ✓ (was KD-2) |
 | FO-15 | `extract` a file that isn't a ZIP | Throws; folder listing unchanged, no `.finderplus-extract-…` left | ✓ |
 | FO-16 | `directorySize` of a missing folder / a 10,000-byte file | `0` / at least `10000` | ✓ |
 | FO-17 | `ProgressThrottle.shouldEmit`: first, immediate second, then final | `true, false, true` | ✓ |
 | FO-18 | `itemCount` for one trashed + one moved / two trashed | `1` / `2` | ✓ |
-| FO-19 | `copy` a file into its own folder with `.replace` | Creates `name 2`; original never trashed | ○ |
-| FO-20 | `copy` a folder into its own subfolder | `intoItself`, source intact | ○ |
-| FO-21 | Transfer 3 items, cancel from `onProgress` on item 2 | `TransferBatchError`, `isCancellation`, journal of 1 item (progress is reported after the cancel check, so assert the count you observe and that the journal matches the disk) | ○ |
+| FO-19 | `copy` a file into its own folder with `.replace` | Creates `name 2`; original never trashed | ✓ |
+| FO-20 | `copy` a folder into its own subfolder | `intoItself`, source intact | ✓ |
+| FO-21 | Move 3 items, cancel from `onProgress` on item 2 | `TransferBatchError`, `isCancellation`, journal of 2: progress is reported after the cancel check, so item 2 still finishes. Item 3 stays | ✓ |
 | FO-22 | Move two files, delete the second one at its destination, `undo` | No error; the first file returns; the redo list has 1 entry | ✓ |
-| FO-23 | Broken symlink: `copy`, `move`, `undo` | Link preserved, target never touched | ○ |
+| FO-23 | Broken symlink: `copy`, `move`, `undo` | Link preserved, target never touched | ✓ |
 | FO-24 | `ArchiveFormat.detect`: `a.tar.gz`, `A.ZIP`, `a.gz`, `a.v1.7z`, `.zip`, `a.rar`, `a.tar.bz2` | Base names `a`, `A`, `a`, `a.v1`, none, none, `a`; `.tar.gz` is `tar`, not `gzip` | ✓ |
 | FO-25 | `compress` two files both called `x.txt` from different folders | One `Archive.zip` holding `x.txt` and `x 2.txt` | ✓ |
 | FO-26 | `duplicate` folder `Trip v1.2` twice in one call | `Trip v1.2 copy`, `Trip v1.2 copy 2` | ✓ |
 | FO-27 | `withoutNested` with `/p/a/b`, `/p/a`, `/p/ab` | `/p/a`, `/p/ab` | ✓ |
-| FO-28 | Undo a copy, delete the trashed copy, `redo` (use a fake `moveToTrash`) | `RedoBatchError` caused by `noLongerInTrash`; nothing created | ○ |
-| FO-29 | Merge two folders, cancel after the first item | Batch error with a journal; `undo` restores both trees exactly | ○ |
-| BR-01 | 255-byte name, 256-byte name | Valid / `.invalid` | ○ |
-| BR-02 | Find and replace producing a leading dot | `.invalid` | ○ |
-| BR-03 | Numbering from 998 with 3 digits, 4 items | `998, 999, 1000, 1001` | ○ |
+| FO-28 | Undo a copy, delete the trashed copy, `redo` (use a fake `moveToTrash`) | `RedoBatchError` caused by `noLongerInTrash`; nothing created | ✓ |
+| FO-29 | Merge two folders, cancel after the first item | Batch error with a journal; `undo` restores both trees exactly | ✓ |
+| BR-01 | 255-byte name, 256-byte name | Valid / `.invalid` | ✓ |
+| BR-02 | Find and replace producing a leading dot | `.invalid` | ✓ |
+| BR-03 | Numbering from 998 with 3 digits, 4 items | `998, 999, 1000, 1001` | ✓ |
 | SY-01 | `SyncJob.arguments`, default options | `-a -i --exclude=.git <source> <target>/` | ✓ |
 | SY-02 | …contents only, keep newer, no excludes | `-a -i --update <source>/ <target>/` | ✓ |
-| SY-03 | Sync a source with an unreadable file (`chmod 000`) | `SyncError` starting `Some files were not copied:`; the others copied. Restore permissions afterwards | ○ |
+| SY-03 | Sync a source with an unreadable file (`chmod 000`) | `SyncError` starting `Some files were not copied:`; the others copied. Restore permissions afterwards | ✓ |
 
 ### 5.2 `Tests/StateUnitTests.swift`: settings, window and navigation
 
@@ -223,8 +227,8 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Co
 | AS-10 | Change a value, `flushState()`, create a new `AppStore` | Value restored | ✓ |
 | AS-11 | `store.json` contains `{broken` | Defaults load; original bytes kept in `store.corrupt-<time>.json` | ✓ |
 | AS-12 | `addToCollection([a, a, b])`, then `[a]` | `2`, then `0` | ✓ |
-| AS-13 | Encode a `PersistedState` with **every** field set to a non-default value, load through `AppStore`, flush, decode | All fields equal. Guards against a setting missing from `init` or `save` | ○ |
-| AS-14 | Decode a store with only the required keys | Loads with documented defaults | ○ |
+| AS-13 | Encode a `PersistedState` with **every** field set to a non-default value, load through `AppStore`, flush, decode | All fields equal. Guards against a setting missing from `init` or `save` | ✓ |
+| AS-14 | Decode a store with only the required keys | Loads with documented defaults | ✓ |
 | WS-01 | `transfer` onto a clash without a resolution | `pendingConflict` set; no file changed | ✓ |
 | WS-02 | `transfer` as a move with `.replace` | New content in place, `Moved 1 item to …` | ✓ |
 | WS-03 | `undoLast` after WS-02 | Both original files back; `Undid last action (1 item)`; `canRedo` is true | ✓ |
@@ -232,21 +236,21 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Co
 | WS-05 | `saveCurrentLayout` with a blank name, then `" L "` | Ignored, then saved as `L` with 2 paths | ✓ |
 | WS-06 | `applySavedLayout` from a single pane | Layout becomes side by side | ✓ |
 | WS-07 | `tidyFolder` | Shows Smart Downloads for that folder | ✓ |
-| WS-08 | Move a noted folder, then undo | Note follows both ways | ○ |
-| WS-09 | Apply a saved layout whose second folder was deleted | No crash; the pane stays where it was | ○ |
+| WS-08 | Move a noted folder, then undo | Note follows both ways | ✓ |
+| WS-09 | Apply a saved layout whose second folder was deleted | No crash; the pane stays where it was | ✓ |
 | WS-10 | `recordUndo` 55 times | 50 steps kept, the oldest five dropped | ✓ |
 | WS-11 | `recordUndo([])` | Ignored; `canUndo` stays false | ✓ |
 | WS-12 | `forgetMissingUndoSteps` with trashed items that still exist, are gone, or are mixed | Fully missing steps removed, mixed steps keep what exists, moves untouched | ✓ |
 | WS-13 | `isTrash` for the home Trash, a normal folder, and `.Trashes/<own uid>` and `.Trashes/1` on a drive | `true, false, true, false` | ✓ |
-| WS-14 | `undoLast` twice without waiting, with two steps recorded | Only the newest is undone; the second call is ignored while the first runs | ○ |
+| WS-14 | `undoLast` twice without waiting, with two steps recorded | Only the newest is undone; the second call is ignored while the first runs | ✓ |
 | WS-15 | `FolderSetMenuItems.names` for two folders both called `S` | Parent added: `q1/S`, `q2/S` | ✓ |
 | BM-01 | Back, forward, then navigate elsewhere | Forward history cleared | ✓ |
-| BM-02 | `goUp` from a subfolder, and at `/` | Parent; no change | ✓ / ○ |
-| BM-03 | Navigate A → B → C quickly, before A loads | Items belong to C only | ○ |
+| BM-02 | `goUp` from a subfolder, and at `/` | Parent; no change | ✓ |
+| BM-03 | Navigate A → B → C quickly, before A loads | Items belong to C only | ✓ |
 | VS-01 | Unlock an unencrypted collection, `checkIdle(0)` | Unlocks without a password; never idles out | ✓ |
-| VS-02 | Encrypted collection: wrong password, right password, `checkIdle(0)` | Error, unlocked, locked with `entries` empty | ○ |
-| SH-01 | `ShelfController.hold` with the same file in two calls | Held once | ○ |
-| SH-02 | …the same file twice in **one** call | Held once | **KD-3** (held twice) |
+| VS-02 | Encrypted collection: wrong password, right password, `checkIdle(0)` | Error, unlocked, locked with `entries` empty | ✓ |
+| SH-01 | `ShelfController.hold` with the same file in two calls | Held once | ✓ |
+| SH-02 | …the same file twice in **one** call | Held once | ✓ (was KD-3) |
 | SH-03 | …with an `https` URL | Ignored | ✓ |
 
 ### 5.3 `Tests/ToolsUnitTests.swift`: scanners, formatting and layout
@@ -256,30 +260,30 @@ Source: `Sources/SmartCleanView.swift`, `SpaceLensView.swift`, `AIAgentsView.swi
 | ID | Case | Expected | |
 | --- | --- | --- | --- |
 | CL-01 | `findDuplicates`: two equal 1,000,000-byte files, two equal 999,999-byte files | Only the larger pair, `1.bin` kept and `2.bin` spare | ✓ |
-| CL-02 | `CleanScanner.scan()` with planted files: `.dmg` aged 31 days, one aged 29 days, download aged 91 days | Old installer in `installers`, 91-day file in `old_downloads`, 29-day installer in neither | ○ |
-| CL-03 | `scan()` results | Every category except `unused_apps` has URLs only inside the test home; `trash` is `.empty`, all others `.trash` | ○ |
+| CL-02 | `CleanScanner.scan()` with planted files: `.dmg` aged 31 days, one aged 29 days, download aged 91 days | Old installer in `installers`, 91-day file in `old_downloads`, 29-day installer in neither | ✓ |
+| CL-03 | `scan()` results | Every category except `unused_apps` has URLs only inside the test home; `trash` is `.empty`, all others `.trash` | ✓ |
 | SL-01 | `BubblePacker.pack` with 0 and 1 radii | `[]`, `[.zero]` | ✓ |
 | SL-02 | …with 10 mixed radii | No two circles overlap | ✓ |
-| SL-03 | `BubbleLayout.items` with 20 sized entries | 14 bubbles plus `__other__` holding the remaining total | ○ |
-| SL-04 | `BubbleLayout.place` in 600×400 and in a zero size | All circles inside the area; empty | ○ |
+| SL-03 | `BubbleLayout.items` with 20 sized entries | 14 bubbles plus `__other__` holding the remaining total | ✓ |
+| SL-04 | `BubbleLayout.place` in 600×400 and in a zero size | All circles inside the area; empty | ✓ |
 | AG-01 | `formatTokens` 999, 1000, 1,500,000 | `999`, `1.0K`, `1.5M` | ✓ |
-| AG-02 | `formatTokens(999_999)` | `1.0M` | **KD-4** (gives `1000.0K`) |
+| AG-02 | `formatTokens(999_999)` | `1.0M` | ✓ (was KD-4) |
 | AG-03 | `usageBuckets(7)` with one valid log line (10 + 5 + 100) and one broken line | 7 buckets, total 115, no crash | ✓ |
 | AG-04 | `usageBuckets` for 1 and 30 days | 1 and 10 buckets | ✓ |
-| AG-05 | `projects` with a planted `CLAUDE.md`, `AGENTS.md` and `.mcp.json` | Agents Claude and Codex, MCP count 1 | ○ |
+| AG-05 | `projects` with a planted `CLAUDE.md`, `AGENTS.md` and `.mcp.json` | Agents Claude and Codex, MCP count 1 | ✓ |
 | NE-01 | `NetworkEndpoint` with credentials / http / ` SMB://H/s ` | `nil` / `nil` / accepted as `smb` | ✓ |
 | NE-02 | `sanitizedAddress("smb://u:p@h/s?x=1#y")` | `smb://h/s` | ✓ |
 | SR-01 | `ScriptRunner.quoted("it's")` | `'it'\''s'` | ✓ |
-| SR-02 | `launcherText` for a path containing `$(touch pwned)`, a backtick and a newline; run it with `/bin/zsh` in a scratch folder | Script runs; no `pwned` file created | ○ |
-| SR-03 | `shebang` of `#!/bin/sh; rm x` and `#!python` | `nil` for both | ○ |
+| SR-02 | `launcherText` for a path containing `$(touch pwned)`, a backtick and a newline; run it with `/bin/zsh` in a scratch folder | Script runs; no `pwned` file created | ✓ |
+| SR-03 | `shebang` of `#!/bin/sh; rm x` and `#!python` | `nil` for both | ✓ |
 | FM-01 | `Formatters.size(0)` | `--` | ✓ |
 | FM-02 | `RelativeDate.string` for nil, now, yesterday | `—`, `Today, HH:mm`, `Yesterday` | ✓ |
 | FM-03 | `shortPath` for the home folder and `home/a/b` | `~`, `~/a/b` | ✓ |
-| FM-04 | `shortPath` for a sibling: home is `/Users/anna`, path is `/Users/annabel/x` | Full path | **KD-5** (gives `~bel/x`) |
+| FM-04 | `shortPath` for a sibling: home is `/Users/anna`, path is `/Users/annabel/x` | Full path | ✓ (was KD-5) |
 | FN-01 | `FolderNote` with one open and two done items | `todos` 3, `doneCount` 2, chip `Trip plan · 2 of 3` | ✓ |
 | FN-02 | `toggling` first, second, out of range | Ticked, unticked, unchanged | ✓ |
 | LO-01 | `L10n.s` for 1 and 2 in `en`; 2 in `hu` | `""`, `"s"`, `""` | ✓ |
-| LO-02 | Every `AppLanguage` | `resolvedCode` has a table or bundle; no key shown raw for the `settings.*` and `sidebar.*` tables | ○ |
+| LO-02 | Every `AppLanguage`; every key such as `sidebar.trash` that `Sources/` asks for | `resolvedCode` is a known language; no key is shown raw in any language | ✓ |
 
 ### 5.4 Already covered, don't duplicate
 
@@ -287,9 +291,9 @@ Source: `Sources/SmartCleanView.swift`, `SpaceLensView.swift`, `AIAgentsView.swi
 
 **Other suites:** Sorting, grouping, tree view, Markdown blocks, memories, tags and translation files (Browsing). Collections encryption, sidebar ordering, tab closing, Undo after Replace, quarantine, Git approval, sunburst, sync runs and widgets (Core). Renaming, conversion and compression (File tools). `.finderlock` archives (Protection).
 
-## 6. Confirmed bugs at the baseline
+## 6. Bugs found at the baseline, now fixed
 
-Reproduced with test code, not just read from the source. `duplicate` already handles dotted folder names correctly (`derivedDestination`, `FileOperations.swift:546`), so KD-1 and KD-2 have a model to follow.
+All five were fixed on 28 December 2026, and their tests are normal checks. The locations are from before the fix.
 
 | ID | Bug | Where | Impact |
 | --- | --- | --- | --- |
@@ -311,7 +315,7 @@ Reproduced with test code, not just read from the source. `duplicate` already ha
 
 - [ ] `test_all.sh` fails when a suite fails (canary proven).
 - [ ] Every case above is implemented, or listed as `BLOCKED` with a reason.
-- [ ] Zero `FAIL`. Only KD-1 to KD-5 appear as `KNOWN`.
+- [ ] Zero `FAIL`. `KNOWN` appears only for confirmed bugs that are still open.
 - [ ] Two consecutive clean runs.
 - [ ] `git status` shows changes only in `Tests/`, `Scripts/` and the README.
 

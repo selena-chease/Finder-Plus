@@ -190,7 +190,7 @@ extension FileOps {
                 }
                 let parent = original.deletingLastPathComponent()
                 guard parent.isBrowsableDirectory else { throw FileOpsError.originMissing(original.lastPathComponent) }
-                let dest = uniqueDestination(for: original, in: parent)
+                let dest = uniqueDestination(for: original, in: parent, isFolder: isPlainFolder(url))
                 try FileManager.default.moveItem(at: url, to: dest)
                 journal.append(FileJournalEntry(from: url, to: dest))
             }

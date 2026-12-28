@@ -72,7 +72,7 @@ final class ShelfController: NSObject, ObservableObject {
     }
 
     func hold(_ urls: [URL]) {
-        holding.append(contentsOf: urls.filter { $0.isFileURL && !holding.contains($0) })
+        for url in urls where url.isFileURL && !holding.contains(url) { holding.append(url) }
     }
 
     func dropOnPinned(_ urls: [URL], folder: URL, copy option: Bool) {

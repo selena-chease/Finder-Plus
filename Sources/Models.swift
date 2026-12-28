@@ -385,7 +385,8 @@ extension URL {
 
     var shortPath: String {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
-        if path.hasPrefix(home) {
+        // With the slash, so a neighbour such as “annabel” isn't taken for “anna”.
+        if path == home || path.hasPrefix(home + "/") {
             return "~" + path.dropFirst(home.count)
         }
         return path

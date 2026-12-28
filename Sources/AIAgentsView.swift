@@ -46,7 +46,8 @@ struct AgentProject: Identifiable {
 
 enum AgentScanner {
     static func formatTokens(_ count: Int64) -> String {
-        if count >= 1_000_000 { return String(format: "%.1fM", Double(count) / 1_000_000.0) }
+        // From here on, one decimal would round up to “1000.0K”.
+        if count >= 999_950 { return String(format: "%.1fM", Double(count) / 1_000_000.0) }
         if count >= 1_000 { return String(format: "%.1fK", Double(count) / 1_000.0) }
         return "\(count)"
     }

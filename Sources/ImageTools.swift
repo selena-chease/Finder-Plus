@@ -144,7 +144,7 @@ enum ImageTools {
         let stage = folder.appendingPathComponent(".finderplus-image-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: stage) }
         try data.write(to: stage, options: .withoutOverwriting)
-        let output = FileOps.uniqueDestination(for: folder.appendingPathComponent(name), in: folder)
+        let output = FileOps.uniqueDestination(for: folder.appendingPathComponent(name), in: folder, isFolder: false)
         try FileManager.default.moveItem(at: stage, to: output)
         return output
     }

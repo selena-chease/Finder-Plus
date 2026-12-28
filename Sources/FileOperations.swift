@@ -176,11 +176,14 @@ enum ArchiveQuarantine {
 }
 
 enum FileOps {
-    static func uniqueDestination(for url: URL, in dir: URL) -> URL {
+    /// A free name in `dir`: “Report 2.pdf” if “Report.pdf” is taken. `isFolder`
+    /// says what gets the name when `url` is not the item itself.
+    static func uniqueDestination(for url: URL, in dir: URL, isFolder: Bool? = nil) -> URL {
         var dest = dir.appendingPathComponent(url.lastPathComponent)
         guard itemExists(dest) else { return dest }
-        let base = url.deletingPathExtension().lastPathComponent
-        let ext = url.pathExtension
+        // A folder's name may contain dots that are not an extension.
+        let ext = isFolder ?? isPlainFolder(url) ? "" : url.pathExtension
+        let base = ext.isEmpty ? url.lastPathComponent : url.deletingPathExtension().lastPathComponent
         var i = 2
         repeat {
             let name = ext.isEmpty ? "\(base) \(i)" : "\(base) \(i).\(ext)"
@@ -515,7 +518,7 @@ enum FileOps {
     static func newFolder(containing urls: [URL], named name: String) throws -> [FileJournalEntry] {
         guard let first = urls.first else { return [] }
         let parent = first.deletingLastPathComponent()
-        let folder = uniqueDestination(for: parent.appendingPathComponent(name, isDirectory: true), in: parent)
+        let folder = uniqueDestination(for: parent.appendingPathComponent(name, isDirectory: true), in: parent, isFolder: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         let created = FileJournalEntry(from: folder, to: folder, kind: .created)
         do { return [created] + (try move(urls, to: folder)) }
@@ -525,7 +528,7 @@ enum FileOps {
 
     /// Creates an empty file under a name nothing else in the folder has.
     static func newFile(in dir: URL, named name: String) throws -> FileJournalEntry {
-        let dest = uniqueDestination(for: dir.appendingPathComponent(name), in: dir)
+        let dest = uniqueDestination(for: dir.appendingPathComponent(name), in: dir, isFolder: false)
         try Data().write(to: dest, options: .withoutOverwriting)
         return FileJournalEntry(from: dest, to: dest, kind: .created)
     }
