@@ -160,29 +160,33 @@ struct SidebarShelf: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
+            if shelf.holding.isEmpty {
                 Button { shelf.toggle() } label: {
                     Label("Drop Shelf", systemImage: "tray.and.arrow.down")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(Theme.secondary)
                         .lineLimit(1)
+                        .frame(maxWidth: .infinity, minHeight: 38)
                         .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .help("⌥Space")
-                Spacer(minLength: 0)
-                if !shelf.holding.isEmpty {
+            } else {
+                HStack(spacing: 6) {
+                    Button { shelf.toggle() } label: {
+                        Label("Drop Shelf", systemImage: "tray.and.arrow.down")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Theme.secondary)
+                            .lineLimit(1)
+                            .contentShape(Rectangle())
+                    }
+                    .help("⌥Space")
+                    Spacer(minLength: 0)
                     Button("Clear") { shelf.holding = [] }
                         .font(.system(size: 10.5))
                         .foregroundStyle(Theme.accent)
                 }
-            }
-            .buttonStyle(.plain)
-            if shelf.holding.isEmpty {
-                Text("Drop files here")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.tertiary)
-                    .frame(maxWidth: .infinity, minHeight: 34)
-            } else {
+                .buttonStyle(.plain)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(shelf.holding, id: \.self) { url in

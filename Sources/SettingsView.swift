@@ -477,7 +477,7 @@ struct SettingsView: View {
 
                 Divider().overlay(Theme.hairline)
 
-                settingsRow(L("Tab style"), subtitle: L("Finder and Legacy tabs share the full width of the top bar. Legacy looks as in macOS Sequoia.")) {
+                settingsRow(L("Tab style"), subtitle: L("Appearance of tabs in the top bar")) {
                     Picker("", selection: $store.tabStyle) {
                         Text(L("Liquid Glass")).tag(TabStyle.glass)
                         Text(L("Finder")).tag(TabStyle.finder)

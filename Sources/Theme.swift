@@ -47,46 +47,122 @@ struct IconRequest: Equatable {
 
 /// Window background palette options for Dark and Light modes.
 enum DarkWindowBackground: String, CaseIterable, Identifiable {
+    case finder
     case classic
     case warmGrey
 
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .classic: return "Default"
-        case .warmGrey: return "Warm Grey"
+        case .finder: return "Default"
+        case .classic: return "Dark"
+        case .warmGrey: return "Light"
         }
     }
-    var windowBG: UInt32 { self == .warmGrey ? 0x3B3934 : 0x141417 }
-    var sidebarBG: UInt32 { self == .warmGrey ? 0x32302B : 0x1C1C21 }
-    var card: UInt32 { self == .warmGrey ? 0x45433D : 0x202026 }
-    var cardHover: UInt32 { self == .warmGrey ? 0x4E4B44 : 0x26262E }
-    var elevated: UInt32 { self == .warmGrey ? 0x535049 : 0x2A2A32 }
-    var listRowAlt: UInt32 { self == .warmGrey ? 0x44423C : 0x222228 }
+    var windowBG: UInt32 {
+        switch self {
+        case .finder: return 0x1E1E1E
+        case .classic: return 0x141417
+        case .warmGrey: return 0x3B3934
+        }
+    }
+    var sidebarBG: UInt32 {
+        switch self {
+        case .finder: return 0x262626
+        case .classic: return 0x1C1C21
+        case .warmGrey: return 0x32302B
+        }
+    }
+    var card: UInt32 {
+        switch self {
+        case .finder: return 0x2A2A2A
+        case .classic: return 0x202026
+        case .warmGrey: return 0x45433D
+        }
+    }
+    var cardHover: UInt32 {
+        switch self {
+        case .finder: return 0x323232
+        case .classic: return 0x26262E
+        case .warmGrey: return 0x4E4B44
+        }
+    }
+    var elevated: UInt32 {
+        switch self {
+        case .finder: return 0x363636
+        case .classic: return 0x2A2A32
+        case .warmGrey: return 0x535049
+        }
+    }
+    var listRowAlt: UInt32 {
+        switch self {
+        case .finder: return 0x292929
+        case .classic: return 0x222228
+        case .warmGrey: return 0x44423C
+        }
+    }
 }
 
 enum LightWindowBackground: String, CaseIterable, Identifiable {
+    case finder
     case classic
     case lightBeige
 
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .classic: return "Default"
-        case .lightBeige: return "Light Beige"
+        case .finder: return "Default"
+        case .classic: return "Cool Grey"
+        case .lightBeige: return "Beige"
         }
     }
-    var windowBG: UInt32 { self == .lightBeige ? 0xF5EFE6 : 0xF6F6F9 }
-    var sidebarBG: UInt32 { self == .lightBeige ? 0xECE4D8 : 0xECECF2 }
-    var card: UInt32 { self == .lightBeige ? 0xFCF9F4 : 0xFFFFFF }
-    var cardHover: UInt32 { self == .lightBeige ? 0xEFE8DC : 0xF0F0F5 }
-    var elevated: UInt32 { self == .lightBeige ? 0xFCF9F4 : 0xFFFFFF }
-    var listRowAlt: UInt32 { self == .lightBeige ? 0xEAE2D5 : 0xEAEAF0 }
+    var windowBG: UInt32 {
+        switch self {
+        case .finder: return 0xFFFFFF
+        case .classic: return 0xF6F6F9
+        case .lightBeige: return 0xF5EFE6
+        }
+    }
+    var sidebarBG: UInt32 {
+        switch self {
+        case .finder: return 0xF2F2F2
+        case .classic: return 0xECECF2
+        case .lightBeige: return 0xECE4D8
+        }
+    }
+    var card: UInt32 {
+        switch self {
+        case .finder: return 0xFFFFFF
+        case .classic: return 0xFFFFFF
+        case .lightBeige: return 0xFCF9F4
+        }
+    }
+    var cardHover: UInt32 {
+        switch self {
+        case .finder: return 0xF0F0F2
+        case .classic: return 0xF0F0F5
+        case .lightBeige: return 0xEFE8DC
+        }
+    }
+    var elevated: UInt32 {
+        switch self {
+        case .finder: return 0xFFFFFF
+        case .classic: return 0xFFFFFF
+        case .lightBeige: return 0xFCF9F4
+        }
+    }
+    var listRowAlt: UInt32 {
+        switch self {
+        case .finder: return 0xF4F5F7
+        case .classic: return 0xEAEAF0
+        case .lightBeige: return 0xEAE2D5
+        }
+    }
 }
 
 @Observable final class WindowBackgroundPalette {
-    var dark: DarkWindowBackground = .classic
-    var light: LightWindowBackground = .classic
+    var dark: DarkWindowBackground = .finder
+    var light: LightWindowBackground = .finder
     static let shared = WindowBackgroundPalette()
 }
 

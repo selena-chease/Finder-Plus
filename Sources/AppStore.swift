@@ -218,10 +218,10 @@ final class AppStore: ObservableObject {
     /// How files look in icon view.
     @Published var filePreviewStyle = FilePreviewStyle.filled { didSet { save() } }
     @Published var appearance = "dark" { didSet { save(); applyAppearance() } }
-    @Published var darkBackground = DarkWindowBackground.classic {
+    @Published var darkBackground = DarkWindowBackground.finder {
         didSet { WindowBackgroundPalette.shared.dark = darkBackground; save() }
     }
-    @Published var lightBackground = LightWindowBackground.classic {
+    @Published var lightBackground = LightWindowBackground.finder {
         didSet { WindowBackgroundPalette.shared.light = lightBackground; save() }
     }
     @Published var themeAccent: UInt32 = Theme.defaultAccent { didSet { Theme.setAccent(themeAccent); save() } }
@@ -381,8 +381,8 @@ final class AppStore: ObservableObject {
         iconSpacing = min(max(state.iconSpacing ?? Self.defaultIconSpacing, 0), Self.iconSpacings.count - 1)
         filePreviewStyle = state.filePreviewStyle.flatMap(FilePreviewStyle.init) ?? .filled
         appearance = state.appearance ?? "dark"
-        darkBackground = state.darkBackground.flatMap(DarkWindowBackground.init) ?? .classic
-        lightBackground = state.lightBackground.flatMap(LightWindowBackground.init) ?? .classic
+        darkBackground = state.darkBackground.flatMap(DarkWindowBackground.init) ?? .finder
+        lightBackground = state.lightBackground.flatMap(LightWindowBackground.init) ?? .finder
         themeAccent = (state.themeAccent ?? Theme.defaultAccent) & 0xFFFFFF
         folderIconStyle = state.folderIconStyle.flatMap(FolderIconStyle.init) ?? .glass
         customLocationPaths = state.customLocationPaths ?? []
