@@ -202,7 +202,7 @@ final class AppStore: ObservableObject {
     @Published var lastFolder: String? { didSet { save() } }
     @Published var openLastFolderOnLaunch = false { didSet { save() } }
     @Published var iconDensity = "medium" { didSet { save() } }
-    @Published var appearance = "dark" { didSet { save() } }
+    @Published var appearance = "dark" { didSet { save(); applyAppearance() } }
     @Published var themeAccent: UInt32 = Theme.defaultAccent { didSet { Theme.setAccent(themeAccent); save() } }
     @Published var folderIconStyle = FolderIconStyle.glass {
         didSet { FolderIconSettings.shared.style = folderIconStyle; save() }
@@ -805,13 +805,18 @@ final class AppStore: ObservableObject {
 
     var iconPx: CGFloat { [72, 95, 121, 154, 201, 250, 320][iconSizeStep] }
 
-    var colorScheme: ColorScheme? {
+    /// The look the setting asks for; nil follows macOS.
+    var nsAppearance: NSAppearance? {
         switch appearance {
-        case "light": return .light
+        case "light": return NSAppearance(named: .aqua)
         case "system": return nil
-        default: return .dark
+        default: return NSAppearance(named: .darkAqua)
         }
     }
+
+    /// Set on the app rather than with `preferredColorScheme`: going back to nil
+    /// there leaves open windows in their old look until they are redrawn.
+    func applyAppearance() { NSApp?.appearance = nsAppearance }
 
     var locale: Locale {
         Locale(identifier: (AppLanguage(rawValue: language) ?? .system).localeIdentifier)

@@ -233,7 +233,7 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | AS-06 | `addRecent` 60 times, then an existing one | At most 40, no duplicates, latest first | ✓ |
 | AS-07 | `setSidebarLabel` with `"  Tidy "`, then `" "` | `Tidy`, then the default | ✓ |
 | AS-08 | Hide a row twice, hide one in another group, restore the first group | Counted once; other group stays hidden | ✓ |
-| AS-09 | `colorScheme` for `light`, `system`, an unknown value | `.light`, `nil`, `.dark` | ✓ |
+| AS-09 | `nsAppearance` for `light`, `system`, an unknown value | `.aqua`, `nil`, `.darkAqua` | ✓ |
 | AS-10 | Change a value, `flushState()`, create a new `AppStore` | Value restored | ✓ |
 | AS-11 | `store.json` contains `{broken` | Defaults load; original bytes kept in `store.corrupt-<time>.json` | ✓ |
 | AS-12 | `addToCollection([a, a, b])`, then `[a]` | `2`, then `0` | ✓ |

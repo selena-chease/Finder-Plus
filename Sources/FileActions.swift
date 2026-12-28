@@ -302,12 +302,13 @@ struct TrashBar: View {
 private struct FileDragSource: ViewModifier {
     let url: URL
     let browser: BrowserModel
+    let hitArea: IconHitArea?
     let select: () -> Void
     @State private var source = DragSourceView()
 
     func body(content: Content) -> some View {
         content
-            .background(DragSourceHost(view: source, url: url, browser: browser))
+            .background(DragSourceHost(view: source, url: url, browser: browser, hitArea: hitArea))
             .simultaneousGesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
@@ -340,9 +341,10 @@ private struct FileDragSource: ViewModifier {
 }
 
 extension View {
-    /// Makes an item of a folder view selectable and draggable.
-    func fileDragSource(_ url: URL, in browser: BrowserModel, select: @escaping () -> Void) -> some View {
-        modifier(FileDragSource(url: url, browser: browser, select: select))
+    /// Makes an item of a folder view selectable and draggable. `hitArea` is the
+    /// part a dragged selection rectangle has to touch; without it, all of the item.
+    func fileDragSource(_ url: URL, in browser: BrowserModel, hitArea: IconHitArea? = nil, select: @escaping () -> Void) -> some View {
+        modifier(FileDragSource(url: url, browser: browser, hitArea: hitArea, select: select))
     }
 
     /// Selects on the first click without waiting for a possible second one.
@@ -356,10 +358,12 @@ private struct DragSourceHost: NSViewRepresentable {
     let view: DragSourceView
     let url: URL
     let browser: BrowserModel
+    let hitArea: IconHitArea?
     func makeNSView(context: Context) -> DragSourceView { view }
     func updateNSView(_ view: DragSourceView, context: Context) {
         view.url = url
         view.browser = browser
+        view.hitArea = hitArea
     }
 }
 
@@ -368,6 +372,7 @@ final class DragSourceView: NSView, NSDraggingSource {
     static let live = NSHashTable<DragSourceView>.weakObjects()
     var url: URL?
     weak var browser: BrowserModel?
+    var hitArea: IconHitArea?
     var pressTime: TimeInterval = 0
     var dragging = false
     var selectsOnRelease = false

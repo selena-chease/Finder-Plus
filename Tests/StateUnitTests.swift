@@ -274,8 +274,8 @@ import Foundation
         let hidden = store.hiddenSidebarCount("tools")
         store.restoreHiddenSidebarItems("tools")
         Unit.check("AS-08", hidden == 1 && store.hiddenSidebarItems == ["tags/x"], store.hiddenSidebarItems)
-        let schemes = ["light", "system", "??"].map { value in store.appearance = value; return store.colorScheme }
-        Unit.check("AS-09", schemes == [.light, nil, .dark], schemes)
+        let schemes = ["light", "system", "??"].map { value in store.appearance = value; return store.nsAppearance?.name }
+        Unit.check("AS-09", schemes == [.aqua, nil, .darkAqua], schemes)
 
         let nativeBefore = store.nativeQuickPreview
         store.nativeQuickPreview = true

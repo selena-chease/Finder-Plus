@@ -103,9 +103,9 @@ struct RootView: View {
         .focusedObject(store)
         .focusedObject(window.focusedBrowser)
         .tint(Theme.accent)
-        .preferredColorScheme(store.colorScheme)
         .environment(\.locale, store.locale)
         .onAppear {
+            store.applyAppearance()
             store.applyAppIcon()
             window.attach(store: store)
             ShelfController.shared.attach(store: store)

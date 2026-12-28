@@ -71,7 +71,6 @@ struct SettingsView: View {
         .background(Theme.windowBG)
         .background(HiddenWindowTitle())
         .tint(Theme.accent)
-        .preferredColorScheme(store.colorScheme)
     }
 
     private var settingsSidebar: some View {

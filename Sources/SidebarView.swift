@@ -104,7 +104,7 @@ struct SidebarView: View {
                     ForEach(order, id: \.self) { id in
                         if let item = store.collections.first(where: { $0.id.uuidString == id }) {
                             nav(.vault(item.id)) {
-                                SidebarLabel(item.name, symbol: item.symbol, color: item.isMemories ? Theme.pink : Theme.accent)
+                                SidebarLabel(item.name, symbol: item.symbol)
                             }
                             .modifier(reorderRow(group: "collections", id: id, order: order, files: item.isMemories ? { urls in
                                 let added = store.addToCollection(urls, id: item.id)
@@ -496,7 +496,7 @@ struct SidebarView: View {
         case "iphone":
             nav(.iphone) {
                 HStack(spacing: 8) {
-                    SidebarLabel(name, symbol: "iphone", color: Theme.accent)
+                    SidebarLabel(name, symbol: "iphone")
                     Spacer(minLength: 0)
                     Circle().fill(Theme.green).frame(width: 6, height: 6)
                 }
@@ -832,7 +832,7 @@ struct NetworkServerRow: View {
                 HStack(spacing: 6) {
                     SidebarNavigationButton(item: .network(server.id), action: {
                         window.openFolder(URL(fileURLWithPath: mount)); window.selection = .network(server.id)
-                    }, label: SidebarLabel(server.name, symbol: "externaldrive.connected.to.line.below", color: Theme.accent))
+                    }, label: SidebarLabel(server.name, symbol: "externaldrive.connected.to.line.below"))
                     Spacer(minLength: 0)
                     Button {
                         disconnect(mount: mount)

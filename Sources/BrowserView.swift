@@ -1796,10 +1796,17 @@ private struct IconCell: View, Equatable {
         } else { base }
     }
 
+    private var hitArea: IconHitArea {
+        // A folder is 0.72 as high as it is wide and sits centred in a tall card.
+        IconHitArea(iconWidth: width, topGap: item.isBrowsable && tall ? width * 0.14 : 0)
+    }
+
     private var base: some View {
         card
+            // The name field is wider than the icon, so it gets the whole card.
+            .contentShape(renaming ? AnyShape(Rectangle()) : AnyShape(hitArea))
             .onTapGesture(count: 2) { window.open([item.url], in: browser) }
-            .fileDragSource(item.url, in: browser) { if !renaming { select() } }
+            .fileDragSource(item.url, in: browser, hitArea: hitArea) { if !renaming { select() } }
             .contextMenu { SelectionContextMenu(url: item.url, browser: browser) }
     }
 
@@ -1931,11 +1938,10 @@ struct FolderCard: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
+        .padding(.vertical, IconHitArea.verticalPadding)
         .padding(.horizontal, 8)
         .fileOSCard(selected: selected, chrome: store.showItemCards)
         .opacity(item.isHidden ? 0.55 : 1)
-        .contentShape(Rectangle())
     }
 }
 
@@ -2013,11 +2019,10 @@ struct FileCard: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
+        .padding(.vertical, IconHitArea.verticalPadding)
         .padding(.horizontal, 8)
         .fileOSCard(selected: selected, chrome: store.showItemCards)
         .opacity(item.isHidden ? 0.55 : 1)
-        .contentShape(Rectangle())
         .task(id: item.url) {
             if item.group == .videos {
                 duration = await ThumbnailCache.shared.duration(for: item.url)

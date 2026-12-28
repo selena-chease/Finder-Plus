@@ -24,7 +24,25 @@ struct MarqueeOverlay: View {
     }
 }
 
-/// The empty space behind the cards: a click clears the selection, a drag
+/// The part of an icon view card that takes the pointer: the icon and the name.
+/// The margin around them belongs to the empty space, so a drag can start there.
+struct IconHitArea: Shape {
+    static let verticalPadding: CGFloat = 12
+    let iconWidth: CGFloat
+    /// Unused space above the icon, for a folder in a card as tall as a file's.
+    var topGap: CGFloat = 0
+
+    func path(in rect: CGRect) -> Path { Path(area(in: rect)) }
+
+    func area(in rect: CGRect) -> CGRect {
+        let width = min(iconWidth, rect.width)
+        let top = Self.verticalPadding + topGap
+        return CGRect(x: rect.midX - width / 2, y: rect.minY + top,
+                      width: width, height: max(0, rect.height - top - Self.verticalPadding))
+    }
+}
+
+/// The empty space around the icons: a click clears the selection, a drag
 /// selects every card it touches, as in Finder.
 struct MarqueeArea: NSViewRepresentable {
     let marquee: Marquee
@@ -116,7 +134,8 @@ final class MarqueeView: NSView {
                           width: abs(point.x - origin.x), height: abs(point.y - origin.y)).intersection(bounds)
         for view in DragSourceView.live.allObjects where view.browser === browser && view.window === window {
             guard let url = view.url, view.isDescendant(of: enclosingScrollView ?? self) else { continue }
-            let frame = view.convert(view.bounds, to: self)
+            let bounds = view.convert(view.bounds, to: self)
+            let frame = view.hitArea?.area(in: bounds) ?? bounds
             cards.insert(Card(url: url, x: frame.minX, y: frame.minY, width: frame.width, height: frame.height))
         }
         let touched = Set(cards.lazy.filter { $0.frame.intersects(area) }.map(\.url))
