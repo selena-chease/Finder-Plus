@@ -369,6 +369,19 @@ extension View {
         modifier(FileDragSource(url: url, browser: browser, hitArea: hitArea, select: select))
     }
 
+    /// Lets a folder's cell in a table take files. Beside a folder, also on a
+    /// file's row, a drop belongs to the pane.
+    @ViewBuilder func folderDrop(_ item: FileItem, in window: WindowState) -> some View {
+        if item.isBrowsable {
+            // The whole cell, not only the icon and the name.
+            frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                .dropDestination(for: URL.self) { urls, _ in
+                    window.drop(urls, onto: item.url, copy: NSEvent.modifierFlags.contains(.option))
+                    return true
+                }
+        } else { self }
+    }
+
     /// Selects on the first click without waiting for a possible second one.
     func onClick(select: @escaping () -> Void, open: @escaping () -> Void) -> some View {
         onTapGesture(count: 2, perform: open)

@@ -2243,12 +2243,7 @@ struct FileListView: View {
                             alternate: browser.alternateRows.contains(item.id), dark: colorScheme == .dark))
                             .allowsHitTesting(false)
                     }
-                    .dropDestination(for: URL.self) { urls, _ in
-                        guard item.isBrowsable else { return false }
-                        let copy = NSEvent.modifierFlags.contains(.option)
-                        window.drop(urls, onto: item.url, copy: copy)
-                        return true
-                    }
+                    .folderDrop(item, in: window)
             }
             .width(min: 220, ideal: 320)
             TableColumn(store.t("browser.dateModified")) { item in

@@ -124,10 +124,6 @@ struct FileTreeView: View {
             FileListRowStripe(color: Theme.listRowBackground(alternate: row.alternate, dark: colorScheme == .dark))
                 .allowsHitTesting(false)
         }
-        .dropDestination(for: URL.self) { urls, _ in
-            guard row.item.isBrowsable else { return false }
-            window.drop(urls, onto: row.item.url, copy: NSEvent.modifierFlags.contains(.option))
-            return true
-        }
+        .folderDrop(row.item, in: window)
     }
 }
