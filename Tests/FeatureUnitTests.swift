@@ -291,7 +291,7 @@ import SwiftUI
         model.removeEntries([a, root.appendingPathComponent("small.bin")])
         Unit.check("SM-06", names(model.entries.map(\.url)) == ["P.photoslibrary", "b", "link"], names(model.entries.map(\.url)))
         // The test folder is below /private, where the two spellings of a path differ.
-        Unit.known("SM-08", "KD-7", model.selection.count == 2)
+        Unit.check("SM-08", model.selection == Set(model.entries.filter { !$0.skipped }.map(\.id)), model.selection.sorted())
         try file("late", in: root)
         model.rescan()
         let again = await ready()
@@ -497,7 +497,7 @@ import SwiftUI
             return AgentScanner.projects(customPaths: [app.path], servers: [server]).first { $0.path == app.path }?.activePort
         }
         Unit.check("AG-06", port(app.path) == "3000" && port(app.path + "/web") == "3000" && port("") == nil && port("/elsewhere") == nil)
-        Unit.known("AG-07", "KD-6", port(app.path + "-old") == nil)
+        Unit.check("AG-07", port(app.path + "-old") == nil)
     }
 
     // MARK: Small rules

@@ -205,7 +205,8 @@ enum AgentScanner {
             // Read only a bounded local HEAD file, without running Git or following
             // repository-controlled gitdir pointers.
             let branch = GitStatus.localBranch(for: dir)
-            let port = servers.first { !$0.cwd.isEmpty && $0.cwd.hasPrefix(dir.path) }?.port
+            // With the slash, so a server in “app-old” isn't taken for one in “app”.
+            let port = servers.first { $0.cwd == dir.path || $0.cwd.hasPrefix(dir.path + "/") }?.port
             return AgentProject(
                 id: dir.path,
                 name: dir.displayName,

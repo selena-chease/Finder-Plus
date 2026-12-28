@@ -221,7 +221,7 @@ final class SpaceLensModel: ObservableObject {
     func removeEntries(_ urls: [URL]) {
         let paths = Set(urls.map { $0.standardizedFileURL.path })
         entries.removeAll { paths.contains($0.url.standardizedFileURL.path) }
-        selection = selection.filter { !paths.contains($0) }
+        selection.formIntersection(entries.map(\.id))
         cache = [current.path: entries]
         refreshVolume()
     }

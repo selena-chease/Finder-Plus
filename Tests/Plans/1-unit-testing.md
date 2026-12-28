@@ -349,7 +349,7 @@ No case here sends anything to the Trash.
 | SM-05 | Up at `/` | No change | ✓ |
 | SM-06 | Remove entries | Gone from the list | ✓ |
 | SM-07 | Add a file, rescan | Listed | ✓ |
-| SM-08 | Remove selected entries in a folder below `/private` | No longer selected | **KD-7** |
+| SM-08 | Remove selected entries in a folder below `/private` | No longer selected | ✓ (was KD-7) |
 | SE-01 | Search names in a folder | Folders first, then this folder, then deeper; no hidden files, nothing inside apps | ✓ |
 | SE-02 | …with file contents | Text files too, not other formats | ✓ |
 | SE-03 | The same through `SearchModel` | Results counted per kind | ✓ |
@@ -381,7 +381,7 @@ No case here sends anything to the Trash.
 | GI-01 | Git branch and number of changes, approved | `qa/branch`, 2 | ✓ |
 | GI-02 | `localBranch` when detached, for a `.git` file, without Git | `nil` | ✓ |
 | AG-06 | Match a server to a project: same folder, below it, unknown, elsewhere | Port, port, none, none | ✓ |
-| AG-07 | …a server in `qa-app-old` for project `qa-app` | None | **KD-6** |
+| AG-07 | …a server in `qa-app-old` for project `qa-app` | None | ✓ (was KD-6) |
 | TP-01 | `TransferMeter` with values that go back and past the end | Never does either; silent when the total is 0 | ✓ |
 | TP-02 | `fraction` with items, bytes, neither | Items; bytes win; `nil` | ✓ |
 | ER-01 | Text of a transfer that stopped after 0, 1 and 2 items | Reason only; `1 item`; `2 items` | ✓ |
@@ -397,7 +397,7 @@ No case here sends anything to the Trash.
 
 ## 6. Bugs found
 
-**Open.** Reported as `KNOWN` by the unit run:
+**Found by the `Feature` suite, now fixed** (28 December 2026):
 
 | ID | Bug | Where | Impact |
 | --- | --- | --- | --- |
