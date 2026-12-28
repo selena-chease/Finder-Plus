@@ -226,7 +226,9 @@ struct SmartDownloadsView: View {
         }
         .task(id: targetFolder) { scan() }
         // Sorting, Undo and Redo, also from the menu, change what is left to sort.
-        .onChange(of: window.undoSteps.count) { _, _ in scan() }
+        // A step leaves the list when its undo starts, too early to look again.
+        .onChange(of: window.undoSteps.count) { before, after in if after > before { scan() } }
+        .onChange(of: window.replays) { scan() }
     }
 
     private func scan() {
