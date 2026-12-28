@@ -1251,11 +1251,7 @@ struct StatusBar: View {
         .background(Theme.sidebarBG.opacity(0.5))
         .task(id: browser.directory) {
             let dir = browser.directory
-            freeSpace = await Task.detached(priority: .utility) {
-                guard let rv = try? dir.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
-                      let free = rv.volumeAvailableCapacityForImportantUsage else { return nil }
-                return ByteCountFormatter.string(fromByteCount: free, countStyle: .file)
-            }.value
+            freeSpace = await DiskSpace.read(dir).map { ByteCountFormatter.string(fromByteCount: $0.free, countStyle: .file) }
         }
     }
 }

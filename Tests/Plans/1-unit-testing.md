@@ -305,6 +305,8 @@ Source: `Sources/SmartCleanView.swift`, `SpaceLensView.swift`, `AIAgentsView.swi
 | FM-02 | `RelativeDate.string` for nil, now, yesterday | Empty, `Today, HH:mm`, `Yesterday` | ✓ |
 | FM-03 | `shortPath` for the home folder and `home/a/b` | `~`, `~/a/b` | ✓ |
 | FM-04 | `shortPath` for a sibling: home is `/Users/anna`, path is `/Users/annabel/x` | Full path | ✓ (was KD-5) |
+| DS-01 | Free space when macOS gives 0 or nothing for the figure with purgeable space | The plain free space | ✓ |
+| DS-02 | Free space of the home folder; of a missing folder | Above 0, at most the total; `nil` | ✓ |
 | FN-01 | `FolderNote` with one open and two done items | `todos` 3, `doneCount` 2, chip `Trip plan · 2 of 3` | ✓ |
 | FN-02 | `toggling` first, second, out of range | Ticked, unticked, unchanged | ✓ |
 | LO-01 | `L10n.s` for 1 and 2 in `en`; 2 in `hu` | `""`, `"s"`, `""` | ✓ |

@@ -123,11 +123,21 @@ struct DiskSpace: Sendable {
     let free: Int64
 
     static func read(_ url: URL = URL(fileURLWithPath: "/")) async -> DiskSpace? {
-        await Task.detached(priority: .utility) {
-            guard let rv = try? url.resourceValues(forKeys: [.volumeNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]) else { return nil }
-            return DiskSpace(name: rv.volumeName, total: Int64(rv.volumeTotalCapacity ?? 0),
-                             free: rv.volumeAvailableCapacityForImportantUsage ?? 0)
-        }.value
+        await Task.detached(priority: .utility) { measure(url) }.value
+    }
+
+    /// Waits for the answer: not for the main thread.
+    static func measure(_ url: URL) -> DiskSpace? {
+        guard let rv = try? url.resourceValues(forKeys: [.volumeNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey,
+                                                         .volumeAvailableCapacityForImportantUsageKey]) else { return nil }
+        return DiskSpace(name: rv.volumeName, total: Int64(rv.volumeTotalCapacity ?? 0),
+                         free: free(plain: rv.volumeAvailableCapacity, withPurgeable: rv.volumeAvailableCapacityForImportantUsage))
+    }
+
+    /// The figure with what macOS can clear by itself is the one Finder shows,
+    /// but it is 0 on disks other than the startup disk.
+    static func free(plain: Int?, withPurgeable: Int64?) -> Int64 {
+        max(Int64(plain ?? 0), withPurgeable ?? 0)
     }
 }
 

@@ -205,10 +205,9 @@ struct AboutMacView: View {
                 m.modelIdentifier = Shell.run("/usr/sbin/sysctl", ["-n", "hw.model"])?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "—"
                 m.architecture = Shell.run("/usr/bin/uname", ["-m"])?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "—"
                 m.kernel = Shell.run("/usr/bin/uname", ["-r"])?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "—"
-                let root = URL(fileURLWithPath: "/")
-                if let rv = try? root.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]) {
-                    m.diskTotal = Int64(rv.volumeTotalCapacity ?? 0)
-                    m.diskFree = rv.volumeAvailableCapacityForImportantUsage ?? 0
+                if let disk = DiskSpace.measure(URL(fileURLWithPath: "/")) {
+                    m.diskTotal = disk.total
+                    m.diskFree = disk.free
                 }
                 if let batt = Shell.run("/usr/bin/pmset", ["-g", "batt"]),
                    let range = batt.range(of: #"\d+%"#, options: .regularExpression) {

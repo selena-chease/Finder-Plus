@@ -553,6 +553,12 @@ import SwiftUI
         Unit.check("ER-01", texts == [reason, "1 item finished before stopping. Undo is available. " + reason, "2 items finished before stopping. Undo is available. " + reason], texts)
         Unit.check("ER-02", message(1, FileOpsError.cancelled).isCancellation && !message(1).isCancellation)
 
+        // Disks other than the startup disk give no figure with purgeable space.
+        Unit.check("DS-01", DiskSpace.free(plain: 5, withPurgeable: 9) == 9 && DiskSpace.free(plain: 5, withPurgeable: 0) == 5
+            && DiskSpace.free(plain: 5, withPurgeable: nil) == 5 && DiskSpace.free(plain: nil, withPurgeable: nil) == 0)
+        let home = DiskSpace.measure(home)
+        Unit.check("DS-02", home.map { $0.free > 0 && $0.free <= $0.total } == true && DiskSpace.measure(URL(fileURLWithPath: "/no/such/folder")) == nil, home as Any)
+
         let area = IconHitArea(iconWidth: 60, topGap: 10)
         Unit.check("IC-01", area.area(in: CGRect(x: 10, y: 0, width: 100, height: 100)) == CGRect(x: 30, y: 22, width: 60, height: 66)
             && area.area(in: CGRect(x: 0, y: 0, width: 40, height: 20)) == CGRect(x: 0, y: 22, width: 40, height: 0))
