@@ -899,6 +899,17 @@ final class AppStore: ObservableObject {
         let img = variant.image(size: 512)
         appIconImage = img
         NSApp?.applicationIconImage = img
+        guard !isLoading else { return }
+        let bundleURL = Bundle.main.bundleURL
+        guard bundleURL.pathExtension.lowercased() == "app" else { return }
+        let bundlePath = bundleURL.path
+        let customIconPath = bundleURL.appendingPathComponent("Icon\r").path
+        let iconForBundle: NSImage? = variant == .finderPlus ? nil : img
+        Task.detached(priority: .utility) {
+            if iconForBundle == nil && !FileManager.default.fileExists(atPath: customIconPath) { return }
+            NSWorkspace.shared.setIcon(iconForBundle, forFile: bundlePath, options: [])
+            NSWorkspace.shared.noteFileSystemChanged(bundlePath)
+        }
     }
 
     // MARK: - Installed tools detection
