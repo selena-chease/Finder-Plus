@@ -1099,48 +1099,55 @@ struct PathBreadcrumbsView: View {
 struct PathBarView: View {
     @ObservedObject var browser: BrowserModel
     var compact = false
-    @EnvironmentObject var store: AppStore
-    @State private var showNote = false
 
     var body: some View {
         HStack(spacing: 6) {
             PathBreadcrumbsView(browser: browser, compact: compact)
             Spacer(minLength: 6)
-            if let noteText = store.note(for: browser.directory) {
-                let note = FolderNote(text: noteText)
-                Button { showNote = true } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "note.text")
-                            .font(.system(size: 9))
-                        Text(note.chipText)
-                            .font(.system(size: 10.5, weight: .medium))
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(Color(hex: 0x4A3B00))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(Theme.yellow.opacity(0.92)))
-                }
-                .buttonStyle(.plain)
-                .help("Folder note")
-            }
-            if !compact {
-                Button { showNote = true } label: {
-                    Image(systemName: "note.text.badge.plus")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.tertiary)
-                }
-                .buttonStyle(.plain)
-                .help("Add a folder note")
-            }
+            FolderNoteButton(directory: browser.directory)
         }
         .padding(.horizontal, compact ? 10 : 12)
         .padding(.vertical, compact ? 4 : 5)
+    }
+}
+
+/// Shows the start of the folder's note, or offers to add one.
+struct FolderNoteButton: View {
+    let directory: URL
+    @EnvironmentObject var store: AppStore
+    @State private var showNote = false
+
+    var body: some View {
+        let note = store.note(for: directory).map(FolderNote.init)
+        Button { showNote = true } label: {
+            if let note {
+                HStack(spacing: 4) {
+                    Image(systemName: "note.text")
+                        .font(.system(size: 9))
+                    Text(note.chipText)
+                        .font(.system(size: 10.5, weight: .medium))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(Color(hex: 0x4A3B00))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 2)
+                .background(Capsule().fill(Theme.yellow.opacity(0.92)))
+                .frame(maxWidth: 160)
+                .fixedSize(horizontal: true, vertical: false)
+            } else {
+                Image(systemName: "note.text.badge.plus")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.tertiary)
+                    .contentShape(Rectangle())
+            }
+        }
+        .buttonStyle(.plain)
+        .help(note == nil ? "Add a folder note" : "Folder note")
+        .accessibilityLabel(note == nil ? "Add a folder note" : "Folder note")
         .popover(isPresented: $showNote) {
-            FolderNoteEditor(directory: browser.directory)
+            FolderNoteEditor(directory: directory)
                 .environmentObject(store)
         }
-
     }
 }
 
@@ -1219,6 +1226,8 @@ struct StatusBar: View {
             PathBreadcrumbsView(browser: browser, compact: false)
                 .layoutPriority(1)
             GitStatusButton(directory: browser.directory)
+                .id(browser.directory)
+            FolderNoteButton(directory: browser.directory)
                 .id(browser.directory)
 
             Spacer(minLength: 8)
