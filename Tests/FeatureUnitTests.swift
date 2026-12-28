@@ -752,6 +752,11 @@ import SwiftUI
         let home = DiskSpace.measure(home)
         Unit.check("DS-02", home.map { $0.free > 0 && $0.free <= $0.total } == true && DiskSpace.measure(URL(fileURLWithPath: "/no/such/folder")) == nil, home as Any)
 
+        func bar(_ values: [Double], total: Double) -> [CGFloat] { SegmentedStorageBar.widths(of: values, total: total, in: 103) }
+        let full = bar([1, 899, 100], total: 1000), part = bar([250], total: 1000)
+        Unit.check("BW-01", full.first == 4 && abs(full.reduce(0, +) - 100) < 0.1 && full[1] > full[2] && part == [25.75]
+            && bar([], total: 1) == [] && bar(Array(repeating: 1, count: 40), total: 40).reduce(0, +) <= 103, full)
+
         let area = IconHitArea(iconWidth: 60, topGap: 10)
         Unit.check("IC-01", area.area(in: CGRect(x: 10, y: 0, width: 100, height: 100)) == CGRect(x: 30, y: 22, width: 60, height: 66)
             && area.area(in: CGRect(x: 0, y: 0, width: 40, height: 20)) == CGRect(x: 0, y: 22, width: 40, height: 0))

@@ -804,6 +804,20 @@ struct SegmentedStorageBar: View {
     var height: CGFloat = 14
     var showLegend = true
 
+    private static let gap: CGFloat = 1.5
+
+    /// Widths that fit the bar together with the gaps between them. A small
+    /// segment stays visible; the widest ones make room for it.
+    static func widths(of values: [Double], total: Double, in width: CGFloat) -> [CGFloat] {
+        let room = max(0, width - gap * CGFloat(max(0, values.count - 1)))
+        var widths = values.map { max(4, CGFloat($0 / total) * room) }
+        while let excess = Optional(widths.reduce(0, +) - room), excess > 0.01,
+              let widest = widths.indices.max(by: { widths[$0] < widths[$1] }), widths[widest] > 0 {
+            widths[widest] = max(0, widths[widest] - excess)
+        }
+        return widths
+    }
+
     private var safeTotal: Double {
         max(total, segments.reduce(0) { $0 + max(0, $1.value) }, 1)
     }
@@ -811,16 +825,17 @@ struct SegmentedStorageBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             GeometryReader { geo in
-                HStack(spacing: 1.5) {
-                    ForEach(segments.filter { $0.value > 0 }) { seg in
-                        let w = max(4, (seg.value / safeTotal) * geo.size.width)
+                let shown = segments.filter { $0.value > 0 }
+                let widths = Self.widths(of: shown.map(\.value), total: safeTotal, in: geo.size.width)
+                HStack(spacing: Self.gap) {
+                    ForEach(Array(shown.enumerated()), id: \.element.id) { index, seg in
                         ZStack {
                             seg.color
                             if seg.striped {
                                 StripedOverlay()
                             }
                         }
-                        .frame(width: w, height: height)
+                        .frame(width: widths[index], height: height)
                     }
                     Spacer(minLength: 0)
                 }
@@ -860,7 +875,7 @@ struct FlowLegend: View {
     let segments: [StorageSegment]
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 8)], alignment: .leading, spacing: 6) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: 8)], alignment: .leading, spacing: 6) {
             ForEach(segments) { seg in
                 HStack(spacing: 6) {
                     RoundedRectangle(cornerRadius: 2.5)
