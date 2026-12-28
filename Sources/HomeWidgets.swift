@@ -41,7 +41,9 @@ struct QuickNoteWidget: View {
                     .padding(.horizontal, -5)
                     .frame(height: 92)
                     .focused($focused)
-                    .onAppear { focused = true }
+                    // Asked for any earlier, the editor is not in the window yet and
+                    // the typing goes to Home's search field.
+                    .onAppear { DispatchQueue.main.async { focused = true } }
                     .onChange(of: focused) { _, isFocused in if !isFocused { writing = false } }
                     .onKeyPress(.escape) { writing = false; return .handled }
                     .accessibilityLabel("Quick Note")
