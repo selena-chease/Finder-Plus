@@ -577,8 +577,7 @@ struct SmartCleanView: View {
                 let recoveredJournal = done
                 await MainActor.run {
                     window.recordUndo(recoveredJournal)
-                    categories = []
-                    selected = []
+                    showWhatIsLeft()
                 }
                 throw TrashBatchError(journal: recoveredJournal, cause: underlying)
             }
@@ -586,12 +585,17 @@ struct SmartCleanView: View {
             if targets.contains(where: { $0.mode == .empty }) { await window.forgetMissingUndoSteps() }
             await MainActor.run {
                 window.recordUndo(completedJournal)
-                categories = []
-                selected = []
-                store.freeableHint = 0
+                showWhatIsLeft()
             }
             return L("Freed about \(ByteCountFormatter.string(fromByteCount: freed, countStyle: .file))") + (skippedDuplicates == 0 ? "" : " · " + L("\(skippedDuplicates) changed or unsafe duplicates skipped"))
         }
+    }
+
+    /// Empties the list before the new scan, so nothing removed can be cleared again meanwhile.
+    private func showWhatIsLeft() {
+        categories = []
+        selected = []
+        scan()
     }
 
     private func undo() {
