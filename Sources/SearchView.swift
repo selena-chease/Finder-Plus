@@ -595,7 +595,7 @@ struct UniversalSearchField: View {
                 .strokeBorder(expanded ? Theme.accent.opacity(0.75) : Theme.stroke, lineWidth: expanded ? 1.5 : 1)
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: expanded)
         }
-        .background(SearchOutsideClickMonitor(active: focused) { focused = false })
+        .background(SearchOutsideClickMonitor(active: focused))
         .onAppear {
             if prefersInitialFocus {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
@@ -1065,11 +1065,9 @@ struct SearchRowView: View {
 // event monitor. A click outside the exact search field releases its focus.
 private struct SearchOutsideClickMonitor: NSViewRepresentable {
     let active: Bool
-    let dismissFocus: () -> Void
     final class Coordinator {
         var monitor: Any?
         var active = false
-        var dismissFocus: (() -> Void)?
     }
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeNSView(context: Context) -> NSView {
@@ -1079,15 +1077,16 @@ private struct SearchOutsideClickMonitor: NSViewRepresentable {
             guard let view, let coordinator, coordinator.active, let window = view.window,
                   event.window === window,
                   !view.bounds.contains(view.convert(event.locationInWindow, from: nil)) else { return event }
+            // Before the click arrives, so that a file list can take the keyboard.
+            // The focus state would change only afterwards and take it away again.
+            window.makeFirstResponder(nil)
             // Return the click unchanged; the clicked control still receives it.
-            coordinator.dismissFocus?()
             return event
         }
         return view
     }
     func updateNSView(_ nsView: NSView, context: Context) {
         context.coordinator.active = active
-        context.coordinator.dismissFocus = dismissFocus
     }
     static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) {
         if let monitor = coordinator.monitor { NSEvent.removeMonitor(monitor) }
