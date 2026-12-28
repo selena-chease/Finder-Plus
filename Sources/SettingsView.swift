@@ -153,9 +153,7 @@ struct SettingsView: View {
                 case .windowTabs:
                     windowTabsPane
                 case .protection:
-                    PanelCard(padding: 16) {
-                        ProtectionSettingsTab()
-                    }
+                    ProtectionSettingsTab()
                 case .shortcuts:
                     shortcutsPane
                 case .support:

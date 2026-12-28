@@ -305,7 +305,7 @@ struct CollectionsVaultView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.windowBG)
         .sheet(isPresented: $setup) {
-            VStack { ProtectionSettingsTab(); Button("Done") { setup = false } }.padding().frame(width: 520, height: 510)
+            VStack { ScrollView { ProtectionSettingsTab().padding(20) }; Button("Done") { setup = false } }.padding().frame(width: 520, height: 510)
         }
         .alert(L10n.ui(collection.name), isPresented: Binding(get: { vault.error != nil }, set: { if !$0 { vault.error = nil } })) {
             Button("OK") { vault.error = nil }
