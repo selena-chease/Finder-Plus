@@ -519,9 +519,12 @@ struct FilesCommands: Commands {
             Button("New Workspace…") { window?.showNewWorkspace = true }
                 .keyboardShortcut("n", modifiers: [.command, .option])
             Divider()
-            Button("Close Tab") { window?.closeActiveTab() }
-                .keyboardShortcut("w")
-                .disabled(window?.activeTab == nil || window?.activeTab?.pinned == true)
+            // Settings has no tabs: there `⌘W` closes the window.
+            Button("Close Tab") {
+                if let window { window.closeActiveTab() } else { NSApp.keyWindow?.performClose(nil) }
+            }
+            .keyboardShortcut("w")
+            .disabled(window.map { $0.activeTab == nil || $0.activeTab?.pinned == true } ?? false)
             Button("Next Tab") { window?.cycleTab(by: 1) }
                 .keyboardShortcut(.tab, modifiers: [.control])
             Button("Previous Tab") { window?.cycleTab(by: -1) }
