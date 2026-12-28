@@ -403,12 +403,37 @@ final class ThumbnailCache {
         latest.object(forKey: "\(url.path)|\(Int(size))" as NSString)
     }
 
+    /// Resolved alias info cached by path + mtime so views don't hit disk in `body`.
+    struct AliasInfo: Equatable, Sendable {
+        let isAlias: Bool
+        let target: URL?
+        let targetIsFolder: Bool
+    }
+
+    private var aliasCache: [String: AliasInfo] = [:]
+
+    func cachedAliasInfo(for url: URL) -> AliasInfo? { aliasCache[url.path] }
+
+    func aliasInfo(for url: URL) async -> AliasInfo {
+        if let hit = aliasCache[url.path] { return hit }
+        let info = await Task.detached(priority: .utility) { () -> AliasInfo in
+            guard NativeFileIcon.isAlias(url) else {
+                return AliasInfo(isAlias: false, target: nil, targetIsFolder: false)
+            }
+            let target = FileOps.aliasTarget(url)
+            let isFolder = target?.isBrowsableDirectory ?? false
+            return AliasInfo(isAlias: true, target: target, targetIsFolder: isFolder)
+        }.value
+        aliasCache[url.path] = info
+        return info
+    }
+
     func cachedIcon(for url: URL) -> NSImage? { icons.object(forKey: url as NSURL) }
 
     func nativeIcon(for url: URL) async -> NSImage {
         if let hit = icons.object(forKey: url as NSURL) { return hit }
         let icon = await Task.detached(priority: .utility) {
-            NativeFileIcon.bundledImage(for: url) ?? NSWorkspace.shared.icon(forFile: url.path)
+            NativeFileIcon.resolveIcon(for: url)
         }.value
         icons.setObject(icon, forKey: url as NSURL)
         return icon
@@ -490,6 +515,51 @@ enum FileThumbnailStyle: Equatable {
 /// invoking Quick Look. Launch Services can return a blank or framed generic
 /// placeholder, so the declared bundle artwork is preferable when available.
 enum NativeFileIcon {
+    /// macOS Finder's standard curved alias arrow badge (full-canvas 1:1 overlay).
+    static let aliasBadge: NSImage? = NSImage(
+        contentsOfFile: "/System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/AliasBadgeIcon.icns"
+    )
+
+    static func isAlias(_ url: URL) -> Bool {
+        guard let rv = try? url.resourceValues(forKeys: [.isAliasFileKey, .isSymbolicLinkKey]) else { return false }
+        return rv.isAliasFile == true || rv.isSymbolicLink == true
+    }
+
+    /// Resolves the icon for a file, app, folder, or alias. For Finder aliases and
+    /// symlinks, NSWorkspace often returns a blank document icon (especially for
+    /// folder or extensionless app aliases), so we resolve the target without UI
+    /// or mounting and composite the system alias arrow badge onto it.
+    static func resolveIcon(for url: URL) -> NSImage {
+        if isAlias(url) {
+            if let target = FileOps.aliasTarget(url) {
+                let targetIcon = bundledImage(for: target) ?? NSWorkspace.shared.icon(forFile: target.path)
+                return badgedAliasIcon(targetIcon)
+            }
+            return NSWorkspace.shared.icon(forFile: url.path)
+        }
+        return bundledImage(for: url) ?? NSWorkspace.shared.icon(forFile: url.path)
+    }
+
+    /// Composites macOS's alias arrow badge onto `base` at crisp high resolution.
+    static func badgedAliasIcon(_ base: NSImage, size: CGFloat = 128) -> NSImage {
+        let canvasSize = NSSize(width: size, height: size)
+        return NSImage(size: canvasSize, flipped: false) { rect in
+            base.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1.0)
+            if let badge = aliasBadge {
+                badge.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1.0)
+            } else {
+                let b = size * 0.28
+                let box = NSRect(x: size * 0.04, y: size * 0.04, width: b, height: b)
+                NSColor.white.withAlphaComponent(0.95).setFill()
+                NSBezierPath(roundedRect: box, xRadius: b * 0.24, yRadius: b * 0.24).fill()
+                if let arrow = NSImage(systemSymbolName: "arrow.uturn.right", accessibilityDescription: nil) {
+                    arrow.draw(in: box.insetBy(dx: b * 0.18, dy: b * 0.18))
+                }
+            }
+            return true
+        }
+    }
+
     static func bundledImage(for url: URL) -> NSImage? {
         guard FileThumbnailStyle.forURL(url) == .nativeIcon,
               let bundle = Bundle(url: url), let resources = bundle.resourceURL else { return nil }
@@ -518,12 +588,45 @@ enum NativeFileIcon {
     }
 }
 
+/// Draws the macOS alias arrow badge in the bottom-left of an icon or thumbnail.
+struct AliasBadgeOverlay: View {
+    let size: CGFloat
+
+    private var sizedBadge: NSImage? {
+        guard let badge = NativeFileIcon.aliasBadge, let copy = badge.copy() as? NSImage else { return nil }
+        copy.size = NSSize(width: size, height: size)
+        return copy
+    }
+
+    var body: some View {
+        if let badge = sizedBadge {
+            Image(nsImage: badge)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: size, height: size)
+                .allowsHitTesting(false)
+        } else {
+            let b = max(14, size * 0.24)
+            Image(systemName: "arrow.uturn.right")
+                .font(.system(size: b * 0.56, weight: .bold))
+                .foregroundStyle(.black)
+                .frame(width: b, height: b)
+                .background(RoundedRectangle(cornerRadius: b * 0.24).fill(.white.opacity(0.95)))
+                .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+                .frame(width: size, height: size, alignment: .bottomLeading)
+                .padding(size * 0.04)
+                .allowsHitTesting(false)
+        }
+    }
+}
+
 struct FileThumbnail: View {
     let url: URL
     var size: CGFloat = 120
     var corner: CGFloat = 8
     @State private var image: NSImage?
     @State private var loadedRequest: Request?
+    @State private var aliasInfo: ThumbnailCache.AliasInfo?
 
     private struct Request: Hashable {
         let url: URL
@@ -531,7 +634,10 @@ struct FileThumbnail: View {
     }
 
     private var request: Request { Request(url: url, size: size) }
-    private var style: FileThumbnailStyle { FileThumbnailStyle.forURL(url) }
+    private var resolvedAlias: ThumbnailCache.AliasInfo? { aliasInfo ?? ThumbnailCache.shared.cachedAliasInfo(for: url) }
+    private var effectiveURL: URL { resolvedAlias?.target ?? url }
+    private var isAlias: Bool { resolvedAlias?.isAlias == true }
+    private var style: FileThumbnailStyle { FileThumbnailStyle.forURL(effectiveURL) }
 
     var body: some View {
         Group {
@@ -539,22 +645,30 @@ struct FileThumbnail: View {
                 Image(systemName: "lock.shield.fill")
                     .font(.system(size: size * 0.64, weight: .semibold))
                     .foregroundStyle(Theme.accent)
+            } else if let info = resolvedAlias, info.isAlias, info.targetIsFolder, let target = info.target {
+                FolderIcon(url: target, width: size)
+                    .overlay { AliasBadgeOverlay(size: size) }
             } else if style != .nativeIcon, loadedRequest == request, let image {
-                if style == .media {
-                    Image(nsImage: image)
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
-                        .frame(width: size, height: size)
-                        .clipShape(RoundedRectangle(cornerRadius: corner))
-                } else {
-                    Image(nsImage: image)
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: size, height: size)
+                Group {
+                    if style == .media {
+                        Image(nsImage: image)
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .frame(width: size, height: size)
+                            .clipShape(RoundedRectangle(cornerRadius: corner))
+                    } else {
+                        Image(nsImage: image)
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                            .frame(width: size, height: size)
+                    }
+                }
+                .overlay {
+                    if isAlias { AliasBadgeOverlay(size: size) }
                 }
             } else {
                 // A transparent icon, not a second background or inner frame.
-                AsyncFileIcon(url: url)
+                AsyncFileIcon(url: url, size: size * 0.94)
                     .aspectRatio(contentMode: .fit)
                     .frame(width: size * 0.94, height: size * 0.94)
             }
@@ -562,14 +676,28 @@ struct FileThumbnail: View {
         .frame(width: size, height: size)
         .task(id: request) {
             let current = request
-            guard !ProtectedArchive.isProtected(url), style != .nativeIcon else {
+            guard !ProtectedArchive.isProtected(url) else {
                 image = nil
                 loadedRequest = nil
                 return
             }
-            image = ThumbnailCache.shared.image(for: current.url, size: current.size)
+            let info = await ThumbnailCache.shared.aliasInfo(for: current.url)
+            guard !Task.isCancelled else { return }
+            aliasInfo = info
+            if info.isAlias && (info.targetIsFolder || info.target == nil) {
+                image = nil
+                loadedRequest = current
+                return
+            }
+            let targetURL = info.target ?? current.url
+            guard FileThumbnailStyle.forURL(targetURL) != .nativeIcon else {
+                image = nil
+                loadedRequest = current
+                return
+            }
+            image = ThumbnailCache.shared.image(for: targetURL, size: current.size)
             loadedRequest = current
-            let loaded = await ThumbnailCache.shared.load(current.url, size: current.size)
+            let loaded = await ThumbnailCache.shared.load(targetURL, size: current.size)
             guard !Task.isCancelled else { return }
             image = loaded
             loadedRequest = current
@@ -928,12 +1056,19 @@ extension View {
 /// Keep filesystem and bundle lookups out of SwiftUI body evaluation.
 struct AsyncFileIcon: View {
     let url: URL
+    var size: CGFloat? = nil
     @State private var loaded: (URL, NSImage)?
+
+    private func sized(_ icon: NSImage) -> NSImage {
+        guard let size, size > 32, let copy = icon.copy() as? NSImage else { return icon }
+        copy.size = NSSize(width: size, height: size)
+        return copy
+    }
 
     var body: some View {
         Group {
             if let icon = loaded?.0 == url ? loaded?.1 : ThumbnailCache.shared.cachedIcon(for: url) {
-                Image(nsImage: icon).resizable()
+                Image(nsImage: sized(icon)).resizable()
             } else {
                 Image(systemName: "doc").resizable().foregroundStyle(.secondary)
             }

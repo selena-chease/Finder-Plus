@@ -431,6 +431,25 @@ struct FinderPlusRegressions {
         let appPreview = await FilePreviewPayload.load(exampleApp)
         if case .nativeIcon = appPreview.content {} else { preconditionFailure("An app preview must use its native icon") }
 
+        // Finder aliases and symlinks resolve their target's icon and carry the alias flag.
+        let aliasTargetDir = dir.appendingPathComponent("AliasTargetFolder", isDirectory: true)
+        try FileManager.default.createDirectory(at: aliasTargetDir, withIntermediateDirectories: false)
+        let createdAliases = try FileOps.makeAliases([aliasTargetDir, exampleApp])
+        let folderAliasURL = createdAliases[0].to
+        let appAliasURL = createdAliases[1].to
+        precondition(NativeFileIcon.isAlias(folderAliasURL), "folder alias must be detected")
+        precondition(NativeFileIcon.isAlias(appAliasURL), "app alias must be detected")
+        precondition(!NativeFileIcon.isAlias(aliasTargetDir), "regular folder is not an alias")
+        let folderAliasInfo = await ThumbnailCache.shared.aliasInfo(for: folderAliasURL)
+        precondition(folderAliasInfo.isAlias && folderAliasInfo.targetIsFolder, "folder alias must resolve as a folder")
+        let appAliasInfo = await ThumbnailCache.shared.aliasInfo(for: appAliasURL)
+        precondition(appAliasInfo.isAlias && !appAliasInfo.targetIsFolder && appAliasInfo.target?.standardizedFileURL.path == exampleApp.standardizedFileURL.path)
+        let resolvedFolderIcon = NativeFileIcon.resolveIcon(for: folderAliasURL)
+        precondition(resolvedFolderIcon.isValid && resolvedFolderIcon.size.width >= 128, "resolved alias icon must be high-res")
+        let listedItems = DirectoryLoader.load(dir, showHidden: false)
+        precondition(listedItems.first(where: { $0.url == folderAliasURL })?.isAlias == true)
+        precondition(listedItems.first(where: { $0.url == aliasTargetDir })?.isAlias == false)
+
         // Palette contrast remains moderate in both appearances. Verify that
         // the native row probe recolors the whole row, including after reuse.
         for dark in [false, true] {

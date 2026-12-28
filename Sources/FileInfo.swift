@@ -188,8 +188,14 @@ struct FileInfoSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
-                Image(nsImage: single.map { NSWorkspace.shared.icon(forFile: $0.path) } ?? NSWorkspace.shared.icon(for: .item))
-                    .resizable().frame(width: 44, height: 44)
+                if let single {
+                    AsyncFileIcon(url: single, size: 44)
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: 44, height: 44)
+                } else {
+                    Image(nsImage: NSWorkspace.shared.icon(for: .item))
+                        .resizable().frame(width: 44, height: 44)
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(single?.displayName ?? L("\(urls.count) items"))
                         .font(.system(size: 15, weight: .bold)).lineLimit(2).textSelection(.enabled)
