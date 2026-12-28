@@ -102,7 +102,7 @@ struct SmartDownloadsView: View {
     private var categoryCounts: [(name: String, count: Int, size: Int64)] {
         let grouped = Dictionary(grouping: plans, by: \.category)
         return grouped.map { ($0.key, $0.value.count, $0.value.reduce(0) { $0 + $1.size }) }
-            .sorted { $0.size > $1.size }
+            .largestFirst { ($0.size, $0.name) }
     }
 
     private var shown: [MovePlan] {

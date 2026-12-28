@@ -332,6 +332,16 @@ enum Formatters {
     static func amount(_ bytes: Int64) -> String { bytes.string }
 }
 
+extension Sequence {
+    /// The largest first. Those of the same size keep one order, by name.
+    func largestFirst(_ key: (Element) -> (size: Int64, name: String)) -> [Element] {
+        sorted {
+            let (a, b) = (key($0), key($1))
+            return a.size == b.size ? a.name.localizedStandardCompare(b.name) == .orderedAscending : a.size > b.size
+        }
+    }
+}
+
 private extension Int64 {
     var string: String { Formatters.bytes.string(fromByteCount: self) }
 }

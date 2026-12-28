@@ -459,7 +459,7 @@ struct CurrentFolderInspector: View {
                 }
                 let sorted = buckets.map { (label: $0.key, size: $0.value.0, color: $0.value.1) }
                     .filter { $0.size > 0 }
-                    .sorted { $0.size > $1.size }
+                    .largestFirst { ($0.size, $0.label) }
                 let cutoff = Date().addingTimeInterval(-90 * 86400)
                 let installers = items.filter { ["dmg", "pkg", "mpkg"].contains($0.ext) }
                 let stale = items.filter { !$0.isBrowsable && ($0.modified ?? .now) < cutoff }

@@ -197,7 +197,7 @@ enum PackageScanner {
             }
         }
 
-        return (entries.sorted { $0.size > $1.size }, caches)
+        return (entries.largestFirst { ($0.size, $0.name) }, caches)
     }
 }
 
