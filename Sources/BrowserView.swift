@@ -2130,7 +2130,7 @@ struct FileCard: View {
         VStack(spacing: 8) {
             ZStack(alignment: .topLeading) {
                 FileThumbnail(url: item.url, size: width, corner: 8)
-                if store.showFolderInfoButton {
+                if store.showFolderInfoButton && !(item.isAlias && item.ext.isEmpty) {
                     Text(badge)
                         .font(.system(size: 9, weight: .bold))
                         .foregroundStyle(.white)

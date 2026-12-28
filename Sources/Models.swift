@@ -15,12 +15,14 @@ struct FileItem: Identifiable, Hashable {
     var tagColorIndices: [String: Int] = [:]
     /// When the item was put into its folder.
     var added: Date? = nil
+    var isAlias: Bool = false
 
     var id: URL { url }
 
     func with(tags: [String], colors: [String: Int]) -> FileItem {
         FileItem(url: url, name: name, isDirectory: isDirectory, isPackage: isPackage, isHidden: isHidden,
-                 size: size, modified: modified, created: created, kind: kind, tags: tags, tagColorIndices: colors, added: added)
+                 size: size, modified: modified, created: created, kind: kind, tags: tags, tagColorIndices: colors,
+                 added: added, isAlias: isAlias)
     }
     var isBrowsable: Bool { isDirectory && !isPackage }
     var ext: String { url.pathExtension.lowercased() }
@@ -144,7 +146,7 @@ enum DirectoryLoader {
     static let keys: Set<URLResourceKey> = [
         .isDirectoryKey, .isPackageKey, .fileSizeKey, .totalFileAllocatedSizeKey,
         .contentModificationDateKey, .creationDateKey, .addedToDirectoryDateKey, .isHiddenKey,
-        .typeIdentifierKey,
+        .typeIdentifierKey, .isAliasFileKey, .isSymbolicLinkKey,
     ]
 
     /// Folders macOS guards with a privacy prompt. Reading anything from them,
@@ -226,7 +228,8 @@ enum DirectoryLoader {
                 tagColorIndices: Dictionary(nativeTags.compactMap { tag in
                     tag.colorIndex.map { (tag.name, $0) }
                 }, uniquingKeysWith: { first, _ in first }),
-                added: rv.addedToDirectoryDate
+                added: rv.addedToDirectoryDate,
+                isAlias: (rv.isAliasFile ?? false) || (rv.isSymbolicLink ?? false)
             )
         }
     }
