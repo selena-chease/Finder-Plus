@@ -11,11 +11,16 @@ struct FilesApp: App {
 
     var body: some Scene {
         WindowGroup(id: "main") {
-            // On first start this asks for Full Disk Access before any folder is read.
-            StartGate()
-                .environmentObject(store)
-                .environmentObject(folderStats)
-                .frame(minWidth: 1080, minHeight: 640)
+            // The reader answers for the window's smallest size. Without it, SwiftUI
+            // measured every toolbar layout again for each frame of a resize.
+            GeometryReader { _ in
+                // On first start this asks for Full Disk Access before any folder is read.
+                StartGate()
+                    .environmentObject(store)
+                    .environmentObject(folderStats)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .frame(minWidth: 1080, minHeight: 640)
         }
         .windowStyle(.hiddenTitleBar)
         .commands { FilesCommands() }
