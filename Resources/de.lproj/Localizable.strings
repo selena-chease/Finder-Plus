@@ -295,6 +295,8 @@
 "Delete Collection…" = "Sammlung löschen …";
 "Delete Sync" = "Synchronisation löschen";
 "Delete Workspace" = "Arbeitsbereich löschen";
+"Delete the workspace “%@”?" = "Arbeitsbereich „%@“ löschen?";
+"Its notes, webpages and description will be lost. Files and folders stay where they are. This can’t be undone." = "Die Notizen, Webseiten und die Beschreibung gehen verloren. Dateien und Ordner bleiben, wo sie sind. Dies kann nicht widerrufen werden.";
 "Delete the sync “%@”?" = "Synchronisation „%@“ löschen?";
 "Delete this item from this collection?" = "Dieses Objekt aus dieser Sammlung löschen?";
 "Deselect" = "Auswahl aufheben";

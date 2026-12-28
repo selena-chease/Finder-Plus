@@ -194,6 +194,7 @@ struct RootView: View {
             Text(L10n.ui(window.errorMessage ?? "", store.locale))
         }
         .modifier(EmptyTrashAlert(window: window))
+        .modifier(DeleteWorkspaceAlert(window: window))
         .quickLookPreview($window.quickLookURL, in: window.quickLookItems)
     }
 

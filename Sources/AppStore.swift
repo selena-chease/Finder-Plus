@@ -40,6 +40,10 @@ struct Workspace: Identifiable, Codable, Hashable {
         get { resources ?? [] }
         set { resources = newValue }
     }
+    /// Whether deleting it loses something written here. Its files stay on disk.
+    var holdsWriting: Bool {
+        !content.isEmpty || !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 }
 
 struct WebBookmark: Identifiable, Codable, Hashable {

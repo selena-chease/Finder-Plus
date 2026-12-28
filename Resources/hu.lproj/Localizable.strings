@@ -295,6 +295,8 @@
 "Delete Collection…" = "Gyűjtemény törlése…";
 "Delete Sync" = "Szinkron törlése";
 "Delete Workspace" = "Munkaterület törlése";
+"Delete the workspace “%@”?" = "Törli a(z) „%@” munkaterületet?";
+"Its notes, webpages and description will be lost. Files and folders stay where they are. This can’t be undone." = "A jegyzetei, weboldalai és a leírása elvesznek. A fájlok és mappák a helyükön maradnak. Ez nem vonható vissza.";
 "Delete the sync “%@”?" = "Törli a(z) „%@” szinkront?";
 "Delete this item from this collection?" = "Törli ezt az elemet a gyűjteményből?";
 "Deselect" = "Kijelölés megszüntetése";

@@ -186,6 +186,13 @@ import SwiftUI
         w.selection = .packages; w.goForward(); at(inner)
         w.selection = .packages; w.goUp(); at(root)
         Unit.check("PG-07", steps.count == 7 && steps.allSatisfy { $0 }, steps)
+        let bare = Workspace(name: "A", paths: [plain.path]), written = Workspace(name: "B", resources: [WorkspaceResource(kind: .note, title: "t", value: "v")])
+        w.store?.workspaces = [bare, written]
+        w.selection = .workspace(written.id)
+        w.deleteWorkspace(bare); w.deleteWorkspace(written)
+        let held = w.workspaceToDelete?.id == written.id && w.store?.workspaces.map(\.name) == ["B"] && w.selection == .workspace(written.id)
+        w.deleteWorkspace(written, confirmed: true)
+        Unit.check("PG-08", held && w.store?.workspaces.isEmpty == true && w.selection == .home && fm.fileExists(atPath: plain.path), held)
         Unit.check("PG-06", PeekState(urls: [plain], index: 1).url == nil && PeekState(urls: [], index: 0).url == nil && PeekState(urls: [plain], index: 0).url == plain)
     }
 

@@ -295,6 +295,8 @@
 "Delete Collection…" = "删除收藏集…";
 "Delete Sync" = "删除同步";
 "Delete Workspace" = "删除工作区";
+"Delete the workspace “%@”?" = "删除工作区“%@”？";
+"Its notes, webpages and description will be lost. Files and folders stay where they are. This can’t be undone." = "其中的备注、网页和描述将会丢失。文件和文件夹会保留在原处。此操作无法撤销。";
 "Delete the sync “%@”?" = "删除同步“%@”？";
 "Delete this item from this collection?" = "要从此收藏集中删除此项目吗？";
 "Deselect" = "取消选择";

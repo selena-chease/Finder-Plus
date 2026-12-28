@@ -271,6 +271,21 @@ struct EmptyTrashAlert: ViewModifier {
     }
 }
 
+struct DeleteWorkspaceAlert: ViewModifier {
+    @ObservedObject var window: WindowState
+
+    func body(content: Content) -> some View {
+        content.alert(Text("Delete the workspace “\(window.workspaceToDelete?.name ?? "")”?"), isPresented: Binding(
+            get: { window.workspaceToDelete != nil }, set: { if !$0 { window.workspaceToDelete = nil } }
+        ), presenting: window.workspaceToDelete) { workspace in
+            Button("Delete Workspace", role: .destructive) { window.deleteWorkspace(workspace, confirmed: true) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("Its notes, webpages and description will be lost. Files and folders stay where they are. This can’t be undone.")
+        }
+    }
+}
+
 /// The strip above the Trash, as in Finder.
 struct TrashBar: View {
     let isEmpty: Bool

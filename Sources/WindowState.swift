@@ -255,6 +255,8 @@ final class WindowState: ObservableObject {
     @Published var searchFocusRequest = UUID()
     @Published var searchAction: SearchAction?
     @Published var showNewWorkspace = false
+    /// The workspace the user is asked about before it is deleted.
+    @Published var workspaceToDelete: Workspace?
     @Published var tidyTargetURL: URL?
     @Published var pendingConflict: FileConflictPrompt?
     /// Items waiting for the user to confirm Empty Trash.
@@ -1082,6 +1084,16 @@ final class WindowState: ObservableObject {
                 await reloadAllPanes()
             }
         }
+    }
+
+    /// Asks first if the workspace holds notes or webpages, which are nowhere else.
+    func deleteWorkspace(_ workspace: Workspace, confirmed: Bool = false) {
+        guard confirmed || !workspace.holdsWriting else {
+            workspaceToDelete = workspace
+            return
+        }
+        store?.workspaces.removeAll { $0.id == workspace.id }
+        if selection == .workspace(workspace.id) { selection = .home }
     }
 
     func languageChanged() {

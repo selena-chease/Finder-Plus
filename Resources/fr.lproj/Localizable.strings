@@ -295,6 +295,8 @@
 "Delete Collection…" = "Supprimer la collection…";
 "Delete Sync" = "Supprimer la synchro";
 "Delete Workspace" = "Supprimer l’espace de travail";
+"Delete the workspace “%@”?" = "Supprimer l’espace de travail « %@ » ?";
+"Its notes, webpages and description will be lost. Files and folders stay where they are. This can’t be undone." = "Ses notes, pages web et sa description seront perdues. Les fichiers et dossiers restent à leur place. Cette opération est irréversible.";
 "Delete the sync “%@”?" = "Supprimer la synchro « %@ » ?";
 "Delete this item from this collection?" = "Supprimer cet élément de cette collection ?";
 "Deselect" = "Désélectionner";

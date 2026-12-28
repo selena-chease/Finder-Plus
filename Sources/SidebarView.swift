@@ -87,10 +87,7 @@ struct SidebarView: View {
                                 .contextMenu {
                                     Button(store.t("sidebar.open")) { window.selection = .workspace(ws.id) }
                                     Button("Rename…") { beginRename("workspaces", id, ws.name) }
-                                    Button(store.t("sidebar.deleteWorkspace"), role: .destructive) {
-                                        store.workspaces.removeAll { $0.id == ws.id }
-                                        if window.selection == .workspace(ws.id) { window.selection = .home }
-                                    }
+                                    Button(store.t("sidebar.deleteWorkspace"), role: .destructive) { window.deleteWorkspace(ws) }
                                 }
                         }
                     }

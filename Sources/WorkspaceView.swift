@@ -167,10 +167,7 @@ struct WorkspaceView: View {
                                             }
                                         }
                                         Divider()
-                                        Button("Delete Workspace", role: .destructive) {
-                                            store.workspaces.removeAll { $0.id == ws.id }
-                                            window.selection = .home
-                                        }
+                                        Button("Delete Workspace", role: .destructive) { window.deleteWorkspace(ws) }
                                     } label: {
                                         Image(systemName: "ellipsis")
                                             .font(.system(size: 12, weight: .semibold))
