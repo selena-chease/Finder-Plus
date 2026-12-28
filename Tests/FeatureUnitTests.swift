@@ -35,6 +35,7 @@ import SwiftUI
         try await renaming(store, in: folder("renaming", in: root))
         try await tidy(store, in: folder("tidy", in: root))
         sidebarShortcut()
+        try await menuOrder(store, in: folder("order", in: root))
         try await unreadable(store, in: folder("unreadable", in: root))
         tabs(store, in: root)
         try places(store, in: folder("places", in: root))
@@ -291,6 +292,20 @@ import SwiftUI
         Unit.check("OB-02", closed && browser.obstacle == nil && browser.items.count == 1, [closed, browser.items.count] as [Any])
         let texts = AppLanguage.allCases.flatMap { language in ["browser.noAccess", "browser.missing"].map { L10n.t($0, language: language.rawValue) } }
         Unit.check("OB-03", !texts.contains { $0.isEmpty || $0.hasPrefix("browser.") } && Set(texts).count >= 20, Set(texts).count)
+    }
+
+    @MainActor static func menuOrder(_ store: AppStore, in root: URL) async throws {
+        let names = (1...12).map { "item \($0)" }
+        for name in names { try folder(name, in: root) }
+        let browser = await window(store, at: root).focusedBrowser
+        browser.sortKey = .name
+        browser.sortAscending = false
+        _ = await Unit.settle { browser.items.first?.name == "item 12" }
+        let all = Set(browser.items.map(\.url))
+        let list = browser.inOrder(all).map(\.lastPathComponent)
+        // Items the listing doesn't hold, such as those of a deeper column, go by name.
+        let other = browser.inOrder(Set(names.map { root.appendingPathComponent("gone/" + $0) })).map(\.lastPathComponent)
+        Unit.check("MO-01", list == names.reversed() && other == names, [list, other])
     }
 
     @MainActor static func sidebarShortcut() {

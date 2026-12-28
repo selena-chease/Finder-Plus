@@ -2251,7 +2251,7 @@ struct FileListView: View {
         .background(Theme.windowBG)
         .contextMenu(forSelectionType: URL.self) { urls in
             if urls.isEmpty { FolderContextMenu(directory: browser.directory) }
-            else { ItemContextMenu(urls: Array(urls), browser: browser) }
+            else { ItemContextMenu(urls: browser.inOrder(urls), browser: browser) }
         } primaryAction: { urls in
             window.open(Array(urls), in: browser)
         }

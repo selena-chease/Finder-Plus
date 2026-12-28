@@ -77,8 +77,7 @@ extension BrowserModel {
     /// is part of it, otherwise that item alone. In the order shown.
     func targets(clicked url: URL) -> [URL] {
         guard selection.count > 1, selection.contains(url) else { return [url] }
-        let listed = selectedItems.map(\.url)
-        return listed.count == selection.count ? listed : Array(selection)
+        return inOrder(selection)
     }
 
     func selectAll() {

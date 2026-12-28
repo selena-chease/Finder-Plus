@@ -115,11 +115,22 @@ final class BrowserModel: ObservableObject {
 
     /// The selected items, in the order they are listed.
     var selectedItems: [FileItem] {
-        guard !selection.isEmpty else { return [] }
+        listed(selection)
+    }
+
+    private func listed(_ urls: Set<URL>) -> [FileItem] {
+        guard !urls.isEmpty else { return [] }
         if viewMode == .tree {
-            return selection.compactMap { listing.treeIndex[$0] }.sorted().map { treeRows[$0].item }
+            return urls.compactMap { listing.treeIndex[$0] }.sorted().map { treeRows[$0].item }
         }
-        return selection.compactMap { listing.index[$0] }.sorted().map { items[$0] }
+        return urls.compactMap { listing.index[$0] }.sorted().map { items[$0] }
+    }
+
+    /// The items in the order they are listed. A set has no order of its own, so
+    /// menus made from one would change between two openings.
+    func inOrder(_ urls: Set<URL>) -> [URL] {
+        let known = listed(urls).map(\.url)
+        return known.count == urls.count ? known : urls.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
     }
 
     /// What is already known about a listed item, without asking the disk.

@@ -345,6 +345,7 @@ No case here sends anything to the Trash.
 | TD-02 | Undo once after sorting | The files are back; the rename stays | ✓ |
 | TD-03 | Sort when a name was taken after planning | Stops, overwrites nothing, and the finished part can be undone | ✓ |
 | SB-01 | `⌥⌘S`, held down, `⌘S`, `⇧⌥⌘S`, `⌥⌘K`, and `⌥⌘S` in another window | Only the first toggles this window's sidebar | ✓ |
+| MO-01 | Twelve selected items for a context menu, sorted Z to A; the same for unlisted items | In the order listed; by name | ✓ |
 | OB-01 | Why a folder can't be listed: no permission, deleted, empty, readable | no access, missing, nothing, nothing | ✓ |
 | OB-02 | Open a folder without permission, then allow it and refresh | The reason, then its files | ✓ |
 | OB-03 | Both reasons in every language | Translated | ✓ |
