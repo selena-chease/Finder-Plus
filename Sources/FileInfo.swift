@@ -236,7 +236,7 @@ struct FileInfoSheet: View {
                         .disabled(info.access.count < 3)
                 }
             }
-            if let problem { Text(problem).font(.system(size: 11)).foregroundStyle(Theme.red).fixedSize(horizontal: false, vertical: true) }
+            if let problem { Text(problem).font(.system(size: 11)).foregroundStyle(Theme.redText).fixedSize(horizontal: false, vertical: true) }
             HStack {
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)

@@ -542,7 +542,7 @@ struct UniversalSearchField: View {
         HStack(spacing: compact ? 7 : 10) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: compact ? 13 : 17, weight: .medium))
-                .foregroundStyle(expanded ? Theme.accent : Theme.tertiary)
+                .foregroundStyle(expanded ? Theme.accentText : Theme.tertiary)
             TextField(placeholderText, text: $window.searchTerm)
                 .textFieldStyle(.plain)
                 .font(.system(size: compact ? 12 : 15))
@@ -867,7 +867,7 @@ private struct SearchViewSwitch: View {
                 Button { store.setSearchView(mode, for: kind) } label: {
                     Image(systemName: mode.symbol)
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(view == mode ? Theme.accent : Theme.tertiary)
+                        .foregroundStyle(view == mode ? Theme.accentText : Theme.tertiary)
                         .frame(width: 24, height: 18)
                         .background(RoundedRectangle(cornerRadius: 4).fill(view == mode ? Theme.accentSoft : .clear))
                         .contentShape(Rectangle())
@@ -890,7 +890,7 @@ private struct SearchResultIcon: View {
         Group {
             switch result.kind {
             case .workspace:
-                Image(systemName: "square.stack.3d.up.fill").font(.system(size: size * 0.6)).foregroundStyle(Theme.accent)
+                Image(systemName: "square.stack.3d.up.fill").font(.system(size: size * 0.6)).foregroundStyle(Theme.accentText)
             case .bookmark:
                 Image(systemName: "bookmark.fill").font(.system(size: size * 0.56)).foregroundStyle(Theme.blue)
             case .tag:

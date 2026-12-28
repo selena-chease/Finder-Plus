@@ -33,7 +33,7 @@ struct SyncView: View {
                         HStack(spacing: 12) {
                             Image(systemName: "arrow.triangle.2.circlepath")
                                 .font(.system(size: 24))
-                                .foregroundStyle(Theme.accent)
+                                .foregroundStyle(Theme.accentText)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("No syncs yet")
                                     .font(.system(size: 14, weight: .semibold))
@@ -169,7 +169,7 @@ struct SyncStatusText: View {
     var body: some View {
         Text(text)
             .font(.system(size: compact ? 10 : 11.5))
-            .foregroundStyle(!running && automation.lastResult?.error != nil ? Theme.red : Theme.secondary)
+            .foregroundStyle(!running && automation.lastResult?.error != nil ? Theme.redText : Theme.secondary)
             .lineLimit(compact ? 1 : 4)
             .help(running ? "" : automation.lastResult?.error ?? "")
     }
@@ -252,7 +252,7 @@ struct SyncEditorSheet: View {
             if let problem {
                 Label(problem, systemImage: "exclamationmark.triangle.fill")
                     .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.orange)
+                    .foregroundStyle(Theme.orangeText)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -354,7 +354,7 @@ struct SyncWidgetContent: View {
                 } else {
                     Image(systemName: "play.circle.fill")
                         .font(.system(size: 20))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.accentText)
                 }
             }
             .padding(.horizontal, 8)

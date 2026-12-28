@@ -170,7 +170,7 @@ struct SmartDownloadsView: View {
                         HStack(spacing: 12) {
                             Image(systemName: "checkmark.circle.fill")
                                 .font(.system(size: 26))
-                                .foregroundStyle(Theme.green)
+                                .foregroundStyle(Theme.greenText)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("\(targetFolder.displayName) is tidy")
                                     .font(.system(size: 14, weight: .semibold))

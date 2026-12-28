@@ -102,15 +102,15 @@ struct SettingsView: View {
                     HStack(spacing: 9) {
                         ZStack {
                             RoundedRectangle(cornerRadius: 6)
-                                .fill(active ? Color.white.opacity(0.22) : section.tint.opacity(0.18))
+                                .fill(active ? Theme.onAccent.opacity(0.22) : section.tint.opacity(0.18))
                                 .frame(width: 24, height: 24)
                             Image(systemName: section.symbol)
                                 .font(.system(size: 11.5, weight: .semibold))
-                                .foregroundStyle(active ? Color.white : section.tint)
+                                .foregroundStyle(active ? Theme.onAccent : section.tint)
                         }
                         Text(section.title(using: store))
                             .font(.system(size: 13, weight: active ? .semibold : .regular))
-                            .foregroundStyle(active ? Color.white : Theme.text)
+                            .foregroundStyle(active ? Theme.onAccent : Theme.text)
                             .lineLimit(2).minimumScaleFactor(0.9)
                         Spacer(minLength: 0)
                     }

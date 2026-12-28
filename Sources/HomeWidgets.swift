@@ -270,7 +270,7 @@ struct ShelfWidget: View {
                     Button("Clear") { shelf.holding = [] }
                         .buttonStyle(.plain)
                         .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.accentText)
                         .disabled(editingWidgets)
                 }
             }
@@ -439,7 +439,7 @@ struct CalendarWidget: View {
                         let isToday = calendar.isDate(day, inSameDayAs: today)
                         Text(verbatim: "\(calendar.component(.day, from: day))")
                             .font(.system(size: 10, weight: isToday ? .bold : .regular).monospacedDigit())
-                            .foregroundStyle(isToday ? Color.white : calendar.isDateInWeekend(day) ? Theme.tertiary : Theme.secondary)
+                            .foregroundStyle(isToday ? Theme.onAccent : calendar.isDateInWeekend(day) ? Theme.tertiary : Theme.secondary)
                             .frame(width: 17, height: 17)
                             .background(Circle().fill(isToday ? Theme.accent : .clear))
                     } else {
@@ -597,7 +597,7 @@ struct TodoWidget: View {
             Button { complete(item) } label: {
                 Image(systemName: "circle")
                     .font(.system(size: 12))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.accentText)
                     .contentShape(Rectangle())
             }
             .accessibilityLabel(Text(verbatim: item.title))
@@ -734,7 +734,7 @@ struct LocalServersWidget: View {
             HStack(spacing: 7) {
                 Text(verbatim: ":\(server.port)")
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(Theme.green)
+                    .foregroundStyle(Theme.greenText)
                     .padding(.horizontal, 5)
                     .padding(.vertical, 2)
                     .background(RoundedRectangle(cornerRadius: 4).fill(Theme.green.opacity(0.14)))

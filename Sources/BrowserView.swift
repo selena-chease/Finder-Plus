@@ -422,10 +422,10 @@ struct HeaderMenu<Content: View>: View {
         Menu(content: content) {
             Image(systemName: symbol)
                 .font(.system(size: 12.5, weight: .medium))
-                .foregroundStyle(active ? Theme.accent : Theme.secondary)
+                .foregroundStyle(active ? Theme.accentText : Theme.secondary)
         }
         .menuStyle(.borderlessButton)
-        .tint(active ? Theme.accent : Theme.secondary)
+        .tint(active ? Theme.accentText : Theme.secondary)
         .fixedSize()
         .padding(.horizontal, 6)
         .frame(height: 30)
@@ -677,7 +677,7 @@ struct HeaderButton: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(active ? Theme.accent : Theme.secondary)
+                .foregroundStyle(active ? Theme.accentText : Theme.secondary)
                 .frame(width: 32, height: 30)
                 .background(RoundedRectangle(cornerRadius: 6).fill(active ? Theme.accentSoft : hovering ? Theme.strongFill : Color.clear))
                 .contentShape(Rectangle())
@@ -1175,7 +1175,7 @@ struct FolderNoteEditor: View {
                         } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: todo.done ? "checkmark.square.fill" : "square")
-                                    .foregroundStyle(todo.done ? Theme.green : Theme.secondary)
+                                    .foregroundStyle(todo.done ? Theme.greenText : Theme.secondary)
                                 Text(todo.title)
                                     .strikethrough(todo.done)
                                     .foregroundStyle(todo.done ? Theme.secondary : Theme.text)
@@ -1415,7 +1415,7 @@ struct TransferProgressBanner: View {
             }
             .buttonStyle(.plain)
             .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(Theme.red)
+            .foregroundStyle(Theme.redText)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
@@ -1434,7 +1434,7 @@ struct FileConflictSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(Theme.orange)
+                    .foregroundStyle(Theme.orangeText)
                     .font(.system(size: 18))
                 Text(prompt.merging ? "\(prompt.conflicts.count) items inside the folders already exist" : prompt.conflicts.count == 1
                      ? "“\(prompt.conflicts[0].displayName)” already exists"
@@ -1733,20 +1733,20 @@ struct ColumnBrowserView: View {
                                         let isSelected = browser.selection.contains(item.url) || isNextDir
                                         HStack(spacing: 7) {
                                             if item.isBrowsable {
-                                                FolderGlyph(url: item.url, size: 12.5, color: isSelected ? .white : Theme.accent)
+                                                FolderGlyph(url: item.url, size: 12.5, color: isSelected ? Theme.onAccent : Theme.accent)
                                             } else {
                                                 AsyncFileIcon(url: item.url)
                                                     .frame(width: 15, height: 15)
                                             }
                                             Text(item.name)
                                                 .font(.system(size: 12))
-                                                .foregroundStyle(isSelected ? Color.white : Theme.text)
+                                                .foregroundStyle(isSelected ? Theme.onAccent : Theme.text)
                                                 .lineLimit(1)
                                             Spacer()
                                             if item.isBrowsable {
                                                 Image(systemName: "chevron.right")
                                                     .font(.system(size: 9, weight: .semibold))
-                                                    .foregroundStyle(isSelected ? Color.white.opacity(0.8) : Theme.tertiary)
+                                                    .foregroundStyle(isSelected ? Theme.onAccent.opacity(0.8) : Theme.tertiary)
                                             }
                                         }
                                         .padding(.horizontal, 10)
@@ -2183,7 +2183,7 @@ struct FileCard: View {
                 if store.showFolderInfoButton && !(item.isAlias && item.ext.isEmpty) {
                     Text(badge)
                         .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.text(onFill: item.group.color))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2.5)
                         .background(RoundedRectangle(cornerRadius: 5).fill(item.group.color.opacity(0.92)))
@@ -2377,7 +2377,7 @@ struct NameCell: View {
     var body: some View {
         HStack(spacing: 7) {
             if ProtectedArchive.isProtected(item.url) {
-                Image(systemName: "lock.shield.fill").font(.system(size: 13)).foregroundStyle(Theme.accent)
+                Image(systemName: "lock.shield.fill").font(.system(size: 13)).foregroundStyle(Theme.accentText)
             } else if item.isBrowsable {
                 FolderGlyph(url: item.url, size: 13)
             } else {
@@ -2646,7 +2646,7 @@ private struct GitStatusButton: View {
                 if busy { ProgressView().controlSize(.mini) }
                 else if let info {
                     Text(info.branch).lineLimit(1)
-                    if info.changes > 0 { Text("· \(info.changes)").foregroundStyle(Theme.orange) }
+                    if info.changes > 0 { Text("· \(info.changes)").foregroundStyle(Theme.orangeText) }
                 } else if unavailable { Text("No status") }
             }
             .font(.system(size: 10.5))

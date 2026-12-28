@@ -67,7 +67,7 @@ struct SidebarView: View {
                         let order = driveIDs
                         ForEach(order, id: \.self) { id in locationRow(id, in: "drives", order: order) }
                     } header: {
-                        Text("Drives")
+                        Text("Drives").foregroundStyle(Theme.secondary)
                             .modifier(leadingDrop(group: "drives", order: driveIDs))
                             .contextMenu { restoreMenu("drives") }
                     }
@@ -183,7 +183,7 @@ struct SidebarView: View {
                             .contextMenu { rowMenu("tools", id, name: toolName(id)) }
                     }
                 } header: {
-                    Text(store.t("sidebar.tools"))
+                    Text(store.t("sidebar.tools")).foregroundStyle(Theme.secondary)
                         .modifier(leadingDrop(group: "tools", order: toolIDs))
                         .contextMenu { restoreMenu("tools") }
                 }
@@ -566,7 +566,7 @@ struct SidebarView: View {
                     if let hint = store.freeableHint, hint > 0 {
                         ViewThatFits(in: .horizontal) {
                             Text(Formatters.amount(hint))
-                                .font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.green)
+                                .font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.greenText)
                                 .fixedSize()
                             Color.clear.frame(width: 0, height: 0)
                         }.layoutPriority(-1)
@@ -633,7 +633,7 @@ struct SidebarView: View {
 
     private func sectionHeader(_ title: String, help: String, action: @escaping () -> Void) -> some View {
         HStack {
-            Text(L10n.ui(title, store.locale)).lineLimit(1).minimumScaleFactor(0.85).help(L10n.ui(title, store.locale))
+            Text(L10n.ui(title, store.locale)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.85).help(L10n.ui(title, store.locale))
             Spacer(minLength: 3)
             addButton(help: help, action: action)
         }

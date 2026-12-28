@@ -146,7 +146,7 @@ struct WorkspaceView: View {
                                             Image(systemName: "plus").font(.system(size: 11, weight: .bold))
                                             Text("Add").font(.system(size: 12, weight: .semibold))
                                         }
-                                        .foregroundStyle(.white)
+                                        .foregroundStyle(Theme.text(onFill: accent))
                                         .padding(.horizontal, 13)
                                         .padding(.vertical, 6)
                                         .background(Capsule().fill(accent))
@@ -577,7 +577,7 @@ private struct WorkspaceResourceEditor: View {
                 TextField("https://example.com", text: $resource.value)
                     .textFieldStyle(.roundedBorder)
                 if !resource.value.isEmpty && validatedURL == nil {
-                    Text("Enter a valid webpage URL.").font(.caption).foregroundStyle(Theme.red)
+                    Text("Enter a valid webpage URL.").font(.caption).foregroundStyle(Theme.redText)
                 }
             }
             HStack {

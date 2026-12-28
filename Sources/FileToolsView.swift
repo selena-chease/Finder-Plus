@@ -243,11 +243,11 @@ struct BatchRenameSheet: View {
                         Image(systemName: "arrow.right").font(.system(size: 9)).foregroundStyle(Theme.tertiary)
                         HStack(spacing: 6) {
                             Text(rule.isReady ? entry.newName : "—")
-                                .foregroundStyle(entry.problem == nil || !rule.isReady ? Theme.text : Theme.red)
+                                .foregroundStyle(entry.problem == nil || !rule.isReady ? Theme.text : Theme.redText)
                             if rule.isReady, let problem = entry.problem {
                                 Text(store.t(label(problem)))
                                     .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(Theme.red)
+                                    .foregroundStyle(Theme.redText)
                                     .layoutPriority(1)
                             }
                         }

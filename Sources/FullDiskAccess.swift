@@ -51,7 +51,7 @@ struct FullDiskAccessSetupView: View {
         VStack(spacing: 18) {
             Image(systemName: nowOn ? "checkmark.shield.fill" : "lock.shield.fill")
                 .font(.system(size: 54))
-                .foregroundStyle(nowOn ? Theme.green : Theme.accent)
+                .foregroundStyle(nowOn ? Theme.greenText : Theme.accentText)
             Text(nowOn ? "Full Disk Access is on" : "Allow Full Disk Access")
                 .font(.system(size: 26, weight: .bold)).foregroundStyle(Theme.text)
             Text("Finder Plus is a file manager, so it needs to reach all of your folders. With Full Disk Access you are asked once, instead of separately for Desktop, Documents, Downloads, external drives and network volumes.")
@@ -113,7 +113,7 @@ struct FullDiskAccessSetupView: View {
 
     private func step(_ number: Int, _ text: LocalizedStringKey) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text("\(number)").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.accent)
+            Text("\(number)").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.accentText)
                 .frame(width: 16)
             Text(text).font(.system(size: 13)).foregroundStyle(Theme.text)
                 .fixedSize(horizontal: false, vertical: true)

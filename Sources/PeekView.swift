@@ -84,7 +84,7 @@ struct PeekView: View {
             }
             .buttonStyle(.plain)
             .font(.system(size: 11.5, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.onAccent)
             .padding(.horizontal, 12).padding(.vertical, 5)
             .background(Capsule().fill(Theme.accent))
 
@@ -132,7 +132,7 @@ struct PeekView: View {
                 showInfo.toggle()
             } label: {
                 Image(systemName: "info.circle")
-                    .foregroundStyle(showInfo ? Theme.accent : Theme.secondary)
+                    .foregroundStyle(showInfo ? Theme.accentText : Theme.secondary)
             }
             .buttonStyle(.plain)
             .help("Info")

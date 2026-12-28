@@ -363,7 +363,7 @@ struct AIAgentsView: View {
                                         HStack(spacing: 8) {
                                             Text(":\(srv.port)")
                                                 .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                                                .foregroundStyle(Theme.green)
+                                                .foregroundStyle(Theme.greenText)
                                                 .padding(.horizontal, 6)
                                                 .padding(.vertical, 2)
                                                 .background(RoundedRectangle(cornerRadius: 4).fill(Theme.green.opacity(0.14)))

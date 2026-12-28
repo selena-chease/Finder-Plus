@@ -430,7 +430,7 @@ struct CurrentFolderInspector: View {
                     } label: {
                         Text(isDownloads ? "Tidy Downloads…" : "Tidy Folder…")
                             .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Theme.onAccent)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 9)
                             .background(RoundedRectangle(cornerRadius: 9).fill(Theme.accent))

@@ -400,7 +400,7 @@ struct SmartCleanView: View {
                         HStack(spacing: 12) {
                             Image(systemName: "checkmark.circle.fill")
                                 .font(.system(size: 26))
-                                .foregroundStyle(Theme.green)
+                                .foregroundStyle(Theme.greenText)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Your Mac looks tidy")
                                     .font(.system(size: 14, weight: .semibold))
@@ -475,7 +475,7 @@ struct SmartCleanView: View {
                 } label: {
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 18))
-                        .foregroundStyle(isSelected ? Theme.accent : Theme.tertiary)
+                        .foregroundStyle(isSelected ? Theme.accentText : Theme.tertiary)
                 }
                 .buttonStyle(.plain)
             }
@@ -496,7 +496,7 @@ struct SmartCleanView: View {
                 Button("Inspect") { inspected = cat }
                     .buttonStyle(.plain)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.accentText)
                 StatusPill(text: cat.safe ? "Safe to clear" : "Your call", color: cat.safe ? Theme.green : Theme.orange)
             }
         }
@@ -631,7 +631,7 @@ struct CleanInspectSheet: View {
                             }
                             .buttonStyle(.plain)
                             .font(.system(size: 10.5))
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(Theme.accentText)
                         }
                         .padding(.vertical, 3)
                     }

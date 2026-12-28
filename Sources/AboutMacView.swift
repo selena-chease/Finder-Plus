@@ -132,7 +132,7 @@ struct AboutMacView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(info.displays, id: \.self) { display in
                             HStack {
-                                Image(systemName: "tv").foregroundStyle(Theme.accent)
+                                Image(systemName: "tv").foregroundStyle(Theme.accentText)
                                 Text(display).font(.system(size: 12.5)).foregroundStyle(Theme.text)
                                 Spacer()
                             }

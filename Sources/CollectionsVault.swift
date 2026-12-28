@@ -281,7 +281,7 @@ struct CollectionsVaultView: View {
             } else {
                 VStack(spacing: 17) {
                     Image(systemName: "lock.rectangle.stack.fill")
-                        .font(.system(size: 44)).foregroundStyle(Theme.accent)
+                        .font(.system(size: 44)).foregroundStyle(Theme.accentText)
                         .frame(width: 92, height: 92).background(Theme.accentSoft, in: Circle())
                     Text(L10n.ui(collection.name)).lineLimit(1).font(.largeTitle.bold())
                     Text("Encrypted files, notes and personal records on this Mac.")
@@ -355,7 +355,7 @@ private struct VaultLibrary: View {
     var body: some View {
         VStack(spacing: 15) {
             HStack(spacing: 12) {
-                Image(systemName: collection.encrypted ? "lock.open.fill" : "square.stack.3d.up").foregroundStyle(Theme.accent).font(.title2)
+                Image(systemName: collection.encrypted ? "lock.open.fill" : "square.stack.3d.up").foregroundStyle(Theme.accentText).font(.title2)
                 VStack(alignment: .leading) {
                     Text(L10n.ui(collection.name)).lineLimit(1).font(.title2.bold())
                     Text(collection.encrypted ? "\(vault.entries.count) items · Encrypted · Locks after \(idle) min idle" : "\(vault.entries.count) items · Unencrypted").font(.caption).foregroundStyle(Theme.secondary)
@@ -412,14 +412,14 @@ private struct VaultLibrary: View {
                             ForEach(visible) { item in
                                 Button { selected = item.id } label: {
                                     HStack(spacing: 10) {
-                                        Image(systemName: item.kind.symbol).foregroundStyle(Theme.accent)
+                                        Image(systemName: item.kind.symbol).foregroundStyle(Theme.accentText)
                                             .frame(width: 34, height: 34).background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: 9))
                                         VStack(alignment: .leading, spacing: 4) {
                                             Text(item.title).fontWeight(.medium).lineLimit(1)
                                             Text(item.folder.isEmpty ? item.kind.label : item.folder).font(.caption).foregroundStyle(Theme.secondary)
                                         }
                                         Spacer()
-                                        if item.due { Image(systemName: "clock.badge.exclamationmark").foregroundStyle(Theme.orange) }
+                                        if item.due { Image(systemName: "clock.badge.exclamationmark").foregroundStyle(Theme.orangeText) }
                                         if item.starred { Image(systemName: "star.fill").foregroundStyle(Theme.yellow) }
                                     }.padding(9).background((selected ?? visible.first?.id) == item.id ? Theme.accentSoft : Color.clear, in: RoundedRectangle(cornerRadius: 10)).contentShape(Rectangle())
                                 }.buttonStyle(.plain)
@@ -479,9 +479,9 @@ private struct VaultLibrary: View {
                     Button("Edit") { draft = item }
                     Button { deleting = item } label: { Image(systemName: "trash") }
                 }
-                if !item.tags.isEmpty { Text(item.tags).foregroundStyle(Theme.accent) }
+                if !item.tags.isEmpty { Text(item.tags).foregroundStyle(Theme.accentText) }
                 if let expiry = item.expiry {
-                    Text(L10n.ui("Expires") + ": " + expiry.formatted(date: .abbreviated, time: .omitted)).foregroundStyle(item.due ? Theme.orange : Theme.secondary)
+                    Text(L10n.ui("Expires") + ": " + expiry.formatted(date: .abbreviated, time: .omitted)).foregroundStyle(item.due ? Theme.orangeText : Theme.secondary)
                 }
                 if item.kind != .file || !item.notes.isEmpty {
                     HStack {
@@ -617,7 +617,7 @@ private struct VaultEditor: View {
                 }
                 if let name = item.filename { Text(name).font(.caption) }
             }
-            if let error { Text(L10n.ui(error)).foregroundStyle(Theme.red) }
+            if let error { Text(L10n.ui(error)).foregroundStyle(Theme.redText) }
             Text(encrypted ? "Save before leaving. Locking discards unsaved edits." : "Unencrypted collection. Hidden fields are stored in readable form.").font(.caption).foregroundStyle(Theme.secondary)
             HStack {
                 Spacer()

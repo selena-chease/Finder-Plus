@@ -90,6 +90,36 @@ enum LightWindowBackground: String, CaseIterable, Identifiable {
     static let shared = WindowBackgroundPalette()
 }
 
+/// How well one color (0xRRGGBB) can be read on another, as WCAG measures it.
+enum Contrast {
+    private static let linear: [Double] = (0..<256).map { value in
+        let c = Double(value) / 255
+        return c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+    }
+
+    static func luminance(_ hex: UInt32) -> Double {
+        0.2126 * linear[Int(hex >> 16 & 0xFF)] + 0.7152 * linear[Int(hex >> 8 & 0xFF)] + 0.0722 * linear[Int(hex & 0xFF)]
+    }
+
+    static func ratio(_ a: UInt32, _ b: UInt32) -> Double {
+        let (a, b) = (luminance(a), luminance(b))
+        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+    }
+
+    static func mix(_ a: UInt32, _ b: UInt32, _ share: Double) -> UInt32 {
+        [16, 8, 0].reduce(0) { $0 | UInt32((Double(a >> $1 & 0xFF) * (1 - share) + Double(b >> $1 & 0xFF) * share).rounded()) << UInt32($1) }
+    }
+
+    /// The color itself, or as little darker or lighter as text in it needs.
+    static func readable(_ color: UInt32, on background: UInt32) -> UInt32 {
+        let end: UInt32 = luminance(background) > 0.18 ? 0x000000 : 0xFFFFFF
+        return stride(from: 0, to: 1, by: 0.04).lazy.map { mix(color, end, $0) }.first { ratio($0, background) >= 4.5 } ?? end
+    }
+
+    /// White, unless the fill is too light for it.
+    static func text(onFill fill: UInt32) -> UInt32 { ratio(0xFFFFFF, fill) >= 3 ? 0xFFFFFF : 0x18181D }
+}
+
 enum Theme {
     private static func dynamic(light: UInt32, dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
@@ -128,8 +158,13 @@ enum Theme {
     static let stroke = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.09, darkAlpha: 0.08)
     static let hairline = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.06, darkAlpha: 0.05)
     static let text = dynamic(light: 0x18181D, dark: 0xF2F2F5)
-    static let secondary = dynamic(light: 0x5B5B66, dark: 0x9A9AA5)
-    static let tertiary = dynamic(light: 0x8A8A96, dark: 0x6E6E7A)
+    static var secondary: Color { gray(0x5B5B66, 0x9A9AA5) }
+    static var tertiary: Color { gray(0x8A8A96, 0x6E6E7A) }
+
+    private static func gray(_ light: UInt32, _ dark: UInt32) -> Color {
+        let p = WindowBackgroundPalette.shared
+        return dynamic(light: Contrast.readable(light, on: p.light.sidebarBG), dark: Contrast.readable(dark, on: p.dark.card))
+    }
     static let subtleFill = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.06)
     static let strongFill = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.09, darkAlpha: 0.10)
 
@@ -154,6 +189,22 @@ enum Theme {
 
     static let defaultAccent: UInt32 = 0x7C6AF2
     static var accent: Color { Color(hex: AccentPalette.shared.hex) }
+
+    /// The accent as the color of text, and of text on the accent.
+    static var accentText: Color { readable(AccentPalette.shared.hex) }
+    static var onAccent: Color { Color(hex: Contrast.text(onFill: AccentPalette.shared.hex)) }
+
+    /// A color that can be read as text, also on a light tint of itself.
+    static func readable(_ hex: UInt32) -> Color {
+        let p = WindowBackgroundPalette.shared
+        return dynamic(light: Contrast.readable(hex, on: Contrast.mix(p.light.windowBG, hex, 0.14)),
+                       dark: Contrast.readable(hex, on: Contrast.mix(p.dark.card, hex, 0.14)))
+    }
+    static func readable(_ color: Color) -> Color { readable(color.hex) }
+    static func text(onFill color: Color) -> Color { Color(hex: Contrast.text(onFill: color.hex)) }
+    static var greenText: Color { readable(0x30D158) }
+    static var orangeText: Color { readable(0xFF9F0A) }
+    static var redText: Color { readable(0xFF453A) }
 
     static var accentSoft: Color { accent.opacity(0.20) }
 
@@ -180,6 +231,12 @@ extension Color {
             green: Double((hex >> 8) & 0xFF) / 255,
             blue: Double(hex & 0xFF) / 255
         )
+    }
+
+    /// The opaque color as 0xRRGGBB.
+    var hex: UInt32 {
+        guard let c = NSColor(self).usingColorSpace(.sRGB) else { return 0x808080 }
+        return [c.redComponent, c.greenComponent, c.blueComponent].reduce(0) { $0 << 8 | UInt32((min(max($1, 0), 1) * 255).rounded()) }
     }
 }
 
@@ -731,7 +788,7 @@ struct FileThumbnail: View {
             if ProtectedArchive.isProtected(url) {
                 Image(systemName: "lock.shield.fill")
                     .font(.system(size: size * 0.64, weight: .semibold))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.accentText)
             } else if let info = resolvedAlias, info.isAlias, info.targetIsFolder, let target = info.target {
                 FolderIcon(url: target, width: size)
                     .overlay { AliasBadgeOverlay(size: size) }
@@ -982,7 +1039,7 @@ struct FileOSPillButton: View {
                 Text(L10n.ui(title, locale))
                     .font(.system(size: 11.5, weight: .semibold))
             }
-            .foregroundStyle(prominent ? Color.white : Theme.text)
+            .foregroundStyle(prominent ? Theme.text(onFill: color) : Theme.text)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(
@@ -1042,7 +1099,7 @@ struct StatusPill: View {
             }
             Text(L10n.ui(text, locale)).font(.system(size: 10.5, weight: .semibold))
         }
-        .foregroundStyle(color)
+        .foregroundStyle(Theme.readable(color))
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
         .background(Capsule().fill(color.opacity(0.14)))

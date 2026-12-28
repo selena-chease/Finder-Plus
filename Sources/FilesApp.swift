@@ -159,7 +159,7 @@ struct RootView: View {
                         if window.canUndo, window.undoableMessage == message {
                             Button("Undo") { window.undoLast() }
                                 .buttonStyle(.plain)
-                                .foregroundStyle(Theme.accent)
+                                .foregroundStyle(Theme.accentText)
                         }
                     }
                     .foregroundStyle(Theme.text)
@@ -287,7 +287,7 @@ struct GoToFolderSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Image(systemName: "arrow.right.circle.fill")
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.accentText)
                 Text("Go to Folder")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.text)
@@ -398,7 +398,7 @@ struct GoToFolderSheet: View {
             if notFound {
                 Text("That folder doesn’t exist.")
                     .font(.caption)
-                    .foregroundStyle(Theme.red)
+                    .foregroundStyle(Theme.redText)
             }
             HStack {
                 Spacer()
