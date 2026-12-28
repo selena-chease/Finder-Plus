@@ -330,6 +330,15 @@ enum Formatters {
 
     /// An amount within a sentence, where zero has to be written out.
     static func amount(_ bytes: Int64) -> String { bytes.string }
+
+    /// With every byte, such as "354 KB (354,123 bytes)".
+    static func exact(_ bytes: Int64) -> String {
+        let f = ByteCountFormatter()
+        f.countStyle = .file
+        f.allowsNonnumericFormatting = false
+        f.includesActualByteCount = true
+        return f.string(fromByteCount: bytes)
+    }
 }
 
 extension Sequence {

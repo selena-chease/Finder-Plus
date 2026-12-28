@@ -206,7 +206,7 @@ struct FileInfoSheet: View {
             Divider()
             Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 7) {
                 row("Size") {
-                    Text(measured.map { Formatters.amount($0.size) + ($0.count > 1 ? " · " + L("\($0.count) items") : "") } ?? L("Calculating…"))
+                    Text(measured.map { Formatters.exact($0.size) + ($0.count > 1 ? " · " + L("\($0.count) items") : "") } ?? L("Calculating…"))
                 }
                 if let first = urls.first { row("Where") { Text(first.deletingLastPathComponent().path).textSelection(.enabled).lineLimit(2).truncationMode(.middle) } }
                 if let created = info?.created { row("Created") { Text(date(created)) } }

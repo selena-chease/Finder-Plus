@@ -313,6 +313,7 @@ Source: `Sources/SmartCleanView.swift`, `SpaceLensView.swift`, `AIAgentsView.swi
 | FM-03 | `shortPath` for the home folder and `home/a/b` | `~`, `~/a/b` | ✓ |
 | FM-04 | `shortPath` for a sibling: home is `/Users/anna`, path is `/Users/annabel/x` | Full path | ✓ (was KD-5) |
 | FM-05 | `largestFirst` with two items of the same size | Largest first, those two by name | ✓ |
+| FM-06 | `Formatters.exact` of 354,123 and 12 bytes | Rounded size and every byte; 12 only once | ✓ |
 | DS-01 | Free space when macOS gives 0 or nothing for the figure with purgeable space | The plain free space | ✓ |
 | DS-02 | Free space of the home folder; of a missing folder | Above 0, at most the total; `nil` | ✓ |
 | FN-01 | `FolderNote` with one open and two done items | `todos` 3, `doneCount` 2, chip `Trip plan · 2 of 3` | ✓ |

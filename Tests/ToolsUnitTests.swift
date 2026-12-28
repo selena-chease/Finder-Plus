@@ -145,6 +145,8 @@ import Foundation
         Unit.check("FM-01", Formatters.size(0).isEmpty && Formatters.amount(0).hasPrefix("0") && spaceSizeText(0) == Formatters.amount(0)
                    && FolderStats.Stat(count: 0, size: 0, dominant: .other, symbol: "folder").sizeText.hasPrefix("0"), Formatters.amount(0))
         let sizes: [(String, Int64)] = [("b", 1), ("a10", 2), ("c", 5), ("a2", 2)]
+        let exact = Formatters.exact(354_123)
+        Unit.check("FM-06", exact.filter(\.isNumber) == "354354123" && Formatters.exact(12).filter(\.isNumber) == "12", exact)
         Unit.check("FM-05", sizes.largestFirst { ($0.1, $0.0) }.map(\.0) == ["c", "a2", "a10", "b"])
         let now = Date(), yesterday = Calendar.current.date(byAdding: .day, value: -1, to: now)
         Unit.check("FM-02", RelativeDate.string(nil).isEmpty && RelativeDate.string(now).hasPrefix("Today, ")
