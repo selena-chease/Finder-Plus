@@ -211,8 +211,6 @@
 "Cancel" = "Annuler";
 "Capacity unavailable" = "Capacité indisponible";
 "Change Master Password" = "Changer le mot de passe principal";
-"Check Git status (requires approval)" = "Vérifier l’état Git (approbation requise)";
-"Check Status" = "Vérifier l’état";
 "Choose Folder…" = "Choisir un dossier…";
 "Choose Recovery Record" = "Choisir l’enregistrement de secours";
 "Choose a different name." = "Choisissez un autre nom.";
@@ -531,7 +529,6 @@
 "No matches" = "Aucune correspondance";
 "No matching tags" = "Aucun tag correspondant";
 "No results" = "Aucun résultat";
-"No status" = "Aucun état";
 "No syncs yet" = "Aucune synchro";
 "No tagged items" = "Aucun élément tagué";
 "No tags yet" = "Aucun tag";
@@ -558,7 +555,6 @@
 "On This Page" = "Sur cette page";
 "On localhost" = "Sur localhost";
 "OneDrive" = "OneDrive";
-"Only continue if you trust this repository and its Git configuration. Approval applies to this check only.\n%@" = "Ne continuez que si vous faites confiance à ce dépôt et à sa configuration Git. L’approbation ne vaut que pour cette vérification.\n%@";
 "Only successfully encrypted and verified items will be moved. Trash is not password protected." = "Seuls les éléments chiffrés et vérifiés avec succès seront déplacés. La corbeille n’est pas protégée par mot de passe.";
 "Open" = "Ouvrir";
 "Open %@" = "Ouvrir %@";
@@ -676,7 +672,6 @@
 "Review" = "Vérifier";
 "Review and Remove" = "Vérifier et supprimer";
 "rsync stopped with code %d." = "rsync s’est arrêté avec le code %d.";
-"Run Git in this folder?" = "Exécuter Git dans ce dossier ?";
 "Rust binary" = "Binaire Rust";
 "Saved webpages" = "Pages web enregistrées";
 "Secret" = "Secret";

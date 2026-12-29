@@ -413,7 +413,7 @@ No case here sends anything to the Trash.
 | TG-05 | …a file that is no database, and none | Empty; nothing created | ✓ |
 | UT-01…04 | `Shell.run`: arguments, missing tool, failing tool, one that hangs, 300 KB of output | Passed on as is; `nil`; `nil` or its output; stopped; complete | ✓ |
 | UT-05 | `DiskSpace` of a folder and a missing one | Free is at most the total; `nil` | ✓ |
-| GI-01 | Git branch and number of changes, approved | `qa/branch`, 2 | ✓ |
+| GI-01 | Git branch, read without Git | `qa/branch` | ✓ |
 | GI-02 | `localBranch` when detached, for a `.git` file, without Git | `nil` | ✓ |
 | AG-06 | Match a server to a project: same folder, below it, unknown, elsewhere | Port, port, none, none | ✓ |
 | AG-07 | …a server in `qa-app-old` for project `qa-app` | None | ✓ (was KD-6) |

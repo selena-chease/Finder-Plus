@@ -1135,8 +1135,6 @@ struct StatusBar: View {
         HStack(spacing: 8) {
             PathBreadcrumbsView(browser: browser, compact: false)
                 .layoutPriority(1)
-            GitStatusButton(directory: browser.directory)
-                .id(browser.directory)
 
             Spacer(minLength: 8)
 
@@ -1212,7 +1210,7 @@ struct IconSizeSlider: View {
 private extension View {
     /// At least 20 points to hit. In the status bar that reaches into its margins,
     /// so the bar doesn't get higher and take room from the files.
-    func statusBarHitArea(_ compact: Bool = true) -> some View {
+    func statusBarHitArea(_ compact: Bool) -> some View {
         frame(minWidth: 20, minHeight: 20)
             .contentShape(Rectangle())
             .padding(.vertical, compact ? -4 : 0)
@@ -2554,49 +2552,5 @@ struct RenameSheet: View {
     private func rename() {
         window.rename(item.url, to: name)
         dismiss()
-    }
-}
-
-
-// No Git subprocess is launched merely by visiting a directory.
-private struct GitStatusButton: View {
-    let directory: URL
-    @State private var approval = false
-    @State private var busy = false
-    @State private var info: GitInfo?
-    @State private var unavailable = false
-
-    var body: some View {
-        Button { approval = true } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "arrow.triangle.branch")
-                if busy { ProgressView().controlSize(.mini) }
-                else if let info {
-                    Text(info.branch).lineLimit(1)
-                    if info.changes > 0 { Text("· \(info.changes)").foregroundStyle(Theme.orangeText) }
-                } else if unavailable { Text("No status") }
-            }
-            .font(.system(size: 10.5))
-            .foregroundStyle(Theme.secondary)
-            .statusBarHitArea()
-        }
-        .buttonStyle(.plain)
-        .disabled(busy)
-        .accessibilityLabel(info.map { "Git: \($0.branch), \($0.changes)" } ?? L("Check Git status (requires approval)"))
-        .help("Check Git status (requires approval)")
-        .alert("Run Git in this folder?", isPresented: $approval) {
-            Button("Check Status") {
-                let approved = directory.standardizedFileURL
-                busy = true
-                Task {
-                    info = await GitStatus.info(for: directory, approvedDirectory: approved)
-                    unavailable = info == nil
-                    busy = false
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Only continue if you trust this repository and its Git configuration. Approval applies to this check only.\n\(directory.path)")
-        }
     }
 }

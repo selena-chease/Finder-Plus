@@ -211,8 +211,6 @@
 "Cancel" = "Cancelar";
 "Capacity unavailable" = "Capacidade indisponível";
 "Change Master Password" = "Alterar palavra-passe principal";
-"Check Git status (requires approval)" = "Verificar estado do Git (requer aprovação)";
-"Check Status" = "Verificar estado";
 "Choose Folder…" = "Escolher pasta…";
 "Choose Recovery Record" = "Escolher registo de recuperação";
 "Choose a different name." = "Escolha um nome diferente.";
@@ -531,7 +529,6 @@
 "No matches" = "Sem correspondências";
 "No matching tags" = "Sem etiquetas correspondentes";
 "No results" = "Sem resultados";
-"No status" = "Sem estado";
 "No syncs yet" = "Ainda não há sincronizações";
 "No tagged items" = "Sem elementos etiquetados";
 "No tags yet" = "Ainda não há etiquetas";
@@ -558,7 +555,6 @@
 "On This Page" = "Nesta página";
 "On localhost" = "Em localhost";
 "OneDrive" = "OneDrive";
-"Only continue if you trust this repository and its Git configuration. Approval applies to this check only.\n%@" = "Continue apenas se confiar neste repositório e na respetiva configuração do Git. A aprovação aplica-se apenas a esta verificação.\n%@";
 "Only successfully encrypted and verified items will be moved. Trash is not password protected." = "Só serão movidos os elementos encriptados e verificados com êxito. O Lixo não está protegido por palavra-passe.";
 "Open" = "Abrir";
 "Open %@" = "Abrir %@";
@@ -676,7 +672,6 @@
 "Review" = "Rever";
 "Review and Remove" = "Rever e remover";
 "rsync stopped with code %d." = "O rsync parou com o código %d.";
-"Run Git in this folder?" = "Executar o Git nesta pasta?";
 "Rust binary" = "Binário Rust";
 "Saved webpages" = "Páginas web guardadas";
 "Secret" = "Segredo";

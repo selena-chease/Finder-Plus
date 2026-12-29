@@ -739,11 +739,11 @@ import SwiftUI
         let repo = try folder("repo", in: root)
         _ = Shell.run("/usr/bin/git", ["-C", repo.path, "init", "-q"])
         _ = Shell.run("/usr/bin/git", ["-C", repo.path, "symbolic-ref", "HEAD", "refs/heads/qa/branch"])
+        let branch = GitStatus.localBranch(for: repo)
+        Unit.check("GI-01", branch == "qa/branch", branch as Any)
+        // Detaching needs a commit to point at.
         _ = Shell.run("/usr/bin/git", ["-C", repo.path, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
                                        "-c", "core.hooksPath=/dev/null", "commit", "-q", "--allow-empty", "-m", "x"])
-        for name in ["1", "2"] { try file(name, in: repo) }
-        let info = await GitStatus.info(for: repo, approvedDirectory: repo)
-        Unit.check("GI-01", info?.branch == "qa/branch" && info?.changes == 2 && GitStatus.localBranch(for: repo) == "qa/branch", info as Any)
         _ = Shell.run("/usr/bin/git", ["-C", repo.path, "checkout", "-q", "--detach"])
         let pointer = try folder("pointer", in: root)
         try file(".git", in: pointer, "gitdir: \(repo.path)/.git")

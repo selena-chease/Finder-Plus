@@ -211,8 +211,6 @@
 "Cancel" = "Mégsem";
 "Capacity unavailable" = "A kapacitás nem elérhető";
 "Change Master Password" = "Mesterjelszó módosítása";
-"Check Git status (requires approval)" = "Git-állapot ellenőrzése (jóváhagyás szükséges)";
-"Check Status" = "Állapot ellenőrzése";
 "Choose Folder…" = "Mappa választása…";
 "Choose Recovery Record" = "Helyreállítási rekord választása";
 "Choose a different name." = "Válasszon másik nevet.";
@@ -531,7 +529,6 @@
 "No matches" = "Nincs egyezés";
 "No matching tags" = "Nincs egyező címke";
 "No results" = "Nincs találat";
-"No status" = "Nincs állapot";
 "No syncs yet" = "Még nincs szinkron";
 "No tagged items" = "Nincs címkézett elem";
 "No tags yet" = "Még nincs címke";
@@ -558,7 +555,6 @@
 "On This Page" = "Ezen az oldalon";
 "On localhost" = "Localhoston";
 "OneDrive" = "OneDrive";
-"Only continue if you trust this repository and its Git configuration. Approval applies to this check only.\n%@" = "Csak akkor folytassa, ha megbízik ebben a tárolóban és a Git-konfigurációjában. A jóváhagyás csak erre az ellenőrzésre érvényes.\n%@";
 "Only successfully encrypted and verified items will be moved. Trash is not password protected." = "Csak a sikeresen titkosított és ellenőrzött elemek lesznek áthelyezve. A Kuka nem jelszóval védett.";
 "Open" = "Megnyitás";
 "Open %@" = "%@ megnyitása";
@@ -676,7 +672,6 @@
 "Review" = "Áttekintés";
 "Review and Remove" = "Áttekintés és eltávolítás";
 "rsync stopped with code %d." = "Az rsync %d kóddal leállt.";
-"Run Git in this folder?" = "Futtatja a Gitet ebben a mappában?";
 "Rust binary" = "Rust-program";
 "Saved webpages" = "Mentett weboldalak";
 "Secret" = "Titkos kulcs";

@@ -300,7 +300,7 @@ Use only the made-up password `qa-Test-1234`.
 3. Set English again. Relaunch. → Other settings kept.
 
 ### US-18 Developer features (P2)
-1. In a folder with `git init`, click the Git status. → Asks before running Git.
+1. Removed along with the Git button in the bottom bar.
 2. Open `A/qa-script.sh`. → Runs in Terminal; `A/qa-script-ran.txt` contains the folder's path.
 3. Add quarantine: `xattr -w com.apple.quarantine "0081;0;QA;" "$A/qa-script.sh"`, open again. → A warning. Choose Cancel; it doesn't run.
 4. Start `python3 -m http.server 48123` and note its PID. AI Agents lists port 48123. Stop **that** server, confirming the PID. → It ends; no others do.

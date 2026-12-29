@@ -682,14 +682,11 @@ struct FinderPlusRegressions {
         try fm.createDirectory(at: root, withIntermediateDirectories: false)
         defer { try? fm.removeItem(at: root) }
 
-        let denied = await GitStatus.info(for: root, approvedDirectory: nil)
-        let mismatched = await GitStatus.info(for: root, approvedDirectory: root.appendingPathComponent("other"))
-        precondition(denied == nil && mismatched == nil)
         let git = root.appendingPathComponent(".git")
         try fm.createDirectory(at: git, withIntermediateDirectories: false)
         try Data("ref: refs/heads/test-branch\n".utf8).write(to: git.appendingPathComponent("HEAD"))
         precondition(GitStatus.localBranch(for: root) == "test-branch")
-        print("PASS: Git checks reject absent/mismatched authorization and local branch read")
+        print("PASS: local Git branch read")
 
         let payload = root.appendingPathComponent("quarantined")
         let nested = payload.appendingPathComponent("Demo.app/Contents/MacOS", isDirectory: true)

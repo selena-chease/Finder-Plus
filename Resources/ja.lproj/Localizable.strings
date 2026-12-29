@@ -211,8 +211,6 @@
 "Cancel" = "キャンセル";
 "Capacity unavailable" = "容量を取得できません";
 "Change Master Password" = "マスターパスワードを変更";
-"Check Git status (requires approval)" = "Gitの状態を確認（承認が必要）";
-"Check Status" = "状態を確認";
 "Choose Folder…" = "フォルダを選択…";
 "Choose Recovery Record" = "復旧レコードを選択";
 "Choose a different name." = "別の名前を選択してください。";
@@ -531,7 +529,6 @@
 "No matches" = "一致なし";
 "No matching tags" = "一致するタグはありません";
 "No results" = "結果なし";
-"No status" = "ステータスなし";
 "No syncs yet" = "同期はまだありません";
 "No tagged items" = "タグ付き項目はありません";
 "No tags yet" = "タグはまだありません";
@@ -558,7 +555,6 @@
 "On This Page" = "このページの内容";
 "On localhost" = "localhost上";
 "OneDrive" = "OneDrive";
-"Only continue if you trust this repository and its Git configuration. Approval applies to this check only.\n%@" = "このリポジトリとGit設定を信頼する場合のみ続けてください。承認は今回の確認にのみ適用されます。\n%@";
 "Only successfully encrypted and verified items will be moved. Trash is not password protected." = "暗号化と検証に成功した項目のみ移動されます。ゴミ箱はパスワードで保護されません。";
 "Open" = "開く";
 "Open %@" = "%@を開く";
@@ -676,7 +672,6 @@
 "Review" = "確認";
 "Review and Remove" = "確認して削除";
 "rsync stopped with code %d." = "rsyncがコード%dで停止しました。";
-"Run Git in this folder?" = "このフォルダでGitを実行しますか？";
 "Rust binary" = "Rustバイナリ";
 "Saved webpages" = "保存したWebページ";
 "Secret" = "シークレット";

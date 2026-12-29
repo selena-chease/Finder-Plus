@@ -211,8 +211,6 @@
 "Cancel" = "取消";
 "Capacity unavailable" = "容量不可用";
 "Change Master Password" = "更改主密码";
-"Check Git status (requires approval)" = "检查 Git 状态（需要批准）";
-"Check Status" = "检查状态";
 "Choose Folder…" = "选取文件夹…";
 "Choose Recovery Record" = "选取恢复记录";
 "Choose a different name." = "请选取其他名称。";
@@ -531,7 +529,6 @@
 "No matches" = "无匹配项";
 "No matching tags" = "无匹配标签";
 "No results" = "无结果";
-"No status" = "无状态";
 "No syncs yet" = "还没有同步";
 "No tagged items" = "没有已标记的项目";
 "No tags yet" = "还没有标签";
@@ -558,7 +555,6 @@
 "On This Page" = "本页内容";
 "On localhost" = "在 localhost 上";
 "OneDrive" = "OneDrive";
-"Only continue if you trust this repository and its Git configuration. Approval applies to this check only.\n%@" = "仅当您信任此存储库及其 Git 配置时才继续。批准仅适用于本次检查。\n%@";
 "Only successfully encrypted and verified items will be moved. Trash is not password protected." = "只有成功加密并通过验证的项目才会移动。废纸篓不受密码保护。";
 "Open" = "打开";
 "Open %@" = "打开 %@";
@@ -676,7 +672,6 @@
 "Review" = "检查";
 "Review and Remove" = "检查并移除";
 "rsync stopped with code %d." = "rsync 已停止，代码为 %d。";
-"Run Git in this folder?" = "在此文件夹中运行 Git？";
 "Rust binary" = "Rust 可执行文件";
 "Saved webpages" = "已存储的网页";
 "Secret" = "密钥";
