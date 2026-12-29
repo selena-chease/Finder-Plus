@@ -19,9 +19,9 @@ Every item should keep the promises the app already makes:
 
 | Release | Theme | Main outcome |
 | --- | --- | --- |
-| **1.5** | Everyday gaps and power tools | Transfer queue, saved searches, faster selection and navigation |
+| **1.5** | Everyday gaps and power tools | Transfer queue, saved searches, archive browsing, faster selection and navigation |
 | **1.6** | Distribution and polish | Signed releases, updates, full translation, accessibility |
-| **1.7** | Media and documents | PDF tools, richer previews, photo metadata, video and audio |
+| **1.7** | Media and documents | PDF tools, richer previews, photo review and metadata, Memories, video and audio |
 | **2.0** | Automation and sync | Folder rules, folder compare, Shortcuts support |
 | **2.1** | Storage, security and developer tools | Drive care, app uninstaller, vault upgrades, project tools |
 | **Later** | Exploration | On-device intelligence, remote protocols, extensions |
@@ -35,6 +35,9 @@ Every item should keep the promises the app already makes:
 - [ ] **Reopen closed tab** (S). `⇧⌘T` brings back the last closed tab with its folder, panes and view.
 - [ ] **Check free space first** (S). Warn before a transfer starts if the destination is too small.
 - [ ] **Open folders from other apps** (S). **Gap:** the app only registers for `.finderlock` files, so folders cannot be opened with Finder Plus or dropped on its Dock icon.
+- [ ] **Default file manager** (M). Optionally let **Show in Finder** in other apps open Finder Plus, with one click to switch back. It relies on an undocumented macOS setting, so recheck it with each macOS release.
+- [ ] **Restore every window** (M). **Gap:** all windows save their tabs to one shared list, so the last one changed replaces the others.
+- [ ] **Extra care for chosen folders** (S). Mark important folders so that moving, renaming or deleting anything in them asks first.
 
 ### File actions and transfers
 
@@ -48,6 +51,13 @@ Every item should keep the promises the app already makes:
 - [ ] **Folder templates** (S). Save a folder structure and create it again with a new project name.
 - [ ] **Clean up folder structure** (M). Flatten nested folders, or remove empty ones, with a preview and Undo.
 - [ ] **Operation history** (M). List recent moves, copies, renames and deletions with their source, destination and Undo state.
+- [ ] **Copy To and Move To** (S). Pick a recent, favourite or typed destination from the context menu. Today the menu only offers other open panes.
+- [ ] **Undo for permissions and locks** (S). **Gap:** changes made in Get Info cannot be undone, even when they apply to a whole folder.
+- [ ] **Browse inside archives** (M). Open a ZIP or TAR like a folder and extract only the files you need. **Gap:** the contents can be listed, but extracting always unpacks everything.
+- [ ] **Checksum lists** (S). Save SHA-256 checksums for a folder, then check it against the list later or on another computer.
+- [ ] **Names that work everywhere** (S). Find names that Windows or some network drives reject, and fix them through the Batch Rename preview.
+- [ ] **Symbolic links** (S). Create links, show where they lead and find broken ones. **Make Alias** creates Finder aliases only.
+- [ ] **Export a folder listing** (S). Save names, sizes, dates and tags as CSV, Markdown or plain text.
 
 ### Search, views and keyboard
 
@@ -68,6 +78,11 @@ Every item should keep the promises the app already makes:
 - [ ] **Regular expression and exclusion search** (M). Support `-word`, exact phrases and patterns, and keep recent searches locally.
 - [ ] **Linked panes** (S). Navigate or scroll two panes together when comparing similar folders.
 - [ ] **Move tabs between panes and windows** (M). Drag a tab to another pane or out into a new window.
+- [ ] **Breadcrumb menus and drops** (S). Choose a neighbouring folder from the path bar, or drop files on any folder in it.
+- [ ] **What changed since last time** (S). Mark items added or modified since you last opened a folder.
+- [ ] **Collapsible groups** (S). Fold groups in any grouped view and remember which are closed.
+- [ ] **Tag from the keyboard** (S). Add or remove favourite tags with shortcuts that do not clash with `⌃1`–`⌃9` for workspaces.
+- [ ] **Folder colours and symbols** (S). Give a folder its own colour, symbol or emoji, shown in Finder too.
 
 ## 1.6: Distribution and polish
 
@@ -107,6 +122,7 @@ These extend the existing image conversion, size reduction and Peek tools. Editi
 - [ ] **Find inside previews** (S). `⌘F` for PDF and text previews. The Markdown editor already has a find bar.
 - [ ] **Compare files side by side** (M). Text differences, and synchronised zoom for two images.
 - [ ] **Slideshow** (S). Play the selected or current folder's pictures full screen.
+- [ ] **Print** (S). Print selected pictures, PDFs and text files without opening another app.
 
 ### PDFs
 
@@ -114,6 +130,7 @@ These extend the existing image conversion, size reduction and Peek tools. Editi
 - [ ] **Make scans searchable** (M). Add a text layer using on-device recognition.
 - [ ] **PDF password** (S). Add or remove an open password when the current one is known.
 - [ ] **PDF to images** (S). Export chosen pages as JPG or PNG.
+- [ ] **Fill in and sign** (M). Complete PDF forms and place a signature, saving the result as a new file.
 
 ### Photos, video and audio
 
@@ -125,6 +142,15 @@ These extend the existing image conversion, size reduction and Peek tools. Editi
 - [ ] **Organize photos by date** (M). Sort into year and month folders, keeping Live Photo and RAW + JPEG pairs together.
 - [ ] **Convert and trim video** (M). Reduce size, change format, trim or extract the audio using Apple's encoders.
 - [ ] **Audio tags** (M). View and edit title, artist, album and artwork.
+- [ ] **Review and rate photos** (M). Go through a shoot full screen, rate or reject with single keys, then filter, move or export the picks.
+- [ ] **Contact sheet** (S). Make a PDF of thumbnails with file names from a selection.
+- [ ] **Import from cameras and memory cards** (M). Offer the iPhone import screen for other cameras and SD cards, including the **Not on Mac yet** filter.
+
+### Memories
+
+- [ ] **Date taken in Memories** (S). **Gap:** the timeline uses file dates, so edited or downloaded photos can land in the wrong month. Read the date taken first.
+- [ ] **Share a memory** (M). Export it as a PDF album, a video or a folder of copies, with its cover, story and notes.
+- [ ] **Suggested memories** (M). Propose a collection when a chosen folder holds many photos from the same few days.
 
 ## 2.0: Automation and sync
 
@@ -138,6 +164,8 @@ These extend the existing image conversion, size reduction and Peek tools. Editi
 - [ ] **Custom script actions** (M). Add your own scripts to the context menu. They run only when chosen, with the command shown before first use.
 - [ ] **Menu bar item** (M). Quick access to the Drop Shelf, recent folders, running transfers and syncs.
 - [ ] **Notifications** (S). Optional alerts when a long transfer, sync or scan finishes or fails.
+- [ ] **File reminders** (S). Ask to be reminded about a file or folder on a date, such as a contract or an unfinished download.
+- [ ] **Suggested rules** (M). When you keep filing similar items in the same place, offer to turn that into a folder rule. Learned and stored only on this Mac.
 
 ### Sync and cloud
 
@@ -148,6 +176,10 @@ These extend the existing image conversion, size reduction and Peek tools. Editi
 - [ ] **Automatic sync** (M). Run a saved sync on a schedule or when its drive connects, while the app is open. Build Undo for sync first.
 - [ ] **Sync history** (S). **Gap:** only the last result is kept. Record past runs with copied files, skipped files and errors.
 - [ ] **Verify a backup** (M). Compare a sync's source and target by checksum and report anything missing or damaged.
+- [ ] **Mirror mode** (M). Optionally remove files from the target that are gone from the source, moving them to the dated folder first. Build Undo for sync first.
+- [ ] **Sync skip patterns from `.gitignore`** (S). Reuse a project's own ignore rules instead of typing them again.
+- [ ] **Sync speed limit** (S). Keep a network usable while a large sync runs.
+- [ ] **Conflicted copies** (M). Find duplicates that cloud services leave behind after a conflict, compare each pair and keep the right one.
 
 ## 2.1: Storage, security and developer tools
 
@@ -162,6 +194,9 @@ These extend the existing image conversion, size reduction and Peek tools. Editi
 - [ ] **Drive details** (M). Show format, health status, encryption and connection speed, and what is preventing an eject.
 - [ ] **Offline drive catalogue** (L). Save a file list for a drive, then search it while the drive is disconnected.
 - [ ] **Space Lens export** (S). Save a scan as CSV or an image.
+- [ ] **Colour Space Lens by age or kind** (S). Show at a glance what is old, or what is video, code or archives.
+- [ ] **Move old files to another drive** (M). Find large files unused for a chosen time, copy and verify them on an external drive, then leave an alias behind.
+- [ ] **Trash details** (S). Show where each item came from and when it was deleted, and filter the Trash by age or drive.
 
 ### Security and vault
 
@@ -172,6 +207,9 @@ These extend the existing image conversion, size reduction and Peek tools. Editi
 - [ ] **Import logins** (M). Read CSV exports from other password managers, then offer to move the unencrypted file to Trash.
 - [ ] **Edit protected files in place** (L). Open, edit and lock again without managing a separate copy. Needs a clear design for temporary plaintext.
 - [ ] **Download details** (S). Show where a file came from, its quarantine state and whether an app is signed and notarized.
+- [ ] **Password check** (S). Point out weak, reused and old passwords in encrypted collections, entirely offline.
+- [ ] **Recovery backup reminder** (S). Say when the recovery record has never been backed up, or has changed since the last backup. Losing it makes protected files unrecoverable.
+- [ ] **Exposed secrets check** (M). On request, look for private keys, `.env` files and exported passwords in Downloads, cloud and shared folders, then offer to protect them.
 
 ### Developer tools
 
@@ -182,6 +220,9 @@ These extend the existing image conversion, size reduction and Peek tools. Editi
 - [ ] **Project actions** (M). List scripts from `package.json`, Makefiles and similar, and open the chosen one in the terminal.
 - [ ] **AI usage by project** (M). **Gap:** the chart shows totals per tool only. Add projects, models and CSV export.
 - [ ] **Disk image and archive creation** (S). Make a DMG or TAR.GZ from a folder, leaving out patterns such as `.git`.
+- [ ] **Find past AI sessions** (M). Search Claude Code and Codex sessions by project, date and text, then resume one in the terminal. Read-only and local.
+- [ ] **Files changed by an AI agent** (M). List what a session created or edited in a project, with previews and a link to each file.
+- [ ] **Git worktrees** (S). Show a project's worktrees and branches together, and flag ones that look finished.
 
 ### Home, workspaces and iPhone
 
@@ -191,6 +232,10 @@ These extend the existing image conversion, size reduction and Peek tools. Editi
 - [ ] **Workspace export** (S). Save a workspace's files, notes and links as a folder or ZIP to share.
 - [ ] **Web page titles and covers** (S). Fetch them for links saved in workspaces, only when asked.
 - [ ] **iPhone import options** (M). Import everything new in one step, and sort it into date folders.
+- [ ] **Missing workspace files** (S). **Gap:** a workspace silently leaves out files that were moved, deleted or are on a disconnected drive. Show them, with Locate and Remove.
+- [ ] **Workspace templates** (S). Start a new workspace with a saved set of folders, notes and links.
+- [ ] **Workspace activity** (M). Show what was recently added or changed across a workspace's folders.
+- [ ] **Widget sizes** (M). Offer small, medium and large versions of Home widgets.
 
 ## Later: ideas to explore
 
@@ -214,6 +259,12 @@ These need research or evidence of demand first.
 - **3D model and font previews** with measurements, sample text and activation.
 - **Shared workspaces** through a folder the team already syncs, with no Finder Plus server.
 - **Focus-aware layouts** that switch workspace or Home profile with the macOS Focus.
+- **Access for local AI agents** to search, tags and workspaces through a local MCP server, off by default, limited to chosen folders and read-only at first.
+- **Describe an action**, such as “resize these and zip them for email”, and review the proposed steps before anything runs.
+- **Password AutoFill** in Safari and other apps from encrypted collections. Needs signed releases first.
+- **Nested tags**, such as Client › Invoices, that stay compatible with Finder's flat tags.
+- **Related files** that suggests items often opened or filed together, worked out only on this Mac.
+- **Project time view** built from file changes in a workspace, for people who bill by project.
 
 ## Not planned
 
@@ -241,6 +292,10 @@ Each is an S item with visible everyday value, useful between larger pieces of w
 - Copy path formats
 - Sync preview
 - Remove private metadata
+- Copy To and Move To
+- Missing workspace files
+- Date taken in Memories
+- Recovery backup reminder
 
 ## Keeping this current
 
