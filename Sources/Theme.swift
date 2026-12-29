@@ -183,7 +183,14 @@ enum Contrast {
     }
 
     static func mix(_ a: UInt32, _ b: UInt32, _ share: Double) -> UInt32 {
-        [16, 8, 0].reduce(0) { $0 | UInt32((Double(a >> $1 & 0xFF) * (1 - share) + Double(b >> $1 & 0xFF) * share).rounded()) << UInt32($1) }
+        var result: UInt32 = 0
+        for shift: UInt32 in [16, 8, 0] {
+            let ca = Double((a >> shift) & 0xFF)
+            let cb = Double((b >> shift) & 0xFF)
+            let mixed = UInt32((ca * (1.0 - share) + cb * share).rounded())
+            result |= mixed << shift
+        }
+        return result
     }
 
     /// The color itself, or as little darker or lighter as text in it needs.
