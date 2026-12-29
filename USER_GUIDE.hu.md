@@ -123,7 +123,7 @@ A már látható paneleket a beállítás nem változtatja meg, és a mentett el
 A **⇧⌘P** kapcsolja be. Kijelölt fájlnál előnézetet, kijelölt mappánál kétszintű fát és a mappa fájljait mutatja; egy fájlra kattintva a Bepillantás nyílik meg. Mindkettőnél látszik még:
 
 - **Címkék:** a nevét beírva adhat hozzá címkét, az ✕ leveszi. Gépelés közben a meglévő címkéket ajánlja fel, az ékezet nem számít.
-- **Információ:** a pontos méret, a dátumok, a tulajdonos és a jogosultságok, fájltípustól függően pedig a képméret, a kamera, a hossz, az oldalszám vagy a szerző. Az iCloudban lévő elemnél az is, hogy le van-e töltve. Egy részük a Spotlight indexéből jön, ezért nem indexelt meghajtón hiányozhat.
+- **Információ:** a dátumok, a tulajdonos és a jogosultságok, fájlnál a pontos méret is, fájltípustól függően pedig a képméret, a kamera, a hossz, az oldalszám vagy a szerző. Az iCloudban lévő elemnél az is, hogy le van-e töltve. Egy részük a Spotlight indexéből jön, ezért nem indexelt meghajtón hiányozhat.
 
 Kijelölés nélkül az aktuális mappát elemzi:
 
