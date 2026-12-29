@@ -860,6 +860,17 @@ struct FinderPlusBrowsingRegressions {
                 if placeholders(key) != placeholders(value) { problems.append("\(language): placeholders differ in \"\(key)\" → \"\(value)\"") }
             }
         }
+        for variant in AppIconVariant.allCases where !reference.contains(variant.title) { problems.append("app icon name \"\(variant.title)\"") }
+        // What macOS shows from Info.plist: permission requests and the name of the file type.
+        func plist(_ path: String) throws -> [String: Any] {
+            let data = try Data(contentsOf: URL(fileURLWithPath: root).appendingPathComponent("Resources/\(path)"))
+            return try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] ?? [:]
+        }
+        let asked = try plist("Info.plist").keys.filter { $0.hasSuffix("UsageDescription") } + ["Finder Plus Protected Item"]
+        for language in languages {
+            let table = try plist("\(language).lproj/InfoPlist.strings")
+            for key in asked where (table[key] as? String ?? "").isEmpty { problems.append("\(language): InfoPlist.strings lacks \"\(key)\"") }
+        }
         if !problems.isEmpty {
             print(problems.joined(separator: "\n"))
             preconditionFailure("\(problems.count) translation problems")

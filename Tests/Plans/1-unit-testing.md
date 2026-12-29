@@ -322,6 +322,8 @@ Source: `Sources/SmartCleanView.swift`, `SpaceLensView.swift`, `AIAgentsView.swi
 | LO-06 | Messages about copied, moved and restored items | Verb and noun agree with the number; no stray “s” | ✓ |
 | LO-07 | Every entry of the plural tables | The form for “more” equals the plain table | ✓ |
 | LO-08 | A text with two counts, for 1 and 2 | Each number has its own form | ✓ |
+| LO-09 | Sentences about one item, and “1 of 1” and “1 of 3” | Verb, noun and adjective agree with the number | ✓ |
+| LO-10 | A count with a folder name after it | Both filled in; the noun agrees with the number | ✓ |
 | LO-01 | `L10n.s` for 1 and 2 in `en`; 2 in `es` | `""`, `"s"`, `""` | ✓ |
 | LO-02 | Every `AppLanguage`; every key such as `sidebar.trash` that `Sources/` asks for | `resolvedCode` is a known language; no key is shown raw in any language | ✓ |
 

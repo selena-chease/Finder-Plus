@@ -18,15 +18,12 @@
 "%lld d %lld h" = "%lld 天 %lld 小时";
 "%lld file%@" = "%lld 个文件%@";
 "%lld file%@ copied" = "已拷贝 %lld 个文件%@";
-"%lld file%@ · %@" = "%lld 个文件%@ · %@";
-"%lld files" = "%lld 个文件";
 "%lld folder%@" = "%lld 个文件夹%@";
 "%lld item%@ finished before stopping. Undo is available. %@" = "停止前已完成 %lld 个项目%@。可以撤销。%@";
 "%lld Item%@ Selected" = "已选择 %lld 个项目%@";
 "%lld added items are no longer available." = "%lld 个已添加的项目不再可用。";
 "%lld conflicting files will be left in place. You can undo afterwards." = "%lld 个冲突文件将保留在原处。之后可以撤销。";
 "%lld file%@ older than 90 days" = "%lld 个超过 90 天的文件%@";
-"%lld files · %@" = "%lld 个文件 · %@";
 "%lld files · %lld MCP" = "%lld 个文件 · %lld 个 MCP";
 "%lld folders · %lld loose files" = "%lld 个文件夹 · %lld 个零散文件";
 "%lld installer%@" = "%lld 个安装器%@";
@@ -380,6 +377,9 @@
 "FileVault Off" = "文件保险箱已关闭";
 "Files" = "文件";
 "Files Dark" = "文件（深色）";
+"Finder Light" = "访达（浅色）";
+"Finder Dark" = "访达（深色）";
+"Matches: %@" = "匹配：%@";
 "Files Light" = "文件（浅色）";
 "Files go to %@" = "文件将移到 %@";
 "Files in both folders stay where they are." = "两个文件夹中的文件都保留在原处。";
@@ -626,7 +626,6 @@
 "Proton Drive" = "Proton Drive";
 "Purple" = "紫色";
 "Python package" = "Python 软件包";
-"QL" = "QL";
 "Quick Look" = "快速查看";
 "Rain" = "雨";
 "Reading startup disk…" = "正在读取启动磁盘…";

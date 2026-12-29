@@ -18,15 +18,12 @@
 "%lld d %lld h" = "%lld g %lld h";
 "%lld file%@" = "%lld file%@";
 "%lld file%@ copied" = "%lld file%@ copiati";
-"%lld file%@ · %@" = "%lld file%@ · %@";
-"%lld files" = "%lld file";
 "%lld folder%@" = "%lld cartelle%@";
 "%lld item%@ finished before stopping. Undo is available. %@" = "%lld elementi completati%@ prima dell’interruzione. Puoi annullare. %@";
 "%lld Item%@ Selected" = "%lld elementi selezionati%@";
 "%lld added items are no longer available." = "%lld elementi aggiunti non sono più disponibili.";
 "%lld conflicting files will be left in place. You can undo afterwards." = "%lld file in conflitto resteranno dove sono. Puoi annullare in seguito.";
 "%lld file%@ older than 90 days" = "%lld file%@ più vecchi di 90 giorni";
-"%lld files · %@" = "%lld file · %@";
 "%lld files · %lld MCP" = "%lld file · %lld MCP";
 "%lld folders · %lld loose files" = "%lld cartelle · %lld file sparsi";
 "%lld installer%@" = "%lld programmi di installazione%@";
@@ -380,6 +377,9 @@
 "FileVault Off" = "FileVault disattivato";
 "Files" = "File";
 "Files Dark" = "File scuro";
+"Finder Light" = "Finder chiaro";
+"Finder Dark" = "Finder scuro";
+"Matches: %@" = "Corrispondenza: %@";
 "Files Light" = "File chiaro";
 "Files go to %@" = "I file vanno in %@";
 "Files in both folders stay where they are." = "I file in entrambe le cartelle restano dove sono.";
@@ -626,7 +626,6 @@
 "Proton Drive" = "Proton Drive";
 "Purple" = "Viola";
 "Python package" = "Pacchetto Python";
-"QL" = "QL";
 "Quick Look" = "Visualizzazione rapida";
 "Rain" = "Pioggia";
 "Reading startup disk…" = "Lettura del disco di avvio…";

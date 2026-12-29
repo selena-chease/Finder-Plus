@@ -18,15 +18,12 @@
 "%lld d %lld h" = "%lld nap %lld óra";
 "%lld file%@" = "%lld fájl%@";
 "%lld file%@ copied" = "%lld fájl%@ másolva";
-"%lld file%@ · %@" = "%lld fájl%@ · %@";
-"%lld files" = "%lld fájl";
 "%lld folder%@" = "%lld mappa%@";
 "%lld item%@ finished before stopping. Undo is available. %@" = "%lld elem%@ elkészült a leállás előtt. A művelet visszavonható. %@";
 "%lld Item%@ Selected" = "%lld elem%@ kijelölve";
 "%lld added items are no longer available." = "%lld hozzáadott elem már nem érhető el.";
 "%lld conflicting files will be left in place. You can undo afterwards." = "%lld ütköző fájl a helyén marad. Utólag visszavonhatja.";
 "%lld file%@ older than 90 days" = "%lld fájl%@, 90 napnál régebbi";
-"%lld files · %@" = "%lld fájl · %@";
 "%lld files · %lld MCP" = "%lld fájl · %lld MCP";
 "%lld folders · %lld loose files" = "%lld mappa · %lld különálló fájl";
 "%lld installer%@" = "%lld telepítő%@";
@@ -380,6 +377,9 @@
 "FileVault Off" = "FileVault kikapcsolva";
 "Files" = "Fájlok";
 "Files Dark" = "Fájlok, sötét";
+"Finder Light" = "Finder, világos";
+"Finder Dark" = "Finder, sötét";
+"Matches: %@" = "Egyezés: %@";
 "Files Light" = "Fájlok, világos";
 "Files go to %@" = "A fájlok ide kerülnek: %@";
 "Files in both folders stay where they are." = "A két mappában lévő fájlok a helyükön maradnak.";
@@ -626,7 +626,6 @@
 "Proton Drive" = "Proton Drive";
 "Purple" = "Lila";
 "Python package" = "Python-csomag";
-"QL" = "QL";
 "Quick Look" = "Gyorsnézet";
 "Rain" = "Eső";
 "Reading startup disk…" = "Indítólemez beolvasása…";

@@ -34,38 +34,6 @@
 			<string>%lld items</string>
 		</dict>
 	</dict>
-	<key>%lld files</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@n@</string>
-		<key>n</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld file</string>
-			<key>other</key>
-			<string>%lld files</string>
-		</dict>
-	</dict>
-	<key>%lld files · %@</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@n@ · %@</string>
-		<key>n</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld file</string>
-			<key>other</key>
-			<string>%lld files</string>
-		</dict>
-	</dict>
 	<key>%lld items</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -411,6 +379,70 @@
 			<string>%lld enclosed item</string>
 			<key>other</key>
 			<string>%lld enclosed items</string>
+		</dict>
+	</dict>
+	<key>%lld added items are no longer available.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ no longer available.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld added item is</string>
+			<key>other</key>
+			<string>%lld added items are</string>
+		</dict>
+	</dict>
+	<key>%lld conflicting files will be left in place. You can undo afterwards.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ will be left in place. You can undo afterwards.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld conflicting file</string>
+			<key>other</key>
+			<string>%lld conflicting files</string>
+		</dict>
+	</dict>
+	<key>%lld items could not be changed. Check file permissions and retry.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ could not be changed. Check file permissions and retry.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld item</string>
+			<key>other</key>
+			<string>%lld items</string>
+		</dict>
+	</dict>
+	<key>%lld of %lld items completed</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld of %#@n@ completed</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld item</string>
+			<key>other</key>
+			<string>%lld items</string>
 		</dict>
 	</dict>
 </dict>

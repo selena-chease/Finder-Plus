@@ -185,6 +185,19 @@ import Foundation
         let pairs = ["en", "de", "fr"].flatMap { code in [(1, 1), (2, 1)].map { text("\($0.0) folders · \($0.1) loose files", code) } }
         Unit.check("LO-08", pairs == ["1 folder · 1 loose file", "2 folders · 1 loose file", "1 Ordner · 1 lose Datei", "2 Ordner · 1 lose Datei",
                                       "1 dossier · 1 fichier isolé", "2 dossiers · 1 fichier isolé"], pairs)
+        let single = ["en", "de", "es", "fr", "it", "pt"].map { code in
+            [text("\(1) added items are no longer available.", code), text("\(1) of \(1) items completed", code), text("\(1) of \(3) items completed", code)]
+        }
+        Unit.check("LO-09", single == [
+            ["1 added item is no longer available.", "1 of 1 item completed", "1 of 3 items completed"],
+            ["1 hinzugefügtes Objekt ist nicht mehr verfügbar.", "1 von 1 Objekt abgeschlossen", "1 von 3 Objekten abgeschlossen"],
+            ["1 elemento añadido ya no está disponible.", "1 de 1 elemento completado", "1 de 3 elementos completados"],
+            ["1 élément ajouté n’est plus disponible.", "1 élément terminé sur 1", "1 élément terminé sur 3"],
+            ["1 elemento aggiunto non è più disponibile.", "1 di 1 elemento completato", "1 di 3 elementi completati"],
+            ["1 elemento adicionado já não está disponível.", "1 de 1 elemento concluído", "1 de 3 elementos concluídos"],
+        ], single)
+        let moved = [text("Move \(1) files into kind folders inside \("A")?", "de"), text("Move \(2) files into kind folders inside \("A")?", "es"), text("\(1) other files", "pt")]
+        Unit.check("LO-10", moved == ["1 Datei in Ordner nach Art in A bewegen?", "¿Mover 2 archivos a carpetas por clase dentro de A?", "1 outro ficheiro"], moved)
         // The form for “more” is the text of the plain table.
         let differing = try ["de", "es", "fr", "it", "pt"].flatMap { code in
             func table(_ name: String) throws -> [String: Any] {

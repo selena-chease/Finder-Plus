@@ -18,15 +18,12 @@
 "%lld d %lld h" = "%lld日%lld時間";
 "%lld file%@" = "%lld個のファイル%@";
 "%lld file%@ copied" = "%lld個のファイル%@をコピーしました";
-"%lld file%@ · %@" = "%lld個のファイル%@ · %@";
-"%lld files" = "%lld個のファイル";
 "%lld folder%@" = "%lld個のフォルダ%@";
 "%lld item%@ finished before stopping. Undo is available. %@" = "停止前に%lld項目%@が完了しました。取り消せます。%@";
 "%lld Item%@ Selected" = "%lld項目%@を選択中";
 "%lld added items are no longer available." = "追加した%lld項目は利用できなくなりました。";
 "%lld conflicting files will be left in place. You can undo afterwards." = "競合する%lld個のファイルはそのまま残されます。後で取り消せます。";
 "%lld file%@ older than 90 days" = "90日以上前のファイル: %lld個%@";
-"%lld files · %@" = "%lld個のファイル・%@";
 "%lld files · %lld MCP" = "%lld個のファイル・%lld MCP";
 "%lld folders · %lld loose files" = "%lld個のフォルダ・%lld個の未整理ファイル";
 "%lld installer%@" = "%lld個のインストーラ%@";
@@ -380,6 +377,9 @@
 "FileVault Off" = "FileVaultオフ";
 "Files" = "ファイル";
 "Files Dark" = "ファイル（ダーク）";
+"Finder Light" = "Finder（ライト）";
+"Finder Dark" = "Finder（ダーク）";
+"Matches: %@" = "一致: %@";
 "Files Light" = "ファイル（ライト）";
 "Files go to %@" = "ファイルの移動先: %@";
 "Files in both folders stay where they are." = "両方のフォルダのファイルはそのまま残ります。";
@@ -626,7 +626,6 @@
 "Proton Drive" = "Proton Drive";
 "Purple" = "パープル";
 "Python package" = "Pythonパッケージ";
-"QL" = "QL";
 "Quick Look" = "クイックルック";
 "Rain" = "雨";
 "Reading startup disk…" = "起動ディスクを読み込み中…";
