@@ -160,6 +160,7 @@ struct AppHeaderBar: View {
         if window.showSearch { return store.t("sidebar.search") }
         switch window.selection {
         case .home: return store.t("sidebar.home")
+        case .computer: return store.sidebarLabel("drives", "computer", default: ComputerInfo.displayName)
         case .smartDownloads: return L("Tidy \((window.tidyTargetURL ?? store.downloadsURL).displayName)")
         case .smartClean: return store.t("sidebar.freeUpSpace")
         case .packages: return store.t("sidebar.installed")

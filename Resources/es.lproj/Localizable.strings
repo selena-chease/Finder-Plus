@@ -1061,3 +1061,9 @@
 "Downloaded" = "Descargado";
 "Not downloaded" = "No descargado";
 "Add Tag…" = "Añadir etiqueta…";
+"Removable Volumes" = "Volúmenes extraíbles";
+"Remote Volumes" = "Volúmenes remotos";
+"%@, %@ free" = "%@, %@ disponibles";
+"Eject" = "Expulsar";
+"Ejected “%@”" = "“%@” expulsado";
+"Open in New Tab" = "Abrir en una pestaña nueva";

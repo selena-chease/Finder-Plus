@@ -62,15 +62,13 @@ struct SidebarView: View {
                         .contextMenu { restoreMenu("locations") }
                 }
 
-                if !store.volumes.isEmpty {
-                    Section {
-                        let order = driveIDs
-                        ForEach(order, id: \.self) { id in locationRow(id, in: "drives", order: order) }
-                    } header: {
-                        Text("Drives").foregroundStyle(Theme.secondary)
-                            .modifier(leadingDrop(group: "drives", order: driveIDs))
-                            .contextMenu { restoreMenu("drives") }
-                    }
+                Section {
+                    let order = driveIDs
+                    ForEach(order, id: \.self) { id in locationRow(id, in: "drives", order: order) }
+                } header: {
+                    Text("Drives").foregroundStyle(Theme.secondary)
+                        .modifier(leadingDrop(group: "drives", order: driveIDs))
+                        .contextMenu { restoreMenu("drives") }
                 }
 
                 if store.showWorkspaces {
@@ -317,7 +315,13 @@ struct SidebarView: View {
     private var locationIDs: [String] {
         visible("locations", store.locationRows(phoneConnected: iphone.deviceName != nil))
     }
-    private var driveIDs: [String] { visible("drives", store.volumes.map { "drive:" + $0.path }) }
+    private var driveIDs: [String] {
+        let all = ["computer"] + store.volumes.map { "drive:" + $0.path }
+        let shown = store.hiddenSidebarItems.isEmpty ? all : all.filter { !store.isSidebarHidden("drives", $0) }
+        let saved = store.sidebarGroupOrders["drives"] ?? []
+        let seeded = (!saved.isEmpty && !saved.contains("computer")) ? ["computer"] + saved : saved
+        return SidebarOrdering.apply(saved: seeded, current: shown)
+    }
     private var collectionIDs: [String] { store.sidebarOrder("collections", ids: store.collections.map { $0.id.uuidString }) }
     private var workspaceIDs: [String] { store.sidebarOrder("workspaces", ids: store.workspaces.map { $0.id.uuidString }) }
     private var favoriteIDs: [String] { store.sidebarOrder("favorites", ids: store.folderBookmarks.map { "bookmark:" + $0.id.uuidString }) }
@@ -433,6 +437,7 @@ struct SidebarView: View {
 
     private func locationName(_ id: String) -> String {
         switch id {
+        case "computer": return ComputerInfo.displayName
         case "icloud": return store.t("sidebar.iCloudDrive")
         case "iphone": return iphone.deviceName ?? store.t("sidebar.yourIPhone")
         case "applications": return URL(fileURLWithPath: "/Applications").displayName
@@ -447,7 +452,7 @@ struct SidebarView: View {
         switch id {
         case "icloud": return store.iCloudDrive
         case "applications": return URL(fileURLWithPath: "/Applications")
-        case "iphone", "trash": return nil
+        case "computer", "iphone", "trash": return nil
         default:
             guard let colon = id.firstIndex(of: ":") else { return nil }
             return URL(fileURLWithPath: String(id[id.index(after: colon)...]))
@@ -484,6 +489,8 @@ struct SidebarView: View {
     @ViewBuilder private func locationContent(_ id: String, in group: String) -> some View {
         let name = label(group, id, locationName(id))
         switch id {
+        case "computer":
+            nav(.computer) { SidebarLabel(name, symbol: ComputerInfo.symbol) }
         case "icloud":
             if let url = store.iCloudDrive { nav(.folder(url.path)) { SidebarLabel(name, symbol: "cloud") } }
         case "iphone":

@@ -1061,3 +1061,9 @@
 "Downloaded" = "ダウンロード済み";
 "Not downloaded" = "未ダウンロード";
 "Add Tag…" = "タグを追加…";
+"Removable Volumes" = "リムーバブルボリューム";
+"Remote Volumes" = "リモートボリューム";
+"%@, %@ free" = "%@、空き %@";
+"Eject" = "取り出す";
+"Ejected “%@”" = "“%@”を取り出しました";
+"Open in New Tab" = "新規タブで開く";

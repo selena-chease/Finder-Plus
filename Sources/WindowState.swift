@@ -4,6 +4,7 @@ import AppKit
 
 enum SidebarItem: Hashable {
     case home
+    case computer
     case smartDownloads
     case smartClean
     case packages

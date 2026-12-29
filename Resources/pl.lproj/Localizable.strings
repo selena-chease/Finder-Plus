@@ -1061,3 +1061,9 @@
 "Downloaded" = "Pobrano";
 "Not downloaded" = "Nie pobrano";
 "Add Tag…" = "Dodaj tag…";
+"Removable Volumes" = "Woluminy wymienne";
+"Remote Volumes" = "Woluminy zdalne";
+"%@, %@ free" = "%@, %@ wolne";
+"Eject" = "Wysuń";
+"Ejected “%@”" = "Wysunięto „%@”";
+"Open in New Tab" = "Otwórz w nowej karcie";

@@ -1061,3 +1061,9 @@
 "Downloaded" = "Letöltve";
 "Not downloaded" = "Nincs letöltve";
 "Add Tag…" = "Címke hozzáadása…";
+"Removable Volumes" = "Cserélhető kötetek";
+"Remote Volumes" = "Távoli kötetek";
+"%@, %@ free" = "%@, %@ szabad";
+"Eject" = "Kiadás";
+"Ejected “%@”" = "„%@” kiadva";
+"Open in New Tab" = "Megnyitás új lapon";

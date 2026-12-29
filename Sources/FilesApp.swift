@@ -233,6 +233,8 @@ struct DetailView: View {
                 switch window.selection ?? .home {
                 case .home:
                     HomeView()
+                case .computer:
+                    ComputerDrivesView()
                 case .smartDownloads:
                     SmartDownloadsView(targetFolder: window.tidyTargetURL ?? store.downloadsURL)
                         .id((window.tidyTargetURL ?? store.downloadsURL).path)
@@ -739,6 +741,8 @@ struct FilesCommands: Commands {
                 .keyboardShortcut("k")
             Button("Home") { window?.closeSearch(); window?.selection = .home }
                 .keyboardShortcut("h", modifiers: [.command, .shift])
+            Button(ComputerInfo.displayName) { window?.closeSearch(); window?.selection = .computer }
+                .keyboardShortcut("c", modifiers: [.command, .shift])
             Button(store?.t("sidebar.freeUpSpace") ?? "Free Up Space") { window?.selection = .smartClean }
                 .keyboardShortcut("k", modifiers: [.command, .option])
             if store?.showNetwork != false {

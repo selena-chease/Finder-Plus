@@ -1061,3 +1061,9 @@
 "Downloaded" = "已下载";
 "Not downloaded" = "未下载";
 "Add Tag…" = "添加标签…";
+"Removable Volumes" = "可移除宗卷";
+"Remote Volumes" = "远程宗卷";
+"%@, %@ free" = "%@，%@ 可用";
+"Eject" = "推出";
+"Ejected “%@”" = "已推出“%@”";
+"Open in New Tab" = "在新标签页中打开";

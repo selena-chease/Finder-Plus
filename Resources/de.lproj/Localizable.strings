@@ -1061,3 +1061,9 @@
 "Downloaded" = "Geladen";
 "Not downloaded" = "Nicht geladen";
 "Add Tag…" = "Tag hinzufügen …";
+"Removable Volumes" = "Wechselmedien";
+"Remote Volumes" = "Entfernte Volumes";
+"%@, %@ free" = "%@, %@ frei";
+"Eject" = "Auswerfen";
+"Ejected “%@”" = "„%@“ ausgeworfen";
+"Open in New Tab" = "In neuem Tab öffnen";
