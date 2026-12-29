@@ -360,6 +360,23 @@ The app shows the test home's Trash. The setup script put `qa-returning.txt` the
 3. New File. → An empty `untitled.txt` is selected and the rename sheet opens.
 4. Select two files, New Folder with Selection…, name it `qa-Group`. → Both are inside. One Undo returns them and removes the folder.
 
+### US-26 The computer page, new tabs and new panes (P1)
+*As a user I see my drives in one place and decide what a new tab or pane opens with.*
+
+1. Go → the Mac's name (`⇧⌘C`). → The startup disk and other volumes with their free space; the tab and the first row under Drives have the Mac's name.
+2. Select the startup disk, press `⌘I`. → Capacity and Free instead of Size; no long calculation.
+3. Open the startup disk, then Go → Enclosing Folder. → The computer page again; Enclosing Folder is off there.
+4. Settings → Window & Tabs → New tabs show → Computer drives page; New Tab. → The new tab is at the computer page. Set it back; New Tab in `Alpha` → `Alpha` again.
+5. For each choice of New panes show, open `Alpha` in one pane and split with Dual Pane. → `Alpha`; the computer page; the top folder of the drive; the tab's original folder.
+6. With the computer page in the second pane, select a file in the first. → Copy to Other Pane is off.
+7. Quit and launch. → The computer page is back in the same pane.
+
+### US-27 Inspector details, tags and hidden features (P1)
+1. Select `qa-IMG_0001.jpg` and show the inspector. → Information lists the exact size, dates, dimensions, owner and permissions.
+2. Add the tag `qa-tag` in the inspector, then remove it. Check with `xattr -p com.apple.metadata:_kMDItemUserTags`. → Written, then gone.
+3. Select `Alpha`. → Its folders and its files are listed; clicking a file opens Peek.
+4. Turn off each switch in Settings → Features. → The section leaves the sidebar; Network also takes Connect to Server… out of the Go menu. Turn it on again: saved items are still there.
+
 ## 5. Execution order
 
 1. Setup and smoke gate.

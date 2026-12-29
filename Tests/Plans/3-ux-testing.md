@@ -181,7 +181,7 @@ Refresh the list first: `grep -nE 'withAnimation|\.animation\(|\.transition\(' S
 
 Capture each screen at 1080×640 (the minimum) and about 1440×900, in **Light and Dark**:
 
-Home · Icons · List · Tree · Columns · Gallery · dual pane with inspector · four panes · search results · Peek · conflict sheet, with and without Merge · Get Info · archive contents · Trash with its bar · batch rename · Smart Clean · Space Lens (both charts) · Sync · Packages · AI Agents · Tags · Memories · Vault · Workspace · About This Mac · all six Settings sections
+Home · Icons · List · Tree · Columns · Gallery · dual pane with inspector · four panes · search results · Peek · conflict sheet, with and without Merge · Get Info · archive contents · Trash with its bar · batch rename · Smart Clean · Space Lens (both charts) · Sync · Packages · AI Agents · Tags · Memories · Vault · Workspace · About This Mac · all seven Settings sections
 
 Then repeat only Home, Icons, Smart Clean and Settings with: yellow accent, Finder folder style, German, Japanese, and the smallest and largest icon size.
 

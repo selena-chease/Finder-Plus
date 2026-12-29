@@ -1,12 +1,12 @@
 # Finder Plus – részletes felhasználói útmutató
 
-2026. december 28. · Finder Plus 1.3
+2026. december 29. · Finder Plus 1.5
 
 ## Bevezetés
 
 A Finder Plus egy natív macOS fájlkezelő: ugyanazokat a fájlokat mutatja, mint a Finder, de lapokkal, több panellel, halmazműveletekkel, tárhely-optimalizálással és titkosítással egészíti ki. A fájljai a helyükön maradnak; a program nem épít belőlük saját könyvtárat.
 
-Az útmutató az 1.3-as verzió forráskódja alapján készült. Minden funkciónál szerepel a használat, és az is, hogy a program mi alapján dönt.
+Az útmutató az 1.5-ös verzió forráskódja alapján készült. Minden funkciónál szerepel a használat, és az is, hogy a program mi alapján dönt.
 
 ### Telepítés
 
@@ -47,15 +47,26 @@ Az oldalsáv csoportjai: Kezdőlap, Helyek, Meghajtók, Munkaterületek, Gyűjte
 
 - A sorokat egy csoporton belül húzással rendezheti át.
 - Az AirDrop a **Fájl** menüben van: a kijelölt fájlokat elküldi, kijelölés nélkül a Finder AirDrop-ablakát nyitja meg.
+- A Meghajtók csoport első sora a Mac neve: ez a [számítógép oldalát](#a-számítógép-oldala) nyitja meg.
 - Az iPhone csak akkor látszik a Helyek között, ha csatlakoztatva van.
 - Jobb kattintással átnevezheti vagy eltávolíthatja őket. Az átnevezés csak az oldalsáv feliratát érinti, a mappát nem.
 - Az eltávolított beépített sorokat a csoport fejlécén jobb kattintással, az **Eltávolított elemek megjelenítése** paranccsal hozhatja vissza.
+- A Munkaterületek, a Gyűjtemények, a Kedvencek és a Hálózat csoport teljesen elrejthető a **Beállítások → Funkciók** lapon. A mentett elemek megmaradnak, a csatlakoztatott szerver csatlakoztatva marad.
+
+### A számítógép oldala
+
+A **⇧⌘C** vagy az oldalsávon a Mac neve egy oldalon mutatja az indítólemezt, a cserélhető és a távoli köteteket, mindegyiket a szabad helyével. Ide jut akkor is, ha egy meghajtó legfelső mappájából a **⌘↑** billentyűvel feljebb lép.
+
+- A nyilak, a gépelés, a **Szóköz**, a **⌘Y**, a **⌘↓** és a **⌘I** a kijelölt meghajtóra hatnak. A meghajtó infóablaka a kapacitást és a szabad helyet mutatja, a fájlokat nem számolja össze.
+- A helyi menüből új lapon, a Terminalban vagy a szerkesztőben is megnyithatja a meghajtót, és a **Kiadás** paranccsal leválaszthatja.
+- A **Hálózat** ikon a szerverhez csatlakozás ablakát nyitja meg.
+- Az oldal egy lapon vagy panelen belül nyílik meg, mint egy mappa, és a program a lappal együtt visszaállítja. Fájlt másolni vagy áthelyezni nem lehet rá.
 
 ### Lapok
 
 Minden lap saját mappával, nézettel és panelelrendezéssel rendelkezik. Új lap: **⌘T** vagy a **+** gomb, bezárás: **⌘W**, váltás: **⌃Tab** és **⌃⇧Tab**. Jobb kattintással rögzítheti, megkettőzheti, átnevezheti vagy színezheti a lapot. A rögzített lapot a ⌘W nem zárja be. A program alapesetben a következő indításkor visszaállítja a lapokat.
 
-Az új lap alapesetben az aktív panel másolata: ugyanaz a mappa, ugyanazzal a nézettel. A **Beállítások → Ablak és lapok → Lapok** részben azt is választhatja, hogy a számítógép meghajtóinak oldalával nyíljon meg.
+Az új lap alapesetben az aktív panel másolata: ugyanaz a mappa, ugyanazzal a nézettel. A **Beállítások → Ablak és lapok → Lapok** részben azt is választhatja, hogy a [számítógép oldalával](#a-számítógép-oldala) nyíljon meg.
 
 ### Nézetek
 
@@ -67,7 +78,7 @@ Az új lap alapesetben az aktív panel másolata: ugyanaz a mappa, ugyanazzal a 
 | Oszlopok | ⌘4 | Mélyen egymásba ágyazott mappák |
 | Fa | ⌘5 | A mappák helyben nyílnak ki a → és ← billentyűvel; a program megjegyzi, melyik volt nyitva |
 
-Ikonnézetben az üres területről indított húzás minden elemet kijelöl, amelyet a téglalap érint. Üres területnek számít a kártyákon az ikon és a név körüli margó is. A **⇧** megtartja a korábbi kijelölést, a **⌘** megfordítja az érintett elemekét; a nézet szélénél a mappa magától gördül.
+Ikonnézetben az üres területről indított húzás minden elemet kijelöl, amelyet a téglalap érint. Üres területnek számít a kártyákon az ikon és a név körüli margó is. A **Hagyományos Finder** mappaikonokkal a kijelölés is olyan, mint a Finderben: szürke lap az ikon és színes sáv a név mögött. A **⇧** megtartja a korábbi kijelölést, a **⌘** megfordítja az érintett elemekét; a nézet szélénél a mappa magától gördül.
 
 A kijelölés billentyűzettel is mozgatható, és a nézet követi:
 
@@ -75,7 +86,7 @@ A kijelölés billentyűzettel is mozgatható, és a nézet követi:
 - **⇧ + nyíl:** bővíti vagy szűkíti a kijelölést.
 - **Home, End:** az első, illetve az utolsó elem.
 - **Gépelés:** a beírt betűkkel kezdődő nevű elemet jelöli ki; az ékezet és a kis- vagy nagybetű nem számít.
-- **⌘↓:** megnyitja a kijelölt elemet, a **⌘↑** a szülőmappába visz. Egy meghajtó legfelső mappájából a számítógép oldala nyílik meg (a Meghajtók csoport első eleme); ott és a Kezdőlapon a parancs nem elérhető. A számítógép oldala ugyanúgy a lapon belül nyílik meg, mint egy mappa, és a meghajtók között is működnek a nyilak, a gépelés, a szóköz (gyorsnézet) és a **⌘↓**.
+- **⌘↓:** megnyitja a kijelölt elemet, a **⌘↑** a szülőmappába visz. Egy meghajtó legfelső mappájából a [számítógép oldala](#a-számítógép-oldala) nyílik meg; ott és a Kezdőlapon a parancs nem elérhető.
 
 ### Rendezés és csoportosítás
 
@@ -101,7 +112,7 @@ A **⌘D** két panelre osztja az ablakot; a Panelelrendezés menüben egymás a
 Hogy a felosztáskor megjelenő új panelek mit mutassanak, a **Beállítások → Ablak és lapok → Panelek** részben választhatja ki:
 
 - **Az aktív panel másolata:** ugyanaz a mappa, ugyanazzal a nézettel.
-- **A számítógép meghajtóinak oldala:** a meghajtók listája; a megnyitott meghajtó ugyanabban a panelben jelenik meg.
+- **A számítógép meghajtóinak oldala:** a meghajtók listája; a megnyitott meghajtó ugyanabban a panelben jelenik meg. Amíg egy panel ezt mutatja, az **F5** és az **F6** nem tud oda másolni.
 - **Az aktuális meghajtó gyökérmappája:** annak a meghajtónak a legfelső mappája, amelyen az aktív panel mappája van.
 - **A lap eredeti panelje** (alapértelmezés): az a mappa, amellyel a lapot megnyitotta, vagy amelyet a panel legutóbb mutatott.
 
@@ -109,7 +120,12 @@ A már látható paneleket a beállítás nem változtatja meg, és a mentett el
 
 ### Infópanel
 
-A **⇧⌘P** kapcsolja be. Kijelölt fájlnál előnézetet és adatokat, kijelölt mappánál kétszintű fát mutat. Kijelölés nélkül az aktuális mappát elemzi:
+A **⇧⌘P** kapcsolja be. Kijelölt fájlnál előnézetet, kijelölt mappánál kétszintű fát és a mappa fájljait mutatja; egy fájlra kattintva a Bepillantás nyílik meg. Mindkettőnél látszik még:
+
+- **Címkék:** a nevét beírva adhat hozzá címkét, az ✕ leveszi. Gépelés közben a meglévő címkéket ajánlja fel, az ékezet nem számít.
+- **Információ:** a pontos méret, a dátumok, a tulajdonos és a jogosultságok, fájltípustól függően pedig a képméret, a kamera, a hossz, az oldalszám vagy a szerző. Az iCloudban lévő elemnél az is, hogy le van-e töltve. Egy részük a Spotlight indexéből jön, ezért nem indexelt meghajtón hiányozhat.
+
+Kijelölés nélkül az aktuális mappát elemzi:
 
 - **Mi foglalja a helyet:** az almappák és fájltípusok közül az öt legnagyobb. Egy almappában legfeljebb 4000 fájlt mér, ezért nagyon nagy mappánál a szám alsó becslés.
 - **Javaslatok, telepítők:** a mappa összes DMG-, PKG- és MPKG-fájlja. Itt a program nem ellenőrzi, hogy az alkalmazás telepítve van-e.
@@ -445,8 +461,8 @@ A program nem indítja el a szinkront, ha a forrás hiányzik, a célmeghajtó n
 A Finder Plus a macOS saját címkéit használja, ezért a Finderben adott címke itt is látszik, és fordítva. Kivétel a szín: azt a Finder Plus külön tárolja, és a Finderben nem változik meg.
 
 - Új címkét az oldalsáv **Címkék** fejlécén vagy az **Összes címke** oldalon hozhat létre, fájl kijelölése nélkül is. A Finderben akkor jelenik meg, ha hozzáadja egy fájlhoz vagy mappához.
-- Címkét a fájl helyi menüjében, a **Címkék** pontban adhat vagy vehet el.
-- Az oldalsáv címkéjére kattintva a program minden ilyen fájlt felsorol. Ehhez a Spotlight indexét használja. A nyilak, a **Szóköz**, a **⌘Y** és a **⌘↓** itt is ugyanúgy működnek, mint egy mappában.
+- Címkét a fájl helyi menüjében, a **Címkék** pontban vagy az infópanelen adhat vagy vehet el. Több kijelölt fájlnál a pipa azt jelzi, hogy mindegyiken rajta van a címke, a vonal azt, hogy csak némelyiken.
+- Az oldalsáv címkéjére kattintva a program minden ilyen fájlt felsorol. Ehhez a Spotlight indexét használja. A nyilak, a Home és az End, a **Szóköz**, a **⌘Y** és a **⌘↓** itt is ugyanúgy működnek, mint egy mappában.
 - Az **Összes címke** oldalon az oldalsávról elrejtett címkék is megvannak. A címkéket itt és a Kezdőlapon is átrendezheti húzással; a sorrend közös az oldalsávéval.
 - Az átnevezés és a törlés minden érintett fájlon végigmegy. A törlés csak a címkét veszi le, a fájl megmarad.
 
@@ -522,7 +538,7 @@ Csatlakoztassa a telefont USB-kábellel, és oldja fel. A program a fotókat és
 
 ### Hálózati szerverek
 
-A **⇧⌘K** SMB-, AFP- vagy NFS-szerverhez csatlakozik, például `smb://szerver.local/megosztás` címmel. A **Közeli szerverek felderítése** a helyi hálózaton hirdetett SMB-szervereket keresi meg. A jelszót a macOS Kulcskarika tárolja, ha ezt kéri. Nevet és jelszót a címbe ne írjon: a program az ilyen címet elutasítja. A funkció béta állapotú.
+A **⇧⌘K** SMB-, AFP- vagy NFS-szerverhez csatlakozik, például `smb://szerver.local/megosztás` címmel. A **Közeli szerverek felderítése** a helyi hálózaton hirdetett SMB-szervereket keresi meg. A jelszót a macOS Kulcskarika tárolja, ha ezt kéri. Nevet és jelszót a címbe ne írjon: a program az ilyen címet elutasítja. A funkció béta állapotú, és a **Beállítások → Funkciók** lapon elrejthető.
 
 ### Ejtőpolc
 
@@ -570,22 +586,24 @@ A gép típusát, chipjét, memóriáját, akkumulátorának állapotát, lemez�
 
 ## Beállítások és adatkezelés
 
-A beállítások (**⌘,**) hat lapon vannak: Általános, Megjelenés, Ablak és lapok, Védelem, Billentyűparancsok, Támogatás.
+A beállítások (**⌘,**) hét lapon vannak: Általános, Megjelenés, Ablak és lapok, Funkciók, Védelem, Billentyűparancsok, Támogatás.
 
 | Beállítás | Hol? | Megjegyzés |
 | --- | --- | --- |
-| Nyelv | Általános | 10 nyelv; azonnal vált |
-| Terminal és szerkesztő | Általános | Csak a telepített alkalmazások közül választhat |
+| Nyelv | Általános | 10 nyelv; az ablak azonnal vált, a menüsor a program újraindítása után |
+| Terminal és szerkesztő | Általános | Csak a telepített alkalmazások közül választhat; szerkesztőnek az Antigravity, a Claude és a ChatGPT alkalmazás is beállítható |
 | Szkriptek futtatása megnyitáskor | Általános | Alapesetben be van kapcsolva; kikapcsolva a szkript a szerkesztőben nyílik meg |
 | Letöltések mappa | Általános | A rendrakásra és a widgetre hat, a tárhelytisztításra nem |
 | Alaphelyzetbe állítás | Általános | A kedvencek, címkék, hálózati szerverek, munkaterületek, gyűjtemények, jegyzetek és szinkronok megmaradnak |
 | Téma, kiemelőszín, mappaikon, alkalmazásikon | Megjelenés | Sötét, világos vagy a rendszert követő téma |
+| Ablakháttér | Megjelenés | Alapértelmezett, sötét vagy világos, a sötét és a világos témához külön |
 | Ikonméret | Megjelenés | 7 fokozat |
 | Infógomb és típuscímkék | Megjelenés | Ikonnézetben a mappák „i” gombja, amely az infópanelt nyitja meg, és a fájlok típuscímkéje (például TXT) |
 | Lapok és mappa visszaállítása indításkor | Ablak és lapok |  |
 | Ejtőpolc az oldalsávon | Ablak és lapok |  |
 | Az új lapok tartalma | Ablak és lapok | Az aktív panel másolata vagy a számítógép meghajtóinak oldala |
 | Az új panelek tartalma | Ablak és lapok | Mit mutassanak a lap felosztásakor hozzáadott panelek |
+| Munkaterületek, Gyűjtemények, Kedvencek, Hálózat | Funkciók | Kikapcsolva eltűnnek az oldalsávról és a menükből; a mentett elemek megmaradnak |
 | Lapsáv helye és stílusa | Ablak és lapok | Felül vagy az oldalsávban; a felső lapok Liquid Glass, Finder vagy Klasszikus (macOS Sequoia) stílusúak |
 
 ### Hol tárolja az adatokat?
@@ -608,10 +626,10 @@ A fájlműveletek parancsai a kijelölt elemekre hatnak; szöveg írása közben
 
 | Művelet | Billentyű |
 | --- | --- |
-| Keresés | ⌘K |
+| Keresés | ⌘K vagy ⌘F |
 | Ugrás mappára | ⌘L |
 | Vissza, előre, szülőmappa | ⌘\[ , ⌘\] , ⌘↑ |
-| Kezdőlap | ⇧⌘H |
+| Kezdőlap, a számítógép oldala | ⇧⌘H, ⇧⌘C |
 | Új ablak, új lap | ⌘N, ⌘T |
 | Új mappa, új mappa a kijelöltekkel | ⇧⌘N, ⌃⌘N |
 | Új munkaterület, váltás munkaterületre | ⌥⌘N, ⌃1–⌃9 |

@@ -8,8 +8,9 @@ The first audit covered commit `1652312`. Its unreachable Web Bookmarks screen, 
 
 | Finding | Detail | Suggested fix |
 | --- | --- | --- |
-| **README screenshots are mock-ups** | `Scripts/render_screenshots.swift` (2,855 lines) draws them from hand-written views with sample data, not from the app. The README shows 13 besides the app icon. It does not say they are drawn, and they can drift from the real interface. | Use real captures and delete the script, or label them as illustrations |
-| **Wrong Undo claim** | The README says all nine Smart Clean categories are "Trash-first with Undo" (lines 33 and 163). Emptying the Trash category is permanent. The app itself warns about this correctly (`SmartCleanView.swift:458`). | Correct the README |
+| **README screenshots are mock-ups** | `Scripts/render_screenshots.swift` (2,855 lines) draws them from hand-written views with sample data, not from the app. The README and the website now say so, but the images can still drift from the real interface. | Use real captures and delete the script |
+
+The README's wrong Undo claim about Smart Clean was corrected on 29 December 2026.
 
 Untranslated interface text is tracked in the [roadmap](ROADMAP.md) under Complete localization.
 
@@ -42,6 +43,6 @@ These migrations have no end date. A practical rule is to name the oldest versio
 
 ## Suggested order
 
-- [ ] Correct the README's Undo claim, and replace or label the screenshots.
+- [ ] Replace the screenshots with real captures.
 - [ ] Convert or delete `sidebarFavoriteOrder`.
 - [ ] Set a minimum supported version for the migrations.

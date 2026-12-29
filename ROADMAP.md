@@ -76,13 +76,13 @@ Every item should keep the promises the app already makes:
 - [ ] **Signed and notarized downloads** (M). **Gap:** builds are ad-hoc signed and must be compiled locally. Requires an Apple Developer account.
 - [ ] **Universal binary** (S). **Gap:** `build.sh` targets only the building Mac's architecture.
 - [ ] **Update checks** (M). Opt-in, with signed updates and release notes.
-- [ ] **Continuous integration** (S). Run `Scripts/test_all.sh`, with every regression and unit suite, on each pull request.
-- [ ] **Wider test coverage** (M). Add cases for drives that disconnect during a transfer, and run the [UX test plan](Tests/Plans/3-ux-testing.md), which has no recorded results yet.
+- [ ] **Continuous integration** (S). GitHub builds the app on every push to `main` and runs all suites for every tag. Run them on each pull request too.
+- [ ] **Wider test coverage** (M). Add cases for drives that disconnect during a transfer, and close the scrolling and resizing findings left open in the [UX results](Tests/Plans/results/ux-2026-12-28.md).
 - [ ] **Project housekeeping** (S). Add a license, changelog and contribution guide. Releases are tagged up to 1.4, but an old commit is labelled v1.9.
 
 ### Experience
 
-- [ ] **Complete localization** (M). All 10 languages cover most of the interface, but some labels, such as the window background settings, are still English only. The menu bar changes language only after a relaunch, although Settings says the change is immediate. Have native speakers review the wording, and add a check that fails when a language is missing a string.
+- [ ] **Complete localization** (M). The menu bar changes language only after a relaunch, although Settings says the change is immediate. Have native speakers review the wording.
 - [ ] **Accessibility pass** (M). VoiceOver labels, full keyboard access, contrast, and consistent Reduce Motion and Reduce Transparency support.
 - [ ] **Large-folder performance** (L). Set targets for folders with 10,000 and 100,000 items, then profile loading, scrolling and memory.
 - [ ] **Incremental refresh** (M). **Gap:** any change re-reads the whole folder. Update only what changed, including in expanded columns.
