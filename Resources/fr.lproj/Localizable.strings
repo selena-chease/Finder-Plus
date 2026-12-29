@@ -1039,8 +1039,6 @@
 "Default" = "Par défaut";
 "Dark" = "Sombre";
 "Light" = "Clair";
-"Cool Grey" = "Gris froid";
-"Beige" = "Beige";
 "Window background" = "Arrière-plan des fenêtres";
 "Background color for dark mode windows" = "Couleur de fond des fenêtres en mode sombre";
 "Background color for light mode windows" = "Couleur de fond des fenêtres en mode clair";

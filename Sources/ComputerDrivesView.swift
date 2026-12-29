@@ -295,7 +295,7 @@ struct ComputerDrivesView: View {
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.secondary)
             Spacer()
-            Text("\(count) \(store.t("browser.items"))")
+            Text("\(count) items")
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.secondary)
         }

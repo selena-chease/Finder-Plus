@@ -1039,8 +1039,6 @@
 "Default" = "Standard";
 "Dark" = "Dunkel";
 "Light" = "Hell";
-"Cool Grey" = "Kühles Grau";
-"Beige" = "Beige";
 "Window background" = "Fensterhintergrund";
 "Background color for dark mode windows" = "Hintergrundfarbe der Fenster im Dunkelmodus";
 "Background color for light mode windows" = "Hintergrundfarbe der Fenster im Hellmodus";

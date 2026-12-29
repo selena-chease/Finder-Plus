@@ -1039,8 +1039,6 @@
 "Default" = "Por omisión";
 "Dark" = "Oscuro";
 "Light" = "Claro";
-"Cool Grey" = "Gris frío";
-"Beige" = "Beige";
 "Window background" = "Fondo de las ventanas";
 "Background color for dark mode windows" = "Color de fondo de las ventanas en modo oscuro";
 "Background color for light mode windows" = "Color de fondo de las ventanas en modo claro";

@@ -113,7 +113,7 @@ struct TagMenuItems: View {
                     Label {
                         Text(L10n.ui(entry.name))
                     } icon: {
-                        Image(nsImage: Self.swatch(entry.hex, selected: current == entry.hex))
+                        Image(nsImage: Self.swatch(NSColor(Color(hex: UInt32(entry.hex))), selected: current == entry.hex))
                     }
                 }
             }
@@ -124,10 +124,9 @@ struct TagMenuItems: View {
     }
 
     /// Menus draw template symbols in the text colour, so the dot is a picture.
-    static func swatch(_ hex: Int, selected: Bool) -> NSImage {
+    static func swatch(_ color: NSColor, selected: Bool = false) -> NSImage {
         let image = NSImage(size: NSSize(width: 14, height: 14), flipped: false) { rect in
-            NSColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
-                    blue: CGFloat(hex & 0xFF) / 255, alpha: 1).setFill()
+            color.setFill()
             NSBezierPath(ovalIn: rect.insetBy(dx: 2, dy: 2)).fill()
             if selected {
                 NSColor.labelColor.setStroke()

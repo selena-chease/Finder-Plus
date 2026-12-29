@@ -1039,8 +1039,6 @@
 "Default" = "Alapértelmezett";
 "Dark" = "Sötét";
 "Light" = "Világos";
-"Cool Grey" = "Hideg szürke";
-"Beige" = "Bézs";
 "Window background" = "Ablakháttér";
 "Background color for dark mode windows" = "Az ablakok háttérszíne sötét módban";
 "Background color for light mode windows" = "Az ablakok háttérszíne világos módban";

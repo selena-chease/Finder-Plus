@@ -1039,8 +1039,6 @@
 "Default" = "Domyślne";
 "Dark" = "Ciemne";
 "Light" = "Jasne";
-"Cool Grey" = "Chłodna szarość";
-"Beige" = "Beż";
 "Window background" = "Tło okien";
 "Background color for dark mode windows" = "Kolor tła okien w trybie ciemnym";
 "Background color for light mode windows" = "Kolor tła okien w trybie jasnym";

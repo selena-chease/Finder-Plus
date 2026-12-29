@@ -1039,8 +1039,6 @@
 "Default" = "Predefinição";
 "Dark" = "Escuro";
 "Light" = "Claro";
-"Cool Grey" = "Cinzento frio";
-"Beige" = "Bege";
 "Window background" = "Fundo das janelas";
 "Background color for dark mode windows" = "Cor de fundo das janelas no modo escuro";
 "Background color for light mode windows" = "Cor de fundo das janelas no modo claro";

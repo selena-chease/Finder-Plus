@@ -913,7 +913,8 @@ final class AppStore: ObservableObject {
     // MARK: - Installed tools detection
 
     static let terminalCandidates = ["Terminal", "iTerm", "Warp", "Ghostty"]
-    static let editorCandidates = ["Visual Studio Code", "Cursor", "Zed", "Xcode", "Sublime Text", "Nova", "BBEdit"]
+    /// The first one installed is the default, so the AI apps come last.
+    static let editorCandidates = ["Visual Studio Code", "Cursor", "Zed", "Xcode", "Sublime Text", "Nova", "BBEdit", "Antigravity", "Claude", "ChatGPT"]
 
     /// Settings and the toolbar ask on every redraw; the answer is kept for a
     /// while instead of querying Launch Services and the disk each time.
@@ -921,29 +922,29 @@ final class AppStore: ObservableObject {
 
     func installedApps(named names: [String]) -> [String] {
         if let hit = installedAppsCache[names], Date().timeIntervalSince(hit.at) < 30 { return hit.found }
-        let found = names.filter { name in
-            NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID(for: name)) != nil
-                || FileManager.default.fileExists(atPath: "/Applications/\(name).app")
-                || FileManager.default.fileExists(atPath: "/System/Applications/Utilities/\(name).app")
-        }
+        let found = names.filter { appURL(named: $0) != nil }
         installedAppsCache[names] = (found, Date())
         return found
     }
 
-    func bundleID(for name: String) -> String {
+    /// Bundle identifiers an app is known by, the preferred one first.
+    private func bundleIDs(for name: String) -> [String] {
         switch name {
-        case "Terminal": return "com.apple.Terminal"
-        case "iTerm": return "com.googlecode.iterm2"
-        case "Warp": return "dev.warp.Warp-Stable"
-        case "Ghostty": return "com.mitchellh.ghostty"
-        case "Visual Studio Code": return "com.microsoft.VSCode"
-        case "Cursor": return "com.todesktop.230313mzl4w4u92"
-        case "Zed": return "dev.zed.Zed"
-        case "Xcode": return "com.apple.dt.Xcode"
-        case "Sublime Text": return "com.sublimetext.4"
-        case "Nova": return "com.panic.Nova"
-        case "BBEdit": return "com.barebones.bbedit"
-        default: return ""
+        case "Terminal": return ["com.apple.Terminal"]
+        case "iTerm": return ["com.googlecode.iterm2"]
+        case "Warp": return ["dev.warp.Warp-Stable"]
+        case "Ghostty": return ["com.mitchellh.ghostty"]
+        case "Visual Studio Code": return ["com.microsoft.VSCode"]
+        case "Cursor": return ["com.todesktop.230313mzl4w4u92"]
+        case "Zed": return ["dev.zed.Zed"]
+        case "Xcode": return ["com.apple.dt.Xcode"]
+        case "Sublime Text": return ["com.sublimetext.4"]
+        case "Nova": return ["com.panic.Nova"]
+        case "BBEdit": return ["com.barebones.bbedit"]
+        case "Antigravity": return ["com.google.antigravity-ide", "com.google.antigravity"]
+        case "Claude": return ["com.anthropic.claudefordesktop"]
+        case "ChatGPT": return ["com.openai.codex"]
+        default: return []
         }
     }
 
@@ -953,8 +954,8 @@ final class AppStore: ObservableObject {
     }
 
     func appURL(named name: String) -> URL? {
-        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID(for: name)) {
-            return url
+        for id in bundleIDs(for: name) {
+            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) { return url }
         }
         for base in ["/Applications", "/System/Applications/Utilities", "/System/Applications"] {
             let url = URL(fileURLWithPath: "\(base)/\(name).app")

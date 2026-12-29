@@ -105,15 +105,15 @@ enum DarkWindowBackground: String, CaseIterable, Identifiable {
 
 enum LightWindowBackground: String, CaseIterable, Identifiable {
     case finder
-    case classic
     case lightBeige
+    case classic
 
     var id: String { rawValue }
     var title: String {
         switch self {
         case .finder: return "Default"
-        case .classic: return "Cool Grey"
-        case .lightBeige: return "Beige"
+        case .lightBeige: return "Dark"
+        case .classic: return "Light"
         }
     }
     var windowBG: UInt32 {

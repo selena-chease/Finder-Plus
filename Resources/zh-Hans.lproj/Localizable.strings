@@ -1039,8 +1039,6 @@
 "Default" = "默认";
 "Dark" = "深色";
 "Light" = "浅色";
-"Cool Grey" = "冷灰色";
-"Beige" = "米色";
 "Window background" = "窗口背景";
 "Background color for dark mode windows" = "深色模式下的窗口背景颜色";
 "Background color for light mode windows" = "浅色模式下的窗口背景颜色";

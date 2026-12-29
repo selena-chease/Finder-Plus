@@ -370,30 +370,32 @@ struct FinderTagMenuItems: View {
         ForEach(tagCatalog.tags) { tag in
             let assigned = counts[tag.name] ?? 0
             let allAssigned = !urls.isEmpty && assigned == urls.count
-            Button {
+            let all = Binding(get: { allAssigned }, set: { _ in
                 window.perform {
                     for url in urls { try FinderTag.set(tag, enabled: !allAssigned, on: url) }
                     return L("Updated tags on \(urls.count) item\(L10n.s(urls.count))")
                 }
-            } label: {
-                Label { Text(tag.name) } icon: {
-                    Image(systemName: allAssigned ? "checkmark.circle.fill" : assigned > 0 ? "minus.circle.fill" : "circle.fill")
-                        .foregroundStyle(tag.color)
-                }
+            })
+            // A check mark when all have the tag, a dash when only some do.
+            Toggle(sources: [all, .constant(assigned > 0)], isOn: \.self) {
+                Label { Text(tag.name) } icon: { Image(nsImage: TagMenuItems.swatch(NSColor(tag.color))) }
             }
+            // macOS 27 hides the pictures in menus that don't ask for them.
+            .labelStyle(.titleAndIcon)
             .disabled(urls.isEmpty)
         }
         if tagCatalog.tags.isEmpty {
             Text("No Finder tags found")
         }
-        Divider()
-        Button("Remove All Tags") {
-            window.perform {
-                for url in urls { try FinderTag.removeAll(on: url) }
-                return L("Removed tags")
+        if !counts.isEmpty {
+            Divider()
+            Button("Remove All Tags") {
+                window.perform {
+                    for url in urls { try FinderTag.removeAll(on: url) }
+                    return L("Removed tags")
+                }
             }
         }
-        .disabled(urls.isEmpty)
     }
 }
 

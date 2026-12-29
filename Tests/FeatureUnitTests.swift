@@ -46,6 +46,7 @@ import SwiftUI
         try await sync(store, in: folder("sync", in: root))
         try protection(in: folder("protection", in: root))
         try tags(in: folder("tags", in: root))
+        try await tagMenu(store, in: folder("tagmenu", in: root))
         try await tagPage(store, in: folder("tagpage", in: root))
         try await tools(in: folder("tools", in: root))
         try agents()
@@ -798,6 +799,37 @@ import SwiftUI
         let read = FinderTagPreferences.readDatabase(db)
         Unit.check("TG-04", made && read == [FinderTagDefinition(name: "Red", colorIndex: 6), FinderTagDefinition(name: "Text", colorIndex: 3)], read)
         Unit.check("TG-05", FinderTagPreferences.readDatabase(url).isEmpty && FinderTagPreferences.readDatabase(root.appendingPathComponent("none")).isEmpty && !exists("none", in: root))
+    }
+
+    @MainActor static func tagMenu(_ store: AppStore, in root: URL) async throws {
+        guard #available(macOS 14.4, *) else { return }
+        let a = try file("a", in: root), b = try file("b", in: root), plain = try file("plain", in: root), other = try file("other", in: root)
+        for (name, urls) in [("QA all", [a, b]), ("QA some", [a]), ("QA none", [other])] {
+            for url in urls { try FinderTag.set(FinderTagDefinition(name: name, colorIndex: 4), enabled: true, on: url) }
+        }
+        let w = await window(store, at: root)
+        _ = await Unit.settle { Set(["QA all", "QA some", "QA none"]).isSubset(of: FinderTagCatalog.shared.tags.map(\.name)) }
+        func menu(_ urls: [URL]) -> NSMenu {
+            let menu = NSHostingMenu(rootView: FinderTagMenuItems(urls: urls).environmentObject(w).environmentObject(store))
+            menu.update()
+            return menu
+        }
+        func item(_ name: String, _ urls: [URL]) -> NSMenuItem? { menu(urls).items.first { $0.title == name } }
+        let states = ["QA all", "QA some", "QA none"].map { item($0, [a, b])?.state }
+        var pictures = menu([a, b]).items.filter { $0.title.hasPrefix("QA ") }.allSatisfy { $0.image?.isTemplate == false }
+        if #available(macOS 27, *) { pictures = pictures && item("QA all", [a, b])?.preferredImageVisibility == .visible }
+        Unit.check("TG-06", states == [.on, .mixed, .off] && pictures, states)
+        Unit.check("TG-07", item("Remove All Tags", [a, b]) != nil && item("Remove All Tags", [plain]) == nil && item("QA all", [plain])?.state == .off)
+
+        func choose(_ name: String) {
+            let shown = menu([a, b])
+            if let index = shown.items.firstIndex(where: { $0.title == name }) { shown.performActionForItem(at: index) }
+        }
+        choose("QA some")
+        let added = await Unit.settle { FinderTag.names(on: b).contains("QA some") }
+        choose("QA all")
+        let removed = await Unit.settle { FinderTag.names(on: a) == ["QA some"] && FinderTag.names(on: b) == ["QA some"] }
+        Unit.check("TG-08", added && removed, [FinderTag.names(on: a), FinderTag.names(on: b)])
     }
 
     // MARK: Shell, Git, disk

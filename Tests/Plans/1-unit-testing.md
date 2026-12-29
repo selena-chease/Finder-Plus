@@ -410,6 +410,9 @@ No case here sends anything to the Trash.
 | TG-02 | Rename a tag to one the file has; rename one it lacks | One tag left; `false` | ✓ |
 | TG-03 | Remove all tags; decode names with line breaks | None left; only a valid colour number is split off | ✓ |
 | TG-04 | Finder's synchronised tag database with old, new and damaged records | Newest usable record, invalid tags left out | ✓ |
+| TG-06 | Tag menu for two files: a tag on both, on one, on neither | Check mark, dash, nothing; each with its coloured dot | ✓ |
+| TG-07 | Remove All Tags in the menu for files with and without tags | Only there when a file has a tag | ✓ |
+| TG-08 | Choose a tag that one file has, then one that both have | Added to both; removed from both | ✓ |
 | TV-01 | Arrow keys and End on a tag page, in each of its five views | The selection moves as in a folder view | ✓ |
 | TV-02 | Space on a tag page | Peek opens the selected item and can step through the others | ✓ |
 | TV-03 | Space with Quick Look chosen in Settings, Space again, then the menu command | Opens, closes, opens | ✓ |

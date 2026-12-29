@@ -660,6 +660,9 @@ struct FinderPlusBrowsingRegressions {
         let terminals = store.installedApps(named: AppStore.terminalCandidates)
         precondition(terminals.contains("Terminal") && terminals == store.installedApps(named: AppStore.terminalCandidates))
         precondition(Set(terminals).isSubset(of: AppStore.terminalCandidates))
+        let editors = store.installedApps(named: AppStore.editorCandidates)
+        precondition(AppStore.editorCandidates.suffix(3) == ["Antigravity", "Claude", "ChatGPT"], "the AI apps never replace a default editor")
+        precondition(editors == AppStore.editorCandidates.filter { store.appURL(named: $0) != nil }, "only installed editors, in order")
         precondition(store.installedApps(named: ["No Such App 4f1c"]).isEmpty && store.installedApps(named: []).isEmpty)
         print("PASS: seven icon sizes, limits, unknown saved value, saved icon size and item backgrounds, installed app lookup")
     }
