@@ -7,6 +7,7 @@ import SwiftUI
     static let fm = FileManager.default
     static let home = fm.homeDirectoryForCurrentUser
 
+    @discardableResult
     static func folder(_ path: String, in parent: URL) throws -> URL {
         let url = parent.appendingPathComponent(path, isDirectory: true)
         try fm.createDirectory(at: url, withIntermediateDirectories: true)

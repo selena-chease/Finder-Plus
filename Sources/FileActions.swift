@@ -357,7 +357,7 @@ private struct FileDragSource: ViewModifier {
             .background(DragSourceHost(view: source, url: url, browser: browser, hitArea: hitArea))
             .simultaneousGesture(
                 DragGesture(minimumDistance: 0)
-                    .onChanged { value in
+                    .onChanged { [source] value in
                         press()
                         guard !source.dragging, hypot(value.translation.width, value.translation.height) >= 5 else { return }
                         source.dragging = true

@@ -63,7 +63,7 @@ struct FinderPlusFileOperationsRegressions {
             precondition(Set(files.map { $0.lastPathComponent.lowercased() }).count == files.count, "names must not clash")
             let dest = try folder("out-" + name, root)
             defer { try? fm.removeItem(at: dest) }
-            try FileOps.copy(files, to: dest)
+            _ = try FileOps.copy(files, to: dest)
             return tree(dest).filter { !$0.key.hasSuffix(".DS_Store") }
         }
         let union = try paste(.union, [a, b], "union")
@@ -179,6 +179,7 @@ struct FinderPlusFileOperationsRegressions {
 
     // MARK: Helpers
 
+    @discardableResult
     static func folder(_ name: String, _ parent: URL) throws -> URL {
         let url = parent.appendingPathComponent(name, isDirectory: true)
         try fm.createDirectory(at: url, withIntermediateDirectories: true)
