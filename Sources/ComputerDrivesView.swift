@@ -318,24 +318,14 @@ struct ComputerDrivesView: View {
             AsyncFileIcon(url: item.url, size: iconSize)
                 .aspectRatio(contentMode: .fit)
                 .frame(width: iconSize, height: iconSize)
-                .padding(6)
-                .background(
-                    RoundedRectangle(cornerRadius: 10)
-                        .fill(isSelected && !store.showItemCards ? Theme.strongFill : Color.clear)
-                )
+                .finderIconPlate(selected: isSelected)
 
-            VStack(spacing: 3) {
+            VStack(spacing: 4) {
                 Text(item.name)
                     .font(.system(size: 12.5, weight: .medium))
-                    .foregroundStyle(isSelected && !store.showItemCards ? Color.white : Theme.text)
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 1.5)
-                    .background(
-                        RoundedRectangle(cornerRadius: 5)
-                            .fill(isSelected && !store.showItemCards ? Theme.accent : Color.clear)
-                    )
+                    .selectedNameHighlight(isSelected && FinderSelection.isOn)
 
                 if item.total > 0 {
                     Text(L("\(Formatters.amount(item.total)), \(Formatters.amount(item.free)) free"))
@@ -346,9 +336,9 @@ struct ComputerDrivesView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
+        .padding(.vertical, IconHitArea.verticalPadding)
         .padding(.horizontal, 8)
-        .fileOSCard(selected: isSelected, chrome: store.showItemCards)
+        .fileOSCard(selected: isSelected && !FinderSelection.isOn, chrome: store.showItemCards)
         .contentShape(Rectangle())
         .onClick(
             select: { select(item.id) },
@@ -392,31 +382,21 @@ struct ComputerDrivesView: View {
                 }
             }
             .frame(width: iconSize, height: iconSize)
-            .padding(6)
-            .background(
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(isSelected && !store.showItemCards ? Theme.strongFill : Color.clear)
-            )
+            .finderIconPlate(selected: isSelected)
 
-            VStack(spacing: 3) {
+            VStack(spacing: 4) {
                 Text(store.t("sidebar.network"))
                     .font(.system(size: 12.5, weight: .medium))
-                    .foregroundStyle(isSelected && !store.showItemCards ? Color.white : Theme.text)
                     .lineLimit(1)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 1.5)
-                    .background(
-                        RoundedRectangle(cornerRadius: 5)
-                            .fill(isSelected && !store.showItemCards ? Theme.accent : Color.clear)
-                    )
+                    .selectedNameHighlight(isSelected && FinderSelection.isOn)
                 Text(" ")
                     .font(.system(size: 11))
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
+        .padding(.vertical, IconHitArea.verticalPadding)
         .padding(.horizontal, 8)
-        .fileOSCard(selected: isSelected, chrome: store.showItemCards)
+        .fileOSCard(selected: isSelected && !FinderSelection.isOn, chrome: store.showItemCards)
         .contentShape(Rectangle())
         .onClick(
             select: { select(Self.networkTileID) },
