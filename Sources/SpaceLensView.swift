@@ -429,7 +429,7 @@ enum BubbleLayout {
 // MARK: - Helpers
 
 func spaceSizeText(_ bytes: Int64) -> String {
-    bytes <= 0 ? "0 KB" : Formatters.bytes.string(fromByteCount: bytes)
+    Formatters.amount(max(0, bytes))
 }
 
 /// Marks what is selected in either chart.
@@ -456,7 +456,7 @@ struct SpaceBubbleView: View {
         }
         .frame(width: diameter, height: diameter)
         .scaleEffect(hovering ? 1.025 : 1)
-        .animation(.easeOut(duration: 0.12), value: hovering)
+        .animation(Theme.motion(.easeOut(duration: 0.12)), value: hovering)
         .onHover { hovering = $0 }
         .contentShape(Circle())
         .help("\(item.title) · \(spaceSizeText(item.size))")
@@ -534,7 +534,7 @@ struct SpaceBubbleField: View {
                 if items.isEmpty { SpaceEmptyState(scanning: model.isScanning) }
             }
             .frame(width: geo.size.width, height: geo.size.height)
-            .animation(.spring(response: 0.55, dampingFraction: 0.82), value: items.map(\.id))
+            .animation(Theme.motion(.spring(response: 0.55, dampingFraction: 0.82)), value: items.map(\.id))
         }
     }
 
@@ -736,6 +736,7 @@ struct SpaceLensView: View {
                     .font(.system(size: 11.5))
             }
             .menuStyle(.borderlessButton)
+            .tint(.white.opacity(0.9))
             .fixedSize()
             Spacer()
         }
@@ -772,9 +773,9 @@ struct SpaceLensView: View {
 
     private var topBar: some View {
         HStack(spacing: 8) {
-            navButton("chevron.left", enabled: model.canGoBack) { model.goBack() }
-            navButton("chevron.right", enabled: model.canGoForward) { model.goForward() }
-            navButton("chevron.up", enabled: model.canGoUp) { model.goUp() }
+            navButton("chevron.left", title: "Back", enabled: model.canGoBack) { model.goBack() }
+            navButton("chevron.right", title: "Forward", enabled: model.canGoForward) { model.goForward() }
+            navButton("chevron.up", title: "Enclosing Folder", enabled: model.canGoUp) { model.goUp() }
             breadcrumbs
             Spacer(minLength: 8)
             HStack(spacing: 2) {
@@ -784,7 +785,7 @@ struct SpaceLensView: View {
             .padding(2)
             .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.08)))
             locationMenu
-            navButton("arrow.clockwise", enabled: true) { model.rescan() }
+            navButton("arrow.clockwise", title: "Refresh", enabled: true) { model.rescan() }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -805,7 +806,7 @@ struct SpaceLensView: View {
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 
-    private func navButton(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+    private func navButton(_ symbol: String, title: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .semibold))
@@ -815,6 +816,8 @@ struct SpaceLensView: View {
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
+        .help(L10n.ui(title))
+        .accessibilityLabel(L10n.ui(title))
     }
 
     private var crumbs: [URL] {
@@ -889,6 +892,7 @@ struct SpaceLensView: View {
             Label("Scan", systemImage: "scope").font(.system(size: 11.5, weight: .medium))
         }
         .menuStyle(.borderlessButton)
+        .tint(.white.opacity(0.9))
         .fixedSize()
     }
 
@@ -979,6 +983,8 @@ struct SpaceListRow: View {
             }
             .buttonStyle(.plain)
             .disabled(entry.skipped)
+            .accessibilityLabel(entry.name)
+            .accessibilityAddTraits(selected ? .isSelected : [])
 
             icon.frame(width: 24, height: 24)
 

@@ -11,11 +11,16 @@ struct FilesApp: App {
 
     var body: some Scene {
         WindowGroup(id: "main") {
-            // On first start this asks for Full Disk Access before any folder is read.
-            StartGate()
-                .environmentObject(store)
-                .environmentObject(folderStats)
-                .frame(minWidth: 1080, minHeight: 640)
+            // The reader answers for the window's smallest size. Without it, SwiftUI
+            // measured every toolbar layout again for each frame of a resize.
+            GeometryReader { _ in
+                // On first start this asks for Full Disk Access before any folder is read.
+                StartGate()
+                    .environmentObject(store)
+                    .environmentObject(folderStats)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .frame(minWidth: 1080, minHeight: 640)
         }
         .windowStyle(.hiddenTitleBar)
         .commands { FilesCommands() }
@@ -59,43 +64,52 @@ struct RootView: View {
     @State private var newWorkspaceCover = "Purple"
     @State private var sidebarWidth: CGFloat = 230
     @State private var sidebarDragStart: CGFloat?
+    /// Follows `window.showSidebar` with the animation.
+    @State private var sidebarShown = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 0) {
             AppHeaderBar(browser: window.focusedBrowser)
-            HStack(spacing: 0) {
-                // Keep the sidebar mounted at its normal width. Animate only the
-                // clipping viewport, so rows never reflow or flash during collapse.
-                SidebarView()
-                    .frame(width: sidebarWidth)
-                    .frame(maxHeight: .infinity)
-                    .frame(width: window.showSidebar ? sidebarWidth : 0, alignment: .trailing)
-                    .clipped()
-                    .allowsHitTesting(window.showSidebar)
-                    .accessibilityHidden(!window.showSidebar)
-
-                Rectangle()
-                    .fill(Theme.stroke)
-                    .frame(width: window.showSidebar ? 1 : 0)
-                    .overlay {
-                        Color.clear
-                            .frame(width: 8)
-                            .contentShape(Rectangle())
-                            .gesture(DragGesture(minimumDistance: 1)
-                                .onChanged { value in
-                                    let start = sidebarDragStart ?? sidebarWidth
-                                    sidebarDragStart = start
-                                    sidebarWidth = min(300, max(205, start + value.translation.width))
-                                }
-                                .onEnded { _ in sidebarDragStart = nil })
-                    }
-                    .allowsHitTesting(window.showSidebar)
-
+            // The content gets its final width at once and then slides together with
+            // the sidebar. Laying it out again for every frame made it stutter.
+            ZStack(alignment: .leading) {
                 DetailView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.leading, window.showSidebar ? sidebarWidth + 1 : 0)
+                    .offset(x: window.showSidebar ? -(sidebarWidth + 1) : 0)
+                    .transaction { $0.animation = nil }
+                    .geometryGroup()
+                    .offset(x: sidebarShown ? sidebarWidth + 1 : 0)
+
+                HStack(spacing: 0) {
+                    SidebarView().frame(width: sidebarWidth)
+                    Rectangle()
+                        .fill(Theme.stroke)
+                        .frame(width: 1)
+                        .overlay {
+                            Color.clear
+                                .frame(width: 8)
+                                .contentShape(Rectangle())
+                                .gesture(DragGesture(minimumDistance: 1)
+                                    .onChanged { value in
+                                        let start = sidebarDragStart ?? sidebarWidth
+                                        sidebarDragStart = start
+                                        sidebarWidth = min(300, max(205, start + value.translation.width))
+                                    }
+                                    .onEnded { _ in sidebarDragStart = nil })
+                        }
+                }
+                .offset(x: sidebarShown ? 0 : -(sidebarWidth + 5))
+                .allowsHitTesting(window.showSidebar)
+                .accessibilityHidden(!window.showSidebar)
             }
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: window.showSidebar)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.windowBG)
+            .clipped()
+            .onChange(of: window.showSidebar) { _, show in
+                withAnimation(Theme.motion(.easeInOut(duration: 0.24), reduce: reduceMotion)) { sidebarShown = show }
+            }
         }
         .ignoresSafeArea(.container, edges: .top)
         .background(SidebarShortcut { window.showSidebar.toggle() })
@@ -145,7 +159,7 @@ struct RootView: View {
                         if window.canUndo, window.undoableMessage == message {
                             Button("Undo") { window.undoLast() }
                                 .buttonStyle(.plain)
-                                .foregroundStyle(Theme.accent)
+                                .foregroundStyle(Theme.accentText)
                         }
                     }
                     .foregroundStyle(Theme.text)
@@ -285,7 +299,7 @@ struct GoToFolderSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Image(systemName: "arrow.right.circle.fill")
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.accentText)
                 Text("Go to Folder")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.text)
@@ -396,7 +410,7 @@ struct GoToFolderSheet: View {
             if notFound {
                 Text("That folder doesn’t exist.")
                     .font(.caption)
-                    .foregroundStyle(Theme.red)
+                    .foregroundStyle(Theme.redText)
             }
             HStack {
                 Spacer()
@@ -518,6 +532,8 @@ struct FilesCommands: Commands {
     @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
+        // Commands that would do nothing are dimmed.
+        let can = FileCommandState(window)
         CommandGroup(replacing: .newItem) {
             Button("New Window") { openWindow(id: "main") }
                 .keyboardShortcut("n")
@@ -529,9 +545,11 @@ struct FilesCommands: Commands {
             .keyboardShortcut("n", modifiers: [.command, .shift])
             Button("New Folder with Selection…") { window?.newFolderWithSelection(window?.selectedFiles ?? []) }
                 .keyboardShortcut("n", modifiers: [.command, .control])
+                .disabled(!can.actOnFiles)
             Button("New File") {
                 if let window, window.folderOnScreen != nil { window.newFile(in: window.currentToolFolder) }
             }
+            .disabled(!can.changeFolder)
             if store?.showWorkspaces != false {
                 Button("New Workspace…") { window?.showNewWorkspace = true }
                     .keyboardShortcut("n", modifiers: [.command, .option])
@@ -566,6 +584,9 @@ struct FilesCommands: Commands {
                 .keyboardShortcut("v")
             Button("Select All") { EditCommand.selectAll.run(window) }
                 .keyboardShortcut("a")
+            Divider()
+            Button("Find…") { window?.focusSearch() }
+                .keyboardShortcut("f")
         }
         // Added to the menus macOS makes; a menu of the same name would appear twice.
         CommandGroup(before: .sidebar) {
@@ -588,18 +609,24 @@ struct FilesCommands: Commands {
             Divider()
             Button("as Icons") { window?.focusedBrowser.viewMode = .icons }
                 .keyboardShortcut("1")
+                .disabled(!can.changeFolder)
             Button("as List") { window?.focusedBrowser.viewMode = .list }
                 .keyboardShortcut("2")
+                .disabled(!can.changeFolder)
             Button("as Tree") { window?.focusedBrowser.viewMode = .tree }
                 .keyboardShortcut("5")
+                .disabled(!can.changeFolder)
             Button("as Columns") { window?.focusedBrowser.viewMode = .columns }
                 .keyboardShortcut("4")
+                .disabled(!can.changeFolder)
             Button("as Gallery") { window?.focusedBrowser.viewMode = .gallery }
                 .keyboardShortcut("3")
+                .disabled(!can.changeFolder)
             Button("Toggle Hidden Files") {
                 if let window { window.focusedBrowser.showHidden.toggle() }
             }
             .keyboardShortcut(".", modifiers: [.command, .shift])
+            .disabled(!can.changeFolder)
             Divider()
             Button("Refresh") {
                 if let window { Task { await window.focusedBrowser.reload() } }
@@ -612,8 +639,10 @@ struct FilesCommands: Commands {
                 if let window { window.open(window.selectedFiles, in: window.focusedBrowser) }
             }
             .keyboardShortcut("o")
+            .disabled(!can.actOnFiles)
             Button("Quick Look") { window?.quickLookSelection() }
                 .keyboardShortcut("y")
+                .disabled(!can.actOnFiles)
             if let window, let shareBrowser {
                 FileShareMenuItem(urls: FileShareTargets.toolbar(in: window, browser: shareBrowser),
                                   title: store?.t("browser.share") ?? "Share")
@@ -627,7 +656,7 @@ struct FilesCommands: Commands {
             Button("Protect Selection…") {
                 if let window { window.protect(window.selectedFiles) }
             }
-            .disabled(window?.selectedFiles.isEmpty != false)
+            .disabled(!can.actOnFiles)
             Button("Unlock Protected Item…") {
                 guard let window else { return }
                 let selected = window.selectedFiles.filter(ProtectedArchive.isProtected)
@@ -647,36 +676,46 @@ struct FilesCommands: Commands {
                     window.sheet = .rename(item)
                 }
             }
-            .disabled((window?.selectedFiles.count ?? 0) > 1)
+            .disabled(can.files.count != 1)
             if let window, let store {
-                FileToolMenuItems(urls: window.selectedFiles, window: window, store: store)
+                FileToolMenuItems(urls: can.files, window: window, store: store)
             }
             Divider()
             Button("Get Info") { window?.showInfo() }
                 .keyboardShortcut("i")
+                .disabled(!can.showInfo)
             Button("Duplicate") { window?.duplicate(window?.selectedFiles ?? []) }
                 .keyboardShortcut("d", modifiers: [.command, .shift])
+                .disabled(!can.actOnFiles)
             Button("Make Alias") { window?.makeAliases(window?.selectedFiles ?? []) }
                 .keyboardShortcut("a", modifiers: [.command, .control])
+                .disabled(!can.actOnFiles)
             Button("Move to Trash") { window?.trashSelection() }
+                .disabled(!can.actOnFiles)
             Button("Put Back") { window?.putBack(window?.selectedFiles ?? []) }
+                .disabled(!can.putBack)
             Button("Empty Trash…") { window?.confirmEmptyTrash() }
                 .keyboardShortcut(.delete, modifiers: [.command, .shift])
             Divider()
             Button("Compress") { window?.compressSelection() }
+                .disabled(!can.actOnFiles)
             Button("Extract") { window?.extractSelection() }
+                .disabled(!can.extract)
             if store?.showFavorites != false {
                 Button("Add Selection to Favorites") {
                     guard let window, let store else { return }
                     for url in window.favoriteTargets { store.bookmarkFolder(url) }
                 }
                 .keyboardShortcut("l", modifiers: [.command, .shift])
+                .disabled(!can.showInfo)
             }
             Divider()
             Button("Copy to Other Pane") { window?.copyToOtherPane(move: false) }
                 .keyboardShortcut(KeyEquivalent(Character(UnicodeScalar(0xF708)!)), modifiers: [])
+                .disabled(!can.useOtherPane)
             Button("Move to Other Pane") { window?.copyToOtherPane(move: true) }
                 .keyboardShortcut(KeyEquivalent(Character(UnicodeScalar(0xF709)!)), modifiers: [])
+                .disabled(!can.useOtherPane)
         }
         CommandMenu("Go") {
             Button("Back") { window?.goBack() }
@@ -694,7 +733,7 @@ struct FilesCommands: Commands {
                 .keyboardShortcut("k")
             Button("Home") { window?.closeSearch(); window?.selection = .home }
                 .keyboardShortcut("h", modifiers: [.command, .shift])
-            Button("Smart Clean") { window?.selection = .smartClean }
+            Button(store?.t("sidebar.freeUpSpace") ?? "Free Up Space") { window?.selection = .smartClean }
                 .keyboardShortcut("k", modifiers: [.command, .option])
             Button("Connect to Server…") { window?.showConnectServer = true }
                 .keyboardShortcut("k", modifiers: [.command, .shift])

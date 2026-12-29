@@ -360,7 +360,7 @@ struct IPhoneView: View {
                     HStack(alignment: .center, spacing: 12) {
                         Image(systemName: "iphone")
                             .font(.system(size: 28, weight: .light))
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(Theme.accentText)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(name)
                                 .font(.system(size: 20, weight: .bold))
@@ -450,7 +450,7 @@ struct IPhoneView: View {
                         }
                         .buttonStyle(.plain)
                         .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.accentText)
                     }
                     Spacer()
                     Toggle(store.t("Convert HEIC to JPG"), isOn: $store.convertPhoneHEIC)
@@ -501,7 +501,7 @@ struct IPhoneView: View {
                             .frame(width: 78, height: 78)
                         Image(systemName: "iphone")
                             .font(.system(size: 38, weight: .light))
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(Theme.accentText)
                     }
                     Text("Your iPhone")
                         .font(.system(size: 20, weight: .bold))

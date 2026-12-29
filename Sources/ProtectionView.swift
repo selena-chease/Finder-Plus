@@ -82,58 +82,55 @@ struct ProtectionSettingsTab: View {
     @State private var failed = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 12) {
-                    Image(systemName: protection.configured ? "lock.shield.fill" : "lock.shield")
-                        .font(.system(size: 30)).foregroundStyle(Theme.accent)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Master Password").font(.title2.bold())
-                        Text(protection.configured ? "Password protection is configured" : "Set up password protection")
-                            .font(.subheadline).foregroundStyle(Theme.secondary)
-                    }
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 12) {
+                Image(systemName: protection.configured ? "lock.shield.fill" : "lock.shield")
+                    .font(.system(size: 30)).foregroundStyle(Theme.accentText)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Master Password").font(.title2.bold())
+                    Text(protection.configured ? "Password protection is configured" : "Set up password protection")
+                        .font(.subheadline).foregroundStyle(Theme.secondary)
+                }
+                Spacer()
+            }
+            Text("Protect files and folders from their context menu. Finder Plus encrypts the contents, and asks for your master password whenever you unlock a protected item.")
+                .font(.system(size: 12)).foregroundStyle(Theme.secondary)
+            PanelCard(padding: 14) {
+                if protection.configured {
+                    SecureField("Current password", text: $currentPassword).textFieldStyle(.roundedBorder)
+                }
+                SecureField(protection.configured ? "New password" : "Password", text: $newPassword)
+                    .textFieldStyle(.roundedBorder)
+                SecureField("Confirm password", text: $confirmation).textFieldStyle(.roundedBorder)
+                HStack {
+                    if protection.busy { ProgressView().controlSize(.small) }
                     Spacer()
-                }
-                Text("Protect files and folders from their context menu. Finder Plus encrypts the contents, and asks for your master password whenever you unlock a protected item.")
-                    .font(.system(size: 12)).foregroundStyle(Theme.secondary)
-                PanelCard(padding: 14) {
-                    if protection.configured {
-                        SecureField("Current password", text: $currentPassword).textFieldStyle(.roundedBorder)
-                    }
-                    SecureField(protection.configured ? "New password" : "Password", text: $newPassword)
-                        .textFieldStyle(.roundedBorder)
-                    SecureField("Confirm password", text: $confirmation).textFieldStyle(.roundedBorder)
-                    HStack {
-                        if protection.busy { ProgressView().controlSize(.small) }
-                        Spacer()
-                        Button(protection.configured ? "Change Master Password" : "Set Master Password") { savePassword() }
-                            .disabled(protection.busy || newPassword.isEmpty || newPassword != confirmation || (protection.configured && currentPassword.isEmpty))
-                    }
-                }
-                PanelCard(padding: 14) {
-                    Text("Recovery record").font(.headline)
-                    Text("Keep a backup of the encrypted recovery record somewhere safe. You need both the record and its password to unlock your items on another Mac or after reinstalling. There is no password reset.")
-                        .font(.caption).foregroundStyle(Theme.secondary)
-                    if protection.configured {
-                        Button("Back Up Recovery Record…") { backup() }.disabled(protection.busy)
-                        Text("After changing your password, create a new backup. Older recovery records still work with their old password.")
-                            .font(.caption).foregroundStyle(Theme.tertiary)
-                    } else {
-                        Button("Restore Recovery Record…") { chooseRecovery() }.disabled(protection.busy)
-                        if let url = recoveryURL {
-                            Text(url.lastPathComponent).font(.caption).lineLimit(1)
-                            SecureField("Recovery record password", text: $recoveryPassword).textFieldStyle(.roundedBorder)
-                            Button("Restore") { restore(url) }.disabled(protection.busy || recoveryPassword.isEmpty)
-                        }
-                    }
-                }
-                if let status {
-                    Label(status, systemImage: failed ? "exclamationmark.triangle" : "checkmark.circle")
-                        .font(.system(size: 12)).foregroundStyle(failed ? Theme.red : Theme.green)
-                        .fixedSize(horizontal: false, vertical: true)
+                    Button(protection.configured ? "Change Master Password" : "Set Master Password") { savePassword() }
+                        .disabled(protection.busy || newPassword.isEmpty || newPassword != confirmation || (protection.configured && currentPassword.isEmpty))
                 }
             }
-            .padding(20)
+            PanelCard(padding: 14) {
+                Text("Recovery record").font(.headline)
+                Text("Keep a backup of the encrypted recovery record somewhere safe. You need both the record and its password to unlock your items on another Mac or after reinstalling. There is no password reset.")
+                    .font(.caption).foregroundStyle(Theme.secondary)
+                if protection.configured {
+                    Button("Back Up Recovery Record…") { backup() }.disabled(protection.busy)
+                    Text("After changing your password, create a new backup. Older recovery records still work with their old password.")
+                        .font(.caption).foregroundStyle(Theme.tertiary)
+                } else {
+                    Button("Restore Recovery Record…") { chooseRecovery() }.disabled(protection.busy)
+                    if let url = recoveryURL {
+                        Text(url.lastPathComponent).font(.caption).lineLimit(1)
+                        SecureField("Recovery record password", text: $recoveryPassword).textFieldStyle(.roundedBorder)
+                        Button("Restore") { restore(url) }.disabled(protection.busy || recoveryPassword.isEmpty)
+                    }
+                }
+            }
+            if let status {
+                Label(status, systemImage: failed ? "exclamationmark.triangle" : "checkmark.circle")
+                    .font(.system(size: 12)).foregroundStyle(failed ? Theme.redText : Theme.greenText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
@@ -196,7 +193,7 @@ struct ProtectionActionSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
                 Image(systemName: isProtecting ? "lock.shield.fill" : "lock.open.fill")
-                    .font(.system(size: 30)).foregroundStyle(Theme.accent)
+                    .font(.system(size: 30)).foregroundStyle(Theme.accentText)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title).font(.title2.bold())
                     Text(urls.count == 1 ? urls[0].lastPathComponent : L("\(urls.count) selected items"))
@@ -235,7 +232,7 @@ struct ProtectionActionSheet: View {
                     Toggle("Move originals to Trash after verifying encryption", isOn: $trashOriginal)
                         .toggleStyle(.checkbox).disabled(protection.busy)
                     Text(trashOriginal ? "The originals in Trash remain unencrypted until you remove them. Backups and other copies are unaffected." : "The original files will remain unencrypted and unchanged. Remove the originals separately if you want only the encrypted copies.")
-                        .font(.caption).foregroundStyle(trashOriginal ? Theme.orange : Theme.secondary)
+                        .font(.caption).foregroundStyle(trashOriginal ? Theme.orangeText : Theme.secondary)
                 } else {
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
@@ -247,7 +244,7 @@ struct ProtectionActionSheet: View {
                         Button("Choose…") { chooseDestination() }.disabled(protection.busy)
                     }
                     Text("The restored copy is not password protected. Existing files are never overwritten.")
-                        .font(.caption).foregroundStyle(Theme.orange)
+                        .font(.caption).foregroundStyle(Theme.orangeText)
                 }
                 HStack {
                     if protection.busy { ProgressView().controlSize(.small); Text("Processing…").font(.caption) }
@@ -261,7 +258,7 @@ struct ProtectionActionSheet: View {
                 }
             }
             if protection.busy && !protection.configured { ProgressView().controlSize(.small) }
-            if let error { Label(error, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(Theme.red) }
+            if let error { Label(error, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(Theme.redText) }
         }
         .padding(22).frame(width: 460)
         .interactiveDismissDisabled(protection.busy)
@@ -280,7 +277,7 @@ struct ProtectionActionSheet: View {
                     ForEach(outcomes) { outcome in
                         HStack(alignment: .top, spacing: 8) {
                             Image(systemName: outcome.isWarning ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                                .foregroundStyle(outcome.isWarning ? Theme.orange : Theme.green)
+                                .foregroundStyle(outcome.isWarning ? Theme.orangeText : Theme.greenText)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(outcome.output?.lastPathComponent ?? outcome.source.lastPathComponent).font(.system(size: 12, weight: .semibold)).lineLimit(2)
                                 Text(outcome.message).font(.caption).foregroundStyle(Theme.secondary)

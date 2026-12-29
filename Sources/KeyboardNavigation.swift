@@ -220,6 +220,7 @@ final class ColumnChain: ObservableObject {
         browser.columnFolder = item.isBrowsable ? item.url : nil
         browser.anchor = item.url
         browser.cursor = (item.url, 0)
+        browser.deeperSelection = column > 0 ? [item] : []
         browser.selection = [item.url]
         close(after: column)
         guard item.isBrowsable else { return }
@@ -269,7 +270,9 @@ final class ColumnChain: ObservableObject {
             browser.anchor = items[from].url
             browser.cursor = (items[target].url, 0)
             browser.columnFolder = nil
-            browser.selection = Set(items[min(from, target)...max(from, target)].map(\.url))
+            let range = items[min(from, target)...max(from, target)]
+            browser.deeperSelection = column > 0 ? Array(range) : []
+            browser.selection = Set(range.map(\.url))
             browser.reveal = RevealRequest(url: items[target].url)
             close(after: column)
         }

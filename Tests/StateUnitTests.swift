@@ -105,11 +105,26 @@ import Foundation
         let last = listed(browser.selection)
         _ = chain.move(.up, extend: true, in: browser)
         let both = listed(browser.selection)
+        let known = browser.selectedItems.map(\.name).sorted()
+        await browser.reload()
+        let refreshed = listed(browser.selection)
         chain.typeSelect("b", in: browser)
         let typedInColumn = listed(browser.selection)
         _ = chain.move(.left, extend: false, in: browser)
         Unit.check("KN-06", loaded && inside == ["Bb"] && last == ["y"] && both == ["x", "y"] && typedInColumn == ["Bb"]
             && browser.selection == [folderB.url] && chain.folders.count == 2, [inside, last, both, typedInColumn, listed(browser.selection)])
+        Unit.check("KN-08", known == ["x", "y"] && browser.selectedItems.map(\.name) == ["B"]
+            && DirectoryLoader.item(folderB.url)?.name == "B" && DirectoryLoader.item(root.appendingPathComponent("none")) == nil, known)
+
+        // A refresh keeps what is selected in a deeper column, unless it is gone.
+        _ = chain.move(.right, extend: false, in: browser)
+        _ = chain.move(.last, extend: false, in: browser)
+        _ = chain.move(.up, extend: true, in: browser)
+        try FileManager.default.removeItem(at: root.appendingPathComponent("B/y"))
+        await browser.reload()
+        let remaining = listed(browser.selection)
+        browser.viewMode = .icons
+        Unit.check("KN-09", refreshed == ["x", "y"] && remaining == ["x"] && browser.selection.isEmpty, [refreshed, remaining, listed(browser.selection)])
     }
 
     // MARK: Saved settings

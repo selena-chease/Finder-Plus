@@ -160,7 +160,7 @@ struct AppHeaderBar: View {
         if window.showSearch { return store.t("sidebar.search") }
         switch window.selection {
         case .home: return store.t("sidebar.home")
-        case .smartDownloads: return L("Smart Downloads")
+        case .smartDownloads: return L("Tidy \((window.tidyTargetURL ?? store.downloadsURL).displayName)")
         case .smartClean: return store.t("sidebar.freeUpSpace")
         case .packages: return store.t("sidebar.installed")
         case .aiAgents: return store.t("sidebar.aiAgents")
@@ -420,12 +420,14 @@ struct HeaderMenu<Content: View>: View {
 
     var body: some View {
         Menu(content: content) {
+            // Without its own label, the menu takes the name of a new picture for its own.
             Image(systemName: symbol)
                 .font(.system(size: 12.5, weight: .medium))
-                .foregroundStyle(active ? Theme.accent : Theme.secondary)
+                .foregroundStyle(active ? Theme.accentText : Theme.secondary)
+                .accessibilityLabel(L10n.ui(title, locale))
         }
         .menuStyle(.borderlessButton)
-        .tint(active ? Theme.accent : Theme.secondary)
+        .tint(active ? Theme.accentText : Theme.secondary)
         .fixedSize()
         .padding(.horizontal, 6)
         .frame(height: 30)
@@ -680,7 +682,7 @@ struct HeaderButton: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(active ? Theme.accent : Theme.secondary)
+                .foregroundStyle(active ? Theme.accentText : Theme.secondary)
                 .frame(width: 32, height: 30)
                 .background(RoundedRectangle(cornerRadius: 6).fill(active ? Theme.accentSoft : hovering ? Theme.strongFill : Color.clear))
                 .contentShape(Rectangle())
@@ -856,6 +858,7 @@ struct TabChip: View {
                 }
                 .buttonStyle(.plain)
                 .help("Close Tab")
+                .accessibilityLabel("Close Tab")
             }
         }
         .padding(.leading, 10)
@@ -1063,6 +1066,7 @@ private struct FinderTab: View {
             }
             .buttonStyle(.plain)
             .help("Close Tab")
+            .accessibilityLabel("Close Tab")
         }
     }
 }
@@ -1095,7 +1099,10 @@ struct PathBreadcrumbsView: View {
                 }
             }
             // The end of a long path says where you are; the start can be scrolled to.
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in proxy.scrollTo(Self.end, anchor: .trailing) }
+            // Scrolling has to wait until the new width is laid out.
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in
+                Task { proxy.scrollTo(Self.end, anchor: .trailing) }
+            }
             .onChange(of: browser.directory) { _, _ in
                 Task { proxy.scrollTo(Self.end, anchor: .trailing) }
             }
@@ -1128,17 +1135,15 @@ struct StatusBar: View {
         HStack(spacing: 8) {
             PathBreadcrumbsView(browser: browser, compact: false)
                 .layoutPriority(1)
-            GitStatusButton(directory: browser.directory)
-                .id(browser.directory)
 
             Spacer(minLength: 8)
 
             HStack(spacing: 6) {
-                Text("\(browser.items.count) \(store.t("browser.items"))")
+                Text(L("\(browser.items.count) items"))
                 if !browser.selection.isEmpty {
                     let selected = browser.selectedItems
                     let total = selected.reduce(Int64(0)) { $0 + $1.size }
-                    Text("· \(selected.count) \(store.t("browser.selected"))" + (total > 0 ? " (\(ByteCountFormatter.string(fromByteCount: total, countStyle: .file)))" : ""))
+                    Text("· " + L("\(selected.count) selected") + (total > 0 ? " (\(Formatters.amount(total)))" : ""))
                 }
                 if let free = freeSpace {
                     Text("· \(free) \(store.t("browser.available"))")
@@ -1159,7 +1164,7 @@ struct StatusBar: View {
         .background(Theme.sidebarBG.opacity(0.5))
         .task(id: browser.directory) {
             let dir = browser.directory
-            freeSpace = await DiskSpace.read(dir).map { ByteCountFormatter.string(fromByteCount: $0.free, countStyle: .file) }
+            freeSpace = await DiskSpace.read(dir).map { Formatters.amount($0.free) }
         }
     }
 }
@@ -1176,27 +1181,39 @@ struct IconSizeSlider: View {
     }
 
     var body: some View {
-        HStack(spacing: compact ? 4 : 7) {
-            stepButton("square.grid.3x3", delta: -1, size: compact ? 9 : 11)
+        HStack(spacing: compact ? 1 : 3) {
+            stepButton("square.grid.3x3", L("Smaller icons"), delta: -1, size: compact ? 9 : 11)
             Slider(value: step, in: 0...Double(AppStore.iconSizeSteps.count - 1), step: 1)
                 .controlSize(compact ? .mini : .small)
                 .frame(width: width)
                 .labelsHidden()
                 .accessibilityLabel(store.t("settings.iconDensity"))
-            stepButton("square.grid.2x2", delta: 1, size: compact ? 11 : 13)
+            stepButton("square.grid.2x2", L("Larger icons"), delta: 1, size: compact ? 11 : 13)
         }
         .fixedSize()
         .help(store.t("settings.iconDensity"))
     }
 
-    private func stepButton(_ symbol: String, delta: Int, size: CGFloat) -> some View {
+    private func stepButton(_ symbol: String, _ label: String, delta: Int, size: CGFloat) -> some View {
         Button { store.iconSizeStep += delta } label: {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: .medium))
                 .foregroundStyle(Theme.secondary)
-                .contentShape(Rectangle())
+                .statusBarHitArea(compact)
         }
         .buttonStyle(.plain)
+        .help(label)
+        .accessibilityLabel(label)
+    }
+}
+
+private extension View {
+    /// At least 20 points to hit. In the status bar that reaches into its margins,
+    /// so the bar doesn't get higher and take room from the files.
+    func statusBarHitArea(_ compact: Bool) -> some View {
+        frame(minWidth: 20, minHeight: 20)
+            .contentShape(Rectangle())
+            .padding(.vertical, compact ? -4 : 0)
     }
 }
 
@@ -1207,14 +1224,14 @@ struct IconSpacingSlider: View {
 
     var body: some View {
         HStack(spacing: 7) {
-            stepButton("arrow.right.and.line.vertical.and.arrow.left", delta: -1)
+            stepButton("arrow.right.and.line.vertical.and.arrow.left", L("Less space between icons"), delta: -1)
             Slider(value: Binding(get: { Double(store.iconSpacing) }, set: { set(Int($0.rounded())) }),
                    in: 0...Double(AppStore.iconSpacings.count - 1), step: 1)
                 .controlSize(.small)
                 .frame(width: width)
                 .labelsHidden()
                 .accessibilityLabel(L("Space between icons"))
-            stepButton("arrow.left.and.line.vertical.and.arrow.right", delta: 1)
+            stepButton("arrow.left.and.line.vertical.and.arrow.right", L("More space between icons"), delta: 1)
         }
         .fixedSize()
         .help(L("Space between icons"))
@@ -1225,14 +1242,17 @@ struct IconSpacingSlider: View {
         if step != store.iconSpacing { store.iconSpacing = step }
     }
 
-    private func stepButton(_ symbol: String, delta: Int) -> some View {
+    private func stepButton(_ symbol: String, _ label: String, delta: Int) -> some View {
         Button { set(store.iconSpacing + delta) } label: {
             Image(systemName: symbol)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Theme.secondary)
+                .frame(width: 20, height: 20)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help(label)
+        .accessibilityLabel(label)
     }
 }
 
@@ -1286,7 +1306,7 @@ struct TransferProgressBanner: View {
                 ProgressView().controlSize(.small)
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text(progress.total > 0 ? "\(progress.label) (\(progress.current)/\(progress.total))" : "\(progress.label) (\(progress.current))")
+                Text("\(progress.label) (\(([progress.current] + (progress.total > 0 ? [progress.total] : [])).map { $0.formatted(.number.locale(L10n.locale)) }.joined(separator: "/")))")
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(Theme.text)
                 if !progress.fileName.isEmpty {
@@ -1310,7 +1330,7 @@ struct TransferProgressBanner: View {
             }
             .buttonStyle(.plain)
             .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(Theme.red)
+            .foregroundStyle(Theme.redText)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
@@ -1325,19 +1345,24 @@ struct FileConflictSheet: View {
     @EnvironmentObject var window: WindowState
     @Environment(\.dismiss) private var dismiss
 
+    /// While merging, a single clash is inside one of the folders.
+    private var folder: URL {
+        prompt.merging && prompt.conflicts.count == 1 ? prompt.conflicts[0].deletingLastPathComponent() : prompt.destination
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(Theme.orange)
+                    .foregroundStyle(Theme.orangeText)
                     .font(.system(size: 18))
-                Text(prompt.merging ? "\(prompt.conflicts.count) items inside the folders already exist" : prompt.conflicts.count == 1
-                     ? "“\(prompt.conflicts[0].displayName)” already exists"
+                Text(prompt.conflicts.count == 1 ? "“\(prompt.conflicts[0].displayName)” already exists"
+                     : prompt.merging ? "\(prompt.conflicts.count) items inside the folders already exist"
                      : "\(prompt.conflicts.count) items already exist")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(Theme.text)
             }
-            Text("A file or folder with the same name is already in “\(prompt.destination.displayName)”. What would you like to do?")
+            Text("A file or folder with the same name is already in “\(folder.displayName)”. What would you like to do?")
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1471,7 +1496,7 @@ struct BrowserPane: View {
                 return .handled
             }
             guard isFocused, renamingURL == nil, browser.selection.count == 1, let url = browser.selection.first,
-                  let item = browser.item(for: url) else { return .ignored }
+                  let item = browser.item(for: url) ?? DirectoryLoader.item(url) else { return .ignored }
             // Edit the on-disk name: the display name can hide the extension.
             if browser.viewMode == .icons {
                 renameText = url.lastPathComponent
@@ -1628,20 +1653,20 @@ struct ColumnBrowserView: View {
                                         let isSelected = browser.selection.contains(item.url) || isNextDir
                                         HStack(spacing: 7) {
                                             if item.isBrowsable {
-                                                FolderGlyph(url: item.url, size: 12.5, color: isSelected ? .white : Theme.accent)
+                                                FolderGlyph(url: item.url, size: 12.5, color: isSelected ? Theme.onAccent : Theme.accent)
                                             } else {
                                                 AsyncFileIcon(url: item.url)
                                                     .frame(width: 15, height: 15)
                                             }
                                             Text(item.name)
                                                 .font(.system(size: 12))
-                                                .foregroundStyle(isSelected ? Color.white : Theme.text)
+                                                .foregroundStyle(isSelected ? Theme.onAccent : Theme.text)
                                                 .lineLimit(1)
                                             Spacer()
                                             if item.isBrowsable {
                                                 Image(systemName: "chevron.right")
                                                     .font(.system(size: 9, weight: .semibold))
-                                                    .foregroundStyle(isSelected ? Color.white.opacity(0.8) : Theme.tertiary)
+                                                    .foregroundStyle(isSelected ? Theme.onAccent.opacity(0.8) : Theme.tertiary)
                                             }
                                         }
                                         .padding(.horizontal, 10)
@@ -1655,12 +1680,12 @@ struct ColumnBrowserView: View {
                                         .fileDragSource(item.url, in: browser) {
                                             select(item, atColumn: idx)
                                             if item.isBrowsable {
-                                                withAnimation(.easeOut(duration: 0.15)) {
+                                                withAnimation(Theme.motion(.easeOut(duration: 0.15))) {
                                                     proxy.scrollTo(item.url.path, anchor: .trailing)
                                                 }
                                             }
                                         }
-                                        .contextMenu { ItemContextMenu(urls: [item.url], browser: browser) }
+                                        .contextMenu { ItemContextMenu(urls: browser.targets(clicked: item.url), browser: browser) }
                                     }
                                 }
                                 .padding(.vertical, 6)
@@ -2078,7 +2103,7 @@ struct FileCard: View {
                 if store.showFolderInfoButton && !(item.isAlias && item.ext.isEmpty) {
                     Text(badge)
                         .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.text(onFill: item.group.color))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2.5)
                         .background(RoundedRectangle(cornerRadius: 5).fill(item.group.color.opacity(0.92)))
@@ -2136,17 +2161,15 @@ struct FileListView: View {
         Table(of: FileItem.self, selection: $browser.selection) {
             TableColumn(store.t("browser.name")) { item in
                 NameCell(item: item)
+                    // As in the tree. With a cell lower than the row, the table measured
+                    // every row again while scrolling, which made it stutter.
+                    .frame(height: 18)
                     .background {
                         FileListRowStripe(color: Theme.listRowBackground(
                             alternate: browser.alternateRows.contains(item.id), dark: colorScheme == .dark))
                             .allowsHitTesting(false)
                     }
-                    .dropDestination(for: URL.self) { urls, _ in
-                        guard item.isBrowsable else { return false }
-                        let copy = NSEvent.modifierFlags.contains(.option)
-                        window.drop(urls, onto: item.url, copy: copy)
-                        return true
-                    }
+                    .folderDrop(item, in: window)
             }
             .width(min: 220, ideal: 320)
             TableColumn(store.t("browser.dateModified")) { item in
@@ -2212,6 +2235,9 @@ struct FileListRowStripe: NSViewRepresentable {
 
     final class RowProbe: NSView {
         var stripeColor: NSColor = .clear
+        private weak var observedRow: NSTableRowView?
+        private var observation: NSKeyValueObservation?
+        private var applying = false
 
         override func viewDidMoveToSuperview() {
             super.viewDidMoveToSuperview()
@@ -2234,14 +2260,33 @@ struct FileListRowStripe: NSViewRepresentable {
             var ancestor = superview
             while let view = ancestor {
                 if let row = view as? NSTableRowView {
-                    if row.backgroundColor != stripeColor {
-                        row.backgroundColor = stripeColor
-                        row.needsDisplay = true
-                    }
+                    observe(row)
+                    color(row)
                     return
                 }
                 ancestor = view.superview
             }
+        }
+
+        /// The table gives the rows of a list that just opened its own background
+        /// some time after filling them; the stripe has to win.
+        private func observe(_ row: NSTableRowView) {
+            guard observedRow !== row else { return }
+            observedRow = row
+            observation = row.observe(\.backgroundColor) { [weak self] row, _ in
+                MainActor.assumeIsolated {
+                    guard let self, self.isDescendant(of: row) else { return }
+                    self.color(row)
+                }
+            }
+        }
+
+        private func color(_ row: NSTableRowView) {
+            guard !applying, row.backgroundColor != stripeColor else { return }
+            applying = true
+            row.backgroundColor = stripeColor
+            row.needsDisplay = true
+            applying = false
         }
     }
 }
@@ -2252,7 +2297,7 @@ struct NameCell: View {
     var body: some View {
         HStack(spacing: 7) {
             if ProtectedArchive.isProtected(item.url) {
-                Image(systemName: "lock.shield.fill").font(.system(size: 13)).foregroundStyle(Theme.accent)
+                Image(systemName: "lock.shield.fill").font(.system(size: 13)).foregroundStyle(Theme.accentText)
             } else if item.isBrowsable {
                 FolderGlyph(url: item.url, size: 13)
             } else {
@@ -2374,7 +2419,8 @@ struct ItemContextMenu: View {
         Divider()
         if urls.count == 1, let url = urls.first {
             Button("Rename…") {
-                if let item = item(url) {
+                // The listing doesn't have the files of a deeper column.
+                if let item = item(url) ?? DirectoryLoader.item(url) {
                     window.sheet = .rename(item)
                 }
             }
@@ -2455,7 +2501,7 @@ struct NewFolderSheet: View {
             Text("New Folder in “\(parent.displayName)”").font(.headline)
             TextField("Name", text: $name)
                 .textFieldStyle(.roundedBorder)
-                .frame(width: 340)
+                .frame(minWidth: 340)
                 .onSubmit(create)
             HStack {
                 Spacer()
@@ -2488,7 +2534,7 @@ struct RenameSheet: View {
             Text("Rename “\(item.name)”").font(.headline)
             TextField("New name", text: $name)
                 .textFieldStyle(.roundedBorder)
-                .frame(width: 340)
+                .frame(minWidth: 340)
                 .onSubmit(rename)
             HStack {
                 Spacer()
@@ -2506,47 +2552,5 @@ struct RenameSheet: View {
     private func rename() {
         window.rename(item.url, to: name)
         dismiss()
-    }
-}
-
-
-// No Git subprocess is launched merely by visiting a directory.
-private struct GitStatusButton: View {
-    let directory: URL
-    @State private var approval = false
-    @State private var busy = false
-    @State private var info: GitInfo?
-    @State private var unavailable = false
-
-    var body: some View {
-        Button { approval = true } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "arrow.triangle.branch")
-                if busy { ProgressView().controlSize(.mini) }
-                else if let info {
-                    Text(info.branch).lineLimit(1)
-                    if info.changes > 0 { Text("· \(info.changes)").foregroundStyle(Theme.orange) }
-                } else if unavailable { Text("No status") }
-            }
-            .font(.system(size: 10.5))
-            .foregroundStyle(Theme.secondary)
-        }
-        .buttonStyle(.plain)
-        .disabled(busy)
-        .help("Check Git status (requires approval)")
-        .alert("Run Git in this folder?", isPresented: $approval) {
-            Button("Check Status") {
-                let approved = directory.standardizedFileURL
-                busy = true
-                Task {
-                    info = await GitStatus.info(for: directory, approvedDirectory: approved)
-                    unavailable = info == nil
-                    busy = false
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Only continue if you trust this repository and its Git configuration. Approval applies to this check only.\n\(directory.path)")
-        }
     }
 }

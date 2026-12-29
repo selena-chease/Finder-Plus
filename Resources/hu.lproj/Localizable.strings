@@ -4,6 +4,7 @@
 "%@ is tidy" = "A(z) %@ rendben van";
 "%@ of %@ used" = "%@ / %@ foglalt";
 "%@ on your Mac, from %lld tool%@" = "%@ a Macen, %lld eszközből%@";
+"%@ selected" = "%@ kijelölve";
 "%@ will be freed once you empty the Trash. You can undo right after." = "%@ szabadul fel a Kuka ürítése után. Közvetlenül utána visszavonhatja.";
 "%@ you may not need" = "%@, amelyre talán nincs szüksége";
 "%@ | %lld items" = "%@ | %lld elem";
@@ -49,7 +50,11 @@
 "AirDrop…" = "AirDrop…";
 "File previews" = "Fájlelőnézetek";
 "Filled" = "Kitöltött";
+"Find…" = "Keresés…";
 "How files look in icon view: filled previews, or drawn as in Finder" = "A fájlok megjelenése ikonnézetben: kitöltött előnézet vagy a Finderben megszokott";
+"Larger icons" = "Nagyobb ikonok";
+"Less space between icons" = "Kisebb távolság az ikonok között";
+"More space between icons" = "Nagyobb távolság az ikonok között";
 "Only %lld results are shown. Type more to narrow them down." = "Csak %lld találat látható. Írjon be többet a szűkítéshez.";
 "%lld seconds" = "%lld másodperc";
 "%lld selected" = "%lld kijelölve";
@@ -178,6 +183,7 @@
 "Set Operations" = "Halmazműveletek";
 "Seven steps for the gap between items in icon view" = "Hét fokozat az elemek közötti távolsághoz ikonnézetben";
 "Show Archive Contents…" = "Archívum tartalma…";
+"Smaller icons" = "Kisebb ikonok";
 "Some items could not be deleted. They may be locked or in use:" = "Néhány elemet nem sikerült törölni. Lehet, hogy zároltak vagy használatban vannak:";
 "Space between icons" = "Ikonok közötti távolság";
 "The Trash is already empty" = "A Kuka már üres";
@@ -205,8 +211,6 @@
 "Cancel" = "Mégsem";
 "Capacity unavailable" = "A kapacitás nem elérhető";
 "Change Master Password" = "Mesterjelszó módosítása";
-"Check Git status (requires approval)" = "Git-állapot ellenőrzése (jóváhagyás szükséges)";
-"Check Status" = "Állapot ellenőrzése";
 "Choose Folder…" = "Mappa választása…";
 "Choose Recovery Record" = "Helyreállítási rekord választása";
 "Choose a different name." = "Válasszon másik nevet.";
@@ -525,7 +529,6 @@
 "No matches" = "Nincs egyezés";
 "No matching tags" = "Nincs egyező címke";
 "No results" = "Nincs találat";
-"No status" = "Nincs állapot";
 "No syncs yet" = "Még nincs szinkron";
 "No tagged items" = "Nincs címkézett elem";
 "No tags yet" = "Még nincs címke";
@@ -552,7 +555,6 @@
 "On This Page" = "Ezen az oldalon";
 "On localhost" = "Localhoston";
 "OneDrive" = "OneDrive";
-"Only continue if you trust this repository and its Git configuration. Approval applies to this check only.\n%@" = "Csak akkor folytassa, ha megbízik ebben a tárolóban és a Git-konfigurációjában. A jóváhagyás csak erre az ellenőrzésre érvényes.\n%@";
 "Only successfully encrypted and verified items will be moved. Trash is not password protected." = "Csak a sikeresen titkosított és ellenőrzött elemek lesznek áthelyezve. A Kuka nem jelszóval védett.";
 "Open" = "Megnyitás";
 "Open %@" = "%@ megnyitása";
@@ -670,7 +672,6 @@
 "Review" = "Áttekintés";
 "Review and Remove" = "Áttekintés és eltávolítás";
 "rsync stopped with code %d." = "Az rsync %d kóddal leállt.";
-"Run Git in this folder?" = "Futtatja a Gitet ebben a mappában?";
 "Rust binary" = "Rust-program";
 "Saved webpages" = "Mentett weboldalak";
 "Secret" = "Titkos kulcs";
@@ -737,8 +738,6 @@
 "Skip Existing" = "Meglévők kihagyása";
 "Skipped" = "Kihagyva";
 "Skipped to avoid a macOS Photos permission prompt" = "Kihagyva a macOS Fotók engedélykérésének elkerülésére";
-"Smart Clean" = "Okos tisztítás";
-"Smart Downloads" = "Okos letöltések";
 "Snow" = "Hó";
 "Some files were not copied: " = "Néhány fájl nem lett átmásolva: ";
 "Something went wrong" = "Hiba történt";
@@ -883,7 +882,6 @@
 "You installed it" = "Ön telepítette";
 "Your Mac looks tidy" = "A Mac rendben van";
 "Your call" = "Ön dönt";
-"Your files & apps" = "Saját fájlok és appok";
 "Your iPhone" = "Az Ön iPhone-ja";
 "ZIP" = "ZIP";
 "and %lld file%@" = "és még %lld fájl%@";
@@ -996,7 +994,7 @@
 "Gray" = "Szürke";
 "Duplicate Tab" = "Lap duplikálása";
 "Tab style" = "Lapok stílusa";
-"Finder and Legacy tabs share the full width of the top bar. Legacy looks as in macOS Sequoia." = "A Finder- és a Klasszikus lapok a felső sáv teljes szélességét kitöltik. A Klasszikus a macOS Sequoia megjelenését követi.";
+"Appearance of tabs in the top bar" = "A lapok megjelenése a felső sávban";
 "Legacy" = "Klasszikus";
 "Finder" = "Finder";
 "Tree" = "Fa";
@@ -1024,3 +1022,27 @@
 "Not Now" = "Most nem";
 "Continue" = "Folytatás";
 "Without it, macOS asks for each folder the first time Finder Plus reads it. You can turn it on later in System Settings → Privacy & Security." = "Enélkül a macOS minden mappánál rákérdez, amikor a Finder Plus először olvassa. Később is bekapcsolhatja a Rendszerbeállítások → Adatvédelem és biztonság alatt.";
+"Features" = "Funkciók";
+"SIDEBAR & MENUS" = "OLDALSÁV ÉS MENÜK";
+"Show Workspaces in the sidebar, Home, and menus" = "A munkaterületek megjelenítése az oldalsávon, a kezdőlapon és a menükben";
+"Show Collections in the sidebar and menus" = "A gyűjtemények megjelenítése az oldalsávon és a menükben";
+"Show Favorites in the sidebar, toolbar, and menus" = "A kedvencek megjelenítése az oldalsávon, az eszközsoron és a menükben";
+"Hiding a feature removes it from the sidebar and menus without deleting your saved items. Turn it back on anytime." = "Az elrejtett funkció eltűnik az oldalsávról és a menükből, de a mentett elemei megmaradnak. Bármikor visszakapcsolhatja.";
+"No collections" = "Nincs gyűjtemény";
+"Start a line with “- [ ]” in the Quick Note to see it here." = "Kezdjen egy sort a „- [ ]” jelöléssel a gyorsjegyzetben, és itt megjelenik.";
+"Standard Icons" = "Normál ikonok";
+"Cards" = "Kártyák";
+"Detailed List" = "Részletes lista";
+"Location" = "Hely";
+"Default" = "Alapértelmezett";
+"Dark" = "Sötét";
+"Light" = "Világos";
+"Cool Grey" = "Hideg szürke";
+"Beige" = "Bézs";
+"Window background" = "Ablakháttér";
+"Background color for dark mode windows" = "Az ablakok háttérszíne sötét módban";
+"Background color for light mode windows" = "Az ablakok háttérszíne világos módban";
+"Dark background" = "Sötét háttér";
+"Light background" = "Világos háttér";
+"Window background color in dark mode" = "Az ablakok háttérszíne sötét módban";
+"Window background color in light mode" = "Az ablakok háttérszíne világos módban";

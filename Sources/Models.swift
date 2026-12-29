@@ -191,47 +191,49 @@ enum DirectoryLoader {
             keys: Array(keys),
             options: showHidden ? [] : [.skipsHiddenFiles]
         ) else { return [] }
-        return urls.compactMap { u in
-            guard !Task.isCancelled else { return nil }
-            guard let rv = try? u.resourceValues(forKeys: keys) else { return nil }
-            let isDir = rv.isDirectory ?? false
-            let isPkg = rv.isPackage ?? false
-            let kind: String
-            if ProtectedArchive.isProtected(u) {
-                kind = "Password Protected Item"
-            } else if isDir && !isPkg {
-                kind = "Folder"
-            } else if let tid = rv.typeIdentifier, let desc = KindNames.description(for: tid) {
-                kind = desc
-            } else {
-                kind = u.pathExtension.isEmpty ? "Document" : u.pathExtension.uppercased()
-            }
-            // Read native tag metadata directly; Launch Services may be unavailable
-            // or the URL tag-name cache may lag behind a Finder tag edit.
-            // Skip .photoslibrary packages so macOS never prompts for Photos permission.
-            let isPhotosLibrary = u.pathExtension.lowercased() == "photoslibrary" || (isDir && defersTags(u))
-            let nativeTags = isPhotosLibrary ? [] : FinderTag.definitions(on: u)
-            let tagNames = isPhotosLibrary ? [] : (nativeTags.isEmpty
-                ? (try? u.resourceValues(forKeys: [.tagNamesKey]))?.tagNames ?? []
-                : nativeTags.map(\.name))
-            return FileItem(
-                url: u,
-                name: u.displayName,
-                isDirectory: isDir,
-                isPackage: isPkg,
-                isHidden: rv.isHidden ?? false,
-                size: Int64(rv.totalFileAllocatedSize ?? rv.fileSize ?? 0),
-                modified: rv.contentModificationDate,
-                created: rv.creationDate,
-                kind: kind,
-                tags: tagNames,
-                tagColorIndices: Dictionary(nativeTags.compactMap { tag in
-                    tag.colorIndex.map { (tag.name, $0) }
-                }, uniquingKeysWith: { first, _ in first }),
-                added: rv.addedToDirectoryDate,
-                isAlias: (rv.isAliasFile ?? false) || (rv.isSymbolicLink ?? false)
-            )
+        return urls.compactMap { Task.isCancelled ? nil : item($0) }
+    }
+
+    /// Reads one item from the disk.
+    static func item(_ u: URL) -> FileItem? {
+        guard let rv = try? u.resourceValues(forKeys: keys) else { return nil }
+        let isDir = rv.isDirectory ?? false
+        let isPkg = rv.isPackage ?? false
+        let kind: String
+        if ProtectedArchive.isProtected(u) {
+            kind = "Password Protected Item"
+        } else if isDir && !isPkg {
+            kind = "Folder"
+        } else if let tid = rv.typeIdentifier, let desc = KindNames.description(for: tid) {
+            kind = desc
+        } else {
+            kind = u.pathExtension.isEmpty ? "Document" : u.pathExtension.uppercased()
         }
+        // Read native tag metadata directly; Launch Services may be unavailable
+        // or the URL tag-name cache may lag behind a Finder tag edit.
+        // Skip .photoslibrary packages so macOS never prompts for Photos permission.
+        let isPhotosLibrary = u.pathExtension.lowercased() == "photoslibrary" || (isDir && defersTags(u))
+        let nativeTags = isPhotosLibrary ? [] : FinderTag.definitions(on: u)
+        let tagNames = isPhotosLibrary ? [] : (nativeTags.isEmpty
+            ? (try? u.resourceValues(forKeys: [.tagNamesKey]))?.tagNames ?? []
+            : nativeTags.map(\.name))
+        return FileItem(
+            url: u,
+            name: u.displayName,
+            isDirectory: isDir,
+            isPackage: isPkg,
+            isHidden: rv.isHidden ?? false,
+            size: Int64(rv.totalFileAllocatedSize ?? rv.fileSize ?? 0),
+            modified: rv.contentModificationDate,
+            created: rv.creationDate,
+            kind: kind,
+            tags: tagNames,
+            tagColorIndices: Dictionary(nativeTags.compactMap { tag in
+                tag.colorIndex.map { (tag.name, $0) }
+            }, uniquingKeysWith: { first, _ in first }),
+            added: rv.addedToDirectoryDate,
+            isAlias: (rv.isAliasFile ?? false) || (rv.isSymbolicLink ?? false)
+        )
     }
 
     static func sort(_ items: [FileItem], by key: SortKey, ascending: Bool, foldersFirst: Bool = true) -> [FileItem] {
@@ -328,6 +330,25 @@ enum Formatters {
 
     /// An amount within a sentence, where zero has to be written out.
     static func amount(_ bytes: Int64) -> String { bytes.string }
+
+    /// With every byte, such as "354 KB (354,123 bytes)".
+    static func exact(_ bytes: Int64) -> String {
+        let f = ByteCountFormatter()
+        f.countStyle = .file
+        f.allowsNonnumericFormatting = false
+        f.includesActualByteCount = true
+        return f.string(fromByteCount: bytes)
+    }
+}
+
+extension Sequence {
+    /// The largest first. Those of the same size keep one order, by name.
+    func largestFirst(_ key: (Element) -> (size: Int64, name: String)) -> [Element] {
+        sorted {
+            let (a, b) = (key($0), key($1))
+            return a.size == b.size ? a.name.localizedStandardCompare(b.name) == .orderedAscending : a.size > b.size
+        }
+    }
 }
 
 private extension Int64 {

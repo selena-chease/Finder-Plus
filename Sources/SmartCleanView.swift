@@ -329,7 +329,7 @@ struct SmartCleanView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 ToolPageHeader(
-                    title: "Smart Clean",
+                    title: store.t("sidebar.freeUpSpace"),
                     subtitle: "Keep your Mac roomy. Nothing goes until you’ve seen it, everything goes to the Trash, and Undo brings it back.",
                     trailing: AnyView(
                         HStack(spacing: 8) {
@@ -344,7 +344,7 @@ struct SmartCleanView: View {
                             }
                             if !selected.isEmpty {
                                 FileOSPillButton(
-                                    title: L("Clear \(ByteCountFormatter.string(fromByteCount: selectedSize, countStyle: .file))"),
+                                    title: L("Clear \(Formatters.amount(selectedSize))"),
                                     symbol: "sparkles",
                                     prominent: true
                                 ) { showConfirm = true }
@@ -358,25 +358,24 @@ struct SmartCleanView: View {
                     if diskTotal > 0 {
                         let used = max(0, diskTotal - diskFree)
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(ByteCountFormatter.string(fromByteCount: diskFree, countStyle: .file))
+                            Text(Formatters.amount(diskFree))
                                 .font(.system(size: 28, weight: .bold, design: .rounded))
                                 .foregroundStyle(Theme.text)
-                            Text("free of \(ByteCountFormatter.string(fromByteCount: diskTotal, countStyle: .file)) · \(ByteCountFormatter.string(fromByteCount: used, countStyle: .file)) used")
+                            Text("free of \(Formatters.amount(diskTotal)) · \(Formatters.amount(used)) used")
                                 .font(.system(size: 12.5))
                                 .foregroundStyle(Theme.secondary)
                             Spacer()
                             if selectedSize > 0 {
-                                StatusPill(text: "\(ByteCountFormatter.string(fromByteCount: selectedSize, countStyle: .file)) selected", color: Theme.green)
+                                StatusPill(text: L("\(Formatters.amount(selectedSize)) selected"), color: Theme.green)
                             }
                         }
 
                         let reclaim = Double(min(used, max(0, selectedSize)))
                         let remainingUsed = max(0, Double(used) - reclaim)
                         let segs: [StorageSegment] = [
-                            StorageSegment(label: "Could be freed", value: reclaim, color: Theme.green, detail: ByteCountFormatter.string(fromByteCount: selectedSize, countStyle: .file), striped: true),
-                            StorageSegment(label: "Your files & apps", value: remainingUsed * 0.65, color: Theme.accent, detail: ByteCountFormatter.string(fromByteCount: Int64(remainingUsed * 0.65), countStyle: .file)),
-                            StorageSegment(label: "macOS & system", value: remainingUsed * 0.35, color: Theme.blue, detail: ByteCountFormatter.string(fromByteCount: Int64(remainingUsed * 0.35), countStyle: .file)),
-                            StorageSegment(label: "Free", value: Double(diskFree), color: Theme.orange, detail: ByteCountFormatter.string(fromByteCount: diskFree, countStyle: .file)),
+                            StorageSegment(label: "Could be freed", value: reclaim, color: Theme.green, detail: Formatters.amount(selectedSize), striped: true),
+                            StorageSegment(label: "Used", value: remainingUsed, color: Theme.accent, detail: Formatters.amount(Int64(remainingUsed))),
+                            StorageSegment(label: "Free", value: Double(diskFree), color: Theme.orange, detail: Formatters.amount(diskFree)),
                         ]
                         SegmentedStorageBar(segments: segs, total: Double(diskTotal), height: 18)
                     } else {
@@ -401,7 +400,7 @@ struct SmartCleanView: View {
                         HStack(spacing: 12) {
                             Image(systemName: "checkmark.circle.fill")
                                 .font(.system(size: 26))
-                                .foregroundStyle(Theme.green)
+                                .foregroundStyle(Theme.greenText)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Your Mac looks tidy")
                                     .font(.system(size: 14, weight: .semibold))
@@ -417,7 +416,7 @@ struct SmartCleanView: View {
                     if !safeItems.isEmpty {
                         HStack(spacing: 8) {
                             StatusPill(text: "Safe to clear", color: Theme.green, symbol: "checkmark.shield.fill")
-                            Text(ByteCountFormatter.string(fromByteCount: safeTotal, countStyle: .file))
+                            Text(Formatters.amount(safeTotal))
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(Theme.secondary)
                         }
@@ -430,7 +429,7 @@ struct SmartCleanView: View {
                     if !yourCall.isEmpty {
                         HStack(spacing: 8) {
                             StatusPill(text: "Your call", color: Theme.orange, symbol: "exclamationmark.triangle.fill")
-                            Text(ByteCountFormatter.string(fromByteCount: yourCallTotal, countStyle: .file))
+                            Text(Formatters.amount(yourCallTotal))
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(Theme.secondary)
                         }
@@ -447,7 +446,7 @@ struct SmartCleanView: View {
             CleanInspectSheet(category: cat)
         }
         .confirmationDialog(
-            "Clear \(ByteCountFormatter.string(fromByteCount: selectedSize, countStyle: .file))?",
+            "Clear \(Formatters.amount(selectedSize))?",
             isPresented: $showConfirm,
             titleVisibility: .visible
         ) {
@@ -476,7 +475,7 @@ struct SmartCleanView: View {
                 } label: {
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 18))
-                        .foregroundStyle(isSelected ? Theme.accent : Theme.tertiary)
+                        .foregroundStyle(isSelected ? Theme.accentText : Theme.tertiary)
                 }
                 .buttonStyle(.plain)
             }
@@ -490,14 +489,14 @@ struct SmartCleanView: View {
                     .lineLimit(2)
             }
             HStack {
-                Text(ByteCountFormatter.string(fromByteCount: cat.size, countStyle: .file))
+                Text(Formatters.amount(cat.size))
                     .font(.system(size: 14, weight: .bold, design: .rounded))
                     .foregroundStyle(Theme.text)
                 Spacer()
                 Button("Inspect") { inspected = cat }
                     .buttonStyle(.plain)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.accentText)
                 StatusPill(text: cat.safe ? "Safe to clear" : "Your call", color: cat.safe ? Theme.green : Theme.orange)
             }
         }
@@ -585,7 +584,7 @@ struct SmartCleanView: View {
                 window.recordUndo(completedJournal)
                 showWhatIsLeft()
             }
-            return L("Freed about \(ByteCountFormatter.string(fromByteCount: freed, countStyle: .file))") + (skippedDuplicates == 0 ? "" : " · " + L("\(skippedDuplicates) changed or unsafe duplicates skipped"))
+            return L("Freed about \(Formatters.amount(freed))") + (skippedDuplicates == 0 ? "" : " · " + L("\(skippedDuplicates) changed or unsafe duplicates skipped"))
         }
     }
 
@@ -632,7 +631,7 @@ struct CleanInspectSheet: View {
                             }
                             .buttonStyle(.plain)
                             .font(.system(size: 10.5))
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(Theme.accentText)
                         }
                         .padding(.vertical, 3)
                     }

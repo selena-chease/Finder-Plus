@@ -106,15 +106,15 @@ struct SettingsView: View {
                     HStack(spacing: 9) {
                         ZStack {
                             RoundedRectangle(cornerRadius: 6)
-                                .fill(active ? Color.white.opacity(0.22) : section.tint.opacity(0.18))
+                                .fill(active ? Theme.onAccent.opacity(0.22) : section.tint.opacity(0.18))
                                 .frame(width: 24, height: 24)
                             Image(systemName: section.symbol)
                                 .font(.system(size: 11.5, weight: .semibold))
-                                .foregroundStyle(active ? Color.white : section.tint)
+                                .foregroundStyle(active ? Theme.onAccent : section.tint)
                         }
                         Text(section.title(using: store))
                             .font(.system(size: 13, weight: active ? .semibold : .regular))
-                            .foregroundStyle(active ? Color.white : Theme.text)
+                            .foregroundStyle(active ? Theme.onAccent : Theme.text)
                             .lineLimit(2).minimumScaleFactor(0.9)
                         Spacer(minLength: 0)
                     }
@@ -159,9 +159,7 @@ struct SettingsView: View {
                 case .features:
                     featuresPane
                 case .protection:
-                    PanelCard(padding: 16) {
-                        ProtectionSettingsTab()
-                    }
+                    ProtectionSettingsTab()
                 case .shortcuts:
                     shortcutsPane
                 case .support:
@@ -430,6 +428,7 @@ struct SettingsView: View {
                 Text(title)
                     .font(.system(size: 12, weight: selected ? .semibold : .regular))
                     .foregroundStyle(Theme.text)
+                    .fixedSize()
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
@@ -514,7 +513,7 @@ struct SettingsView: View {
     private var shortcutsPane: some View {
         VStack(alignment: .leading, spacing: 16) {
             SettingsCard(title: "NAVIGATION & SEARCH") {
-                shortcutRow("⌘K", store.t("settings.sc.findAnything"))
+                shortcutRow("⌘F / ⌘K", store.t("settings.sc.findAnything"))
                 shortcutRow("⌘L", store.t("settings.sc.goToFolder"))
                 shortcutRow("Space / ⌘Y", store.t("settings.sc.peek"))
                 shortcutRow("⇧⌘H", store.t("settings.sc.goHome"))

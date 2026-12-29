@@ -4,6 +4,7 @@
 "%@ is tidy" = "%@ ist aufgeräumt";
 "%@ of %@ used" = "%@ von %@ belegt";
 "%@ on your Mac, from %lld tool%@" = "%@ auf deinem Mac, aus %lld Tools%@";
+"%@ selected" = "%@ ausgewählt";
 "%@ will be freed once you empty the Trash. You can undo right after." = "%@ werden frei, sobald du den Papierkorb entleerst. Du kannst es direkt danach widerrufen.";
 "%@ you may not need" = "%@, die du vielleicht nicht brauchst";
 "%@ | %lld items" = "%@ | %lld Objekte";
@@ -19,7 +20,7 @@
 "%lld file%@ · %@" = "%lld Dateien%@ · %@";
 "%lld files" = "%lld Dateien";
 "%lld folder%@" = "%lld Ordner%@";
-"%lld item%@ finished before stopping. Undo is available. %@" = "%lld Objekte%@ waren vor dem Abbruch fertig. Widerrufen ist möglich. %@";
+"%lld item%@ finished before stopping. Undo is available. %@" = "%lld Objekte waren%@ vor dem Abbruch fertig. Widerrufen ist möglich. %@";
 "%lld Item%@ Selected" = "%lld Objekte%@ ausgewählt";
 "%lld added items are no longer available." = "%lld hinzugefügte Objekte sind nicht mehr verfügbar.";
 "%lld conflicting files will be left in place. You can undo afterwards." = "%lld Dateien mit Konflikten bleiben an ihrem Ort. Du kannst es danach widerrufen.";
@@ -28,7 +29,7 @@
 "%lld files · %lld MCP" = "%lld Dateien · %lld MCP";
 "%lld folders · %lld loose files" = "%lld Ordner · %lld lose Dateien";
 "%lld installer%@ · %@" = "%lld Installationsprogramme%@ · %@";
-"%lld item%@ will be deleted, including those on connected drives. This can’t be undone." = "%lld Objekte%@ werden gelöscht, auch auf angeschlossenen Laufwerken. Dies kann nicht widerrufen werden.";
+"%lld item%@ will be deleted, including those on connected drives. This can’t be undone." = "%lld Objekte werden%@ gelöscht, auch auf angeschlossenen Laufwerken. Dies kann nicht widerrufen werden.";
 "%lld items inside the folders already exist" = "%lld Objekte in den Ordnern sind bereits vorhanden";
 "%lld items" = "%lld Objekte";
 "%lld items already exist" = "%lld Objekte sind bereits vorhanden";
@@ -49,7 +50,11 @@
 "AirDrop…" = "AirDrop …";
 "File previews" = "Dateivorschauen";
 "Filled" = "Ausgefüllt";
+"Find…" = "Suchen…";
 "How files look in icon view: filled previews, or drawn as in Finder" = "Aussehen von Dateien in der Symbolansicht: ausgefüllte Vorschau oder wie im Finder";
+"Larger icons" = "Größere Symbole";
+"Less space between icons" = "Weniger Abstand zwischen Symbolen";
+"More space between icons" = "Mehr Abstand zwischen Symbolen";
 "Only %lld results are shown. Type more to narrow them down." = "Nur %lld Ergebnisse werden angezeigt. Gib mehr ein, um sie einzugrenzen.";
 "%lld seconds" = "%lld Sekunden";
 "%lld selected" = "%lld ausgewählt";
@@ -178,6 +183,7 @@
 "Set Operations" = "Mengenoperationen";
 "Seven steps for the gap between items in icon view" = "Sieben Stufen für den Abstand zwischen Objekten in der Symbolansicht";
 "Show Archive Contents…" = "Archivinhalt anzeigen …";
+"Smaller icons" = "Kleinere Symbole";
 "Some items could not be deleted. They may be locked or in use:" = "Einige Objekte konnten nicht gelöscht werden. Sie sind möglicherweise geschützt oder in Gebrauch:";
 "Space between icons" = "Abstand zwischen Symbolen";
 "The Trash is already empty" = "Der Papierkorb ist bereits leer";
@@ -205,8 +211,6 @@
 "Cancel" = "Abbrechen";
 "Capacity unavailable" = "Kapazität nicht verfügbar";
 "Change Master Password" = "Hauptpasswort ändern";
-"Check Git status (requires approval)" = "Git-Status prüfen (Genehmigung erforderlich)";
-"Check Status" = "Status prüfen";
 "Choose Folder…" = "Ordner wählen …";
 "Choose Recovery Record" = "Wiederherstellungsdatensatz wählen";
 "Choose a different name." = "Wähle einen anderen Namen.";
@@ -493,7 +497,7 @@
 "Move to Trash…" = "In den Papierkorb legen …";
 "Moved %lld item%@ to %@" = "%lld Objekte%@ nach „%@“ bewegt";
 "Moved %lld item%@ to Trash" = "%lld Objekte%@ in den Papierkorb gelegt";
-"Moved %lld item%@ to Trash before stopping. Undo is available. %@" = "%lld Objekte%@ wurden vor dem Abbruch in den Papierkorb gelegt. Widerrufen ist möglich. %@";
+"Moved %lld item%@ to Trash before stopping. Undo is available. %@" = "%lld Objekte wurden%@ vor dem Abbruch in den Papierkorb gelegt. Widerrufen ist möglich. %@";
 "Moving to %@" = "Bewegen nach %@";
 "Music" = "Musik";
 "NAVIGATION & SEARCH" = "NAVIGATION & SUCHE";
@@ -525,7 +529,6 @@
 "No matches" = "Keine Treffer";
 "No matching tags" = "Keine passenden Tags";
 "No results" = "Keine Ergebnisse";
-"No status" = "Kein Status";
 "No syncs yet" = "Noch keine Synchronisationen";
 "No tagged items" = "Keine Objekte mit Tags";
 "No tags yet" = "Noch keine Tags";
@@ -552,7 +555,6 @@
 "On This Page" = "Auf dieser Seite";
 "On localhost" = "Auf localhost";
 "OneDrive" = "OneDrive";
-"Only continue if you trust this repository and its Git configuration. Approval applies to this check only.\n%@" = "Fahre nur fort, wenn du diesem Repository und seiner Git-Konfiguration vertraust. Die Genehmigung gilt nur für diese Prüfung.\n%@";
 "Only successfully encrypted and verified items will be moved. Trash is not password protected." = "Nur erfolgreich verschlüsselte und geprüfte Objekte werden bewegt. Der Papierkorb ist nicht passwortgeschützt.";
 "Open" = "Öffnen";
 "Open %@" = "%@ öffnen";
@@ -670,7 +672,6 @@
 "Review" = "Überprüfen";
 "Review and Remove" = "Überprüfen und entfernen";
 "rsync stopped with code %d." = "rsync wurde mit Code %d beendet.";
-"Run Git in this folder?" = "Git in diesem Ordner ausführen?";
 "Rust binary" = "Rust-Programm";
 "Saved webpages" = "Gesicherte Webseiten";
 "Secret" = "Geheimnis";
@@ -737,8 +738,6 @@
 "Skip Existing" = "Vorhandene überspringen";
 "Skipped" = "Übersprungen";
 "Skipped to avoid a macOS Photos permission prompt" = "Übersprungen, um eine Berechtigungsabfrage von macOS für Fotos zu vermeiden";
-"Smart Clean" = "Smart Clean";
-"Smart Downloads" = "Intelligente Downloads";
 "Snow" = "Schnee";
 "Some files were not copied: " = "Einige Dateien wurden nicht kopiert: ";
 "Something went wrong" = "Etwas ist schiefgelaufen";
@@ -883,7 +882,6 @@
 "You installed it" = "Von dir installiert";
 "Your Mac looks tidy" = "Dein Mac sieht aufgeräumt aus";
 "Your call" = "Deine Entscheidung";
-"Your files & apps" = "Deine Dateien & Apps";
 "Your iPhone" = "Dein iPhone";
 "ZIP" = "ZIP";
 "and %lld file%@" = "und %lld Dateien%@";
@@ -996,7 +994,7 @@
 "Gray" = "Grau";
 "Duplicate Tab" = "Tab duplizieren";
 "Tab style" = "Tab-Stil";
-"Finder and Legacy tabs share the full width of the top bar. Legacy looks as in macOS Sequoia." = "Finder- und Klassisch-Tabs teilen sich die volle Breite der oberen Leiste. Klassisch sieht aus wie in macOS Sequoia.";
+"Appearance of tabs in the top bar" = "Aussehen der Tabs in der oberen Leiste";
 "Legacy" = "Klassisch";
 "Finder" = "Finder";
 "Tree" = "Baum";
@@ -1024,3 +1022,27 @@
 "Not Now" = "Nicht jetzt";
 "Continue" = "Fortfahren";
 "Without it, macOS asks for each folder the first time Finder Plus reads it. You can turn it on later in System Settings → Privacy & Security." = "Ohne ihn fragt macOS bei jedem Ordner, wenn Finder Plus ihn zum ersten Mal liest. Du kannst ihn später unter Systemeinstellungen → Datenschutz & Sicherheit aktivieren.";
+"Features" = "Funktionen";
+"SIDEBAR & MENUS" = "SEITENLEISTE & MENÜS";
+"Show Workspaces in the sidebar, Home, and menus" = "Arbeitsbereiche in der Seitenleiste, auf der Startseite und in Menüs anzeigen";
+"Show Collections in the sidebar and menus" = "Sammlungen in der Seitenleiste und in Menüs anzeigen";
+"Show Favorites in the sidebar, toolbar, and menus" = "Favoriten in der Seitenleiste, der Symbolleiste und in Menüs anzeigen";
+"Hiding a feature removes it from the sidebar and menus without deleting your saved items. Turn it back on anytime." = "Ausgeblendete Funktionen verschwinden aus der Seitenleiste und den Menüs, Ihre gesicherten Objekte bleiben erhalten. Sie können sie jederzeit wieder einschalten.";
+"No collections" = "Keine Sammlungen";
+"Start a line with “- [ ]” in the Quick Note to see it here." = "Beginnen Sie eine Zeile in der Schnellnotiz mit „- [ ]“, um sie hier zu sehen.";
+"Standard Icons" = "Standardsymbole";
+"Cards" = "Karten";
+"Detailed List" = "Detaillierte Liste";
+"Location" = "Ort";
+"Default" = "Standard";
+"Dark" = "Dunkel";
+"Light" = "Hell";
+"Cool Grey" = "Kühles Grau";
+"Beige" = "Beige";
+"Window background" = "Fensterhintergrund";
+"Background color for dark mode windows" = "Hintergrundfarbe der Fenster im Dunkelmodus";
+"Background color for light mode windows" = "Hintergrundfarbe der Fenster im Hellmodus";
+"Dark background" = "Dunkler Hintergrund";
+"Light background" = "Heller Hintergrund";
+"Window background color in dark mode" = "Hintergrundfarbe der Fenster im Dunkelmodus";
+"Window background color in light mode" = "Hintergrundfarbe der Fenster im Hellmodus";

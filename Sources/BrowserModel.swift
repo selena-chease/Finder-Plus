@@ -40,8 +40,10 @@ final class BrowserModel: ObservableObject {
             if viewMode == .tree {
                 if oldValue != .tree { Task { await loadTree() } }
             } else if oldValue == .tree {
-                // Items inside expanded folders are not visible in the other views.
                 treeChildren = [:]
+            }
+            if viewMode != oldValue, [.tree, .columns].contains(oldValue) {
+                // Items inside expanded folders and deeper columns are not visible in the other views.
                 let kept = selection.filter { listing.index[$0] != nil }
                 if kept.count != selection.count { selection = kept }
             }
@@ -115,8 +117,12 @@ final class BrowserModel: ObservableObject {
 
     /// The selected items, in the order they are listed.
     var selectedItems: [FileItem] {
-        listed(selection)
+        let found = listed(selection)
+        return found.isEmpty && viewMode == .columns ? deeperSelection.filter { selection.contains($0.url) } : found
     }
+
+    /// What is selected in a deeper column, which the listing doesn't have.
+    var deeperSelection: [FileItem] = []
 
     private func listed(_ urls: Set<URL>) -> [FileItem] {
         guard !urls.isEmpty else { return [] }
@@ -380,6 +386,12 @@ final class BrowserModel: ObservableObject {
         if !selection.isEmpty {
             var present = Set(loaded.map(\.url))
             for items in treeChildren.values { present.formUnion(items.map(\.url)) }
+            // Nor does this listing have what is selected in a deeper column.
+            let deeper = viewMode == .columns ? deeperSelection.map(\.url).filter(selection.contains) : []
+            if !deeper.isEmpty {
+                present.formUnion(await Task.detached(priority: .userInitiated) { deeper.filter { FileOps.itemExists($0) } }.value)
+                guard token == loadToken else { return }
+            }
             let kept = selection.filter { present.contains($0) }
             if kept.count != selection.count { selection = kept }
         }

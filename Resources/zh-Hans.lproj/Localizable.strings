@@ -4,6 +4,7 @@
 "%@ is tidy" = "%@已整理好";
 "%@ of %@ used" = "已使用 %1$@（共 %2$@）";
 "%@ on your Mac, from %lld tool%@" = "Mac 上占用 %1$@，来自 %2$lld 个工具%3$@";
+"%@ selected" = "已选择 %@";
 "%@ will be freed once you empty the Trash. You can undo right after." = "清倒废纸篓后将释放 %@。操作后可立即撤销。";
 "%@ you may not need" = "%@ 可能不再需要";
 "%@ | %lld items" = "%@ | %lld 个项目";
@@ -49,7 +50,11 @@
 "AirDrop…" = "隔空投送…";
 "File previews" = "文件预览";
 "Filled" = "填充";
+"Find…" = "查找…";
 "How files look in icon view: filled previews, or drawn as in Finder" = "图标视图中文件的外观：填充预览，或与“访达”相同";
+"Larger icons" = "放大图标";
+"Less space between icons" = "缩小图标间距";
+"More space between icons" = "增大图标间距";
 "Only %lld results are shown. Type more to narrow them down." = "仅显示 %lld 个结果。输入更多内容以缩小范围。";
 "%lld seconds" = "%lld 秒";
 "%lld selected" = "已选择 %lld 个";
@@ -178,6 +183,7 @@
 "Set Operations" = "集合运算";
 "Seven steps for the gap between items in icon view" = "图标视图中项目间距的七个级别";
 "Show Archive Contents…" = "显示归档内容…";
+"Smaller icons" = "缩小图标";
 "Some items could not be deleted. They may be locked or in use:" = "部分项目无法删除，可能已锁定或正在使用：";
 "Space between icons" = "图标间距";
 "The Trash is already empty" = "废纸篓已是空的";
@@ -205,8 +211,6 @@
 "Cancel" = "取消";
 "Capacity unavailable" = "容量不可用";
 "Change Master Password" = "更改主密码";
-"Check Git status (requires approval)" = "检查 Git 状态（需要批准）";
-"Check Status" = "检查状态";
 "Choose Folder…" = "选取文件夹…";
 "Choose Recovery Record" = "选取恢复记录";
 "Choose a different name." = "请选取其他名称。";
@@ -525,7 +529,6 @@
 "No matches" = "无匹配项";
 "No matching tags" = "无匹配标签";
 "No results" = "无结果";
-"No status" = "无状态";
 "No syncs yet" = "还没有同步";
 "No tagged items" = "没有已标记的项目";
 "No tags yet" = "还没有标签";
@@ -552,7 +555,6 @@
 "On This Page" = "本页内容";
 "On localhost" = "在 localhost 上";
 "OneDrive" = "OneDrive";
-"Only continue if you trust this repository and its Git configuration. Approval applies to this check only.\n%@" = "仅当您信任此存储库及其 Git 配置时才继续。批准仅适用于本次检查。\n%@";
 "Only successfully encrypted and verified items will be moved. Trash is not password protected." = "只有成功加密并通过验证的项目才会移动。废纸篓不受密码保护。";
 "Open" = "打开";
 "Open %@" = "打开 %@";
@@ -670,7 +672,6 @@
 "Review" = "检查";
 "Review and Remove" = "检查并移除";
 "rsync stopped with code %d." = "rsync 已停止，代码为 %d。";
-"Run Git in this folder?" = "在此文件夹中运行 Git？";
 "Rust binary" = "Rust 可执行文件";
 "Saved webpages" = "已存储的网页";
 "Secret" = "密钥";
@@ -737,8 +738,6 @@
 "Skip Existing" = "跳过现有项";
 "Skipped" = "已跳过";
 "Skipped to avoid a macOS Photos permission prompt" = "为避免 macOS“照片”权限提示而跳过";
-"Smart Clean" = "智能清理";
-"Smart Downloads" = "智能下载";
 "Snow" = "雪";
 "Some files were not copied: " = "部分文件未拷贝： ";
 "Something went wrong" = "出了点问题";
@@ -883,7 +882,6 @@
 "You installed it" = "您安装的";
 "Your Mac looks tidy" = "您的 Mac 看起来很整洁";
 "Your call" = "由您决定";
-"Your files & apps" = "您的文件和 App";
 "Your iPhone" = "您的 iPhone";
 "ZIP" = "ZIP";
 "and %lld file%@" = "以及 %lld 个文件%@";
@@ -996,7 +994,7 @@
 "Gray" = "灰色";
 "Duplicate Tab" = "复制标签页";
 "Tab style" = "标签页样式";
-"Finder and Legacy tabs share the full width of the top bar. Legacy looks as in macOS Sequoia." = "访达和经典标签页占满顶部栏的整个宽度。经典样式与 macOS Sequoia 中的外观相同。";
+"Appearance of tabs in the top bar" = "顶部栏中标签页的外观";
 "Legacy" = "经典";
 "Finder" = "访达";
 "Tree" = "树状";
@@ -1024,3 +1022,27 @@
 "Not Now" = "以后";
 "Continue" = "继续";
 "Without it, macOS asks for each folder the first time Finder Plus reads it. You can turn it on later in System Settings → Privacy & Security." = "不开启时，macOS 会在 Finder Plus 首次读取每个文件夹时分别询问。你可以稍后在“系统设置”→“隐私与安全性”中开启。";
+"Features" = "功能";
+"SIDEBAR & MENUS" = "边栏和菜单";
+"Show Workspaces in the sidebar, Home, and menus" = "在边栏、主页和菜单中显示工作区";
+"Show Collections in the sidebar and menus" = "在边栏和菜单中显示合集";
+"Show Favorites in the sidebar, toolbar, and menus" = "在边栏、工具栏和菜单中显示个人收藏";
+"Hiding a feature removes it from the sidebar and menus without deleting your saved items. Turn it back on anytime." = "隐藏功能后，它会从边栏和菜单中移除，但不会删除你存储的项目。你可以随时重新开启。";
+"No collections" = "没有合集";
+"Start a line with “- [ ]” in the Quick Note to see it here." = "在快速备忘录中以“- [ ]”开头写一行，即可在此处显示。";
+"Standard Icons" = "标准图标";
+"Cards" = "卡片";
+"Detailed List" = "详细列表";
+"Location" = "位置";
+"Default" = "默认";
+"Dark" = "深色";
+"Light" = "浅色";
+"Cool Grey" = "冷灰色";
+"Beige" = "米色";
+"Window background" = "窗口背景";
+"Background color for dark mode windows" = "深色模式下的窗口背景颜色";
+"Background color for light mode windows" = "浅色模式下的窗口背景颜色";
+"Dark background" = "深色背景";
+"Light background" = "浅色背景";
+"Window background color in dark mode" = "深色模式下的窗口背景颜色";
+"Window background color in light mode" = "浅色模式下的窗口背景颜色";

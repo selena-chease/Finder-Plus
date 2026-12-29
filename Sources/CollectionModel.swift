@@ -66,7 +66,7 @@ struct CollectionForm: View {
             Label(existing == nil ? "New Collection" : "Rename Collection", systemImage: "photo.on.rectangle.angled")
                 .font(.title2.bold())
             TextField("Collection name", text: $name).textFieldStyle(.roundedBorder).controlSize(.large)
-            if duplicate { Text("Choose a different name.").foregroundStyle(Theme.red) }
+            if duplicate { Text("Choose a different name.").foregroundStyle(Theme.redText) }
             if existing == nil {
                 Picker("Type", selection: $memories) {
                     Text("Memories").tag(true)
@@ -86,7 +86,7 @@ struct CollectionForm: View {
                 }.pickerStyle(.segmented)
                 Label(encrypted ? "Contents use your master password. The collection name is visible in the sidebar." : "Anyone with access to the files can read the contents and backups. Avoid sensitive records.",
                       systemImage: encrypted ? "lock.fill" : "exclamationmark.triangle.fill")
-                    .foregroundStyle(encrypted ? Theme.secondary : Theme.orange)
+                    .foregroundStyle(encrypted ? Theme.secondary : Theme.orangeText)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {

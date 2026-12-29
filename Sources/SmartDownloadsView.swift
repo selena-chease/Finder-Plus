@@ -102,7 +102,7 @@ struct SmartDownloadsView: View {
     private var categoryCounts: [(name: String, count: Int, size: Int64)] {
         let grouped = Dictionary(grouping: plans, by: \.category)
         return grouped.map { ($0.key, $0.value.count, $0.value.reduce(0) { $0 + $1.size }) }
-            .sorted { $0.size > $1.size }
+            .largestFirst { ($0.size, $0.name) }
     }
 
     private var shown: [MovePlan] {
@@ -141,7 +141,7 @@ struct SmartDownloadsView: View {
                                 FolderIcon(
                                     color: col,
                                     countText: L("\(entry.count) file\(L10n.s(entry.count))"),
-                                    sizeText: ByteCountFormatter.string(fromByteCount: entry.size, countStyle: .file),
+                                    sizeText: Formatters.amount(entry.size),
                                     width: 112
                                 )
                                 Text(L10n.ui(entry.name))
@@ -149,7 +149,7 @@ struct SmartDownloadsView: View {
                                     .foregroundStyle(Theme.text)
                                 // The glass folder shows these on its front.
                                 if FolderIconSettings.shared.style == .finder {
-                                    Text("\(entry.count) file\(L10n.s(entry.count)) · \(ByteCountFormatter.string(fromByteCount: entry.size, countStyle: .file))")
+                                    Text("\(entry.count) file\(L10n.s(entry.count)) · \(Formatters.amount(entry.size))")
                                         .font(.system(size: 10.5))
                                         .foregroundStyle(Theme.secondary)
                                 }
@@ -170,7 +170,7 @@ struct SmartDownloadsView: View {
                         HStack(spacing: 12) {
                             Image(systemName: "checkmark.circle.fill")
                                 .font(.system(size: 26))
-                                .foregroundStyle(Theme.green)
+                                .foregroundStyle(Theme.greenText)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("\(targetFolder.displayName) is tidy")
                                     .font(.system(size: 14, weight: .semibold))

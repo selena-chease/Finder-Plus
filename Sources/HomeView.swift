@@ -81,7 +81,7 @@ struct HomeView: View {
                                         quickChip(store.t("home.pdfs"), color: Theme.red, symbol: "doc.richtext.fill") { openSearch(term: "", scope: .pdfs) }
                                         quickChip(store.t("home.images"), color: Theme.accent, symbol: "photo") { openSearch(term: "", scope: .images) }
                                         quickChip(store.t("home.videos"), color: Theme.pink, symbol: "film") { openSearch(term: "", scope: .videos) }
-                                        quickChip(store.t("Trashed"), color: Theme.secondary, symbol: "trash.fill") { openSearch(term: "", scope: .trashed) }
+                                        quickChip(store.t("Trashed"), color: hasWallpaper ? .white.opacity(0.92) : Theme.secondary, symbol: "trash.fill") { openSearch(term: "", scope: .trashed) }
                                     }
                                     .padding(.horizontal, 12)
                                     .padding(.bottom, 10)
@@ -121,7 +121,7 @@ struct HomeView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .font(.system(size: 11.5, weight: .semibold))
-                                .foregroundStyle(hasWallpaper ? Color.white : Theme.accent)
+                                .foregroundStyle(hasWallpaper ? Color.white : Theme.accentText)
                             } content: {
                                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 12)], spacing: 12) {
                                     ForEach(visibleWidgets, id: \.self) { id in
@@ -157,7 +157,7 @@ struct HomeView: View {
                                         }
                                         .buttonStyle(.plain)
                                         .font(.system(size: 11))
-                                        .foregroundStyle(Theme.accent)
+                                        .foregroundStyle(Theme.accentText)
                                     }
                                     .padding(10)
                                     .background(RoundedRectangle(cornerRadius: 10).fill(Theme.card.opacity(0.92)))
@@ -270,7 +270,7 @@ struct HomeView: View {
                 Button("Clear") { store.recentPaths = [] }
                     .buttonStyle(.plain)
                     .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(hasWallpaper ? Color.white : Theme.accent)
+                    .foregroundStyle(hasWallpaper ? Color.white : Theme.accentText)
                     .help("Clear recent items")
             }
         } content: {
@@ -439,7 +439,7 @@ struct HomeView: View {
                     } label: {
                         Image(systemName: "minus.circle.fill")
                             .font(.system(size: 15))
-                            .foregroundStyle(Theme.red)
+                            .foregroundStyle(Theme.redText)
                             .background(Circle().fill(Theme.card))
                     }
                     .buttonStyle(.plain)
@@ -524,7 +524,7 @@ struct HomeView: View {
                     Button(store.t("home.changeCity")) { showWeatherEditor = true }
                         .buttonStyle(.plain)
                         .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.accentText)
                 }
             }
         }
@@ -594,7 +594,7 @@ struct HomeView: View {
                                 if isCurrent {
                                     Image(systemName: "checkmark")
                                         .font(.system(size: 10, weight: .bold))
-                                        .foregroundStyle(Theme.accent)
+                                        .foregroundStyle(Theme.accentText)
                                 }
                             }
                             .padding(.horizontal, 8)
@@ -625,7 +625,7 @@ struct HomeView: View {
                     .foregroundStyle(Theme.secondary)
                 Text(store.t("home.tidyDownloads"))
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.accentText)
                     .padding(.top, 4)
             }
         }
@@ -645,17 +645,17 @@ struct HomeView: View {
                     }
                     .frame(width: 52, height: 52)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("\(ByteCountFormatter.string(fromByteCount: diskFree, countStyle: .file)) \(store.t("sidebar.free"))")
+                        Text("\(Formatters.amount(diskFree)) \(store.t("sidebar.free"))")
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(Theme.text)
                         if let hint = store.freeableHint, hint > 0 {
-                            Text("\(ByteCountFormatter.string(fromByteCount: hint, countStyle: .file)) \(store.t("home.couldBeFreed"))")
+                            Text("\(Formatters.amount(hint)) \(store.t("home.couldBeFreed"))")
                                 .font(.system(size: 10))
-                                .foregroundStyle(Theme.green)
+                                .foregroundStyle(Theme.greenText)
                         }
                         Text(store.t("home.freeUpSpace"))
                             .font(.system(size: 10.5, weight: .semibold))
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(Theme.accentText)
                     }
                 }
             } else {
@@ -689,7 +689,7 @@ struct HomeView: View {
                         Button(store.t("home.editReorderCities")) { showClockEditor = true }
                             .buttonStyle(.plain)
                             .font(.system(size: 10.5, weight: .medium))
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(Theme.accentText)
                     }
                 }
             }
@@ -795,7 +795,7 @@ struct HomeView: View {
                             HStack {
                                 Image(systemName: "plus.circle.fill")
                                     .font(.system(size: 11))
-                                    .foregroundStyle(Theme.accent)
+                                    .foregroundStyle(Theme.accentText)
                                 Text(cityDisplayName(id))
                                     .font(.system(size: 11.5))
                                     .foregroundStyle(Theme.text)
@@ -859,7 +859,7 @@ struct HomeView: View {
                     }
                     .buttonStyle(.plain)
                     .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.accentText)
                 }
             }
         }
@@ -929,7 +929,7 @@ struct WidgetReorderDropDelegate: DropDelegate {
               dragged != targetID,
               let from = items.firstIndex(of: dragged),
               let to = items.firstIndex(of: targetID) else { return }
-        withAnimation(.easeInOut(duration: 0.18)) {
+        withAnimation(Theme.motion(.easeInOut(duration: 0.18))) {
             items.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
         }
     }
@@ -979,7 +979,7 @@ struct WidgetCard<Content: View>: View {
                 if onTap != nil && hovered {
                     Image(systemName: "arrow.up.right")
                         .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.accentText)
                 }
             }
             content
@@ -1045,7 +1045,7 @@ private struct HomeSection<Accessory: View, Content: View>: View {
             if !collapsed { content() }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: collapsed)
+        .animation(Theme.motion(.easeInOut(duration: 0.22), reduce: reduceMotion), value: collapsed)
     }
 }
 
@@ -1063,7 +1063,7 @@ private struct HomeTagsSection: View {
         HomeSection(id: "tags", title: "Tags", count: names.count, hasWallpaper: hasWallpaper) {
             Button { window.selection = .allTags } label: {
                 Label("All Tags", systemImage: "tag").font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(hasWallpaper ? .white : Theme.accent)
+                    .foregroundStyle(hasWallpaper ? .white : Theme.accentText)
             }.buttonStyle(.plain)
         } content: {
             if names.isEmpty {
@@ -1167,9 +1167,9 @@ private struct HomeDrivesSection: View {
             let result = await Task.detached(priority: .utility) {
                 var result: [String: DriveDetails] = [:]
                 for url in urls {
-                    let rv = try? url.resourceValues(forKeys: [.volumeNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey, .volumeIsInternalKey])
-                    result[url.path] = DriveDetails(name: rv?.volumeName ?? url.displayName,
-                        total: Int64(rv?.volumeTotalCapacity ?? 0), free: Int64(rv?.volumeAvailableCapacity ?? 0), internalDrive: rv?.volumeIsInternal ?? false)
+                    let disk = DiskSpace.measure(url), rv = try? url.resourceValues(forKeys: [.volumeIsInternalKey])
+                    result[url.path] = DriveDetails(name: disk?.name ?? url.displayName, total: disk?.total ?? 0, free: disk?.free ?? 0,
+                                                    internalDrive: rv?.volumeIsInternal ?? false)
                 }
                 return result
             }.value
@@ -1187,7 +1187,7 @@ private struct HomeWorkspacesSection: View {
         HomeSection(id: "workspaces", title: "Workspaces", count: store.workspaces.count, hasWallpaper: hasWallpaper) {
             Button { window.showNewWorkspace = true } label: {
                 Label("New Workspace", systemImage: "plus").font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(hasWallpaper ? .white : Theme.accent)
+                    .foregroundStyle(hasWallpaper ? .white : Theme.accentText)
             }.buttonStyle(.plain)
         } content: {
             if store.workspaces.isEmpty {

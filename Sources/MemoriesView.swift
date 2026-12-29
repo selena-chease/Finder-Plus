@@ -143,7 +143,7 @@ struct MemoriesView: View {
                             filters
                             if missing > 0 {
                                 Label("\(missing) added items are no longer available.", systemImage: "exclamationmark.triangle")
-                                    .font(.system(size: 11)).foregroundStyle(Theme.orange)
+                                    .font(.system(size: 11)).foregroundStyle(Theme.orangeText)
                             }
                             ForEach(months) { month in
                                 VStack(alignment: .leading, spacing: 10) {

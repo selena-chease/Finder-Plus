@@ -89,6 +89,27 @@ extension BrowserModel {
 
 // MARK: - Actions
 
+/// Which file commands of the menu bar would do something now.
+@MainActor struct FileCommandState {
+    let files: [URL]
+    let changeFolder: Bool
+    let putBack: Bool
+    let extract: Bool
+    let useOtherPane: Bool
+
+    init(_ window: WindowState?) {
+        files = window?.selectedFiles ?? []
+        changeFolder = window?.folderOnScreen != nil
+        putBack = window?.canPutBack(files) == true
+        extract = files.contains(where: ArchiveFormat.isArchive)
+        useOtherPane = !files.isEmpty && window.map { $0.paneLayout != .single } == true
+    }
+
+    var actOnFiles: Bool { !files.isEmpty }
+    /// These fall back to the folder on screen.
+    var showInfo: Bool { actOnFiles || changeFolder }
+}
+
 extension WindowState {
     /// Whether file commands act on a folder the user can see.
     var handlesFileCommands: Bool { !showSearch && peekState == nil }
@@ -107,6 +128,9 @@ extension WindowState {
     var favoriteTargets: [URL] {
         selectedFiles.isEmpty ? folderOnScreen.map { [$0] } ?? [] : selectedFiles
     }
+
+    /// Whether anything among these can be put back from the Trash.
+    func canPutBack(_ urls: [URL]) -> Bool { urls.contains { isTrash($0.deletingLastPathComponent()) } }
 
     func isTrash(_ folder: URL) -> Bool {
         let path = folder.standardizedFileURL.path
@@ -367,6 +391,19 @@ extension View {
     /// part a dragged selection rectangle has to touch; without it, all of the item.
     func fileDragSource(_ url: URL, in browser: BrowserModel, hitArea: IconHitArea? = nil, select: @escaping () -> Void) -> some View {
         modifier(FileDragSource(url: url, browser: browser, hitArea: hitArea, select: select))
+    }
+
+    /// Lets a folder's cell in a table take files. Beside a folder, also on a
+    /// file's row, a drop belongs to the pane.
+    @ViewBuilder func folderDrop(_ item: FileItem, in window: WindowState) -> some View {
+        if item.isBrowsable {
+            // The whole cell, not only the icon and the name.
+            frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                .dropDestination(for: URL.self) { urls, _ in
+                    window.drop(urls, onto: item.url, copy: NSEvent.modifierFlags.contains(.option))
+                    return true
+                }
+        } else { self }
     }
 
     /// Selects on the first click without waiting for a possible second one.

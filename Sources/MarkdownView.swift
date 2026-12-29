@@ -201,7 +201,7 @@ struct MarkdownRenderedView: View {
             })
             .onChange(of: scrollToHeadingID) { _, id in
                 if let id {
-                    withAnimation(.easeInOut(duration: 0.2)) {
+                    withAnimation(Theme.motion(.easeInOut(duration: 0.2))) {
                         proxy.scrollTo(id, anchor: .top)
                     }
                 }
@@ -224,7 +224,7 @@ struct MarkdownRenderedView: View {
                 .textSelection(.enabled)
         case .bullet(let text):
             HStack(alignment: .top, spacing: 8) {
-                Text("•").foregroundStyle(Theme.accent)
+                Text("•").foregroundStyle(Theme.accentText)
                 Text(MarkdownParser.inline(text))
                     .font(.system(size: 13.5))
                     .foregroundStyle(Theme.text.opacity(0.92))
@@ -236,7 +236,7 @@ struct MarkdownRenderedView: View {
             } label: {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: done ? "checkmark.square.fill" : "square")
-                        .foregroundStyle(done ? Theme.accent : Theme.tertiary)
+                        .foregroundStyle(done ? Theme.accentText : Theme.tertiary)
                         .font(.system(size: 14))
                     Text(MarkdownParser.inline(title))
                         .font(.system(size: 13.5))
@@ -335,6 +335,7 @@ struct MarkdownPageView: View {
                 }
                 .buttonStyle(.plain)
                 .help("Back")
+                .accessibilityLabel("Back")
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(url.labelName)
@@ -365,7 +366,7 @@ struct MarkdownPageView: View {
                     .disabled(loadFailed)
                     .buttonStyle(.plain)
                     .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(dirty ? Color.white : Theme.tertiary)
+                    .foregroundStyle(dirty ? Theme.onAccent : Theme.tertiary)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 5)
                     .background(Capsule().fill(dirty ? Theme.accent : Theme.subtleFill))
@@ -391,12 +392,13 @@ struct MarkdownPageView: View {
                 } label: {
                     Image(systemName: "list.bullet.indent")
                         .font(.system(size: 12))
-                        .foregroundStyle(showTOC ? Theme.accent : Theme.secondary)
+                        .foregroundStyle(showTOC ? Theme.accentText : Theme.secondary)
                         .frame(width: 26, height: 24)
                         .background(RoundedRectangle(cornerRadius: 6).fill(showTOC ? Theme.accentSoft : Theme.subtleFill))
                 }
                 .buttonStyle(.plain)
                 .help("On This Page")
+                .accessibilityLabel("On This Page")
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 9)

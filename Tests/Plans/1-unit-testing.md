@@ -308,15 +308,21 @@ Source: `Sources/SmartCleanView.swift`, `SpaceLensView.swift`, `AIAgentsView.swi
 | SR-02 | `launcherText` for a path containing `$(touch pwned)`, a backtick and a newline; run it with `/bin/zsh` in a scratch folder | Script runs; no `pwned` file created | ✓ |
 | SR-03 | `shebang` of `#!/bin/sh; rm x` and `#!python` | `nil` for both | ✓ |
 | SR-04 | Turn `store.runScriptsOnOpen` off and on (in `StateUnitTests.swift`) | `ScriptRunner.runsOnOpen` follows | ✓ |
-| FM-01 | `Formatters.size(0)`, `amount(0)` | Empty, `0 …` | ✓ |
+| FM-01 | `Formatters.size(0)`, `amount(0)`, the size of an empty folder | Empty, `0 …`, `0 …` | ✓ |
 | FM-02 | `RelativeDate.string` for nil, now, yesterday | Empty, `Today, HH:mm`, `Yesterday` | ✓ |
 | FM-03 | `shortPath` for the home folder and `home/a/b` | `~`, `~/a/b` | ✓ |
 | FM-04 | `shortPath` for a sibling: home is `/Users/anna`, path is `/Users/annabel/x` | Full path | ✓ (was KD-5) |
+| FM-05 | `largestFirst` with two items of the same size | Largest first, those two by name | ✓ |
+| FM-06 | `Formatters.exact` of 354,123 and 12 bytes | Rounded size and every byte; 12 only once | ✓ |
 | DS-01 | Free space when macOS gives 0 or nothing for the figure with purgeable space | The plain free space | ✓ |
 | DS-02 | Free space of the home folder; of a missing folder | Above 0, at most the total; `nil` | ✓ |
 | FN-01 | `FolderNote` with one open and two done items | `todos` 3, `doneCount` 2, chip `Trip plan · 2 of 3` | ✓ |
 | FN-02 | `toggling` first, second, out of range | Ticked, unticked, unchanged | ✓ |
-| LO-01 | `L10n.s` for 1 and 2 in `en`; 2 in `hu` | `""`, `"s"`, `""` | ✓ |
+| LO-05 | “%lld items” for 1 and 2 in every language | Singular and plural as the language needs | ✓ |
+| LO-06 | Messages about copied, moved and restored items | Verb and noun agree with the number; no stray “s” | ✓ |
+| LO-07 | Every entry of the plural tables | The form for “more” equals the plain table | ✓ |
+| LO-08 | A text with two counts, for 1 and 2 | Each number has its own form | ✓ |
+| LO-01 | `L10n.s` for 1 and 2 in `en`; 2 in `es` | `""`, `"s"`, `""` | ✓ |
 | LO-02 | Every `AppLanguage`; every key such as `sidebar.trash` that `Sources/` asks for | `resolvedCode` is a known language; no key is shown raw in any language | ✓ |
 
 ### 5.4 `Tests/FeatureUnitTests.swift`: window actions, Space Lens, search, previews and helpers
@@ -344,6 +350,7 @@ No case here sends anything to the Trash.
 | PG-07 | Back from a Markdown file, a tool page, Home and a search; Forward and Enclosing Folder from a page | Back returns to the folder left, then goes through its history; the folder is always on screen | ✓ |
 | PG-08 | Delete a workspace with only files, then one with a note | The first goes at once; the second only after confirming; Home is shown; files stay on disk | ✓ |
 | PG-09 | Compress, Move to Other Pane, Quick Look and Move to Trash on Home, a tool page, while searching and during Peek, with a file still selected in the folder behind; then in the folder | Nothing happens to the hidden selection; in the folder the commands work again | ✓ |
+| PG-10 | `FileCommandState` without a selection, with one, with two panes, on Home | Only commands that would do something are on | ✓ |
 | SH-01 | Press the default button of the New Folder sheet | The folder is made; no crash | ✓ |
 | SH-02 | The same for New Folder with Selection | Both files are inside | ✓ |
 | SH-03 | The same for Rename | No crash | ✓ |
@@ -406,7 +413,7 @@ No case here sends anything to the Trash.
 | TG-05 | …a file that is no database, and none | Empty; nothing created | ✓ |
 | UT-01…04 | `Shell.run`: arguments, missing tool, failing tool, one that hangs, 300 KB of output | Passed on as is; `nil`; `nil` or its output; stopped; complete | ✓ |
 | UT-05 | `DiskSpace` of a folder and a missing one | Free is at most the total; `nil` | ✓ |
-| GI-01 | Git branch and number of changes, approved | `qa/branch`, 2 | ✓ |
+| GI-01 | Git branch, read without Git | `qa/branch` | ✓ |
 | GI-02 | `localBranch` when detached, for a `.git` file, without Git | `nil` | ✓ |
 | AG-06 | Match a server to a project: same folder, below it, unknown, elsewhere | Port, port, none, none | ✓ |
 | AG-07 | …a server in `qa-app-old` for project `qa-app` | None | ✓ (was KD-6) |
@@ -414,9 +421,15 @@ No case here sends anything to the Trash.
 | TP-02 | `fraction` with items, bytes, neither | Items; bytes win; `nil` | ✓ |
 | ER-01 | Text of a transfer that stopped after 0, 1 and 2 items | Reason only; `1 item`; `2 items` | ✓ |
 | ER-02 | `isCancellation` | Only for a cancelled transfer | ✓ |
+| BW-01 | `SegmentedStorageBar.widths` with a tiny segment, one segment, none, and more than fit | A tiny segment stays visible and all fit the bar with their gaps | ✓ |
+| CT-01 | `Contrast.readable` for ten colors on every window background | At least 4.5:1; a color that is fine already stays | ✓ |
+| CT-02 | `Contrast.text(onFill:)` | White on dark fills, dark text on light ones; at least 3:1 | ✓ |
+| RM-01 | `Theme.motion` with and without Reduce Motion | No animation; the animation | ✓ |
 | IC-01 | Clickable part of a normal and a tiny icon card | Centred; never a negative height | ✓ |
 | KN-20 | Keys to moves | Arrows, Home and End only | ✓ |
 | KN-21 | The character the Delete key sends | Counts as Delete, so `⌘⌫` moves to the Trash | ✓ |
+| KN-08 | Two files selected in a deeper column; `DirectoryLoader.item` | The browser knows both; one item is read, a missing one is not | ✓ |
+| KN-09 | Refresh with two files selected in a deeper column; delete one, refresh; switch to icons | Both stay; the deleted one goes; nothing out of sight stays selected | ✓ |
 
 ### 5.5 Already covered, don't duplicate
 

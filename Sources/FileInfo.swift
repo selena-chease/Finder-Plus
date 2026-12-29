@@ -206,9 +206,9 @@ struct FileInfoSheet: View {
             Divider()
             Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 7) {
                 row("Size") {
-                    Text(measured.map { ByteCountFormatter.string(fromByteCount: $0.size, countStyle: .file) + ($0.count > 1 ? " · " + L("\($0.count) items") : "") } ?? L("Calculating…"))
+                    Text(measured.map { Formatters.exact($0.size) + ($0.count > 1 ? " · " + L("\($0.count) items") : "") } ?? L("Calculating…"))
                 }
-                row("Where") { Text(urls[0].deletingLastPathComponent().path).textSelection(.enabled).lineLimit(2).truncationMode(.middle) }
+                if let first = urls.first { row("Where") { Text(first.deletingLastPathComponent().path).textSelection(.enabled).lineLimit(2).truncationMode(.middle) } }
                 if let created = info?.created { row("Created") { Text(date(created)) } }
                 if let modified = info?.modified { row("Modified") { Text(date(modified)) } }
                 if let opened = info?.opened { row("Last opened") { Text(date(opened)) } }
@@ -236,7 +236,7 @@ struct FileInfoSheet: View {
                         .disabled(info.access.count < 3)
                 }
             }
-            if let problem { Text(problem).font(.system(size: 11)).foregroundStyle(Theme.red).fixedSize(horizontal: false, vertical: true) }
+            if let problem { Text(problem).font(.system(size: 11)).foregroundStyle(Theme.redText).fixedSize(horizontal: false, vertical: true) }
             HStack {
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)

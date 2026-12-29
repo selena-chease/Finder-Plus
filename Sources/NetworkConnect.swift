@@ -188,7 +188,7 @@ struct ConnectServerSheet: View {
             HStack(spacing: 8) {
                 Image(systemName: "network")
                     .font(.system(size: 16))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.accentText)
                 Text("Connect to Server")
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(Theme.text)
@@ -230,7 +230,7 @@ struct ConnectServerSheet: View {
                     Text("Address").font(.system(size: 12)).foregroundStyle(Theme.secondary)
                     TextField("smb://server.local/share", text: Binding(get: { address }, set: updateAddress))
                         .textFieldStyle(.roundedBorder)
-                        .frame(width: 340)
+                        .frame(minWidth: 340)
                 }
                 GridRow {
                     Text("Name").font(.system(size: 12)).foregroundStyle(Theme.secondary)
@@ -261,7 +261,7 @@ struct ConnectServerSheet: View {
                 .disabled(connecting)
 
             if let error {
-                Text(error).font(.caption).foregroundStyle(Theme.red)
+                Text(error).font(.caption).foregroundStyle(Theme.redText)
             }
 
             HStack {

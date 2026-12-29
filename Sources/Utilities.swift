@@ -2,11 +2,6 @@ import SwiftUI
 import AppKit
 import ImageIO
 
-struct GitInfo {
-    let branch: String
-    let changes: Int
-}
-
 enum Shell {
     /// Runs a tool and returns its standard output. The process is terminated
     /// after `timeout` seconds so a stuck tool can't block its caller forever.
@@ -48,23 +43,6 @@ enum GitStatus {
               let head = String(data: data, encoding: .utf8),
               head.hasPrefix("ref: refs/heads/") else { return nil }
         return String(head.dropFirst("ref: refs/heads/".count)).trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    // An approval is scoped to the exact directory the user confirmed.
-    static func info(for dir: URL, approvedDirectory: URL?) async -> GitInfo? {
-        guard let approvedDirectory, approvedDirectory.isFileURL, dir.isFileURL,
-              approvedDirectory.standardizedFileURL == dir.standardizedFileURL else { return nil }
-        return await Task.detached(priority: .utility) { () -> GitInfo? in
-            let options = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-C", dir.path]
-            guard let branchRaw = Shell.run("/usr/bin/git", options + ["rev-parse", "--abbrev-ref", "HEAD"]) else {
-                return nil
-            }
-            let branch = branchRaw.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !branch.isEmpty else { return nil }
-            guard let status = Shell.run("/usr/bin/git", options + ["status", "--porcelain", "--ignore-submodules=all"]) else { return nil }
-            let changes = status.split(separator: "\n").count
-            return GitInfo(branch: branch, changes: changes)
-        }.value
     }
 }
 

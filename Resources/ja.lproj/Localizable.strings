@@ -4,6 +4,7 @@
 "%@ is tidy" = "%@は整理されています";
 "%@ of %@ used" = "%2$@中%1$@使用中";
 "%@ on your Mac, from %lld tool%@" = "Mac上に%@（%lld個のツール%@）";
+"%@ selected" = "%@を選択中";
 "%@ will be freed once you empty the Trash. You can undo right after." = "ゴミ箱を空にすると%@の空き容量が増えます。直後であれば取り消せます。";
 "%@ you may not need" = "%@は不要かもしれません";
 "%@ | %lld items" = "%@ | %lld項目";
@@ -49,7 +50,11 @@
 "AirDrop…" = "AirDrop…";
 "File previews" = "ファイルのプレビュー";
 "Filled" = "全面表示";
+"Find…" = "検索…";
 "How files look in icon view: filled previews, or drawn as in Finder" = "アイコン表示でのファイルの見た目：全面プレビューまたはFinderと同じ表示";
+"Larger icons" = "アイコンを大きく";
+"Less space between icons" = "アイコンの間隔を狭く";
+"More space between icons" = "アイコンの間隔を広く";
 "Only %lld results are shown. Type more to narrow them down." = "%lld件の結果だけを表示しています。さらに入力して絞り込んでください。";
 "%lld seconds" = "%lld秒";
 "%lld selected" = "%lld項目を選択中";
@@ -178,6 +183,7 @@
 "Set Operations" = "集合演算";
 "Seven steps for the gap between items in icon view" = "アイコン表示での項目の間隔を7段階で調整します";
 "Show Archive Contents…" = "アーカイブの内容を表示…";
+"Smaller icons" = "アイコンを小さく";
 "Some items could not be deleted. They may be locked or in use:" = "一部の項目を削除できませんでした。ロックされているか使用中の可能性があります：";
 "Space between icons" = "アイコンの間隔";
 "The Trash is already empty" = "ゴミ箱はすでに空です";
@@ -205,8 +211,6 @@
 "Cancel" = "キャンセル";
 "Capacity unavailable" = "容量を取得できません";
 "Change Master Password" = "マスターパスワードを変更";
-"Check Git status (requires approval)" = "Gitの状態を確認（承認が必要）";
-"Check Status" = "状態を確認";
 "Choose Folder…" = "フォルダを選択…";
 "Choose Recovery Record" = "復旧レコードを選択";
 "Choose a different name." = "別の名前を選択してください。";
@@ -525,7 +529,6 @@
 "No matches" = "一致なし";
 "No matching tags" = "一致するタグはありません";
 "No results" = "結果なし";
-"No status" = "ステータスなし";
 "No syncs yet" = "同期はまだありません";
 "No tagged items" = "タグ付き項目はありません";
 "No tags yet" = "タグはまだありません";
@@ -552,7 +555,6 @@
 "On This Page" = "このページの内容";
 "On localhost" = "localhost上";
 "OneDrive" = "OneDrive";
-"Only continue if you trust this repository and its Git configuration. Approval applies to this check only.\n%@" = "このリポジトリとGit設定を信頼する場合のみ続けてください。承認は今回の確認にのみ適用されます。\n%@";
 "Only successfully encrypted and verified items will be moved. Trash is not password protected." = "暗号化と検証に成功した項目のみ移動されます。ゴミ箱はパスワードで保護されません。";
 "Open" = "開く";
 "Open %@" = "%@を開く";
@@ -670,7 +672,6 @@
 "Review" = "確認";
 "Review and Remove" = "確認して削除";
 "rsync stopped with code %d." = "rsyncがコード%dで停止しました。";
-"Run Git in this folder?" = "このフォルダでGitを実行しますか？";
 "Rust binary" = "Rustバイナリ";
 "Saved webpages" = "保存したWebページ";
 "Secret" = "シークレット";
@@ -737,8 +738,6 @@
 "Skip Existing" = "既存の項目をスキップ";
 "Skipped" = "スキップしました";
 "Skipped to avoid a macOS Photos permission prompt" = "macOSの“写真”へのアクセス許可の確認を避けるためスキップしました";
-"Smart Clean" = "スマートクリーン";
-"Smart Downloads" = "スマートダウンロード";
 "Snow" = "雪";
 "Some files were not copied: " = "コピーできなかったファイルがあります: ";
 "Something went wrong" = "問題が発生しました";
@@ -883,7 +882,6 @@
 "You installed it" = "自分でインストール";
 "Your Mac looks tidy" = "Macは整理されています";
 "Your call" = "あなたの判断";
-"Your files & apps" = "ファイルとアプリ";
 "Your iPhone" = "あなたのiPhone";
 "ZIP" = "ZIP";
 "and %lld file%@" = "ほか%lld個のファイル%@";
@@ -996,7 +994,7 @@
 "Gray" = "グレイ";
 "Duplicate Tab" = "タブを複製";
 "Tab style" = "タブのスタイル";
-"Finder and Legacy tabs share the full width of the top bar. Legacy looks as in macOS Sequoia." = "Finderとクラシックのタブは上部バーの幅いっぱいに表示されます。クラシックはmacOS Sequoiaと同じ外観です。";
+"Appearance of tabs in the top bar" = "上部バーのタブの外観";
 "Legacy" = "クラシック";
 "Finder" = "Finder";
 "Tree" = "ツリー";
@@ -1024,3 +1022,27 @@
 "Not Now" = "今はしない";
 "Continue" = "続ける";
 "Without it, macOS asks for each folder the first time Finder Plus reads it. You can turn it on later in System Settings → Privacy & Security." = "許可しない場合、Finder Plusがフォルダを初めて読み込むたびにmacOSが確認します。あとで「システム設定」→「プライバシーとセキュリティ」でオンにできます。";
+"Features" = "機能";
+"SIDEBAR & MENUS" = "サイドバーとメニュー";
+"Show Workspaces in the sidebar, Home, and menus" = "ワークスペースをサイドバー、ホーム、メニューに表示します";
+"Show Collections in the sidebar and menus" = "コレクションをサイドバーとメニューに表示します";
+"Show Favorites in the sidebar, toolbar, and menus" = "よく使う項目をサイドバー、ツールバー、メニューに表示します";
+"Hiding a feature removes it from the sidebar and menus without deleting your saved items. Turn it back on anytime." = "機能を非表示にすると、サイドバーとメニューから消えますが、保存した項目は削除されません。いつでもオンに戻せます。";
+"No collections" = "コレクションはありません";
+"Start a line with “- [ ]” in the Quick Note to see it here." = "クイックメモで行頭に「- [ ]」と書くと、ここに表示されます。";
+"Standard Icons" = "標準アイコン";
+"Cards" = "カード";
+"Detailed List" = "詳細リスト";
+"Location" = "場所";
+"Default" = "デフォルト";
+"Dark" = "ダーク";
+"Light" = "ライト";
+"Cool Grey" = "クールグレー";
+"Beige" = "ベージュ";
+"Window background" = "ウインドウの背景";
+"Background color for dark mode windows" = "ダークモードのウインドウの背景色";
+"Background color for light mode windows" = "ライトモードのウインドウの背景色";
+"Dark background" = "ダークの背景";
+"Light background" = "ライトの背景";
+"Window background color in dark mode" = "ダークモードのウインドウの背景色";
+"Window background color in light mode" = "ライトモードのウインドウの背景色";

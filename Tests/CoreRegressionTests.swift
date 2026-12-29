@@ -682,14 +682,11 @@ struct FinderPlusRegressions {
         try fm.createDirectory(at: root, withIntermediateDirectories: false)
         defer { try? fm.removeItem(at: root) }
 
-        let denied = await GitStatus.info(for: root, approvedDirectory: nil)
-        let mismatched = await GitStatus.info(for: root, approvedDirectory: root.appendingPathComponent("other"))
-        precondition(denied == nil && mismatched == nil)
         let git = root.appendingPathComponent(".git")
         try fm.createDirectory(at: git, withIntermediateDirectories: false)
         try Data("ref: refs/heads/test-branch\n".utf8).write(to: git.appendingPathComponent("HEAD"))
         precondition(GitStatus.localBranch(for: root) == "test-branch")
-        print("PASS: Git checks reject absent/mismatched authorization and local branch read")
+        print("PASS: local Git branch read")
 
         let payload = root.appendingPathComponent("quarantined")
         let nested = payload.appendingPathComponent("Demo.app/Contents/MacOS", isDirectory: true)
@@ -1003,8 +1000,8 @@ struct FinderPlusRegressions {
         L10n.setActive(language: language)
 
         let note = "Plans\n- [x] done\n  - [ ] first - [ ] literal\n- [ ] \n- [X] old\n- [ ] last"
-        let todos = TodoWidget.items(homeNote: note, folderNotes: ["/b": "- [ ] b", "/a": "- [ ] a\n- [x] no"])
-        precondition(todos.map(\.title) == ["first - [ ] literal", "last", "a", "b"] && todos.map(\.folder) == [nil, nil, "/a", "/b"])
+        let todos = TodoWidget.items(homeNote: note)
+        precondition(todos.map(\.title) == ["first - [ ] literal", "last"])
         let ticked = FolderNote(text: note).toggling(todos[0].index)
         precondition(ticked == note.replacingOccurrences(of: "  - [ ] first", with: "  - [x] first"))
         precondition(FolderNote(text: ticked).toggling(todos[0].index) == note && FolderNote(text: note).toggling(9) == note)

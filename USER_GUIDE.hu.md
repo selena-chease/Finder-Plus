@@ -535,10 +535,6 @@ A **Megosztás** a macOS saját megosztási menüje, és a teljes kijelölést e
 
 A **⌥⇧⌘T** a kiválasztott Terminalt, a **⌥⇧⌘E** a szerkesztőt nyitja meg az aktuális mappában. Egy `.sh`, `.bash`, `.zsh` vagy `.command` fájl megnyitása **lefuttatja** a szkriptet a saját mappájában. Ha csak megnézné, válassza a **Szkript szerkesztése** parancsot. Ha a szkripteknek mindig a szerkesztőben kell megnyílniuk, kapcsolja ki a **Szkriptek futtatása megnyitáskor** beállítást; futtatni ekkor a helyi menü **Futtatás a Terminalban** parancsával lehet. Az internetről letöltött szkriptnél a program előbb rákérdez.
 
-### Git-állapot
-
-Az alsó sávban az aktuális ág és a módosított fájlok száma kérhető le. A program minden alkalommal külön jóváhagyást kér, mert egy idegen tároló Git-beállításai kódot is futtathatnak.
-
 ### Telepített csomagok
 
 Egy listában mutatja a Homebrew, npm, pip, Cargo és Go csomagjait. A törlési és takarítási parancsokat csak a vágólapra másolja, sosem futtatja.

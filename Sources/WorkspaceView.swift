@@ -126,7 +126,7 @@ struct WorkspaceView: View {
                                         L("\(images.count + docs.count) file\(L10n.s(images.count + docs.count))"),
                                         L("\(notes.count) notes"),
                                         L("\(webpages.count) webpages"),
-                                        totalSize > 0 ? ByteCountFormatter.string(fromByteCount: totalSize, countStyle: .file) : nil,
+                                        totalSize > 0 ? Formatters.amount(totalSize) : nil,
                                         lastModified.map { L("changed \(RelativeDate.string($0))") }
                                     ].compactMap { $0 }
                                     Text(summaryParts.joined(separator: " · "))
@@ -146,7 +146,7 @@ struct WorkspaceView: View {
                                             Image(systemName: "plus").font(.system(size: 11, weight: .bold))
                                             Text("Add").font(.system(size: 12, weight: .semibold))
                                         }
-                                        .foregroundStyle(.white)
+                                        .foregroundStyle(Theme.text(onFill: accent))
                                         .padding(.horizontal, 13)
                                         .padding(.vertical, 6)
                                         .background(Capsule().fill(accent))
@@ -380,6 +380,7 @@ struct WorkspaceView: View {
                 }
                 .buttonStyle(.plain)
                 .help("Remove from Workspace")
+                .accessibilityLabel("Remove from Workspace")
             }
         }
         .padding(12)
@@ -577,7 +578,7 @@ private struct WorkspaceResourceEditor: View {
                 TextField("https://example.com", text: $resource.value)
                     .textFieldStyle(.roundedBorder)
                 if !resource.value.isEmpty && validatedURL == nil {
-                    Text("Enter a valid webpage URL.").font(.caption).foregroundStyle(Theme.red)
+                    Text("Enter a valid webpage URL.").font(.caption).foregroundStyle(Theme.redText)
                 }
             }
             HStack {

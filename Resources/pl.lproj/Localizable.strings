@@ -4,6 +4,7 @@
 "%@ is tidy" = "W „%@” panuje porządek";
 "%@ of %@ used" = "Użyte: %@ z %@";
 "%@ on your Mac, from %lld tool%@" = "%@ na Twoim Macu, z narzędzi: %lld%@";
+"%@ selected" = "Zaznaczone: %@";
 "%@ will be freed once you empty the Trash. You can undo right after." = "%@ zostanie zwolnione po opróżnieniu Kosza. Możesz to od razu cofnąć.";
 "%@ you may not need" = "%@ może być niepotrzebne";
 "%@ | %lld items" = "%@ | Rzeczy: %lld";
@@ -49,7 +50,11 @@
 "AirDrop…" = "AirDrop…";
 "File previews" = "Podglądy plików";
 "Filled" = "Wypełnione";
+"Find…" = "Znajdź…";
 "How files look in icon view: filled previews, or drawn as in Finder" = "Wygląd plików w widoku ikon: wypełnione podglądy lub takie jak w Finderze";
+"Larger icons" = "Większe ikony";
+"Less space between icons" = "Mniejszy odstęp między ikonami";
+"More space between icons" = "Większy odstęp między ikonami";
 "Only %lld results are shown. Type more to narrow them down." = "Pokazano tylko tyle wyników: %lld. Wpisz więcej, aby je zawęzić.";
 "%lld seconds" = "%lld s";
 "%lld selected" = "Zaznaczone: %lld";
@@ -178,6 +183,7 @@
 "Set Operations" = "Operacje na zbiorach";
 "Seven steps for the gap between items in icon view" = "Siedem poziomów odstępu między elementami w widoku ikon";
 "Show Archive Contents…" = "Pokaż zawartość archiwum…";
+"Smaller icons" = "Mniejsze ikony";
 "Some items could not be deleted. They may be locked or in use:" = "Nie udało się usunąć niektórych elementów. Mogą być zablokowane lub używane:";
 "Space between icons" = "Odstęp między ikonami";
 "The Trash is already empty" = "Kosz jest już pusty";
@@ -205,8 +211,6 @@
 "Cancel" = "Anuluj";
 "Capacity unavailable" = "Pojemność niedostępna";
 "Change Master Password" = "Zmień hasło główne";
-"Check Git status (requires approval)" = "Sprawdź status Git (wymaga zgody)";
-"Check Status" = "Sprawdź status";
 "Choose Folder…" = "Wybierz folder…";
 "Choose Recovery Record" = "Wybierz rekord odzyskiwania";
 "Choose a different name." = "Wybierz inną nazwę.";
@@ -525,7 +529,6 @@
 "No matches" = "Brak dopasowań";
 "No matching tags" = "Brak pasujących tagów";
 "No results" = "Brak wyników";
-"No status" = "Brak statusu";
 "No syncs yet" = "Brak synchronizacji";
 "No tagged items" = "Brak otagowanych rzeczy";
 "No tags yet" = "Brak tagów";
@@ -552,7 +555,6 @@
 "On This Page" = "Na tej stronie";
 "On localhost" = "Na localhost";
 "OneDrive" = "OneDrive";
-"Only continue if you trust this repository and its Git configuration. Approval applies to this check only.\n%@" = "Kontynuuj tylko, jeśli ufasz temu repozytorium i jego konfiguracji Git. Zgoda dotyczy wyłącznie tego sprawdzenia.\n%@";
 "Only successfully encrypted and verified items will be moved. Trash is not password protected." = "Przeniesione zostaną tylko pomyślnie zaszyfrowane i zweryfikowane rzeczy. Kosz nie jest chroniony hasłem.";
 "Open" = "Otwórz";
 "Open %@" = "Otwórz %@";
@@ -670,7 +672,6 @@
 "Review" = "Przejrzyj";
 "Review and Remove" = "Przejrzyj i usuń";
 "rsync stopped with code %d." = "Program rsync zatrzymał się z kodem %d.";
-"Run Git in this folder?" = "Uruchomić Git w tym folderze?";
 "Rust binary" = "Program w języku Rust";
 "Saved webpages" = "Zapisane strony internetowe";
 "Secret" = "Klucz tajny";
@@ -737,8 +738,6 @@
 "Skip Existing" = "Pomiń istniejące";
 "Skipped" = "Pominięto";
 "Skipped to avoid a macOS Photos permission prompt" = "Pominięto, aby uniknąć prośby macOS o dostęp do Zdjęć";
-"Smart Clean" = "Inteligentne czyszczenie";
-"Smart Downloads" = "Inteligentne Pobrane";
 "Snow" = "Śnieg";
 "Some files were not copied: " = "Niektórych plików nie skopiowano: ";
 "Something went wrong" = "Coś poszło nie tak";
@@ -883,7 +882,6 @@
 "You installed it" = "Zainstalowane przez Ciebie";
 "Your Mac looks tidy" = "Na Twoim Macu panuje porządek";
 "Your call" = "Twoja decyzja";
-"Your files & apps" = "Twoje pliki i aplikacje";
 "Your iPhone" = "Twój iPhone";
 "ZIP" = "ZIP";
 "and %lld file%@" = "i pliki: %lld%@";
@@ -996,7 +994,7 @@
 "Gray" = "Szary";
 "Duplicate Tab" = "Duplikuj kartę";
 "Tab style" = "Styl kart";
-"Finder and Legacy tabs share the full width of the top bar. Legacy looks as in macOS Sequoia." = "Karty Finder i Klasyczny zajmują całą szerokość górnego paska. Klasyczny wygląda jak w macOS Sequoia.";
+"Appearance of tabs in the top bar" = "Wygląd kart na górnym pasku";
 "Legacy" = "Klasyczny";
 "Finder" = "Finder";
 "Tree" = "Drzewo";
@@ -1024,3 +1022,27 @@
 "Not Now" = "Nie teraz";
 "Continue" = "Dalej";
 "Without it, macOS asks for each folder the first time Finder Plus reads it. You can turn it on later in System Settings → Privacy & Security." = "Bez niego macOS pyta o każdy folder, gdy Finder Plus odczytuje go po raz pierwszy. Możesz to włączyć później w Ustawieniach systemowych → Prywatność i ochrona.";
+"Features" = "Funkcje";
+"SIDEBAR & MENUS" = "PASEK BOCZNY I MENU";
+"Show Workspaces in the sidebar, Home, and menus" = "Pokazuj przestrzenie na pasku bocznym, na stronie początkowej i w menu";
+"Show Collections in the sidebar and menus" = "Pokazuj kolekcje na pasku bocznym i w menu";
+"Show Favorites in the sidebar, toolbar, and menus" = "Pokazuj ulubione na pasku bocznym, pasku narzędzi i w menu";
+"Hiding a feature removes it from the sidebar and menus without deleting your saved items. Turn it back on anytime." = "Ukryta funkcja znika z paska bocznego i menu, ale zachowane rzeczy nie są usuwane. Możesz ją włączyć ponownie w każdej chwili.";
+"No collections" = "Brak kolekcji";
+"Start a line with “- [ ]” in the Quick Note to see it here." = "Zacznij wiersz od „- [ ]” w szybkiej notatce, aby zobaczyć go tutaj.";
+"Standard Icons" = "Standardowe ikony";
+"Cards" = "Karty";
+"Detailed List" = "Lista szczegółowa";
+"Location" = "Położenie";
+"Default" = "Domyślne";
+"Dark" = "Ciemne";
+"Light" = "Jasne";
+"Cool Grey" = "Chłodna szarość";
+"Beige" = "Beż";
+"Window background" = "Tło okien";
+"Background color for dark mode windows" = "Kolor tła okien w trybie ciemnym";
+"Background color for light mode windows" = "Kolor tła okien w trybie jasnym";
+"Dark background" = "Ciemne tło";
+"Light background" = "Jasne tło";
+"Window background color in dark mode" = "Kolor tła okien w trybie ciemnym";
+"Window background color in light mode" = "Kolor tła okien w trybie jasnym";

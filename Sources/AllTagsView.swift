@@ -24,7 +24,7 @@ struct AllTagsView: View {
         let tags = shown(order)
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Image(systemName: "tag.fill").font(.system(size: 22)).foregroundStyle(Theme.accent)
+                Image(systemName: "tag.fill").font(.system(size: 22)).foregroundStyle(Theme.accentText)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("All Tags").font(.system(size: 23, weight: .bold)).foregroundStyle(Theme.text)
                     Text("\(catalog.tags.count) tags on this Mac")
@@ -96,11 +96,12 @@ struct AllTagsView: View {
                 if hidden { store.showSidebarItem("tags", tag.name) } else { store.hideSidebarItem("tags", tag.name) }
             } label: {
                 Image(systemName: hidden ? "eye.slash" : "sidebar.left")
-                    .font(.system(size: 12)).foregroundStyle(hidden ? Theme.tertiary : Theme.accent)
+                    .font(.system(size: 12)).foregroundStyle(hidden ? Theme.tertiary : Theme.accentText)
                     .frame(width: 26, height: 26).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help(hidden ? "Show in Sidebar" : "Hide")
+            .accessibilityLabel(hidden ? "Show in Sidebar" : "Hide")
         }
         .padding(.horizontal, 14).padding(.vertical, 11)
         .fileOSCard()

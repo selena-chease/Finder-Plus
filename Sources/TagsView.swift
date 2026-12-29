@@ -853,7 +853,7 @@ struct TagResultsView: View {
                         Button("Show") { showInFolder(item) }
                             .buttonStyle(.plain)
                             .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(Theme.accentText)
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
@@ -1018,7 +1018,7 @@ struct NewTagSheet: View {
             Text("The tag appears in Finder once you add it to a file or folder.")
                 .font(.caption).foregroundStyle(Theme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            if let error { Text(error).font(.caption).foregroundStyle(Theme.red) }
+            if let error { Text(error).font(.caption).foregroundStyle(Theme.redText) }
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)

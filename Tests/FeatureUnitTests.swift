@@ -172,6 +172,21 @@ import SwiftUI
         var info: [URL] = []
         if case .info(let urls) = w.sheet { info = urls }
         Unit.check("PG-05", info.map(path) == [path(root)], info)
+        w.sheet = nil
+        // The menu offers only what would do something.
+        let nothing = FileCommandState(w)
+        w.focusedBrowser.selection = [plain]
+        let one = FileCommandState(w)
+        w.setPaneLayout(.dualVertical)
+        let panes = FileCommandState(w)
+        w.setPaneLayout(.single)
+        w.selection = .home
+        let home = FileCommandState(w)
+        w.selection = w.sidebarItem(for: root)
+        w.focusedBrowser.selection = []
+        Unit.check("PG-10", !nothing.actOnFiles && nothing.changeFolder && nothing.showInfo && one.actOnFiles && !one.putBack && !one.extract && !one.useOtherPane
+            && panes.useOtherPane && !home.actOnFiles && !home.changeFolder && !home.showInfo && !FileCommandState(nil).changeFolder
+            && w.canPutBack([store.trashURL.appendingPathComponent("a")]), [nothing, one, panes, home])
         // Back leaves a page for the folder it was opened from, not for the one before.
         w.sheet = nil
         let inner = try folder("inner", in: root)
@@ -724,11 +739,11 @@ import SwiftUI
         let repo = try folder("repo", in: root)
         _ = Shell.run("/usr/bin/git", ["-C", repo.path, "init", "-q"])
         _ = Shell.run("/usr/bin/git", ["-C", repo.path, "symbolic-ref", "HEAD", "refs/heads/qa/branch"])
+        let branch = GitStatus.localBranch(for: repo)
+        Unit.check("GI-01", branch == "qa/branch", branch as Any)
+        // Detaching needs a commit to point at.
         _ = Shell.run("/usr/bin/git", ["-C", repo.path, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
                                        "-c", "core.hooksPath=/dev/null", "commit", "-q", "--allow-empty", "-m", "x"])
-        for name in ["1", "2"] { try file(name, in: repo) }
-        let info = await GitStatus.info(for: repo, approvedDirectory: repo)
-        Unit.check("GI-01", info?.branch == "qa/branch" && info?.changes == 2 && GitStatus.localBranch(for: repo) == "qa/branch", info as Any)
         _ = Shell.run("/usr/bin/git", ["-C", repo.path, "checkout", "-q", "--detach"])
         let pointer = try folder("pointer", in: root)
         try file(".git", in: pointer, "gitdir: \(repo.path)/.git")
@@ -774,6 +789,19 @@ import SwiftUI
             && DiskSpace.free(plain: 5, withPurgeable: nil) == 5 && DiskSpace.free(plain: nil, withPurgeable: nil) == 0)
         let home = DiskSpace.measure(home)
         Unit.check("DS-02", home.map { $0.free > 0 && $0.free <= $0.total } == true && DiskSpace.measure(URL(fileURLWithPath: "/no/such/folder")) == nil, home as Any)
+
+        func bar(_ values: [Double], total: Double) -> [CGFloat] { SegmentedStorageBar.widths(of: values, total: total, in: 103) }
+        let full = bar([1, 899, 100], total: 1000), part = bar([250], total: 1000)
+        Unit.check("BW-01", full.first == 4 && abs(full.reduce(0, +) - 100) < 0.1 && full[1] > full[2] && part == [25.75]
+            && bar([], total: 1) == [] && bar(Array(repeating: 1, count: 40), total: 40).reduce(0, +) <= 103, full)
+
+        let tints: [UInt32] = [0x7C6AF2, 0x30D158, 0xFFD60A, 0xFF9F0A, 0xFF453A, 0x0A84FF, 0xFF375F, 0x64D2FF, 0x000000, 0xFFFFFF]
+        let surfaces = LightWindowBackground.allCases.flatMap { [$0.windowBG, $0.sidebarBG, $0.card] } + DarkWindowBackground.allCases.flatMap { [$0.windowBG, $0.sidebarBG, $0.card] }
+        let weak = surfaces.flatMap { surface in tints.filter { Contrast.ratio(Contrast.readable($0, on: surface), surface) < 4.5 } }
+        Unit.check("CT-01", abs(Contrast.ratio(0, 0xFFFFFF) - 21) < 0.01 && weak.isEmpty && Contrast.readable(0x18181D, on: 0xFFFFFF) == 0x18181D, weak)
+        Unit.check("CT-02", Contrast.text(onFill: 0x7C6AF2) == 0xFFFFFF && Contrast.text(onFill: 0xFFD60A) == 0x18181D
+            && tints.allSatisfy { Contrast.ratio(Contrast.text(onFill: $0), $0) >= 3 } && Color(hex: 0x12AB9F).hex == 0x12AB9F)
+        Unit.check("RM-01", Theme.motion(.linear, reduce: true) == nil && Theme.motion(.linear, reduce: false) == .linear)
 
         let area = IconHitArea(iconWidth: 60, topGap: 10)
         Unit.check("IC-01", area.area(in: CGRect(x: 10, y: 0, width: 100, height: 100)) == CGRect(x: 30, y: 22, width: 60, height: 66)

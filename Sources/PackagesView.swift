@@ -197,7 +197,7 @@ enum PackageScanner {
             }
         }
 
-        return (entries.sorted { $0.size > $1.size }, caches)
+        return (entries.largestFirst { ($0.size, $0.name) }, caches)
     }
 }
 
@@ -225,7 +225,7 @@ struct PackagesView: View {
                 label: tool,
                 value: max(Double(sz), Double(list.count) * 1_000_000),
                 color: PackageScanner.toolColor(tool),
-                detail: "\(list.count) · \(ByteCountFormatter.string(fromByteCount: sz, countStyle: .file))"
+                detail: "\(list.count) · \(Formatters.amount(sz))"
             )
         }
     }
@@ -290,7 +290,7 @@ struct PackagesView: View {
                 Text("\(entries.count) packages")
                     .font(.system(size: 24, weight: .bold, design: .rounded))
                     .foregroundStyle(Theme.text)
-                Text("\(ByteCountFormatter.string(fromByteCount: totalSize, countStyle: .file)) on your Mac, from \(toolCount) tool\(L10n.s(toolCount))")
+                Text("\(Formatters.amount(totalSize)) on your Mac, from \(toolCount) tool\(L10n.s(toolCount))")
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.secondary)
                 Spacer()
@@ -336,7 +336,7 @@ struct PackagesView: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(Theme.tertiary)
             if totalCacheSize > 0 {
-                Chip(label: L("Caches \(ByteCountFormatter.string(fromByteCount: totalCacheSize, countStyle: .file))"), color: Theme.orange, symbol: "sparkles") {
+                Chip(label: L("Caches \(Formatters.amount(totalCacheSize))"), color: Theme.orange, symbol: "sparkles") {
                     let cmd = caches.map(\.command).joined(separator: " && ")
                     copyCommand(cmd, label: L("Copied cache command"))
                 }
@@ -422,7 +422,7 @@ struct PackagesView: View {
                     }
                     .frame(width: 48, height: 4)
                 }
-                Text(entry.size > 0 ? ByteCountFormatter.string(fromByteCount: entry.size, countStyle: .file) : "")
+                Text(entry.size > 0 ? Formatters.amount(entry.size) : "")
                     .font(.system(size: 11).monospacedDigit())
                     .foregroundStyle(Theme.text)
                     .frame(width: 64, alignment: .trailing)
@@ -434,9 +434,12 @@ struct PackagesView: View {
                 Image(systemName: "doc.on.doc")
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.secondary)
+                    .frame(minWidth: 20, minHeight: 20)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help("Copy cleanup command: \(entry.cleanup)")
+            .accessibilityLabel("Copy cleanup command: \(entry.cleanup)")
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)

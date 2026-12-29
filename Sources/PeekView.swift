@@ -84,7 +84,7 @@ struct PeekView: View {
             }
             .buttonStyle(.plain)
             .font(.system(size: 11.5, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.onAccent)
             .padding(.horizontal, 12).padding(.vertical, 5)
             .background(Capsule().fill(Theme.accent))
 
@@ -134,10 +134,13 @@ struct PeekView: View {
                 showInfo.toggle()
             } label: {
                 Image(systemName: "info.circle")
-                    .foregroundStyle(showInfo ? Theme.accent : Theme.secondary)
+                    .foregroundStyle(showInfo ? Theme.accentText : Theme.secondary)
+                    .frame(minWidth: 20, minHeight: 20)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help("Info")
+            .accessibilityLabel("Info")
 
             Button {
                 window.peekState = nil
@@ -232,6 +235,7 @@ struct PeekView: View {
             }
             .buttonStyle(.plain)
             .disabled(state.index == 0)
+            .accessibilityLabel("Previous")
             Text("\(state.index + 1) of \(state.urls.count)")
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Theme.secondary)
@@ -244,6 +248,7 @@ struct PeekView: View {
             }
             .buttonStyle(.plain)
             .disabled(state.index >= state.urls.count - 1)
+            .accessibilityLabel("Next")
             Spacer()
 
         }
