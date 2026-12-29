@@ -192,7 +192,7 @@ final class SearchModel: NSObject, ObservableObject {
                     localMatches.append(SearchResult(
                         id: "ws-\(ws.id)", kind: .workspace, url: nil,
                         title: ws.name,
-                        subtitle: resource.map { "Matches: \($0.title)" } ?? "\(ws.paths.count + ws.content.count) items",
+                        subtitle: resource.map { L("Matches: \($0.title)") } ?? L("\(ws.paths.count + ws.content.count) items"),
                         workspaceID: ws.id
                     ))
                 }

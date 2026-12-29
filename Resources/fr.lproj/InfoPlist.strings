@@ -1,0 +1,8 @@
+/* Texts from Info.plist that macOS shows: permission requests and the file type name. */
+"NSDesktopFolderUsageDescription" = "Finder Plus parcourt et organise les dossiers que vous ouvrez.";
+"NSDocumentsFolderUsageDescription" = "Finder Plus parcourt et organise les dossiers que vous ouvrez.";
+"NSDownloadsFolderUsageDescription" = "Finder Plus parcourt et organise votre dossier Téléchargements.";
+"NSLocalNetworkUsageDescription" = "Finder Plus recherche les serveurs de fichiers à proximité lorsque vous lancez cette recherche ou vous connectez à un serveur.";
+"NSNetworkVolumesUsageDescription" = "Finder Plus se connecte aux partages réseau que vous choisissez.";
+"NSRemovableVolumesUsageDescription" = "Finder Plus parcourt les disques connectés.";
+"Finder Plus Protected Item" = "Élément protégé Finder Plus";

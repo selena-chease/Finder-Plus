@@ -1,0 +1,8 @@
+/* Texts from Info.plist that macOS shows: permission requests and the file type name. */
+"NSDesktopFolderUsageDescription" = "Finder Plusは、開いたフォルダを表示して整理します。";
+"NSDocumentsFolderUsageDescription" = "Finder Plusは、開いたフォルダを表示して整理します。";
+"NSDownloadsFolderUsageDescription" = "Finder Plusは、ダウンロードフォルダを表示して整理します。";
+"NSLocalNetworkUsageDescription" = "Finder Plusは、近くのサーバの検索を選んだときやサーバに接続するときに、近くのファイルサーバを検出します。";
+"NSNetworkVolumesUsageDescription" = "Finder Plusは、選択したネットワーク共有に接続します。";
+"NSRemovableVolumesUsageDescription" = "Finder Plusは、接続されたドライブの内容を表示します。";
+"Finder Plus Protected Item" = "Finder Plusの保護された項目";

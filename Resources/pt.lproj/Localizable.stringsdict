@@ -114,54 +114,6 @@
 			<string>%lld ficheiros com mais de 90 dias</string>
 		</dict>
 	</dict>
-	<key>%lld file%@ · %@</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@n@%@ · %@</string>
-		<key>n</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld ficheiro</string>
-			<key>other</key>
-			<string>%lld ficheiros</string>
-		</dict>
-	</dict>
-	<key>%lld files</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@n@</string>
-		<key>n</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld ficheiro</string>
-			<key>other</key>
-			<string>%lld ficheiros</string>
-		</dict>
-	</dict>
-	<key>%lld files · %@</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@n@ · %@</string>
-		<key>n</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld ficheiro</string>
-			<key>other</key>
-			<string>%lld ficheiros</string>
-		</dict>
-	</dict>
 	<key>%lld folder%@</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -763,6 +715,150 @@
 			<string>%lld item contido</string>
 			<key>other</key>
 			<string>%lld itens contidos</string>
+		</dict>
+	</dict>
+	<key>%lld added items are no longer available.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld elemento adicionado já não está disponível</string>
+			<key>other</key>
+			<string>%lld elementos adicionados já não estão disponíveis</string>
+		</dict>
+	</dict>
+	<key>%lld conflicting files will be left in place. You can undo afterwards.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@. Pode anular depois.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld ficheiro em conflito será deixado onde está</string>
+			<key>other</key>
+			<string>%lld ficheiros em conflito serão deixados onde estão</string>
+		</dict>
+	</dict>
+	<key>%lld items could not be changed. Check file permissions and retry.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Não foi possível alterar %#@n@. Verifique as permissões dos arquivos e tente novamente.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld item</string>
+			<key>other</key>
+			<string>%lld itens</string>
+		</dict>
+	</dict>
+	<key>%lld of %lld items completed</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld de %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld elemento concluído</string>
+			<key>other</key>
+			<string>%lld elementos concluídos</string>
+		</dict>
+	</dict>
+	<key>Move %lld files into kind folders inside %@?</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Mover %#@n@ para pastas por tipo dentro de %@?</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld ficheiro</string>
+			<key>other</key>
+			<string>%lld ficheiros</string>
+		</dict>
+	</dict>
+	<key>%lld matching data copies. Review before deleting.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ com dados idênticos. Reveja antes de apagar.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld cópia</string>
+			<key>other</key>
+			<string>%lld cópias</string>
+		</dict>
+	</dict>
+	<key>%lld photos</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld fotografia</string>
+			<key>other</key>
+			<string>%lld fotografias</string>
+		</dict>
+	</dict>
+	<key>%lld other files</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld outro ficheiro</string>
+			<key>other</key>
+			<string>%lld outros ficheiros</string>
+		</dict>
+	</dict>
+	<key>%lld tags on this Mac</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ neste Mac</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld etiqueta</string>
+			<key>other</key>
+			<string>%lld etiquetas</string>
 		</dict>
 	</dict>
 </dict>

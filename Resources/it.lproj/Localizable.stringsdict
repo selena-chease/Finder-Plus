@@ -557,5 +557,85 @@
 			<string>%lld elementi contenuti</string>
 		</dict>
 	</dict>
+	<key>%lld added items are no longer available.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld elemento aggiunto non è più disponibile</string>
+			<key>other</key>
+			<string>%lld elementi aggiunti non sono più disponibili</string>
+		</dict>
+	</dict>
+	<key>%lld conflicting files will be left in place. You can undo afterwards.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@. Puoi annullare in seguito.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld file in conflitto resterà dov’è</string>
+			<key>other</key>
+			<string>%lld file in conflitto resteranno dove sono</string>
+		</dict>
+	</dict>
+	<key>%lld items could not be changed. Check file permissions and retry.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Impossibile modificare %#@n@. Controlla i permessi dei file e riprova.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld elemento</string>
+			<key>other</key>
+			<string>%lld elementi</string>
+		</dict>
+	</dict>
+	<key>%lld of %lld items completed</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld di %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld elemento completato</string>
+			<key>other</key>
+			<string>%lld elementi completati</string>
+		</dict>
+	</dict>
+	<key>%lld matching data copies. Review before deleting.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld copia con dati identici. Controllala prima di eliminarla</string>
+			<key>other</key>
+			<string>%lld copie con dati identici. Controllale prima di eliminarle</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

@@ -1,0 +1,8 @@
+/* Texts from Info.plist that macOS shows: permission requests and the file type name. */
+"NSDesktopFolderUsageDescription" = "A Finder Plus az Ön által megnyitott mappákat böngészi és rendezi.";
+"NSDocumentsFolderUsageDescription" = "A Finder Plus az Ön által megnyitott mappákat böngészi és rendezi.";
+"NSDownloadsFolderUsageDescription" = "A Finder Plus a Letöltések mappát böngészi és rendezi.";
+"NSLocalNetworkUsageDescription" = "A Finder Plus a közeli fájlszervereket keresi meg, amikor a Közeli szerverek felderítése lehetőséget választja, vagy szerverhez csatlakozik.";
+"NSNetworkVolumesUsageDescription" = "A Finder Plus az Ön által választott hálózati megosztásokhoz csatlakozik.";
+"NSRemovableVolumesUsageDescription" = "A Finder Plus a csatlakoztatott meghajtókat böngészi.";
+"Finder Plus Protected Item" = "Finder Plus védett elem";
