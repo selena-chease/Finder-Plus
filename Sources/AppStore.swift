@@ -158,6 +158,7 @@ struct PersistedState: Codable {
     var showWorkspaces: Bool?
     var showCollections: Bool?
     var showFavorites: Bool?
+    var showNetwork: Bool?
     var persistedTabs: [PersistedTab]?
     var activeTabIndex: Int?
     var enabledWidgets: [String]?
@@ -257,6 +258,12 @@ final class AppStore: ObservableObject {
     @Published var showWorkspaces = true { didSet { save() } }
     @Published var showCollections = true { didSet { save() } }
     @Published var showFavorites = true { didSet { save() } }
+    @Published var showNetwork = true {
+        didSet {
+            save()
+            if !showNetwork { BonjourBrowser.shared.stop() }
+        }
+    }
     @Published var persistedTabs: [PersistedTab] = [] { didSet { save() } }
     @Published var activeTabIndex: Int? { didSet { save() } }
     @Published var enabledWidgets = HomeWidgets.defaults { didSet { save() } }
@@ -404,6 +411,7 @@ final class AppStore: ObservableObject {
         showWorkspaces = state.showWorkspaces ?? true
         showCollections = state.showCollections ?? true
         showFavorites = state.showFavorites ?? true
+        showNetwork = state.showNetwork ?? true
         persistedTabs = state.persistedTabs ?? []
         activeTabIndex = state.activeTabIndex
         enabledWidgets = state.enabledWidgets ?? HomeWidgets.defaults
@@ -545,6 +553,7 @@ final class AppStore: ObservableObject {
         state.showWorkspaces = showWorkspaces
         state.showCollections = showCollections
         state.showFavorites = showFavorites
+        state.showNetwork = showNetwork
         state.persistedTabs = persistedTabs
         state.activeTabIndex = activeTabIndex
         state.enabledWidgets = enabledWidgets

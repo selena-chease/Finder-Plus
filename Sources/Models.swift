@@ -328,7 +328,8 @@ enum Formatters {
         bytes == 0 ? "" : bytes.string
     }
 
-    /// An amount within a sentence, where zero has to be written out.
+    /// An amount within a sentence that needs a number, such as "0 bytes of 5 MB".
+    /// A size on its own goes through `size`, which leaves out a zero.
     static func amount(_ bytes: Int64) -> String { bytes.string }
 
     /// With every byte, such as "354 KB (354,123 bytes)".
@@ -479,6 +480,9 @@ extension URL {
     }
 
     var breadcrumb: String {
+        // Cloud drives start at the drive rather than inside ~/Library.
+        let chain = folderHierarchy
+        if let first = chain.first, first.path != "/" { return chain.map(\.labelName).joined(separator: " › ") }
         let home = FileManager.default.homeDirectoryForCurrentUser
         if path == home.path { return home.lastPathComponent }
         let inHome = path.hasPrefix(home.path + "/")

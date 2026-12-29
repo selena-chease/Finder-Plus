@@ -802,26 +802,25 @@ struct TagResultsView: View {
                 ForEach(items) { item in
                     let isSelected = selectedURL == item.url
                     VStack(spacing: 8) {
-                        if item.isBrowsable {
-                            FolderIcon(url: item.url, width: px)
-                        } else {
-                            FileThumbnail(url: item.url, size: px, corner: 8)
+                        Group {
+                            if item.isBrowsable {
+                                FolderIcon(url: item.url, width: px)
+                            } else {
+                                FileThumbnail(url: item.url, size: px, corner: 8)
+                            }
                         }
+                        .finderIconPlate(selected: isSelected)
                         Text(item.name)
                             .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(isSelected && !store.showItemCards ? Color.white : Theme.text)
                             .lineLimit(2)
                             .multilineTextAlignment(.center)
+                            .selectedNameHighlight(isSelected && (FinderSelection.isOn || !store.showItemCards))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(
-                                RoundedRectangle(cornerRadius: 5)
-                                    .fill(isSelected && !store.showItemCards ? Theme.accent : Color.clear)
-                            )
                     }
                     .frame(maxWidth: .infinity)
                     .padding(10)
-                    .fileOSCard(selected: isSelected, chrome: store.showItemCards)
+                    .fileOSCard(selected: isSelected && !FinderSelection.isOn, chrome: store.showItemCards)
                     .contentShape(Rectangle())
                     .onClick(select: { select(item) }, open: { openItem(item) })
                     .contextMenu { itemContextMenu(item) }
@@ -890,19 +889,23 @@ struct TagResultsView: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.cardMinimum), spacing: Self.cardSpacing)], spacing: Self.cardSpacing) {
                 ForEach(items) { item in
                     let isSelected = selectedURL == item.url
+                    let highlightsCard = isSelected && !FinderSelection.isOn
                     VStack(spacing: 8) {
-                        if item.isBrowsable {
-                            FolderIcon(url: item.url, color: tagColor, width: 76)
-                                .frame(height: 68)
-                        } else {
-                            FileThumbnail(url: item.url, size: 68, corner: 9)
+                        Group {
+                            if item.isBrowsable {
+                                FolderIcon(url: item.url, color: tagColor, width: 76)
+                                    .frame(height: 68)
+                            } else {
+                                FileThumbnail(url: item.url, size: 68, corner: 9)
+                            }
                         }
+                        .finderIconPlate(selected: isSelected)
                         VStack(spacing: 2) {
                             Text(item.name)
                                 .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(Theme.text)
                                 .lineLimit(2)
                                 .multilineTextAlignment(.center)
+                                .selectedNameHighlight(isSelected && FinderSelection.isOn)
                             Text(item.url.deletingLastPathComponent().displayName)
                                 .font(.system(size: 10))
                                 .foregroundStyle(Theme.secondary)
@@ -914,11 +917,11 @@ struct TagResultsView: View {
                     .padding(.vertical, 10)
                     .background(
                         RoundedRectangle(cornerRadius: 11)
-                            .fill(isSelected ? Theme.accentSoft : Theme.card)
+                            .fill(highlightsCard ? Theme.accentSoft : Theme.card)
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 11)
-                            .strokeBorder(isSelected ? Theme.accent : Theme.stroke, lineWidth: isSelected ? 1.5 : 1)
+                            .strokeBorder(highlightsCard ? Theme.accent : Theme.stroke, lineWidth: highlightsCard ? 1.5 : 1)
                     )
                     .contentShape(Rectangle())
                     .onClick(select: { select(item) }, open: { openItem(item) })

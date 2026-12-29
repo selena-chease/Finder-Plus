@@ -1,6 +1,7 @@
 "%@ cores" = "Rdzenie: %@";
 "%@ free of %@" = "%@ wolne z %@";
 "%@ in files · 64 MiB collection limit" = "%@ w plikach · limit kolekcji 64 MiB";
+"64 MiB collection limit" = "Limit kolekcji 64 MiB";
 "%@ is tidy" = "W „%@” panuje porządek";
 "%@ of %@ used" = "Użyte: %@ z %@";
 "%@ on your Mac, from %lld tool%@" = "%@ na Twoim Macu, z narzędzi: %lld%@";
@@ -28,6 +29,7 @@
 "%lld files · %@" = "Pliki: %lld · %@";
 "%lld files · %lld MCP" = "Pliki: %lld · MCP: %lld";
 "%lld folders · %lld loose files" = "Foldery: %lld · luźne pliki: %lld";
+"%lld installer%@" = "Instalatory: %lld%@";
 "%lld installer%@ · %@" = "Instalatory: %lld%@ · %@";
 "%lld item%@ will be deleted, including those on connected drives. This can’t be undone." = "Elementy do usunięcia: %lld%@, także na podłączonych dyskach. Tej czynności nie można cofnąć.";
 "%lld items inside the folders already exist" = "Elementy już istniejące w folderach: %lld";
@@ -884,7 +886,6 @@
 "Your call" = "Twoja decyzja";
 "Your iPhone" = "Twój iPhone";
 "ZIP" = "ZIP";
-"and %lld file%@" = "i pliki: %lld%@";
 "and %lld more" = "i jeszcze %lld";
 "as Columns" = "jako kolumny";
 "as Gallery" = "jako galeria";
@@ -1027,6 +1028,7 @@
 "Show Workspaces in the sidebar, Home, and menus" = "Pokazuj przestrzenie na pasku bocznym, na stronie początkowej i w menu";
 "Show Collections in the sidebar and menus" = "Pokazuj kolekcje na pasku bocznym i w menu";
 "Show Favorites in the sidebar, toolbar, and menus" = "Pokazuj ulubione na pasku bocznym, pasku narzędzi i w menu";
+"Show Network in the sidebar and menus" = "Pokazuj sieć na pasku bocznym i w menu";
 "Hiding a feature removes it from the sidebar and menus without deleting your saved items. Turn it back on anytime." = "Ukryta funkcja znika z paska bocznego i menu, ale zachowane rzeczy nie są usuwane. Możesz ją włączyć ponownie w każdej chwili.";
 "No collections" = "Brak kolekcji";
 "Start a line with “- [ ]” in the Quick Note to see it here." = "Zacznij wiersz od „- [ ]” w szybkiej notatce, aby zobaczyć go tutaj.";
@@ -1046,3 +1048,16 @@
 "Light background" = "Jasne tło";
 "Window background color in dark mode" = "Kolor tła okien w trybie ciemnym";
 "Window background color in light mode" = "Kolor tła okien w trybie jasnym";
+"Information" = "Informacje";
+"Content created" = "Utworzenie zawartości";
+"Content modified" = "Zmiana zawartości";
+"Color profile" = "Profil koloru";
+"Camera" = "Aparat";
+"Duration" = "Czas trwania";
+"Codecs" = "Kodeki";
+"Version" = "Wersja";
+"Owner" = "Właściciel";
+"Permissions" = "Uprawnienia";
+"Downloaded" = "Pobrano";
+"Not downloaded" = "Nie pobrano";
+"Add Tag…" = "Dodaj tag…";

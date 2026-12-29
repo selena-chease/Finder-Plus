@@ -283,6 +283,12 @@ struct DetailView: View {
         .onChange(of: store.showCollections) { _, show in
             if !show, case .vault = window.selection { window.selection = .home }
         }
+        .onChange(of: store.showNetwork) { _, show in
+            // The server stays connected, so its folder stays open.
+            if !show, case .network = window.selection {
+                window.selection = window.sidebarItem(for: window.focusedBrowser.directory)
+            }
+        }
     }
 }
 
@@ -735,8 +741,10 @@ struct FilesCommands: Commands {
                 .keyboardShortcut("h", modifiers: [.command, .shift])
             Button(store?.t("sidebar.freeUpSpace") ?? "Free Up Space") { window?.selection = .smartClean }
                 .keyboardShortcut("k", modifiers: [.command, .option])
-            Button("Connect to Server…") { window?.showConnectServer = true }
-                .keyboardShortcut("k", modifiers: [.command, .shift])
+            if store?.showNetwork != false {
+                Button("Connect to Server…") { window?.showConnectServer = true }
+                    .keyboardShortcut("k", modifiers: [.command, .shift])
+            }
             Divider()
             Button("Open in Terminal") { window?.openInTerminal() }
                 .keyboardShortcut("t", modifiers: [.command, .option, .shift])

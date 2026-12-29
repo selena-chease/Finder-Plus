@@ -1,6 +1,7 @@
 "%@ cores" = "%@ núcleos";
 "%@ free of %@" = "%@ livres de %@";
 "%@ in files · 64 MiB collection limit" = "%@ em ficheiros · limite de 64 MiB por coleção";
+"64 MiB collection limit" = "Limite de 64 MiB por coleção";
 "%@ is tidy" = "%@ está arrumada";
 "%@ of %@ used" = "%@ de %@ usados";
 "%@ on your Mac, from %lld tool%@" = "%@ no seu Mac, de %lld ferramentas%@";
@@ -28,6 +29,7 @@
 "%lld files · %@" = "%lld ficheiros · %@";
 "%lld files · %lld MCP" = "%lld ficheiros · %lld MCP";
 "%lld folders · %lld loose files" = "%lld pastas · %lld ficheiros soltos";
+"%lld installer%@" = "%lld programas de instalação%@";
 "%lld installer%@ · %@" = "%lld programas de instalação%@ · %@";
 "%lld item%@ will be deleted, including those on connected drives. This can’t be undone." = "Itens a apagar: %lld%@, incluindo os de unidades ligadas. Esta ação não pode ser desfeita.";
 "%lld items inside the folders already exist" = "%lld itens dentro das pastas já existem";
@@ -884,7 +886,6 @@
 "Your call" = "A decisão é sua";
 "Your iPhone" = "O seu iPhone";
 "ZIP" = "ZIP";
-"and %lld file%@" = "e %lld ficheiros%@";
 "and %lld more" = "e mais %lld";
 "as Columns" = "como colunas";
 "as Gallery" = "como galeria";
@@ -1027,6 +1028,7 @@
 "Show Workspaces in the sidebar, Home, and menus" = "Mostrar os espaços na barra lateral, no Início e nos menus";
 "Show Collections in the sidebar and menus" = "Mostrar as coleções na barra lateral e nos menus";
 "Show Favorites in the sidebar, toolbar, and menus" = "Mostrar os favoritos na barra lateral, na barra de ferramentas e nos menus";
+"Show Network in the sidebar and menus" = "Mostrar a rede na barra lateral e nos menus";
 "Hiding a feature removes it from the sidebar and menus without deleting your saved items. Turn it back on anytime." = "Uma funcionalidade oculta desaparece da barra lateral e dos menus, sem que os itens guardados sejam apagados. Você pode reativá-la a qualquer momento.";
 "No collections" = "Sem coleções";
 "Start a line with “- [ ]” in the Quick Note to see it here." = "Comece uma linha com “- [ ]” na nota rápida para vê-la aqui.";
@@ -1046,3 +1048,16 @@
 "Light background" = "Fundo claro";
 "Window background color in dark mode" = "Cor de fundo das janelas no modo escuro";
 "Window background color in light mode" = "Cor de fundo das janelas no modo claro";
+"Information" = "Informações";
+"Content created" = "Conteúdo criado";
+"Content modified" = "Conteúdo modificado";
+"Color profile" = "Perfil de cor";
+"Camera" = "Câmara";
+"Duration" = "Duração";
+"Codecs" = "Codecs";
+"Version" = "Versão";
+"Owner" = "Proprietário";
+"Permissions" = "Permissões";
+"Downloaded" = "Descarregado";
+"Not downloaded" = "Não descarregado";
+"Add Tag…" = "Adicionar etiqueta…";

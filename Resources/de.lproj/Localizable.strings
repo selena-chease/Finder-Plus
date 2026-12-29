@@ -1,6 +1,7 @@
 "%@ cores" = "%@ Kerne";
 "%@ free of %@" = "%@ frei von %@";
 "%@ in files · 64 MiB collection limit" = "%@ in Dateien · 64-MiB-Limit pro Sammlung";
+"64 MiB collection limit" = "64-MiB-Limit pro Sammlung";
 "%@ is tidy" = "%@ ist aufgeräumt";
 "%@ of %@ used" = "%@ von %@ belegt";
 "%@ on your Mac, from %lld tool%@" = "%@ auf deinem Mac, aus %lld Tools%@";
@@ -28,6 +29,7 @@
 "%lld files · %@" = "%lld Dateien · %@";
 "%lld files · %lld MCP" = "%lld Dateien · %lld MCP";
 "%lld folders · %lld loose files" = "%lld Ordner · %lld lose Dateien";
+"%lld installer%@" = "%lld Installationsprogramme%@";
 "%lld installer%@ · %@" = "%lld Installationsprogramme%@ · %@";
 "%lld item%@ will be deleted, including those on connected drives. This can’t be undone." = "%lld Objekte werden%@ gelöscht, auch auf angeschlossenen Laufwerken. Dies kann nicht widerrufen werden.";
 "%lld items inside the folders already exist" = "%lld Objekte in den Ordnern sind bereits vorhanden";
@@ -884,7 +886,6 @@
 "Your call" = "Deine Entscheidung";
 "Your iPhone" = "Dein iPhone";
 "ZIP" = "ZIP";
-"and %lld file%@" = "und %lld Dateien%@";
 "and %lld more" = "und %lld weitere";
 "as Columns" = "als Spalten";
 "as Gallery" = "als Galerie";
@@ -1027,6 +1028,7 @@
 "Show Workspaces in the sidebar, Home, and menus" = "Arbeitsbereiche in der Seitenleiste, auf der Startseite und in Menüs anzeigen";
 "Show Collections in the sidebar and menus" = "Sammlungen in der Seitenleiste und in Menüs anzeigen";
 "Show Favorites in the sidebar, toolbar, and menus" = "Favoriten in der Seitenleiste, der Symbolleiste und in Menüs anzeigen";
+"Show Network in the sidebar and menus" = "Netzwerk in der Seitenleiste und in Menüs anzeigen";
 "Hiding a feature removes it from the sidebar and menus without deleting your saved items. Turn it back on anytime." = "Ausgeblendete Funktionen verschwinden aus der Seitenleiste und den Menüs, Ihre gesicherten Objekte bleiben erhalten. Sie können sie jederzeit wieder einschalten.";
 "No collections" = "Keine Sammlungen";
 "Start a line with “- [ ]” in the Quick Note to see it here." = "Beginnen Sie eine Zeile in der Schnellnotiz mit „- [ ]“, um sie hier zu sehen.";
@@ -1046,3 +1048,16 @@
 "Light background" = "Heller Hintergrund";
 "Window background color in dark mode" = "Hintergrundfarbe der Fenster im Dunkelmodus";
 "Window background color in light mode" = "Hintergrundfarbe der Fenster im Hellmodus";
+"Information" = "Informationen";
+"Content created" = "Inhalt erstellt";
+"Content modified" = "Inhalt geändert";
+"Color profile" = "Farbprofil";
+"Camera" = "Kamera";
+"Duration" = "Dauer";
+"Codecs" = "Codecs";
+"Version" = "Version";
+"Owner" = "Eigentümer";
+"Permissions" = "Zugriffsrechte";
+"Downloaded" = "Geladen";
+"Not downloaded" = "Nicht geladen";
+"Add Tag…" = "Tag hinzufügen …";

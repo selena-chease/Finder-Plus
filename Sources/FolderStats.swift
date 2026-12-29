@@ -10,9 +10,13 @@ final class FolderStats: ObservableObject {
         /// False if macOS or the file permissions keep the folder closed.
         var readable = true
 
-        var sizeText: String { Formatters.amount(size) }
+        /// Empty for zero: the folder is empty, or its size is not known.
+        var sizeText: String { Formatters.size(size) }
         /// The line under a folder's name: item count and size.
-        var summary: String { readable ? L("\(count) items · \(sizeText)") : L("No access") }
+        var summary: String {
+            guard readable else { return L("No access") }
+            return size > 0 ? L("\(count) items · \(sizeText)") : L("\(count) items")
+        }
     }
 
     @Published private(set) var stats: [URL: Stat] = [:]

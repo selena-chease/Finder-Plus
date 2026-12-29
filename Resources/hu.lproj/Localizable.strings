@@ -1,6 +1,7 @@
 "%@ cores" = "%@ mag";
 "%@ free of %@" = "%@ szabad / %@";
 "%@ in files · 64 MiB collection limit" = "%@ fájlokban · gyűjteménykorlát: 64 MiB";
+"64 MiB collection limit" = "Gyűjteménykorlát: 64 MiB";
 "%@ is tidy" = "A(z) %@ rendben van";
 "%@ of %@ used" = "%@ / %@ foglalt";
 "%@ on your Mac, from %lld tool%@" = "%@ a Macen, %lld eszközből%@";
@@ -28,6 +29,7 @@
 "%lld files · %@" = "%lld fájl · %@";
 "%lld files · %lld MCP" = "%lld fájl · %lld MCP";
 "%lld folders · %lld loose files" = "%lld mappa · %lld különálló fájl";
+"%lld installer%@" = "%lld telepítő%@";
 "%lld installer%@ · %@" = "%lld telepítő%@ · %@";
 "%lld item%@ will be deleted, including those on connected drives. This can’t be undone." = "%lld elem%@ törlődik, a csatlakoztatott meghajtókon lévők is. Ez nem vonható vissza.";
 "%lld items inside the folders already exist" = "%lld elem már létezik a mappákban";
@@ -884,7 +886,6 @@
 "Your call" = "Ön dönt";
 "Your iPhone" = "Az Ön iPhone-ja";
 "ZIP" = "ZIP";
-"and %lld file%@" = "és még %lld fájl%@";
 "and %lld more" = "és még %lld";
 "as Columns" = "Oszlopokként";
 "as Gallery" = "Galériaként";
@@ -1027,6 +1028,7 @@
 "Show Workspaces in the sidebar, Home, and menus" = "A munkaterületek megjelenítése az oldalsávon, a kezdőlapon és a menükben";
 "Show Collections in the sidebar and menus" = "A gyűjtemények megjelenítése az oldalsávon és a menükben";
 "Show Favorites in the sidebar, toolbar, and menus" = "A kedvencek megjelenítése az oldalsávon, az eszközsoron és a menükben";
+"Show Network in the sidebar and menus" = "A hálózat megjelenítése az oldalsávon és a menükben";
 "Hiding a feature removes it from the sidebar and menus without deleting your saved items. Turn it back on anytime." = "Az elrejtett funkció eltűnik az oldalsávról és a menükből, de a mentett elemei megmaradnak. Bármikor visszakapcsolhatja.";
 "No collections" = "Nincs gyűjtemény";
 "Start a line with “- [ ]” in the Quick Note to see it here." = "Kezdjen egy sort a „- [ ]” jelöléssel a gyorsjegyzetben, és itt megjelenik.";
@@ -1046,3 +1048,16 @@
 "Light background" = "Világos háttér";
 "Window background color in dark mode" = "Az ablakok háttérszíne sötét módban";
 "Window background color in light mode" = "Az ablakok háttérszíne világos módban";
+"Information" = "Információ";
+"Content created" = "Tartalom létrehozva";
+"Content modified" = "Tartalom módosítva";
+"Color profile" = "Színprofil";
+"Camera" = "Kamera";
+"Duration" = "Időtartam";
+"Codecs" = "Kodekek";
+"Version" = "Verzió";
+"Owner" = "Tulajdonos";
+"Permissions" = "Jogosultságok";
+"Downloaded" = "Letöltve";
+"Not downloaded" = "Nincs letöltve";
+"Add Tag…" = "Címke hozzáadása…";

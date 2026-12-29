@@ -579,7 +579,7 @@ struct GlassFolderIcon: View {
                     }
                 }
                 .overlay(alignment: .bottomLeading) {
-                    if !isMini, let sizeText {
+                    if !isMini, let sizeText, !sizeText.isEmpty {
                         Text(sizeText)
                             .font(.system(size: max(8, width * 0.062), weight: .medium))
                             .foregroundStyle(.white.opacity(0.85))
@@ -1014,7 +1014,8 @@ struct FlowLegend: View {
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: 8)], alignment: .leading, spacing: 6) {
-            ForEach(segments) { seg in
+            // Only what the bar shows, too.
+            ForEach(segments.filter { $0.value > 0 }) { seg in
                 HStack(spacing: 6) {
                     RoundedRectangle(cornerRadius: 2.5)
                         .fill(seg.color)
@@ -1102,18 +1103,31 @@ struct FileOSPillButton: View {
     let title: String
     var symbol: String?
     var prominent = false
+    /// Shows only the symbol; the title becomes its tooltip.
+    var iconOnly = false
     var color: Color = Theme.accent
     var action: () -> Void
 
     var body: some View {
+        if iconOnly {
+            button.help(L10n.ui(title, locale)).accessibilityLabel(L10n.ui(title, locale))
+        } else {
+            button
+        }
+    }
+
+    private var button: some View {
         Button(action: action) {
             HStack(spacing: 5) {
                 if let symbol {
                     Image(systemName: symbol)
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: iconOnly ? 13 : 11, weight: .semibold))
+                        .frame(width: iconOnly ? 18 : nil, height: iconOnly ? 16 : nil)
                 }
-                Text(L10n.ui(title, locale))
-                    .font(.system(size: 11.5, weight: .semibold))
+                if !iconOnly {
+                    Text(L10n.ui(title, locale))
+                        .font(.system(size: 11.5, weight: .semibold))
+                }
             }
             .foregroundStyle(prominent ? Theme.text(onFill: color) : Theme.text)
             .padding(.horizontal, 12)
@@ -1124,6 +1138,7 @@ struct FileOSPillButton: View {
             .overlay(
                 Capsule().strokeBorder(prominent ? color.opacity(0.4) : Theme.stroke, lineWidth: 1)
             )
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
     }
@@ -1286,6 +1301,51 @@ extension View {
                     .strokeBorder(selected ? Theme.accent.opacity(0.75) : (chrome ? Theme.stroke : Color.clear), lineWidth: selected ? 1.5 : 1)
             )
     }
+}
+
+/// Marks a selected item as Finder does, with a gray plate behind the icon and
+/// the accent behind the name, for the folder icons drawn as in Finder.
+/// Nothing here takes up space, so selecting an item doesn't move the others.
+enum FinderSelection {
+    static var isOn: Bool { FolderIconSettings.shared.style == .finder }
+    /// How far the plate reaches past the icon. Fits above the name's highlight.
+    static let plateMargin: CGFloat = 5
+}
+
+private struct SelectedNameHighlight: ViewModifier {
+    let on: Bool
+    @Environment(\.controlActiveState) private var windowState
+
+    func body(content: Content) -> some View {
+        // Gray in a window in the background, like the selection of a list.
+        let active = windowState != .inactive
+        content
+            .foregroundStyle(on && active ? Theme.onAccent : Theme.text)
+            .background {
+                if on {
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(active ? Theme.accent : Color(nsColor: .unemphasizedSelectedContentBackgroundColor))
+                        .padding(.horizontal, -5)
+                        .padding(.vertical, -1)
+                }
+            }
+    }
+}
+
+extension View {
+    /// The plate behind a selected icon; only with Finder's folder icons.
+    func finderIconPlate(selected: Bool) -> some View {
+        background {
+            if selected && FinderSelection.isOn {
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(Color.primary.opacity(0.13))
+                    .padding(-FinderSelection.plateMargin)
+            }
+        }
+    }
+
+    /// The color of a name under an icon, on the accent when `on`.
+    func selectedNameHighlight(_ on: Bool) -> some View { modifier(SelectedNameHighlight(on: on)) }
 }
 
 /// Keep filesystem and bundle lookups out of SwiftUI body evaluation.

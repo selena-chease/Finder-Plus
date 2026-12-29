@@ -173,6 +173,7 @@ import Foundation
         state.showWorkspaces = false
         state.showCollections = false
         state.showFavorites = false
+        state.showNetwork = false
         state.persistedTabs = [PersistedTab(path: "/t", pinned: true, title: "T", color: "Red", paneLayout: "single", panePaths: ["/t"], focusedPaneIndex: 0)]
         state.activeTabIndex = 0
         state.enabledWidgets = ["todo"]
@@ -227,7 +228,7 @@ import Foundation
         try Data(#"{"folderBookmarks":[],"workspaces":[],"webBookmarks":[],"networkServers":[],"pinnedFolders":[],"recentPaths":[],"folderNotes":{}}"#.utf8).write(to: url)
         let old = AppStore()
         Unit.check("AS-14", old.appearance == "dark" && old.iconDensity == "medium" && old.restoreTabs && old.showItemCards && old.showFolderInfoButton
-            && old.showSidebarShelf && old.showWorkspaces && old.showCollections && old.showFavorites
+            && old.showSidebarShelf && old.showWorkspaces && old.showCollections && old.showFavorites && old.showNetwork
             && old.tabBarPosition == "top" && old.language == "system" && old.themeAccent == Theme.defaultAccent
             && old.enabledWidgets == HomeWidgets.defaults && old.collections.isEmpty
             && !fm.enumeratorNames(support).contains { $0.hasPrefix("store.corrupt-") })

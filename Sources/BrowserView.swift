@@ -1947,11 +1947,12 @@ struct FolderCard: View {
                 width: width
             )
             .frame(height: tall ? width : nil)
+            .finderIconPlate(selected: selected)
             if renaming {
                 InlineRenameField(text: $renameText, isFolder: item.isDirectory, commit: commitRename, cancel: cancelRename)
                     .frame(maxWidth: width + 20)
             } else {
-                CardName(item: item)
+                CardName(item: item, selected: selected)
                 if let subtitle {
                     Text(subtitle)
                         .font(.system(size: 10.5))
@@ -1969,7 +1970,7 @@ struct FolderCard: View {
         .padding(.horizontal, 8)
         // Cards that show their background are all as high as the highest of the row.
         .frame(maxWidth: .infinity, maxHeight: store.showItemCards ? .infinity : nil, alignment: .top)
-        .fileOSCard(selected: selected, chrome: store.showItemCards)
+        .fileOSCard(selected: selected && !FinderSelection.isOn, chrome: store.showItemCards)
         .opacity(item.isHidden ? 0.55 : 1)
     }
 }
@@ -1977,16 +1978,17 @@ struct FolderCard: View {
 /// The name under an icon, on up to two lines, after its tag dots as in Finder.
 struct CardName: View {
     let item: FileItem
+    var selected = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             if !item.tags.isEmpty { NativeTagDots(item: item, size: 8) }
             Text(item.name)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Theme.text)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
         }
+        .selectedNameHighlight(selected && FinderSelection.isOn)
     }
 }
 
@@ -2126,11 +2128,12 @@ struct FileCard: View {
                 }
             }
             .frame(width: width, height: width)
+            .finderIconPlate(selected: selected)
             if renaming {
                 InlineRenameField(text: $renameText, isFolder: item.isDirectory, commit: commitRename, cancel: cancelRename)
                     .frame(maxWidth: width + 20)
             } else {
-                CardName(item: item)
+                CardName(item: item, selected: selected)
                 // An empty file keeps the line, so the cards of a row stay level.
                 Text(item.size > 0 ? Formatters.size(item.size) : " ")
                     .font(.system(size: 10.5))
@@ -2142,7 +2145,7 @@ struct FileCard: View {
         .padding(.horizontal, 8)
         // Cards that show their background are all as high as the highest of the row.
         .frame(maxWidth: .infinity, maxHeight: store.showItemCards ? .infinity : nil, alignment: .top)
-        .fileOSCard(selected: selected, chrome: store.showItemCards)
+        .fileOSCard(selected: selected && !FinderSelection.isOn, chrome: store.showItemCards)
         .opacity(item.isHidden ? 0.55 : 1)
         .task(id: item.url) {
             if item.group == .videos {

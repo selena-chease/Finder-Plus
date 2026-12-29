@@ -1,6 +1,7 @@
 "%@ cores" = "%@ cœurs";
 "%@ free of %@" = "%@ libres sur %@";
 "%@ in files · 64 MiB collection limit" = "%@ dans les fichiers · limite de 64 Mio par collection";
+"64 MiB collection limit" = "Limite de 64 Mio par collection";
 "%@ is tidy" = "%@ est bien rangé";
 "%@ of %@ used" = "%@ utilisés sur %@";
 "%@ on your Mac, from %lld tool%@" = "%@ sur votre Mac, provenant de %lld outils%@";
@@ -28,6 +29,7 @@
 "%lld files · %@" = "%lld fichiers · %@";
 "%lld files · %lld MCP" = "%lld fichiers · %lld MCP";
 "%lld folders · %lld loose files" = "%lld dossiers · %lld fichiers isolés";
+"%lld installer%@" = "%lld installateurs%@";
 "%lld installer%@ · %@" = "%lld installateurs%@ · %@";
 "%lld item%@ will be deleted, including those on connected drives. This can’t be undone." = "%lld éléments seront supprimés, y compris sur les disques connectés%@. Cette action est irréversible.";
 "%lld items inside the folders already exist" = "%lld éléments des dossiers existent déjà";
@@ -884,7 +886,6 @@
 "Your call" = "À vous de voir";
 "Your iPhone" = "Votre iPhone";
 "ZIP" = "ZIP";
-"and %lld file%@" = "et %lld fichiers%@";
 "and %lld more" = "et %lld de plus";
 "as Columns" = "par colonnes";
 "as Gallery" = "en galerie";
@@ -1027,6 +1028,7 @@
 "Show Workspaces in the sidebar, Home, and menus" = "Afficher les espaces de travail dans la barre latérale, l’accueil et les menus";
 "Show Collections in the sidebar and menus" = "Afficher les collections dans la barre latérale et les menus";
 "Show Favorites in the sidebar, toolbar, and menus" = "Afficher les favoris dans la barre latérale, la barre d’outils et les menus";
+"Show Network in the sidebar and menus" = "Afficher le réseau dans la barre latérale et les menus";
 "Hiding a feature removes it from the sidebar and menus without deleting your saved items. Turn it back on anytime." = "Une fonctionnalité masquée disparaît de la barre latérale et des menus, sans que vos éléments enregistrés soient supprimés. Vous pouvez la réactiver à tout moment.";
 "No collections" = "Aucune collection";
 "Start a line with “- [ ]” in the Quick Note to see it here." = "Commencez une ligne par « - [ ] » dans la note rapide pour la voir ici.";
@@ -1046,3 +1048,16 @@
 "Light background" = "Arrière-plan clair";
 "Window background color in dark mode" = "Couleur de fond des fenêtres en mode sombre";
 "Window background color in light mode" = "Couleur de fond des fenêtres en mode clair";
+"Information" = "Informations";
+"Content created" = "Contenu créé";
+"Content modified" = "Contenu modifié";
+"Color profile" = "Profil colorimétrique";
+"Camera" = "Appareil photo";
+"Duration" = "Durée";
+"Codecs" = "Codecs";
+"Version" = "Version";
+"Owner" = "Propriétaire";
+"Permissions" = "Autorisations";
+"Downloaded" = "Téléchargé";
+"Not downloaded" = "Non téléchargé";
+"Add Tag…" = "Ajouter un tag…";

@@ -142,8 +142,9 @@ import Foundation
     // MARK: Text
 
     static func formatting() {
-        Unit.check("FM-01", Formatters.size(0).isEmpty && Formatters.amount(0).hasPrefix("0") && spaceSizeText(0) == Formatters.amount(0)
-                   && FolderStats.Stat(count: 0, size: 0, dominant: .other, symbol: "folder").sizeText.hasPrefix("0"), Formatters.amount(0))
+        Unit.check("FM-01", Formatters.size(0).isEmpty && Formatters.amount(0).hasPrefix("0") && spaceSizeText(0).isEmpty
+                   && FolderStats.Stat(count: 0, size: 0, dominant: .other, symbol: "folder").sizeText.isEmpty
+                   && !FolderStats.Stat(count: 3, size: 0, dominant: .other, symbol: "folder").summary.contains("·"), Formatters.amount(0))
         let sizes: [(String, Int64)] = [("b", 1), ("a10", 2), ("c", 5), ("a2", 2)]
         let exact = Formatters.exact(354_123)
         Unit.check("FM-06", exact.filter(\.isNumber) == "354354123" && Formatters.exact(12).filter(\.isNumber) == "12", exact)

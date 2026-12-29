@@ -290,9 +290,11 @@ struct PackagesView: View {
                 Text("\(entries.count) packages")
                     .font(.system(size: 24, weight: .bold, design: .rounded))
                     .foregroundStyle(Theme.text)
-                Text("\(Formatters.amount(totalSize)) on your Mac, from \(toolCount) tool\(L10n.s(toolCount))")
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(Theme.secondary)
+                if totalSize > 0 {
+                    Text("\(Formatters.amount(totalSize)) on your Mac, from \(toolCount) tool\(L10n.s(toolCount))")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Theme.secondary)
+                }
                 Spacer()
                 if let copiedNote {
                     StatusPill(text: copiedNote, color: Theme.green, symbol: "doc.on.doc")

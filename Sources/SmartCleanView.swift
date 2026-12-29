@@ -344,7 +344,7 @@ struct SmartCleanView: View {
                             }
                             if !selected.isEmpty {
                                 FileOSPillButton(
-                                    title: L("Clear \(Formatters.amount(selectedSize))"),
+                                    title: selectedSize > 0 ? L("Clear \(Formatters.amount(selectedSize))") : "Clear",
                                     symbol: "sparkles",
                                     prominent: true
                                 ) { showConfirm = true }
@@ -373,7 +373,7 @@ struct SmartCleanView: View {
                         let reclaim = Double(min(used, max(0, selectedSize)))
                         let remainingUsed = max(0, Double(used) - reclaim)
                         let segs: [StorageSegment] = [
-                            StorageSegment(label: "Could be freed", value: reclaim, color: Theme.green, detail: Formatters.amount(selectedSize), striped: true),
+                            StorageSegment(label: "Could be freed", value: reclaim, color: Theme.green, detail: Formatters.size(selectedSize), striped: true),
                             StorageSegment(label: "Used", value: remainingUsed, color: Theme.accent, detail: Formatters.amount(Int64(remainingUsed))),
                             StorageSegment(label: "Free", value: Double(diskFree), color: Theme.orange, detail: Formatters.amount(diskFree)),
                         ]
@@ -416,7 +416,7 @@ struct SmartCleanView: View {
                     if !safeItems.isEmpty {
                         HStack(spacing: 8) {
                             StatusPill(text: "Safe to clear", color: Theme.green, symbol: "checkmark.shield.fill")
-                            Text(Formatters.amount(safeTotal))
+                            Text(Formatters.size(safeTotal))
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(Theme.secondary)
                         }
@@ -429,7 +429,7 @@ struct SmartCleanView: View {
                     if !yourCall.isEmpty {
                         HStack(spacing: 8) {
                             StatusPill(text: "Your call", color: Theme.orange, symbol: "exclamationmark.triangle.fill")
-                            Text(Formatters.amount(yourCallTotal))
+                            Text(Formatters.size(yourCallTotal))
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(Theme.secondary)
                         }
@@ -446,7 +446,7 @@ struct SmartCleanView: View {
             CleanInspectSheet(category: cat)
         }
         .confirmationDialog(
-            "Clear \(Formatters.amount(selectedSize))?",
+            selectedSize > 0 ? Text("Clear \(Formatters.amount(selectedSize))?") : Text("Clear"),
             isPresented: $showConfirm,
             titleVisibility: .visible
         ) {
@@ -489,7 +489,7 @@ struct SmartCleanView: View {
                     .lineLimit(2)
             }
             HStack {
-                Text(Formatters.amount(cat.size))
+                Text(Formatters.size(cat.size))
                     .font(.system(size: 14, weight: .bold, design: .rounded))
                     .foregroundStyle(Theme.text)
                 Spacer()
@@ -584,7 +584,11 @@ struct SmartCleanView: View {
                 window.recordUndo(completedJournal)
                 showWhatIsLeft()
             }
-            return L("Freed about \(Formatters.amount(freed))") + (skippedDuplicates == 0 ? "" : " · " + L("\(skippedDuplicates) changed or unsafe duplicates skipped"))
+            let results = [
+                freed > 0 ? L("Freed about \(Formatters.amount(freed))") : nil,
+                skippedDuplicates > 0 ? L("\(skippedDuplicates) changed or unsafe duplicates skipped") : nil,
+            ].compactMap { $0 }
+            return results.isEmpty ? L("Done") : results.joined(separator: " · ")
         }
     }
 

@@ -1,6 +1,7 @@
 "%@ cores" = "%@ 核";
 "%@ free of %@" = "%2$@ 中有 %1$@ 可用";
 "%@ in files · 64 MiB collection limit" = "文件中 %@ · 收藏集上限 64 MiB";
+"64 MiB collection limit" = "收藏集上限 64 MiB";
 "%@ is tidy" = "%@已整理好";
 "%@ of %@ used" = "已使用 %1$@（共 %2$@）";
 "%@ on your Mac, from %lld tool%@" = "Mac 上占用 %1$@，来自 %2$lld 个工具%3$@";
@@ -28,6 +29,7 @@
 "%lld files · %@" = "%lld 个文件 · %@";
 "%lld files · %lld MCP" = "%lld 个文件 · %lld 个 MCP";
 "%lld folders · %lld loose files" = "%lld 个文件夹 · %lld 个零散文件";
+"%lld installer%@" = "%lld 个安装器%@";
 "%lld installer%@ · %@" = "%lld 个安装器%@ · %@";
 "%lld item%@ will be deleted, including those on connected drives. This can’t be undone." = "将删除 %lld 项%@，包括已连接磁盘上的项目。此操作无法撤销。";
 "%lld items inside the folders already exist" = "文件夹中有 %lld 个项目已存在";
@@ -884,7 +886,6 @@
 "Your call" = "由您决定";
 "Your iPhone" = "您的 iPhone";
 "ZIP" = "ZIP";
-"and %lld file%@" = "以及 %lld 个文件%@";
 "and %lld more" = "以及另外 %lld 个";
 "as Columns" = "为分栏";
 "as Gallery" = "为画廊";
@@ -1027,6 +1028,7 @@
 "Show Workspaces in the sidebar, Home, and menus" = "在边栏、主页和菜单中显示工作区";
 "Show Collections in the sidebar and menus" = "在边栏和菜单中显示合集";
 "Show Favorites in the sidebar, toolbar, and menus" = "在边栏、工具栏和菜单中显示个人收藏";
+"Show Network in the sidebar and menus" = "在边栏和菜单中显示网络";
 "Hiding a feature removes it from the sidebar and menus without deleting your saved items. Turn it back on anytime." = "隐藏功能后，它会从边栏和菜单中移除，但不会删除你存储的项目。你可以随时重新开启。";
 "No collections" = "没有合集";
 "Start a line with “- [ ]” in the Quick Note to see it here." = "在快速备忘录中以“- [ ]”开头写一行，即可在此处显示。";
@@ -1046,3 +1048,16 @@
 "Light background" = "浅色背景";
 "Window background color in dark mode" = "深色模式下的窗口背景颜色";
 "Window background color in light mode" = "浅色模式下的窗口背景颜色";
+"Information" = "信息";
+"Content created" = "内容创建时间";
+"Content modified" = "内容修改时间";
+"Color profile" = "颜色描述文件";
+"Camera" = "相机";
+"Duration" = "时长";
+"Codecs" = "编解码器";
+"Version" = "版本";
+"Owner" = "所有者";
+"Permissions" = "权限";
+"Downloaded" = "已下载";
+"Not downloaded" = "未下载";
+"Add Tag…" = "添加标签…";

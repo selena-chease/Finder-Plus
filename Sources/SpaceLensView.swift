@@ -428,8 +428,9 @@ enum BubbleLayout {
 
 // MARK: - Helpers
 
+/// Empty for zero, like the size of a file.
 func spaceSizeText(_ bytes: Int64) -> String {
-    Formatters.amount(max(0, bytes))
+    Formatters.size(max(0, bytes))
 }
 
 /// Marks what is selected in either chart.
@@ -661,9 +662,11 @@ struct SpaceLensView: View {
             HStack {
                 Text(model.volumeName).font(.system(size: 13, weight: .semibold))
                 Spacer()
-                Text("\(spaceSizeText(model.volumeUsed)) of \(spaceSizeText(model.volumeTotal)) used")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.7))
+                if model.volumeTotal > 0 {
+                    Text("\(Formatters.amount(model.volumeUsed)) of \(Formatters.amount(model.volumeTotal)) used")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.7))
+                }
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
@@ -710,7 +713,7 @@ struct SpaceLensView: View {
                     .foregroundStyle(.white)
                     .lineLimit(1)
                 HStack(spacing: 6) {
-                    Text("\(spaceSizeText(model.totalSize)) | \(model.entries.count) items")
+                    Text(model.totalSize > 0 ? "\(spaceSizeText(model.totalSize)) | \(model.entries.count) items" : "\(model.entries.count) items")
                     if model.isScanning {
                         ProgressView().controlSize(.mini)
                         Text("\(model.scanned)/\(model.totalChildren)")
@@ -920,10 +923,12 @@ struct SpaceLensView: View {
             Text(count == 0 ? "No Items Selected" : "\(count) Item\(L10n.s(count)) Selected")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(.white.opacity(0.9))
-            Text("|").foregroundStyle(.white.opacity(0.35))
-            Text(spaceSizeText(model.selectedSize))
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.white.opacity(0.9))
+            if model.selectedSize > 0 {
+                Text("|").foregroundStyle(.white.opacity(0.35))
+                Text(spaceSizeText(model.selectedSize))
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.9))
+            }
             Button { reviewTargets = model.selectedEntries } label: {
                 Text("Review and Remove")
                     .font(.system(size: 12.5, weight: .semibold))
@@ -1029,7 +1034,7 @@ struct SpaceLensReviewSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Move \(entries.count) item\(L10n.s(entries.count)) to Trash?")
                 .font(.system(size: 17, weight: .bold))
-            Text("\(spaceSizeText(total)) will be freed once you empty the Trash. You can undo right after.")
+            Text(total > 0 ? "\(spaceSizeText(total)) will be freed once you empty the Trash. You can undo right after." : "You can undo afterwards.")
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
             ScrollView {

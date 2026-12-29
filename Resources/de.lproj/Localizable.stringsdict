@@ -146,6 +146,22 @@
 			<string>%lld Dateien</string>
 		</dict>
 	</dict>
+	<key>%lld installer%@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@%@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Installationsprogramm</string>
+			<key>other</key>
+			<string>%lld Installationsprogramme</string>
+		</dict>
+	</dict>
 	<key>%lld installer%@ · %@</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -736,22 +752,6 @@
 			<string>%lld Objekt</string>
 			<key>other</key>
 			<string>%lld Objekte</string>
-		</dict>
-	</dict>
-	<key>and %lld file%@</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>und %#@n@%@</string>
-		<key>n</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld Datei</string>
-			<key>other</key>
-			<string>%lld Dateien</string>
 		</dict>
 	</dict>
 	<key>%lld items · Encrypted · Locks after %lld min idle</key>

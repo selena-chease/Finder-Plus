@@ -1,6 +1,7 @@
 "%@ cores" = "%@コア";
 "%@ free of %@" = "%2$@中%1$@空き";
 "%@ in files · 64 MiB collection limit" = "ファイル内 %@・コレクションの上限は64 MiB";
+"64 MiB collection limit" = "コレクションの上限は64 MiB";
 "%@ is tidy" = "%@は整理されています";
 "%@ of %@ used" = "%2$@中%1$@使用中";
 "%@ on your Mac, from %lld tool%@" = "Mac上に%@（%lld個のツール%@）";
@@ -28,6 +29,7 @@
 "%lld files · %@" = "%lld個のファイル・%@";
 "%lld files · %lld MCP" = "%lld個のファイル・%lld MCP";
 "%lld folders · %lld loose files" = "%lld個のフォルダ・%lld個の未整理ファイル";
+"%lld installer%@" = "%lld個のインストーラ%@";
 "%lld installer%@ · %@" = "%lld個のインストーラ%@・%@";
 "%lld item%@ will be deleted, including those on connected drives. This can’t be undone." = "接続中のドライブにあるものも含め、%lld項目%@が削除されます。この操作は取り消せません。";
 "%lld items inside the folders already exist" = "フォルダ内の%lld項目はすでに存在します";
@@ -884,7 +886,6 @@
 "Your call" = "あなたの判断";
 "Your iPhone" = "あなたのiPhone";
 "ZIP" = "ZIP";
-"and %lld file%@" = "ほか%lld個のファイル%@";
 "and %lld more" = "ほか%lld件";
 "as Columns" = "カラム表示";
 "as Gallery" = "ギャラリー表示";
@@ -1027,6 +1028,7 @@
 "Show Workspaces in the sidebar, Home, and menus" = "ワークスペースをサイドバー、ホーム、メニューに表示します";
 "Show Collections in the sidebar and menus" = "コレクションをサイドバーとメニューに表示します";
 "Show Favorites in the sidebar, toolbar, and menus" = "よく使う項目をサイドバー、ツールバー、メニューに表示します";
+"Show Network in the sidebar and menus" = "ネットワークをサイドバーとメニューに表示します";
 "Hiding a feature removes it from the sidebar and menus without deleting your saved items. Turn it back on anytime." = "機能を非表示にすると、サイドバーとメニューから消えますが、保存した項目は削除されません。いつでもオンに戻せます。";
 "No collections" = "コレクションはありません";
 "Start a line with “- [ ]” in the Quick Note to see it here." = "クイックメモで行頭に「- [ ]」と書くと、ここに表示されます。";
@@ -1046,3 +1048,16 @@
 "Light background" = "ライトの背景";
 "Window background color in dark mode" = "ダークモードのウインドウの背景色";
 "Window background color in light mode" = "ライトモードのウインドウの背景色";
+"Information" = "情報";
+"Content created" = "内容の作成日";
+"Content modified" = "内容の変更日";
+"Color profile" = "カラープロファイル";
+"Camera" = "カメラ";
+"Duration" = "長さ";
+"Codecs" = "コーデック";
+"Version" = "バージョン";
+"Owner" = "所有者";
+"Permissions" = "アクセス権";
+"Downloaded" = "ダウンロード済み";
+"Not downloaded" = "未ダウンロード";
+"Add Tag…" = "タグを追加…";

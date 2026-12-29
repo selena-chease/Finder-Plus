@@ -501,6 +501,8 @@ struct SettingsView: View {
                 settingsToggle("Collections", subtitle: "Show Collections in the sidebar and menus", isOn: $store.showCollections)
                 Divider().overlay(Theme.hairline)
                 settingsToggle(store.t("sidebar.favorites"), subtitle: "Show Favorites in the sidebar, toolbar, and menus", isOn: $store.showFavorites)
+                Divider().overlay(Theme.hairline)
+                settingsToggle(store.t("sidebar.network"), subtitle: "Show Network in the sidebar and menus", isOn: $store.showNetwork)
             }
 
             Text(L("Hiding a feature removes it from the sidebar and menus without deleting your saved items. Turn it back on anytime."))

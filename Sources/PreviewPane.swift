@@ -53,57 +53,24 @@ struct PreviewContent: View {
 
                 HStack(spacing: 6) {
                     if ProtectedArchive.isProtected(item.url) {
-                        FileOSPillButton(title: "Unlock", symbol: "lock.open", prominent: true) { window.unlock([item.url]) }
+                        FileOSPillButton(title: "Unlock", symbol: "lock.open", prominent: true, iconOnly: true) { window.unlock([item.url]) }
                     } else {
-                        FileOSPillButton(title: "Open", prominent: true) { window.open([item.url], in: window.focusedBrowser) }
-                        FileOSPillButton(title: "Peek", symbol: "eye") { window.peek(url: item.url, in: window.focusedBrowser) }
-                        FileOSPillButton(title: "QL") { window.quickLook(item.url) }
+                        FileOSPillButton(title: "Open", symbol: "arrow.up.forward.app", prominent: true, iconOnly: true) { window.open([item.url], in: window.focusedBrowser) }
+                        FileOSPillButton(title: "Peek", symbol: "eye", iconOnly: true) { window.peek(url: item.url, in: window.focusedBrowser) }
+                        FileOSPillButton(title: "Quick Look", symbol: "doc.text.magnifyingglass", iconOnly: true) { window.quickLook(item.url) }
                     }
                 }
 
                 Divider().overlay(Theme.stroke)
 
-                Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
-                    if item.size > 0 { row("Size", Formatters.size(item.size)) }
-                    if let modified = item.modified {
-                        row("Modified", RelativeDate.string(modified))
-                    }
-                    if let created = item.created {
-                        row("Created", Formatters.date(created))
-                    }
-                    if let dimensions = payload?.dimensions { row("Dimensions", dimensions) }
-                    if let pageCount = payload?.pageCount { row("Pages", "\(pageCount)") }
-                    if let whereFrom = payload?.whereFrom {
-                        row("Where from", whereFrom)
-                    }
-                    row("Where", item.url.deletingLastPathComponent().breadcrumb)
-                }
-                .font(.system(size: 11))
-
-                if !item.tags.isEmpty {
-                    HStack(spacing: 4) {
-                        ForEach(item.tags, id: \.self) { tag in
-                            StatusPill(text: tag, color: FinderTag.color(for: tag) ?? Theme.tertiary)
-                        }
-                    }
-                }
+                // The Photos library's tags are never read, so they can't be edited here.
+                if item.ext != "photoslibrary" { InspectorTagsSection(item: item) }
+                InspectorInfoSection(item: item, payload: payload)
             }
             .padding(14)
         }
         .task(id: item.url) {
             await load()
-        }
-    }
-
-    private func row(_ label: String, _ value: String) -> some View {
-        GridRow {
-            Text(L10n.ui(label))
-                .foregroundStyle(Theme.tertiary)
-                .frame(width: 66, alignment: .leading)
-            Text(value)
-                .foregroundStyle(Theme.text)
-                .textSelection(.enabled)
-                .lineLimit(3)
         }
     }
 
@@ -137,11 +104,16 @@ struct FolderGlanceView: View {
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var folderStats: FolderStats
     @State private var nodes: [FolderTreeNode] = []
-    @State private var looseFileCount = 0
+    @State private var files: [FileItem] = []
     @State private var expanded: Set<String> = []
     @State private var loaded = false
 
     var body: some View {
+        ScrollView { content }
+            .task(id: folder.url) { await load() }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(folder.url.breadcrumb)
                 .font(.system(size: 11, weight: .medium))
@@ -162,8 +134,18 @@ struct FolderGlanceView: View {
                 }
             }
 
+            HStack(spacing: 6) {
+                FileOSPillButton(title: "Open", symbol: "arrow.up.forward.app", prominent: true, iconOnly: true) {
+                    window.openFolder(folder.url)
+                }
+                FileOSPillButton(title: "Tidy", symbol: "wand.and.stars", iconOnly: true) {
+                    window.tidyFolder(folder.url)
+                }
+            }
+
             ScrollView {
-                VStack(alignment: .leading, spacing: 4) {
+                // Lazy: a folder can hold thousands of files.
+                LazyVStack(alignment: .leading, spacing: 4) {
                     if !loaded {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
@@ -172,7 +154,7 @@ struct FolderGlanceView: View {
                                 .foregroundStyle(Theme.secondary)
                         }
                         .padding(.vertical, 8)
-                    } else if nodes.isEmpty && looseFileCount == 0 {
+                    } else if nodes.isEmpty && files.isEmpty {
                         Text("Empty folder")
                             .font(.system(size: 11.5))
                             .foregroundStyle(Theme.tertiary)
@@ -234,12 +216,7 @@ struct FolderGlanceView: View {
                             }
                         }
 
-                        if looseFileCount > 0 {
-                            Text("and \(looseFileCount) file\(L10n.s(looseFileCount))")
-                                .font(.system(size: 11))
-                                .foregroundStyle(Theme.tertiary)
-                                .padding(.top, 6)
-                        }
+                        ForEach(files) { file in fileRow(file) }
                     }
                 }
                 .padding(12)
@@ -247,46 +224,70 @@ struct FolderGlanceView: View {
             }
             // The tree occupies the same viewport while loading and after
             // loading. Long folders scroll internally instead of growing.
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(maxWidth: .infinity)
+            .frame(height: 300)
             .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.stroke))
 
-            HStack(spacing: 6) {
-                FileOSPillButton(title: "Open", prominent: true) {
-                    window.openFolder(folder.url)
-                }
-                FileOSPillButton(title: "Tidy", symbol: "wand.and.stars") {
-                    window.tidyFolder(folder.url)
-                }
-            }
+            Divider().overlay(Theme.stroke)
+
+            InspectorTagsSection(item: folder)
+            InspectorInfoSection(item: folder)
         }
         .padding(14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .task(id: folder.url) {
-            loaded = false
-            folderStats.request(folder.url)
-            let url = folder.url
-            let result = await Task.detached(priority: .userInitiated) { () -> ([FolderTreeNode], Int) in
-                let children = DirectoryLoader.load(url, showHidden: false)
-                let folders = children.filter(\.isBrowsable).prefix(18)
-                let loose = children.filter { !$0.isBrowsable }.count
-                var out: [FolderTreeNode] = []
-                for f in folders {
-                    let sub = DirectoryLoader.load(f.url, showHidden: false)
-                    let subFolders = sub.filter(\.isBrowsable).prefix(12).map { sf in
-                        let cnt = (try? SystemApplications.contents(of: SystemApplications.sources(of: sf.url), options: .skipsHiddenFiles))?.count ?? 0
-                        return FolderTreeNode(url: sf.url, name: sf.name, count: cnt, children: [])
-                    }
-                    out.append(FolderTreeNode(url: f.url, name: f.name, count: sub.count, children: Array(subFolders)))
-                }
-                return (out, loose)
-            }.value
-            guard !Task.isCancelled else { return }
-            nodes = result.0
-            looseFileCount = result.1
-            expanded = Set(result.0.prefix(3).map(\.id))
-            loaded = true
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    /// A click shows the file in Peek; opening it could start an app or a script.
+    private func fileRow(_ file: FileItem) -> some View {
+        Button { window.peek(url: file.url, in: window.focusedBrowser) } label: {
+            HStack(spacing: 6) {
+                AsyncFileIcon(url: file.url)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 15, height: 15)
+                    // In line with the folders' icons.
+                    .padding(.leading, 16)
+                Text(verbatim: file.name)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer()
+                Text(verbatim: Formatters.size(file.size))
+                    .font(.system(size: 11).monospacedDigit())
+                    .foregroundStyle(Theme.tertiary)
+                    .fixedSize()
+            }
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .help(file.name)
+    }
+
+    private func load() async {
+        loaded = false
+        folderStats.request(folder.url)
+        let url = folder.url
+        let result = await Task.detached(priority: .userInitiated) { () -> ([FolderTreeNode], [FileItem]) in
+            let children = DirectoryLoader.sort(DirectoryLoader.load(url, showHidden: false), by: .name, ascending: true)
+            let folders = children.filter(\.isBrowsable).prefix(18)
+            var out: [FolderTreeNode] = []
+            for f in folders {
+                let sub = DirectoryLoader.load(f.url, showHidden: false)
+                let subFolders = sub.filter(\.isBrowsable).prefix(12).map { sf in
+                    let cnt = (try? SystemApplications.contents(of: SystemApplications.sources(of: sf.url), options: .skipsHiddenFiles))?.count ?? 0
+                    return FolderTreeNode(url: sf.url, name: sf.name, count: cnt, children: [])
+                }
+                out.append(FolderTreeNode(url: f.url, name: f.name, count: sub.count, children: Array(subFolders)))
+            }
+            return (out, children.filter { !$0.isBrowsable })
+        }.value
+        guard !Task.isCancelled else { return }
+        nodes = result.0
+        files = result.1
+        expanded = Set(result.0.prefix(3).map(\.id))
+        loaded = true
     }
 }
 
@@ -312,13 +313,15 @@ struct CurrentFolderInspector: View {
                     Text(browser.title)
                         .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(Theme.text)
-                    HStack(alignment: .firstTextBaseline, spacing: 5) {
-                        Text(Formatters.amount(totalSize))
-                            .font(.system(size: 24, weight: .bold, design: .rounded))
-                            .foregroundStyle(Theme.text)
-                        Text("in all")
-                            .font(.system(size: 12))
-                            .foregroundStyle(Theme.secondary)
+                    if totalSize > 0 {
+                        HStack(alignment: .firstTextBaseline, spacing: 5) {
+                            Text(Formatters.amount(totalSize))
+                                .font(.system(size: 24, weight: .bold, design: .rounded))
+                                .foregroundStyle(Theme.text)
+                            Text("in all")
+                                .font(.system(size: 12))
+                                .foregroundStyle(Theme.secondary)
+                        }
                     }
                     Text("\(browser.folders.count) folders · \(browser.files.count) loose files")
                         .font(.system(size: 11.5))
@@ -342,7 +345,7 @@ struct CurrentFolderInspector: View {
                                         .foregroundStyle(Theme.text)
                                         .lineLimit(1)
                                     Spacer()
-                                    Text(Formatters.amount(entry.size))
+                                    Text(Formatters.size(entry.size))
                                         .font(.system(size: 11).monospacedDigit())
                                         .foregroundStyle(Theme.secondary)
                                 }
@@ -374,7 +377,9 @@ struct CurrentFolderInspector: View {
                         if !installedInstallers.isEmpty {
                             let installerSize = installedInstallers.reduce(Int64(0)) { $0 + $1.size }
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("\(installedInstallers.count) installer\(L10n.s(installedInstallers.count)) · \(Formatters.amount(installerSize))")
+                                Text(installerSize > 0
+                                     ? "\(installedInstallers.count) installer\(L10n.s(installedInstallers.count)) · \(Formatters.amount(installerSize))"
+                                     : "\(installedInstallers.count) installer\(L10n.s(installedInstallers.count))")
                                     .font(.system(size: 12, weight: .semibold))
                                     .foregroundStyle(Theme.text)
                                 Text(installedInstallers.first?.name ?? "")
@@ -403,9 +408,11 @@ struct CurrentFolderInspector: View {
                                 Text("\(staleFiles.count) file\(L10n.s(staleFiles.count)) older than 90 days")
                                     .font(.system(size: 12, weight: .semibold))
                                     .foregroundStyle(Theme.text)
-                                Text("\(Formatters.amount(staleSize)) you may not need")
-                                    .font(.system(size: 10.5))
-                                    .foregroundStyle(Theme.secondary)
+                                if staleSize > 0 {
+                                    Text("\(Formatters.amount(staleSize)) you may not need")
+                                        .font(.system(size: 10.5))
+                                        .foregroundStyle(Theme.secondary)
+                                }
                                 Button("Review") {
                                     browser.selection = Set(staleFiles.map(\.url))
                                 }

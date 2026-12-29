@@ -173,15 +173,17 @@ struct SidebarView: View {
                         .contextMenu { restoreMenu("tags") }
                 }
 
-                Section {
-                    let order = networkIDs
-                    ForEach(order, id: \.self) { id in networkRow(id, order: order) }
-                } header: {
-                    sectionHeader(store.t("sidebar.network"), help: store.t("sidebar.addNetworkServer")) {
-                        connectTarget = NetworkServer(name: "", address: "smb://")
+                if store.showNetwork {
+                    Section {
+                        let order = networkIDs
+                        ForEach(order, id: \.self) { id in networkRow(id, order: order) }
+                    } header: {
+                        sectionHeader(store.t("sidebar.network"), help: store.t("sidebar.addNetworkServer")) {
+                            connectTarget = NetworkServer(name: "", address: "smb://")
+                        }
+                        .modifier(leadingDrop(group: "network", order: networkIDs))
+                        .contextMenu { restoreMenu("network") }
                     }
-                    .modifier(leadingDrop(group: "network", order: networkIDs))
-                    .contextMenu { restoreMenu("network") }
                 }
 
                 Section {

@@ -206,7 +206,7 @@ struct FileInfoSheet: View {
             Divider()
             Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 7) {
                 row("Size") {
-                    Text(measured.map { Formatters.exact($0.size) + ($0.count > 1 ? " · " + L("\($0.count) items") : "") } ?? L("Calculating…"))
+                    Text(measured.map(sizeText) ?? L("Calculating…"))
                 }
                 if let first = urls.first { row("Where") { Text(first.deletingLastPathComponent().path).textSelection(.enabled).lineLimit(2).truncationMode(.middle) } }
                 if let created = info?.created { row("Created") { Text(date(created)) } }
@@ -257,6 +257,14 @@ struct FileInfoSheet: View {
                 change.access[who].map { "\(name(of: who)): \(L10n.ui($0.label))" }
             }.joined(separator: "\n") + "\n" + L("This can’t be undone."))
         }
+    }
+
+    private func sizeText(_ measured: (size: Int64, count: Int)) -> String {
+        let parts = [
+            measured.size > 0 ? Formatters.exact(measured.size) : nil,
+            measured.count > 1 ? L("\(measured.count) items") : nil,
+        ].compactMap { $0 }
+        return parts.isEmpty ? "—" : parts.joined(separator: " · ")
     }
 
     private func row<Content: View>(_ label: String, @ViewBuilder _ value: () -> Content) -> some View {

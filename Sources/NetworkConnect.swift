@@ -26,13 +26,22 @@ final class BonjourBrowser: NSObject, ObservableObject, NetServiceBrowserDelegat
         browser.searchForServices(ofType: "_smb._tcp.", inDomain: "local.")
     }
 
+    func stop() {
+        guard isDiscovering || !servers.isEmpty else { return }
+        browser.stop()
+        services.forEach { $0.stop() }
+        isDiscovering = false
+        services = []
+        servers = []
+    }
+
     nonisolated func netServiceBrowser(_ browser: NetServiceBrowser, didNotSearch errorDict: [String: NSNumber]) {
         Task { @MainActor in self.isDiscovering = false }
     }
 
     nonisolated func netServiceBrowser(_ browser: NetServiceBrowser, didFind service: NetService, moreComing: Bool) {
         Task { @MainActor in
-            guard !self.services.contains(where: { $0.name == service.name }) else { return }
+            guard self.isDiscovering, !self.services.contains(where: { $0.name == service.name }) else { return }
             self.services.append(service)
             service.delegate = self
             service.resolve(withTimeout: 5)
@@ -50,6 +59,8 @@ final class BonjourBrowser: NSObject, ObservableObject, NetServiceBrowserDelegat
         let name = sender.name
         let host = sender.hostName?.trimmingCharacters(in: CharacterSet(charactersIn: ".")) ?? "\(name).local"
         Task { @MainActor in
+            // An answer can still arrive just after discovery was stopped.
+            guard self.isDiscovering else { return }
             let entry = DiscoveredServer(name: name, host: host)
             if !self.servers.contains(entry) {
                 self.servers.append(entry)

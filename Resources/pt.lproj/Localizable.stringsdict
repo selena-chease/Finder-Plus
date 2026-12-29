@@ -178,6 +178,22 @@
 			<string>%lld pastas</string>
 		</dict>
 	</dict>
+	<key>%lld installer%@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@%@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld programa de instalação</string>
+			<key>other</key>
+			<string>%lld programas de instalação</string>
+		</dict>
+	</dict>
 	<key>%lld installer%@ · %@</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -656,22 +672,6 @@
 			<string>Etiquetas atualizadas em %lld elemento</string>
 			<key>other</key>
 			<string>Etiquetas atualizadas em %lld elementos</string>
-		</dict>
-	</dict>
-	<key>and %lld file%@</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@n@%@</string>
-		<key>n</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>e %lld ficheiro</string>
-			<key>other</key>
-			<string>e %lld ficheiros</string>
 		</dict>
 	</dict>
 	<key>tokens in the last %lld day%@</key>

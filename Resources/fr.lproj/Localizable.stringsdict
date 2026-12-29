@@ -178,6 +178,22 @@
 			<string>%lld dossiers</string>
 		</dict>
 	</dict>
+	<key>%lld installer%@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@%@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld installateur</string>
+			<key>other</key>
+			<string>%lld installateurs</string>
+		</dict>
+	</dict>
 	<key>%lld installer%@ · %@</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -768,22 +784,6 @@
 			<string>Tags mis à jour sur %lld élément</string>
 			<key>other</key>
 			<string>Tags mis à jour sur %lld éléments</string>
-		</dict>
-	</dict>
-	<key>and %lld file%@</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@n@%@</string>
-		<key>n</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>et %lld fichier</string>
-			<key>other</key>
-			<string>et %lld fichiers</string>
 		</dict>
 	</dict>
 	<key>tokens in the last %lld day%@</key>

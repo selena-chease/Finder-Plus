@@ -38,6 +38,7 @@ struct FinderPlusBrowsingRegressions {
         try await folderSizes()
         iconSizes()
         try await tags()
+        try inspector()
         try fullDiskAccess()
         try translations()
     }
@@ -354,6 +355,8 @@ struct FinderPlusBrowsingRegressions {
         precondition(home.shortPath == "~" && URL(fileURLWithPath: "/usr/local").shortPath == "/usr/local")
         precondition(home.breadcrumb == home.lastPathComponent)
         precondition(home.appendingPathComponent("Projects/app").breadcrumb == "Projects › app")
+        let drive = home.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs", isDirectory: true)
+        precondition(drive.appendingPathComponent("Papers/Bills").breadcrumb == drive.labelName + " › Papers › Bills", "iCloud Drive is named once")
         precondition(URL(fileURLWithPath: "/").locationName == URL.startupDiskName && !URL.startupDiskName.isEmpty)
         precondition(home.appendingPathComponent("Projects").locationName == nil)
 
@@ -788,6 +791,36 @@ struct FinderPlusBrowsingRegressions {
         precondition(!FullDiskAccess.shouldAsk(declined: false, granted: true))
         precondition(!FullDiskAccess.shouldAsk(declined: true, granted: true))
         print("PASS: Full Disk Access check and when the first-start screen is shown")
+    }
+
+    /// What the inspector lists about a file, and the tags it offers.
+    @MainActor static func inspector() throws {
+        let dir = try scratch("inspector")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("note.txt")
+        try Data(repeating: 65, count: 1234).write(to: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: file.path)
+        let details = InspectorDetails.read(file)
+        precondition(details.size == 1234, "the full size, not the space taken on the disk")
+        precondition(details.created != nil && details.modified != nil && details.owner == NSUserName())
+        precondition(details.access == .read && !details.locked && details.downloaded == nil)
+        try FileInfo.setLocked(true, on: [file])
+        let locked = InspectorDetails.read(file).locked
+        try FileInfo.setLocked(false, on: [file])
+        precondition(locked && InspectorDetails.read(dir).size == nil)
+        precondition(InspectorDetails.read(dir.appendingPathComponent("gone")).created == nil)
+        precondition(InspectorDetails.duration(0) == nil && InspectorDetails.duration(.nan) == nil && InspectorDetails.duration(0.2) == "0:01")
+        precondition(InspectorDetails.duration(65) == "1:05" && InspectorDetails.duration(3725) == "1:02:05")
+
+        let all = ["Work", "Házi", "Homework", "Red"].map { FinderTagDefinition(name: $0, colorIndex: nil) }
+        func offered(_ typed: String, _ assigned: [String] = []) -> [String] {
+            InspectorTagsSection.suggestions(all, for: typed, assigned: assigned).map(\.name)
+        }
+        precondition(offered("") == all.map(\.name) && offered("", ["Red"]) == ["Work", "Házi", "Homework"])
+        precondition(offered("work") == ["Work", "Homework"] && offered("hazi") == ["Házi"] && offered("x").isEmpty)
+        precondition(InspectorTagsSection.tag(named: "red", in: all).name == "Red", "typing a known tag does not make a second one")
+        precondition(InspectorTagsSection.tag(named: "Trip", in: all).name == "Trip")
+        print("PASS: inspector details, durations and tag suggestions")
     }
 
     /// The translation files shipped in the app: the same texts in every
