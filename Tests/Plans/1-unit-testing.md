@@ -410,6 +410,11 @@ No case here sends anything to the Trash.
 | TG-02 | Rename a tag to one the file has; rename one it lacks | One tag left; `false` | ✓ |
 | TG-03 | Remove all tags; decode names with line breaks | None left; only a valid colour number is split off | ✓ |
 | TG-04 | Finder's synchronised tag database with old, new and damaged records | Newest usable record, invalid tags left out | ✓ |
+| TV-01 | Arrow keys and End on a tag page, in each of its five views | The selection moves as in a folder view | ✓ |
+| TV-02 | Space on a tag page | Peek opens the selected item and can step through the others | ✓ |
+| TV-03 | Space with Quick Look chosen in Settings, Space again, then the menu command | Opens, closes, opens | ✓ |
+| TV-04 | The Quick Look menu command after leaving the tag page | Off | ✓ |
+| TV-05 | Down and Space while the table of the detailed list has the keyboard | The next item is previewed | ✓ |
 | TG-05 | …a file that is no database, and none | Empty; nothing created | ✓ |
 | UT-01…04 | `Shell.run`: arguments, missing tool, failing tool, one that hangs, 300 KB of output | Passed on as is; `nil`; `nil` or its output; stopped; complete | ✓ |
 | UT-05 | `DiskSpace` of a folder and a missing one | Free is at most the total; `nil` | ✓ |

@@ -528,6 +528,10 @@ struct TagResultsView: View {
     @State private var sortKey: SortKey = .name
     @State private var sortAscending = true
     @State private var selectedURL: URL?
+    /// Set by the keyboard, to scroll to the item it reached.
+    @State private var reveal: RevealRequest?
+    @State private var contentWidth: CGFloat = 0
+    @FocusState private var hasKeyboard: Bool
     // File metadata for the results, read off the main thread when they change.
     @State private var builtItems: [TagResultItem] = []
 
@@ -572,16 +576,40 @@ struct TagResultsView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
+        let items = sortedItems
+        return VStack(spacing: 0) {
             headerBar
             Divider().overlay(Theme.stroke)
             if model.results.isEmpty && !model.isSearching {
                 emptyState
             } else {
-                contentBody
+                contentBody(items)
             }
         }
         .background(Theme.windowBG)
+        .focusable()
+        .focused($hasKeyboard)
+        .focusEffectDisabled()
+        .onAppear(perform: takeKeyboard)
+        .onChange(of: tagName) { _, _ in takeKeyboard() }
+        // The table takes the keyboard with it when another view replaces it.
+        .onChange(of: viewModeRaw) { _, _ in takeKeyboardBack() }
+        .onChange(of: window.peekState == nil) { _, closed in if closed, !window.peekOpenedFromTable { takeKeyboardBack() } }
+        .onKeyPress(phases: [.down, .repeat], action: navigate)
+        .onKeyPress(.space) {
+            let items = sortedItems
+            guard window.peekState == nil, let item = current(in: items) else { return .ignored }
+            window.quickPreview(url: item.url, among: items.map(\.url))
+            return .handled
+        }
+        .onKeyPress(.escape) {
+            guard window.peekState == nil, selectedURL != nil else { return .ignored }
+            selectedURL = nil
+            return .handled
+        }
+        .onChange(of: shownSelection(in: items), initial: true) { _, shown in
+            window.tagSelection = shown.url.map { PeekState(urls: shown.urls, index: shown.urls.firstIndex(of: $0) ?? 0) }
+        }
         .task(id: model.results) {
             let urls = model.results
             let built = await Task.detached(priority: .userInitiated) {
@@ -593,7 +621,85 @@ struct TagResultsView: View {
             selectedURL = nil
             model.start(tag: tagName)
         }
-        .onDisappear { model.stop() }
+        .onDisappear {
+            model.stop()
+            window.tagSelection = nil
+        }
+    }
+
+    private struct ShownSelection: Equatable {
+        let url: URL?
+        let urls: [URL]
+    }
+
+    private func shownSelection(in items: [TagResultItem]) -> ShownSelection {
+        let url = current(in: items)?.url
+        return ShownSelection(url: url, urls: url == nil ? [] : items.map(\.url))
+    }
+
+    /// The selected item. The gallery always shows one, the first until another is chosen.
+    private func current(in items: [TagResultItem]) -> TagResultItem? {
+        items.first { $0.url == selectedURL } ?? (viewMode == .gallery ? items.first : nil)
+    }
+
+    /// Arrows, Home, End and `⌘↓`.
+    private func navigate(_ press: KeyPress) -> KeyPress.Result {
+        guard window.peekState == nil else { return .ignored }
+        let modifiers = press.modifiers.intersection([.command, .option, .control])
+        let items = sortedItems
+        if press.key == .downArrow, modifiers == .command, let item = current(in: items) {
+            openItem(item)
+            return .handled
+        }
+        guard modifiers.isEmpty, let move = KeyMove(press.key), !items.isEmpty else { return .ignored }
+        switch (viewMode, move) {
+        case (.list, .left), (.list, .right), (.detailedList, .left), (.detailedList, .right),
+             (.gallery, .up), (.gallery, .down): return .ignored
+        default: break
+        }
+        let index: Int
+        if let shown = current(in: items), let start = items.firstIndex(of: shown) {
+            index = GridNavigation.target(from: GridPosition(section: 0, index: start), move, counts: [items.count], columns: columnCount).index
+        } else {
+            index = move.isBackward && move != .first || move == .last ? items.count - 1 : 0
+        }
+        selectedURL = items[index].url
+        reveal = RevealRequest(url: items[index].url)
+        return .handled
+    }
+
+    private var columnCount: Int {
+        let width = contentWidth - 2 * Self.contentPadding
+        switch viewMode {
+        case .standardIcons: return GridNavigation.columns(width: width, minimum: store.iconGridMin, spacing: store.iconGridSpacing)
+        case .icons: return GridNavigation.columns(width: width, minimum: Self.cardMinimum, spacing: Self.cardSpacing)
+        case .list, .detailedList, .gallery: return 1
+        }
+    }
+
+    private static let contentPadding: CGFloat = 18
+    private static let cardMinimum: CGFloat = 146
+    private static let cardSpacing: CGFloat = 14
+
+    /// Never takes the keyboard from a text field or from the table itself.
+    private func takeKeyboard() {
+        let responder = NSApp.keyWindow?.firstResponder
+        guard window.peekState == nil, !(responder is NSText), !(responder is NSTableView) else { return }
+        hasKeyboard = true
+    }
+
+    /// The view may still count as focused from before, and then `true` changes nothing.
+    private func takeKeyboardBack() {
+        hasKeyboard = false
+        Task {
+            await Task.yield()
+            hasKeyboard = true
+        }
+    }
+
+    private func select(_ item: TagResultItem) {
+        selectedURL = item.url
+        hasKeyboard = true
     }
 
     private var headerBar: some View {
@@ -664,9 +770,16 @@ struct TagResultsView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private func contentBody(_ items: [TagResultItem]) -> some View {
+        ScrollViewReader { proxy in
+            content(items)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
+                .onChange(of: reveal) { _, request in if let request { proxy.scrollTo(request.url.path) } }
+        }
+    }
+
     @ViewBuilder
-    private var contentBody: some View {
-        let items = sortedItems
+    private func content(_ items: [TagResultItem]) -> some View {
         switch viewMode {
         case .standardIcons:
             standardIconsView(items)
@@ -710,18 +823,18 @@ struct TagResultsView: View {
                     .padding(10)
                     .fileOSCard(selected: isSelected, chrome: store.showItemCards)
                     .contentShape(Rectangle())
-                    .onClick(select: { selectedURL = item.url }, open: { openItem(item) })
+                    .onClick(select: { select(item) }, open: { openItem(item) })
                     .contextMenu { itemContextMenu(item) }
                 }
             }
-            .padding(18)
+            .padding(Self.contentPadding)
         }
     }
 
     private func detailedListView(_ items: [TagResultItem]) -> some View {
         let tableSelection = Binding<Set<TagResultItem.ID>>(
             get: { selectedURL.map { [$0.path] } ?? [] },
-            set: { selectedURL = $0.first.map { URL(fileURLWithPath: $0) } }
+            set: { ids in selectedURL = items.first { ids.contains($0.id) }?.url }
         )
         return Table(items, selection: tableSelection) {
             TableColumn(store.t("browser.name")) { item in
@@ -774,7 +887,7 @@ struct TagResultsView: View {
 
     private func iconsView(_ items: [TagResultItem]) -> some View {
         ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 146), spacing: 14)], spacing: 14) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.cardMinimum), spacing: Self.cardSpacing)], spacing: Self.cardSpacing) {
                 ForEach(items) { item in
                     let isSelected = selectedURL == item.url
                     VStack(spacing: 8) {
@@ -808,11 +921,11 @@ struct TagResultsView: View {
                             .strokeBorder(isSelected ? Theme.accent : Theme.stroke, lineWidth: isSelected ? 1.5 : 1)
                     )
                     .contentShape(Rectangle())
-                    .onClick(select: { selectedURL = item.url }, open: { openItem(item) })
+                    .onClick(select: { select(item) }, open: { openItem(item) })
                     .contextMenu { itemContextMenu(item) }
                 }
             }
-            .padding(18)
+            .padding(Self.contentPadding)
         }
     }
 
@@ -866,16 +979,16 @@ struct TagResultsView: View {
                             .strokeBorder(isSelected ? Theme.accent : Theme.stroke, lineWidth: isSelected ? 1.5 : 1)
                     )
                     .contentShape(Rectangle())
-                    .onClick(select: { selectedURL = item.url }, open: { openItem(item) })
+                    .onClick(select: { select(item) }, open: { openItem(item) })
                     .contextMenu { itemContextMenu(item) }
                 }
             }
-            .padding(18)
+            .padding(Self.contentPadding)
         }
     }
 
     private func galleryView(_ items: [TagResultItem]) -> some View {
-        let current = items.first { $0.url == selectedURL } ?? items.first
+        let current = current(in: items)
         return VStack(spacing: 0) {
             if let current {
                 VStack(spacing: 0) {
@@ -897,7 +1010,7 @@ struct TagResultsView: View {
                                 .lineLimit(1)
                         }
                         Spacer()
-                        Button("Quick Look") { window.quickLook(current.url) }
+                        Button("Quick Look") { window.quickLook(current.url, among: items.map(\.url)) }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
                         Button("Show in Folder") { showInFolder(current) }
@@ -942,7 +1055,7 @@ struct TagResultsView: View {
                                 .strokeBorder(isSelected ? Theme.accent.opacity(0.8) : Color.clear, lineWidth: 1.5)
                         )
                         .contentShape(Rectangle())
-                        .onClick(select: { selectedURL = item.url }, open: { openItem(item) })
+                        .onClick(select: { select(item) }, open: { openItem(item) })
                         .contextMenu { itemContextMenu(item) }
                     }
                 }
@@ -974,7 +1087,7 @@ struct TagResultsView: View {
     @ViewBuilder
     private func itemContextMenu(_ item: TagResultItem) -> some View {
         Button("Open") { openItem(item) }
-        Button("Quick Look") { window.quickLook(item.url) }
+        Button("Quick Look") { window.quickLook(item.url, among: sortedItems.map(\.url)) }
         FileShareMenuItem(urls: [item.url], title: store.t("browser.share"))
         Button("Show in Folder") { showInFolder(item) }
         Divider()

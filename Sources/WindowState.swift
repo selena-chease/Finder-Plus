@@ -248,6 +248,8 @@ final class WindowState: ObservableObject {
     /// Items the Quick Look panel can step through with the arrow keys.
     @Published var quickLookItems: [URL] = []
     @Published var peekState: PeekState?
+    /// The item selected on a tag page and those listed with it, for Quick Look in the menu bar.
+    @Published var tagSelection: PeekState?
     /// Whether a table, and not the pane around it, had the keyboard when Peek opened.
     var peekOpenedFromTable = false
     @Published var errorMessage: String?
@@ -878,14 +880,26 @@ final class WindowState: ObservableObject {
     }
 
     func quickLookSelection() {
-        if let url = selectedFiles.first { toggleQuickLook(url, in: focusedBrowser) }
+        if let url = selectedFiles.first { toggleQuickLook(url, among: focusedBrowser.items.map(\.url)) }
+        else if let shown = visibleTagSelection, let url = shown.url { toggleQuickLook(url, among: shown.urls) }
+    }
+
+    var canQuickLook: Bool { !selectedFiles.isEmpty || visibleTagSelection?.url != nil }
+
+    private var visibleTagSelection: PeekState? {
+        guard case .tag = selection, handlesFileCommands else { return nil }
+        return tagSelection
     }
 
     /// Opens the native macOS Quick Look panel. With a browser, the panel can
     /// step through that folder's other (unprotected) items.
     func quickLook(_ url: URL, in browser: BrowserModel? = nil) {
+        quickLook(url, among: browser?.items.map(\.url) ?? [])
+    }
+
+    func quickLook(_ url: URL, among listed: [URL]) {
         if ProtectedArchive.isProtected(url) { unlock([url]); return }
-        var items = browser?.items.map(\.url).filter { !ProtectedArchive.isProtected($0) } ?? []
+        var items = listed.filter { !ProtectedArchive.isProtected($0) }
         if let match = items.first(where: { $0 == url || $0.standardizedFileURL == url.standardizedFileURL }) {
             quickLookItems = items
             quickLookURL = match
@@ -898,20 +912,28 @@ final class WindowState: ObservableObject {
 
     /// As in Finder: the key that opened Quick Look for an item also closes it,
     /// even while the file list has the keyboard.
-    private func toggleQuickLook(_ url: URL, in browser: BrowserModel) {
+    private func toggleQuickLook(_ url: URL, among listed: [URL]) {
         if quickLookURL?.standardizedFileURL == url.standardizedFileURL { quickLookURL = nil }
-        else { quickLook(url, in: browser) }
+        else { quickLook(url, among: listed) }
     }
 
     /// Space bar preview, routed by the "Quick preview" setting.
     func quickPreview(url: URL, in browser: BrowserModel) {
-        if store?.nativeQuickPreview == true { toggleQuickLook(url, in: browser) }
+        if store?.nativeQuickPreview == true { toggleQuickLook(url, among: browser.items.map(\.url)) }
         else { peek(url: url, in: browser) }
     }
 
+    func quickPreview(url: URL, among listed: [URL]) {
+        if store?.nativeQuickPreview == true { toggleQuickLook(url, among: listed) }
+        else { peek(url: url, among: listed) }
+    }
+
     func peek(url: URL, in browser: BrowserModel) {
+        peek(url: url, among: browser.visibleItems.map(\.url))
+    }
+
+    private func peek(url: URL, among urls: [URL]) {
         if ProtectedArchive.isProtected(url) { unlock([url]); return }
-        let urls = browser.visibleItems.map(\.url)
         let normalized = url.standardizedFileURL
         if let index = urls.firstIndex(where: { $0.standardizedFileURL == normalized }) {
             peekState = PeekState(urls: urls, index: index)

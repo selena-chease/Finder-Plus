@@ -642,7 +642,7 @@ struct FilesCommands: Commands {
             .disabled(!can.actOnFiles)
             Button("Quick Look") { window?.quickLookSelection() }
                 .keyboardShortcut("y")
-                .disabled(!can.actOnFiles)
+                .disabled(window?.canQuickLook != true)
             if let window, let shareBrowser {
                 FileShareMenuItem(urls: FileShareTargets.toolbar(in: window, browser: shareBrowser),
                                   title: store?.t("browser.share") ?? "Share")

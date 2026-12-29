@@ -435,7 +435,7 @@ A Finder Plus a macOS saját címkéit használja, ezért a Finderben adott cím
 
 - Új címkét az oldalsáv **Címkék** fejlécén vagy az **Összes címke** oldalon hozhat létre, fájl kijelölése nélkül is. A Finderben akkor jelenik meg, ha hozzáadja egy fájlhoz vagy mappához.
 - Címkét a fájl helyi menüjében, a **Címkék** pontban adhat vagy vehet el.
-- Az oldalsáv címkéjére kattintva a program minden ilyen fájlt felsorol. Ehhez a Spotlight indexét használja.
+- Az oldalsáv címkéjére kattintva a program minden ilyen fájlt felsorol. Ehhez a Spotlight indexét használja. A nyilak, a **Szóköz**, a **⌘Y** és a **⌘↓** itt is ugyanúgy működnek, mint egy mappában.
 - Az **Összes címke** oldalon az oldalsávról elrejtett címkék is megvannak. A címkéket itt és a Kezdőlapon is átrendezheti húzással; a sorrend közös az oldalsávéval.
 - Az átnevezés és a törlés minden érintett fájlon végigmegy. A törlés csak a címkét veszi le, a fájl megmarad.
 

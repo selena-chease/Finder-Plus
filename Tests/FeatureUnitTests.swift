@@ -46,6 +46,7 @@ import SwiftUI
         try await sync(store, in: folder("sync", in: root))
         try protection(in: folder("protection", in: root))
         try tags(in: folder("tags", in: root))
+        try await tagPage(store, in: folder("tagpage", in: root))
         try await tools(in: folder("tools", in: root))
         try agents()
         small()
@@ -698,6 +699,80 @@ import SwiftUI
     }
 
     // MARK: Finder tags
+
+    /// Keys on the page of a tag, with real key presses in a window that is never shown.
+    @MainActor static func tagPage(_ store: AppStore, in root: URL) async throws {
+        let tag = "fp-\(UUID().uuidString)"
+        let urls = try (1...5).map { try file("item \($0).txt", in: root).standardizedFileURL }
+        for url in urls { try FinderTag.set(FinderTagDefinition(name: tag, colorIndex: nil), enabled: true, on: url) }
+        await FinderTagCatalog.shared.registerURLs(urls)
+        let w = await window(store, at: root), names = urls.map(\.lastPathComponent)
+        w.selection = .tag(tag)
+        func press(_ text: String, _ code: UInt16, _ modifiers: NSEvent.ModifierFlags = [], in panel: NSWindow) async {
+            panel.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
+                                             windowNumber: panel.windowNumber, context: nil, characters: text, charactersIgnoringModifiers: text,
+                                             isARepeat: false, keyCode: code)!)
+            try? await Task.sleep(nanoseconds: 80_000_000)
+        }
+        let left = ("\u{F702}", UInt16(123)), right = ("\u{F703}", UInt16(124)), down = ("\u{F701}", UInt16(125)), up = ("\u{F700}", UInt16(126))
+        let end = ("\u{F72B}", UInt16(119))
+        // 420 points hold two cards in a row.
+        let expected: [(TagViewMode, [(String, UInt16)], [String])] = [
+            (.list, [down, down, up, right, end], ["item 1.txt", "item 2.txt", "item 1.txt", "item 1.txt", "item 5.txt"]),
+            (.detailedList, [down, down, up], ["item 1.txt", "item 2.txt", "item 1.txt"]),
+            (.icons, [right, right, down, left, up], ["item 1.txt", "item 2.txt", "item 4.txt", "item 3.txt", "item 1.txt"]),
+            (.standardIcons, [right, right, left, end], ["item 1.txt", "item 2.txt", "item 1.txt", "item 5.txt"]),
+            (.gallery, [right, down, right, left], ["item 2.txt", "item 2.txt", "item 3.txt", "item 2.txt"]),
+        ]
+        let native = store.nativeQuickPreview
+        defer { store.nativeQuickPreview = native; UserDefaults.standard.removeObject(forKey: "tagResultsViewMode") }
+        for (mode, keys, wanted) in expected {
+            UserDefaults.standard.set(mode.rawValue, forKey: "tagResultsViewMode")
+            store.nativeQuickPreview = false
+            let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
+            panel.isReleasedWhenClosed = false
+            panel.contentView = NSHostingView(rootView: TagResultsView(tagName: tag)
+                .environmentObject(w).environmentObject(store).environmentObject(FolderStats()))
+            panel.contentView?.layoutSubtreeIfNeeded()
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            var reached: [String] = []
+            for key in keys {
+                await press(key.0, key.1, in: panel)
+                reached.append(w.tagSelection?.url?.lastPathComponent ?? "-")
+            }
+            Unit.check("TV-01 \(mode.rawValue)", reached == wanted, reached)
+
+            await press(" ", 49, in: panel)
+            let peek = w.peekState
+            Unit.check("TV-02 \(mode.rawValue)", peek?.url?.lastPathComponent == wanted.last && peek?.urls.map(\.lastPathComponent) == names, peek as Any)
+            w.peekState = nil
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            store.nativeQuickPreview = true
+            await press(" ", 49, in: panel)
+            let opened = w.quickLookURL?.lastPathComponent == wanted.last && w.quickLookItems.count == names.count
+            await press(" ", 49, in: panel)
+            let closed = w.quickLookURL == nil
+            w.quickLookSelection()
+            let menu = w.canQuickLook && w.quickLookURL?.lastPathComponent == wanted.last
+            w.quickLookURL = nil
+            Unit.check("TV-03 \(mode.rawValue)", opened && closed && menu, [opened, closed, menu])
+            // A click gives the keyboard to the table itself.
+            func table(in view: NSView?) -> NSTableView? { view as? NSTableView ?? view?.subviews.lazy.compactMap { table(in: $0) }.first }
+            if mode == .detailedList, let table = table(in: panel.contentView) {
+                let focused = panel.makeFirstResponder(table)
+                await press(down.0, down.1, in: panel)
+                await press(" ", 49, in: panel)
+                let got = w.quickLookURL?.lastPathComponent
+                w.quickLookURL = nil
+                Unit.check("TV-05", focused && got == "item 2.txt", [focused, got as Any])
+            }
+            panel.contentView = nil
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        w.tagSelection = PeekState(urls: urls, index: 0)
+        w.selection = .home
+        Unit.check("TV-04", !w.canQuickLook)
+    }
 
     static func tags(in root: URL) throws {
         let url = try file("t", in: root)

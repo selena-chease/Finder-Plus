@@ -1746,7 +1746,8 @@ struct CardGridView: View {
     @State private var marquee = Marquee()
 
     private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: store.iconGridMin), spacing: store.iconGridSpacing)]
+        // From the top, so the icons of a row stay level when only some names take two lines.
+        [GridItem(.adaptive(minimum: store.iconGridMin), spacing: store.iconGridSpacing, alignment: .top)]
     }
 
     var body: some View {
@@ -1964,25 +1965,27 @@ struct FolderCard: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity)
         .padding(.vertical, IconHitArea.verticalPadding)
         .padding(.horizontal, 8)
+        // Cards that show their background are all as high as the highest of the row.
+        .frame(maxWidth: .infinity, maxHeight: store.showItemCards ? .infinity : nil, alignment: .top)
         .fileOSCard(selected: selected, chrome: store.showItemCards)
         .opacity(item.isHidden ? 0.55 : 1)
     }
 }
 
-/// The name under an icon, after its tag dots as in Finder.
+/// The name under an icon, on up to two lines, after its tag dots as in Finder.
 struct CardName: View {
     let item: FileItem
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
             if !item.tags.isEmpty { NativeTagDots(item: item, size: 8) }
             Text(item.name)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Theme.text)
-                .lineLimit(1)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
         }
     }
 }
@@ -2135,9 +2138,10 @@ struct FileCard: View {
                     .lineLimit(1)
             }
         }
-        .frame(maxWidth: .infinity)
         .padding(.vertical, IconHitArea.verticalPadding)
         .padding(.horizontal, 8)
+        // Cards that show their background are all as high as the highest of the row.
+        .frame(maxWidth: .infinity, maxHeight: store.showItemCards ? .infinity : nil, alignment: .top)
         .fileOSCard(selected: selected, chrome: store.showItemCards)
         .opacity(item.isHidden ? 0.55 : 1)
         .task(id: item.url) {
