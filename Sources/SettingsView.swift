@@ -489,6 +489,30 @@ struct SettingsView: View {
                     // Tabs in the sidebar have a look of their own.
                     .disabled(store.tabBarPosition == "side")
                 }
+
+                Divider().overlay(Theme.hairline)
+
+                settingsRow("New tabs show", subtitle: "What a tab opened with ⌘T or the + button starts with") {
+                    Picker("", selection: $store.newTabLocation) {
+                        ForEach(NewTabLocation.allCases, id: \.self) { Text(L10n.ui($0.label)).tag($0) }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                    .accessibilityLabel(L10n.ui("New tabs show"))
+                }
+            }
+
+            SettingsCard(title: "PANES") {
+                settingsRow("New panes show", subtitle: "What the added panes open with when you split a tab") {
+                    Picker("", selection: $store.newPaneLocation) {
+                        ForEach(NewPaneLocation.allCases, id: \.self) { Text(L10n.ui($0.label)).tag($0) }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                    .accessibilityLabel(L10n.ui("New panes show"))
+                }
             }
         }
     }

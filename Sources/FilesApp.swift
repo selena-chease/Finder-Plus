@@ -231,6 +231,9 @@ struct DetailView: View {
                     .transition(.opacity)
             } else {
                 switch window.selection ?? .home {
+                // One case for both, so that the panes stay when the active one changes.
+                case _ where window.isBrowsingFolder || window.selection == .computer && window.paneLayout != .single:
+                    BrowserContainerView()
                 case .home:
                     HomeView()
                 case .computer:
@@ -273,7 +276,7 @@ struct DetailView: View {
                     MarkdownPageView(url: url, onBack: { window.closeMarkdown() })
                         .id(url)
                 case .folder, .location, .trash, .network:
-                    BrowserContainerView()
+                    EmptyView() // Shown by the first case.
                 }
             }
         }
@@ -604,11 +607,9 @@ struct FilesCommands: Commands {
             Divider()
             Button(window?.dualPane == true ? "Single Pane" : "Dual Pane") { window?.dualPane.toggle() }
                 .keyboardShortcut("d")
-                .disabled(window?.canUseFolderBehind == false)
             if window?.paneLayout.paneCount == 2 {
                 Button("Swap Panes") { window?.swapPanes() }
                     .keyboardShortcut("u")
-                    .disabled(window?.canUseFolderBehind == false)
             }
             Button(window?.showPreview == true ? "Hide Preview" : "Show Preview") { window?.showPreview.toggle() }
                 .keyboardShortcut("p", modifiers: [.command, .shift])
@@ -617,7 +618,6 @@ struct FilesCommands: Commands {
                     Button(L10n.ui(layout.label)) { window?.setPaneLayout(layout) }
                 }
             }
-            .disabled(window?.canUseFolderBehind == false)
             Divider()
             Button("as Icons") { window?.focusedBrowser.viewMode = .icons }
                 .keyboardShortcut("1")

@@ -1064,3 +1064,12 @@
 "Eject" = "推出";
 "Ejected “%@”" = "已推出“%@”";
 "Open in New Tab" = "在新标签页中打开";
+"PANES" = "窗格";
+"New panes show" = "新窗格显示";
+"What the added panes open with when you split a tab" = "拆分标签页时新增窗格打开的内容";
+"Duplicate of the active pane" = "当前窗格的副本";
+"Computer drives page" = "电脑驱动器页面";
+"Root folder of the current drive" = "当前驱动器的根文件夹";
+"The tab’s original pane" = "标签页的原始窗格";
+"New tabs show" = "新标签页显示";
+"What a tab opened with ⌘T or the + button starts with" = "使用 ⌘T 或 + 按钮打开的标签页最初显示的内容";

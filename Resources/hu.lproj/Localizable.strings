@@ -1064,3 +1064,12 @@
 "Eject" = "Kiadás";
 "Ejected “%@”" = "„%@” kiadva";
 "Open in New Tab" = "Megnyitás új lapon";
+"PANES" = "PANELEK";
+"New panes show" = "Az új panelek tartalma";
+"What the added panes open with when you split a tab" = "Mit nyissanak meg a lap felosztásakor hozzáadott panelek";
+"Duplicate of the active pane" = "Az aktív panel másolata";
+"Computer drives page" = "A számítógép meghajtóinak oldala";
+"Root folder of the current drive" = "Az aktuális meghajtó gyökérmappája";
+"The tab’s original pane" = "A lap eredeti panelje";
+"New tabs show" = "Az új lapok tartalma";
+"What a tab opened with ⌘T or the + button starts with" = "Mivel nyíljon meg a ⌘T-vel vagy a + gombbal nyitott lap";

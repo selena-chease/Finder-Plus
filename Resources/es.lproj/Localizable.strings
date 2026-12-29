@@ -1064,3 +1064,12 @@
 "Eject" = "Expulsar";
 "Ejected “%@”" = "“%@” expulsado";
 "Open in New Tab" = "Abrir en una pestaña nueva";
+"PANES" = "PANELES";
+"New panes show" = "Los paneles nuevos muestran";
+"What the added panes open with when you split a tab" = "Qué abren los paneles añadidos al dividir una pestaña";
+"Duplicate of the active pane" = "Duplicado del panel activo";
+"Computer drives page" = "Página de unidades del ordenador";
+"Root folder of the current drive" = "Carpeta raíz de la unidad actual";
+"The tab’s original pane" = "Panel original de la pestaña";
+"New tabs show" = "Las pestañas nuevas muestran";
+"What a tab opened with ⌘T or the + button starts with" = "Con qué empieza una pestaña abierta con ⌘T o el botón +";

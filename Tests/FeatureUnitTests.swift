@@ -40,6 +40,7 @@ import SwiftUI
         try await menuOrder(store, in: folder("order", in: root))
         try await unreadable(store, in: folder("unreadable", in: root))
         tabs(store, in: root)
+        try await newPanes(store, in: root)
         try places(store, in: folder("places", in: root))
         try await spaceLens(in: folder("lens", in: root))
         try await search(in: folder("search", in: root))
@@ -539,6 +540,102 @@ import SwiftUI
         w.cyclePaneFocus()
         focus.append(w.focusedPaneIndex)
         Unit.check("TB-04", focus == [1, 2, 0, 1, 2, 0, 0], focus)
+        store.persistedTabs = []
+    }
+
+    @MainActor static func newPanes(_ store: AppStore, in root: URL) async throws {
+        let first = try folder("first", in: root), now = try folder("now", in: root), later = try folder("later", in: root)
+        store.refreshSystemLocations()
+        _ = await Unit.settle { !store.volumes.isEmpty }
+        func split(_ location: NewPaneLocation) -> WindowState {
+            store.newPaneLocation = location
+            let w = WindowState(initialDirectory: first, autoLoad: false)
+            w.store = store
+            for pane in [w.tabs[0].browser] + w.tabs[0].extraPanes { pane.store = store }
+            w.openFolder(now)
+            w.focusedBrowser.viewMode = .list
+            store.recentPaths = []
+            w.setPaneLayout(.dualHorizontal)
+            return w
+        }
+        func shown(_ w: WindowState) -> [String] {
+            (0..<w.paneLayout.paneCount).map { w.browser(at: $0).showsComputer ? "computer" : path(w.browser(at: $0).directory) }
+        }
+        let copy = split(.duplicate)
+        let copied = shown(copy) == [path(now), path(now)] && copy.browser(at: 1).viewMode == .list && !copy.browser(at: 1).canGoBack
+            && copy.focusedPaneIndex == 0 && store.recentPaths.isEmpty
+        copy.focusedPaneIndex = 1
+        copy.openFolder(later)
+        copy.setPaneLayout(.three)
+        let third = shown(copy) == [path(now), path(later), path(later)]
+        copy.setPaneLayout(.dualVertical)
+        let kept = shown(copy) == [path(now), path(later)]
+        let drives = split(.drives), page = shown(drives) == [path(now), "computer"] && drives.isBrowsingFolder
+        let top = split(.driveRoot), rooted = shown(top) == [path(now), path(store.driveRoot(of: now))] && store.isDriveRoot(top.browser(at: 1).directory)
+        let own = split(.tab)
+        let original = shown(own) == [path(now), path(first)]
+        own.focusedPaneIndex = 1
+        own.openFolder(later)
+        own.setPaneLayout(.single)
+        own.setPaneLayout(.dualHorizontal)
+        let last = shown(own) == [path(now), path(later)]
+        var state = PersistedState()
+        state.newPaneLocation = "elsewhere"
+        let unknown = state.newPaneLocation.flatMap(NewPaneLocation.init) == nil
+        Unit.check("TB-05", copied && third && kept && page && rooted && original && last && unknown,
+                   [copied, third, kept, page, rooted, original, last, unknown])
+
+        // The computer page in one of two panes.
+        let w = split(.drives)
+        w.focusedBrowser.selection = [later]
+        let blocked = !w.canUseOtherPane && !FileCommandState(w).useOtherPane
+        w.focusedPaneIndex = 1
+        let focused = w.selection == .computer && w.showsPanes && w.folderOnScreen == nil && w.selectedFiles.isEmpty && !w.canGoUp && !w.canUseFolderBehind
+        let onlyThere = shown(w) == [path(now), "computer"] && w.activeTab?.title == now.lastPathComponent
+        let saved = w.activeTab?.persisted
+        let restored = saved.map(TabModel.init(persisted:))
+        let restores = restored?.showsComputer == true && restored?.browser.showsComputer == false && restored?.extraPanes[0].showsComputer == true
+        w.saveCurrentLayout(named: "drives")
+        w.swapPanes()
+        let swapped = shown(w) == ["computer", path(now)] && w.isBrowsingFolder
+        w.swapPanes()
+        let back = shown(w) == [path(now), "computer"] && w.selection == .computer
+        w.openFolder(later)
+        let opened = shown(w) == [path(now), path(later)] && w.isBrowsingFolder && w.focusedPaneIndex == 1
+        w.goBack()
+        let returned = shown(w) == [path(now), "computer"] && w.selection == .computer
+        w.openFolder(URL(fileURLWithPath: "/"))
+        w.goUp()
+        let above = shown(w) == [path(now), "computer"] && w.selection == .computer
+        w.focusedPaneIndex = 0
+        let left = w.isBrowsingFolder && shown(w) == [path(now), "computer"]
+        w.focusedPaneIndex = 1
+        w.setPaneLayout(.single)
+        let one = w.isBrowsingFolder && shown(w) == [path(now)]
+        if let layout = store.savedLayouts.last { w.applySavedLayout(layout) }
+        let applied = await Unit.settle { shown(w) == [path(now), "computer"] }
+        Unit.check("TB-06", blocked && focused && onlyThere && restores && swapped && back && opened && returned && above && left && one && applied,
+                   [blocked, focused, onlyThere, restores, swapped, back, opened, returned, above, left, one, applied])
+
+        // New Tab has a choice of its own.
+        store.newPaneLocation = .drives
+        let n = split(.drives)
+        n.focusedPaneIndex = 0
+        n.newTab()
+        let same = shown(n) == [path(now)] && n.isBrowsingFolder && n.focusedBrowser.viewMode == .list && n.tabs.count == 2
+        store.newTabLocation = .drives
+        n.newTab()
+        let atDrives = shown(n) == ["computer"] && n.selection == .computer && n.tabs.count == 3
+        n.openInNewTab(later)
+        let named = shown(n) == [path(later)] && n.isBrowsingFolder
+        for tab in n.tabs { n.closeTab(tab.id) }
+        n.setPaneLayout(.single)
+        let fallback = n.tabs.count == 1 && n.activeTab?.showsComputer == false
+        Unit.check("TB-07", same && atDrives && named && fallback, [same, atDrives, named, fallback])
+        store.newTabLocation = .duplicate
+        store.newPaneLocation = .tab
+        store.savedLayouts = []
+        store.recentPaths = []
         store.persistedTabs = []
     }
 

@@ -375,6 +375,9 @@ No case here sends anything to the Trash.
 | TB-02 | Restore a tab with only one stored pane folder | The others use the tab's folder | ✓ |
 | TB-03 | Restore a session with a relative path and active index 40 | That tab left out; the last one active | ✓ |
 | TB-04 | Cycle the focus through three panes, then use fewer | Wraps; stays in range | ✓ |
+| TB-05 | Split a tab with each choice of New panes show; add a third pane later; an unknown stored choice | Copy of the active pane with its view; the computer page; top of the drive; the tab's first folder, then what the pane showed last. Panes already shown and the recents stay as they were | ✓ |
+| TB-06 | The computer page in one of two panes: focus, commands, copy to it, Swap Panes, open a drive, Up, Back, one pane again, restore, a saved layout | Only that pane is at the page; nothing acts on the folder behind it; it is kept by swapping, restoring and saved layouts | ✓ |
+| TB-07 | New Tab with each choice of New tabs show; Open in New Tab; a layout chosen with no tab open | The active pane's folder with its view; the computer page; the folder asked for; a folder | ✓ |
 | PL-01 | Add a favorite by two spellings of its path, and a web link | Held once; removed by either spelling | ✓ |
 | PL-02 | Add a location: folder, same folder, file, missing, web link | Only the folder, once | ✓ |
 | PL-03 | `sidebarItem` for an added location, the Trash, any folder | `.location`, `.trash`, `.folder` | ✓ |

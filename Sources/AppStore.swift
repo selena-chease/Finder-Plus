@@ -110,6 +110,8 @@ struct PersistedTab: Codable, Hashable {
     var focusedPaneIndex: Int?
     var tagName: String? = nil
     var showsComputer: Bool? = nil
+    /// The same for the panes in `panePaths`.
+    var panesShowComputer: [Bool]? = nil
 }
 
 struct SavedLayout: Identifiable, Codable, Hashable {
@@ -117,6 +119,8 @@ struct SavedLayout: Identifiable, Codable, Hashable {
     var name: String
     var layoutMode: String
     var paths: [String]
+    /// The panes at the computer page, as indices of `paths`.
+    var computerPanes: [Int]? = nil
 }
 
 struct PersistedState: Codable {
@@ -149,6 +153,8 @@ struct PersistedState: Codable {
     var tabBarPosition: String?
     var tabStyle: String?
     var restoreTabs: Bool?
+    var newPaneLocation: String?
+    var newTabLocation: String?
     var showPreviewByDefault: Bool?
     var nativeQuickPreview: Bool?
     var showItemCards: Bool?
@@ -243,6 +249,10 @@ final class AppStore: ObservableObject {
     @Published var tabBarPosition = "top" { didSet { save() } }
     @Published var tabStyle = TabStyle.glass { didSet { save() } }
     @Published var restoreTabs = true { didSet { save() } }
+    /// What the panes added by splitting a tab show.
+    @Published var newPaneLocation = NewPaneLocation.tab { didSet { save() } }
+    /// What a new tab opens with.
+    @Published var newTabLocation = NewTabLocation.duplicate { didSet { save() } }
     @Published var showPreviewByDefault = false { didSet { save() } }
     /// Space bar preview: macOS Quick Look when true, the built-in Peek otherwise.
     @Published var nativeQuickPreview = false { didSet { save() } }
@@ -404,6 +414,8 @@ final class AppStore: ObservableObject {
         tabBarPosition = state.tabBarPosition == "side" ? "side" : "top"
         tabStyle = state.tabStyle.flatMap(TabStyle.init) ?? .glass
         restoreTabs = state.restoreTabs ?? true
+        newPaneLocation = state.newPaneLocation.flatMap(NewPaneLocation.init) ?? .tab
+        newTabLocation = state.newTabLocation.flatMap(NewTabLocation.init) ?? .duplicate
         showPreviewByDefault = state.showPreviewByDefault ?? false
         nativeQuickPreview = state.nativeQuickPreview ?? false
         showItemCards = state.showItemCards ?? true
@@ -547,6 +559,8 @@ final class AppStore: ObservableObject {
         state.tabBarPosition = tabBarPosition
         state.tabStyle = tabStyle.rawValue
         state.restoreTabs = restoreTabs
+        state.newPaneLocation = newPaneLocation.rawValue
+        state.newTabLocation = newTabLocation.rawValue
         state.showPreviewByDefault = showPreviewByDefault
         state.nativeQuickPreview = nativeQuickPreview
         state.showItemCards = showItemCards
@@ -745,6 +759,14 @@ final class AppStore: ObservableObject {
     func isDriveRoot(_ url: URL) -> Bool {
         let path = url.standardizedFileURL.path
         return path == "/" || cachedVolumes.contains { $0.standardizedFileURL.path == path }
+    }
+
+    /// The top folder of the drive a folder is on, from what macOS last reported.
+    func driveRoot(of url: URL) -> URL {
+        let path = url.standardizedFileURL.path
+        return cachedVolumes.map(\.standardizedFileURL)
+            .filter { $0.path != "/" && (path == $0.path || path.hasPrefix($0.path + "/")) }
+            .max { $0.path.count < $1.path.count } ?? URL(fileURLWithPath: "/", isDirectory: true)
     }
 
     // MARK: Tags

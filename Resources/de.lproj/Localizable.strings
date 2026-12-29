@@ -1064,3 +1064,12 @@
 "Eject" = "Auswerfen";
 "Ejected “%@”" = "„%@“ ausgeworfen";
 "Open in New Tab" = "In neuem Tab öffnen";
+"PANES" = "BEREICHE";
+"New panes show" = "Neue Bereiche zeigen";
+"What the added panes open with when you split a tab" = "Was die beim Teilen eines Tabs hinzugefügten Bereiche öffnen";
+"Duplicate of the active pane" = "Kopie des aktiven Bereichs";
+"Computer drives page" = "Laufwerksseite des Computers";
+"Root folder of the current drive" = "Oberster Ordner des aktuellen Laufwerks";
+"The tab’s original pane" = "Ursprünglicher Bereich des Tabs";
+"New tabs show" = "Neue Tabs zeigen";
+"What a tab opened with ⌘T or the + button starts with" = "Womit ein Tab beginnt, der mit ⌘T oder der Taste + geöffnet wird";

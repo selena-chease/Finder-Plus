@@ -1064,3 +1064,12 @@
 "Eject" = "Wysuń";
 "Ejected “%@”" = "Wysunięto „%@”";
 "Open in New Tab" = "Otwórz w nowej karcie";
+"PANES" = "PANELE";
+"New panes show" = "Nowe panele pokazują";
+"What the added panes open with when you split a tab" = "Co otwierają panele dodane przy podziale karty";
+"Duplicate of the active pane" = "Kopia aktywnego panelu";
+"Computer drives page" = "Strona dysków komputera";
+"Root folder of the current drive" = "Folder główny bieżącego dysku";
+"The tab’s original pane" = "Pierwotny panel karty";
+"New tabs show" = "Nowe karty pokazują";
+"What a tab opened with ⌘T or the + button starts with" = "Co pokazuje na początku karta otwarta za pomocą ⌘T lub przycisku +";

@@ -103,7 +103,7 @@ extension BrowserModel {
         changeFolder = window?.folderOnScreen != nil
         putBack = window?.canPutBack(files) == true
         extract = files.contains(where: ArchiveFormat.isArchive)
-        useOtherPane = !files.isEmpty && window.map { $0.paneLayout != .single } == true
+        useOtherPane = !files.isEmpty && window?.canUseOtherPane == true
         drive = window?.selectedDrive
     }
 

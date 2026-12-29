@@ -163,6 +163,8 @@ import Foundation
         state.tabBarPosition = "side"
         state.tabStyle = TabStyle.finder.rawValue
         state.restoreTabs = false
+        state.newPaneLocation = NewPaneLocation.drives.rawValue
+        state.newTabLocation = NewTabLocation.drives.rawValue
         state.showPreviewByDefault = true
         state.nativeQuickPreview = true
         state.showItemCards = false

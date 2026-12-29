@@ -1064,3 +1064,12 @@
 "Eject" = "Éjecter";
 "Ejected “%@”" = "« %@ » éjecté";
 "Open in New Tab" = "Ouvrir dans un nouvel onglet";
+"PANES" = "VOLETS";
+"New panes show" = "Les nouveaux volets affichent";
+"What the added panes open with when you split a tab" = "Ce qu’ouvrent les volets ajoutés quand vous divisez un onglet";
+"Duplicate of the active pane" = "Copie du volet actif";
+"Computer drives page" = "Page des disques de l’ordinateur";
+"Root folder of the current drive" = "Dossier racine du disque actuel";
+"The tab’s original pane" = "Volet d’origine de l’onglet";
+"New tabs show" = "Les nouveaux onglets affichent";
+"What a tab opened with ⌘T or the + button starts with" = "Ce qu’affiche d’abord un onglet ouvert avec ⌘T ou le bouton +";

@@ -74,6 +74,8 @@ struct ComputerVolumeItem: Identifiable, Equatable {
 }
 
 struct ComputerDrivesView: View {
+    /// The pane showing the page; `nil` when it fills the window.
+    var paneIndex: Int?
     @EnvironmentObject var store: AppStore
     @EnvironmentObject var window: WindowState
     @State private var volumes: [ComputerVolumeItem] = []
@@ -108,7 +110,10 @@ struct ComputerDrivesView: View {
          remoteVolumes.map(\.id) + (store.showNetwork ? [Self.networkTileID] : [])].filter { !$0.isEmpty }
     }
 
+    private var isActive: Bool { paneIndex == nil || paneIndex == window.focusedPaneIndex }
+
     private struct ShownSelection: Equatable {
+        let isActive: Bool
         let url: URL?
         let urls: [URL]
     }
@@ -124,10 +129,16 @@ struct ComputerDrivesView: View {
                 selectedID = nil
                 takeKeyboard()
             }
-            .onChange(of: window.peekState == nil) { _, closed in if closed { takeKeyboardBack() } }
+            .onChange(of: isActive) { _, _ in if NSApp.currentEvent?.type == .keyDown { takeKeyboard() } }
+            .onChange(of: window.peekState == nil) { _, closed in if closed, isActive { takeKeyboardBack() } }
+            .onKeyPress(keys: [.tab]) { press in
+                guard paneIndex != nil, press.modifiers.isDisjoint(with: [.control, .command]) else { return .ignored }
+                window.cyclePaneFocus()
+                return .handled
+            }
             .onKeyPress(phases: [.down, .repeat], action: navigate)
             .onKeyPress(.space) {
-                guard window.peekState == nil else { return .ignored }
+                guard isActive, window.peekState == nil else { return .ignored }
                 // A space can be part of a name being typed.
                 if typing.isActive(), shownVolumes.contains(where: { TypeSelect.startsWith($0.name, typing.preview(" ")) }) {
                     typeSelect(" ")
@@ -138,19 +149,23 @@ struct ComputerDrivesView: View {
                 return .handled
             }
             .onKeyPress(.escape) {
-                guard window.peekState == nil, selectedID != nil else { return .ignored }
+                guard isActive, window.peekState == nil, selectedID != nil else { return .ignored }
                 selectedID = nil
                 return .handled
             }
-            .onChange(of: ShownSelection(url: selectedVolume?.url, urls: shownVolumes.map(\.url)), initial: true) { _, shown in
+            .onChange(of: ShownSelection(isActive: isActive, url: selectedVolume?.url, urls: shownVolumes.map(\.url)), initial: true) { _, shown in
+                guard shown.isActive else { return }
                 window.driveSelection = shown.url.map { PeekState(urls: shown.urls, index: shown.urls.firstIndex(of: $0) ?? 0) }
             }
-            .onDisappear { window.driveSelection = nil }
+            .onDisappear { if isActive { window.driveSelection = nil } }
+            .overlay(alignment: .top) {
+                if paneIndex != nil && isActive { Rectangle().fill(Theme.accent).frame(height: 2) }
+            }
     }
 
     /// Never takes the keyboard from a text field.
     private func takeKeyboard() {
-        guard window.peekState == nil, !(NSApp.keyWindow?.firstResponder is NSText) else { return }
+        guard isActive, window.peekState == nil, !(NSApp.keyWindow?.firstResponder is NSText) else { return }
         hasKeyboard = true
     }
 
@@ -175,7 +190,7 @@ struct ComputerDrivesView: View {
 
     /// Arrows, Home, End, `⌘↓` and typing a name.
     private func navigate(_ press: KeyPress) -> KeyPress.Result {
-        guard window.peekState == nil else { return .ignored }
+        guard isActive, window.peekState == nil else { return .ignored }
         let modifiers = press.modifiers.intersection([.command, .option, .control])
         if press.key == .downArrow, modifiers == .command {
             if let item = selectedVolume { window.openFolder(item.url) }
@@ -207,7 +222,7 @@ struct ComputerDrivesView: View {
 
     private var page: some View {
         VStack(spacing: 0) {
-            if store.tabBarPosition != "side" {
+            if paneIndex == nil, store.tabBarPosition != "side" {
                 BrowserTabBar()
                 Divider().overlay(Theme.stroke)
             }
@@ -248,8 +263,10 @@ struct ComputerDrivesView: View {
                 .onChange(of: selectedID) { _, id in if let id { scroller.scrollTo(id) } }
             }
 
-            Divider().overlay(Theme.stroke)
-            footerBar
+            if paneIndex == nil {
+                Divider().overlay(Theme.stroke)
+                ComputerStatusBar(count: volumes.count + (store.showNetwork ? 1 : 0))
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.windowBG)
@@ -410,22 +427,6 @@ struct ComputerDrivesView: View {
         }
     }
 
-    private var footerBar: some View {
-        let count = volumes.count + (store.showNetwork ? 1 : 0)
-        return HStack {
-            Text(store.sidebarLabel("drives", "computer", default: ComputerInfo.displayName))
-                .font(.system(size: 11))
-                .foregroundStyle(Theme.secondary)
-            Spacer()
-            Text("\(count) items")
-                .font(.system(size: 11))
-                .foregroundStyle(Theme.secondary)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 6)
-        .background(Theme.sidebarBG.opacity(0.55))
-    }
-
     private func eject(_ item: ComputerVolumeItem) {
         let url = item.url
         let name = item.name
@@ -440,5 +441,23 @@ struct ComputerDrivesView: View {
                 window.errorMessage = error.localizedDescription
             }
         }
+    }
+}
+
+struct ComputerStatusBar: View {
+    var count: Int?
+    @EnvironmentObject var store: AppStore
+
+    var body: some View {
+        HStack {
+            Text(store.sidebarLabel("drives", "computer", default: ComputerInfo.displayName))
+            Spacer()
+            if let count { Text("\(count) items") }
+        }
+        .font(.system(size: 11))
+        .foregroundStyle(Theme.secondary)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 6)
+        .background(Theme.sidebarBG.opacity(0.55))
     }
 }

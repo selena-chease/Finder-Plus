@@ -1064,3 +1064,12 @@
 "Eject" = "Espelli";
 "Ejected “%@”" = "“%@” espulso";
 "Open in New Tab" = "Apri in un nuovo pannello";
+"PANES" = "RIQUADRI";
+"New panes show" = "I nuovi riquadri mostrano";
+"What the added panes open with when you split a tab" = "Cosa aprono i riquadri aggiunti quando dividi un pannello";
+"Duplicate of the active pane" = "Duplicato del riquadro attivo";
+"Computer drives page" = "Pagina dei dischi del computer";
+"Root folder of the current drive" = "Cartella principale del disco attuale";
+"The tab’s original pane" = "Riquadro originale del pannello";
+"New tabs show" = "I nuovi pannelli mostrano";
+"What a tab opened with ⌘T or the + button starts with" = "Con cosa si apre un pannello creato con ⌘T o il pulsante +";

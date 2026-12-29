@@ -22,12 +22,23 @@ struct BrowserContainerView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 if window.showPreview {
                     Divider().overlay(Theme.stroke)
-                    PreviewPane(browser: window.focusedBrowser)
-                        .frame(width: 268)
+                    Group {
+                        if window.focusedBrowser.showsComputer {
+                            Image(systemName: ComputerInfo.symbol)
+                                .font(.system(size: 34))
+                                .foregroundStyle(Theme.tertiary)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .background(Theme.sidebarBG.opacity(0.45))
+                        } else {
+                            PreviewPane(browser: window.focusedBrowser)
+                        }
+                    }
+                    .frame(width: 268)
                 }
             }
             Divider().overlay(Theme.stroke)
-            StatusBar(browser: window.focusedBrowser)
+            if window.focusedBrowser.showsComputer { ComputerStatusBar() }
+            else { StatusBar(browser: window.focusedBrowser) }
         }
         .background(Theme.windowBG)
         .task(id: window.activeTabID) { window.ensureActivePanesLoaded() }
@@ -96,17 +107,41 @@ struct BrowserContainerView: View {
 
     private func paneCell(index: Int) -> some View {
         let browser = window.browser(at: index)
-        return VStack(spacing: 0) {
-            PathBarView(browser: browser, compact: true)
-            Divider().overlay(Theme.hairline)
-            BrowserPane(browser: browser, paneIndex: index)
-                .id(ObjectIdentifier(browser))
-        }
+        return PaneContent(browser: browser, index: index)
         .background {
             PaneClickMonitor {
-                guard window.isBrowsingFolder, window.peekState == nil, window.browser(at: index) === browser,
+                guard window.showsPanes, window.peekState == nil, window.browser(at: index) === browser,
                       index < window.paneLayout.paneCount else { return }
                 window.focusedPaneIndex = index
+            }
+        }
+    }
+}
+
+/// One pane of a split tab: a folder, or the computer page.
+private struct PaneContent: View {
+    @ObservedObject var browser: BrowserModel
+    let index: Int
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if browser.showsComputer {
+                HStack(spacing: 6) {
+                    Image(systemName: ComputerInfo.symbol)
+                    Text(browser.title).lineLimit(1)
+                    Spacer(minLength: 6)
+                }
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Theme.secondary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                Divider().overlay(Theme.hairline)
+                ComputerDrivesView(paneIndex: index)
+            } else {
+                PathBarView(browser: browser, compact: true)
+                Divider().overlay(Theme.hairline)
+                BrowserPane(browser: browser, paneIndex: index)
+                    .id(ObjectIdentifier(browser))
             }
         }
     }
@@ -1316,7 +1351,7 @@ struct DualPaneActionBar: View {
                 .background(Capsule().fill(Theme.subtleFill))
         }
         .buttonStyle(.plain)
-        .disabled(browser.selection.isEmpty)
+        .disabled(browser.selection.isEmpty || browser.showsComputer || otherBrowser.showsComputer)
     }
 }
 

@@ -17,6 +17,8 @@ final class BrowserModel: ObservableObject {
         }
     }
     var onDirectoryChanged: ((BrowserModel) -> Void)?
+    /// Whether the pane is at the computer page, above the folder it showed last.
+    @Published var showsComputer = false
     @Published private var listing = Listing()
     var items: [FileItem] { listing.items }
     var alternateRows: Set<URL> { listing.alternateRows }
@@ -103,7 +105,8 @@ final class BrowserModel: ObservableObject {
     }
 
     var title: String {
-        directory.locationName ?? directory.lastPathComponent
+        if showsComputer { return store?.sidebarLabel("drives", "computer", default: ComputerInfo.displayName) ?? ComputerInfo.displayName }
+        return directory.locationName ?? directory.lastPathComponent
     }
 
     /// Redraws titles and rereads item names after the app's language changed.
@@ -292,7 +295,22 @@ final class BrowserModel: ObservableObject {
         return result
     }
 
+    /// Places a pane that is about to be shown. Nobody opened the folder, so it is
+    /// not added to the recents, and the pane has nothing to go back to.
+    func start(at url: URL, showsComputer: Bool = false) {
+        self.showsComputer = showsComputer
+        backStack = []
+        forwardStack = []
+        selection = []
+        if !filter.isEmpty { filter = "" }
+        let target = url.standardizedFileURL
+        guard target != directory.standardizedFileURL else { return }
+        hasLoadedOnce = false
+        directory = target
+    }
+
     func navigate(to url: URL, recordHistory: Bool = true) {
+        if showsComputer { showsComputer = false }
         let target = url.standardizedFileURL
         let changed = target != directory.standardizedFileURL
         guard changed || !hasLoadedOnce else { return }

@@ -63,6 +63,42 @@ enum PaneLayout: String, CaseIterable, Identifiable {
     }
 }
 
+/// What the panes added by splitting a tab show.
+enum NewPaneLocation: String, CaseIterable {
+    /// The same as the pane that was active.
+    case duplicate
+    /// The computer page, which lists the drives.
+    case drives
+    /// The top folder of the drive the active pane is on.
+    case driveRoot
+    /// The folder the tab was opened with, or what the pane showed last.
+    case tab
+
+    var label: String {
+        switch self {
+        case .duplicate: return "Duplicate of the active pane"
+        case .drives: return "Computer drives page"
+        case .driveRoot: return "Root folder of the current drive"
+        case .tab: return "The tab’s original pane"
+        }
+    }
+}
+
+/// What a new tab opens with.
+enum NewTabLocation: String, CaseIterable {
+    /// The same as the active pane.
+    case duplicate
+    /// The computer page, which lists the drives.
+    case drives
+
+    var label: String {
+        switch self {
+        case .duplicate: return NewPaneLocation.duplicate.label
+        case .drives: return NewPaneLocation.drives.label
+        }
+    }
+}
+
 /// How the tabs in the top bar are drawn.
 enum TabStyle: String, CaseIterable {
     case glass, finder, legacy
@@ -96,12 +132,24 @@ final class TabModel: ObservableObject, Identifiable {
     @Published var colorName: String?
     @Published var tagName: String?
 
-    /// Whether the tab is at the computer page, above the folder it showed last.
-    @Published var showsComputer = false
+    /// The pane that commands act on.
+    var focusedPane: BrowserModel {
+        let index = min(focusedPaneIndex, paneLayout.paneCount - 1)
+        return index <= 0 ? browser : extraPanes[index - 1]
+    }
+
+    /// Whether the active pane is at the computer page, above the folder it showed last.
+    var showsComputer: Bool {
+        get { focusedPane.showsComputer }
+        set {
+            objectWillChange.send()
+            focusedPane.showsComputer = newValue
+        }
+    }
 
     var isTagTab: Bool { tagName != nil }
 
-    var symbol: String { isTagTab ? "tag.fill" : showsComputer ? ComputerInfo.symbol : "folder.fill" }
+    var symbol: String { isTagTab ? "tag.fill" : browser.showsComputer ? ComputerInfo.symbol : "folder.fill" }
 
     init(directory: URL, autoLoad: Bool = true, panePaths: [String] = [], tagName: String? = nil) {
         self.tagName = tagName
@@ -119,7 +167,10 @@ final class TabModel: ObservableObject, Identifiable {
         pinned = persisted.pinned
         customTitle = persisted.title
         colorName = persisted.color
-        showsComputer = persisted.showsComputer == true && !isTagTab
+        if !isTagTab {
+            browser.showsComputer = persisted.showsComputer == true
+            for (pane, atComputer) in zip(extraPanes, persisted.panesShowComputer ?? []) { pane.showsComputer = atComputer }
+        }
         paneLayout = PaneLayout(rawValue: persisted.paneLayout ?? "") ?? .single
         focusedPaneIndex = min(max(persisted.focusedPaneIndex ?? 0, 0), paneLayout.paneCount - 1)
     }
@@ -130,21 +181,18 @@ final class TabModel: ObservableObject, Identifiable {
     }
 
     func ensureVisiblePanesLoaded() {
-        browser.ensureLoaded()
-        for pane in extraPanes.prefix(paneLayout.paneCount - 1) { pane.ensureLoaded() }
+        // The folder behind the computer page is not on screen.
+        for pane in [browser] + extraPanes.prefix(paneLayout.paneCount - 1) where !pane.showsComputer { pane.ensureLoaded() }
     }
 
-    var title: String { customTitle ?? tagName ?? (showsComputer ? computerTitle : browser.title) }
-
-    private var computerTitle: String {
-        browser.store?.sidebarLabel("drives", "computer", default: ComputerInfo.displayName) ?? ComputerInfo.displayName
-    }
+    var title: String { customTitle ?? tagName ?? browser.title }
 
     var persisted: PersistedTab {
         PersistedTab(path: browser.directory.path, pinned: pinned, title: customTitle, color: colorName,
                      paneLayout: paneLayout.rawValue, panePaths: extraPanes.map(\.directory.path),
                      focusedPaneIndex: focusedPaneIndex, tagName: tagName,
-                     showsComputer: showsComputer ? true : nil)
+                     showsComputer: browser.showsComputer ? true : nil,
+                     panesShowComputer: extraPanes.contains(where: \.showsComputer) ? extraPanes.map(\.showsComputer) : nil)
     }
 }
 
@@ -243,6 +291,7 @@ final class WindowState: ObservableObject {
                 if selection == .computer { ensureComputerTab() }
                 else if isBrowsingFolder, let tab = activeTab, tab.showsComputer {
                     tab.showsComputer = false
+                    tab.ensureVisiblePanesLoaded()
                     persistTabs()
                 }
             }
@@ -365,14 +414,33 @@ final class WindowState: ObservableObject {
         return browser(at: next)
     }
 
-    func setPaneLayout(_ layout: PaneLayout) {
-        if activeTab == nil { newTab() }
+    /// `placing` puts the added panes where the settings say; otherwise they
+    /// stay where they were.
+    func setPaneLayout(_ layout: PaneLayout, placing: Bool = true) {
+        if activeTab == nil { newTab(directory: focusedBrowser.directory) }
         guard let tab = activeTab else { return }
         objectWillChange.send()
+        if placing {
+            let active = tab.focusedPane
+            for pane in tab.extraPanes.prefix(layout.paneCount - 1).dropFirst(tab.paneLayout.paneCount - 1) { place(pane, beside: active) }
+        }
         tab.paneLayout = layout
         if tab.focusedPaneIndex >= layout.paneCount { tab.focusedPaneIndex = 0 }
-        if isBrowsingFolder { tab.ensureVisiblePanesLoaded(); syncFocusedLocation() }
+        if showsPanes { tab.ensureVisiblePanesLoaded(); syncFocusedLocation() }
         persistTabs()
+    }
+
+    private func place(_ pane: BrowserModel, beside active: BrowserModel) {
+        switch store?.newPaneLocation ?? .tab {
+        case .tab: break
+        case .duplicate:
+            pane.start(at: active.directory, showsComputer: active.showsComputer)
+            pane.copyViewOptions(from: active)
+        case .drives: pane.start(at: active.directory, showsComputer: true)
+        case .driveRoot:
+            // The computer page is above every drive.
+            pane.start(at: store?.driveRoot(of: active.directory) ?? active.directory, showsComputer: active.showsComputer)
+        }
     }
 
     func ensureActivePanesLoaded() {
@@ -380,7 +448,11 @@ final class WindowState: ObservableObject {
     }
 
     private func syncFocusedLocation() {
-        guard isBrowsingFolder, activeTab != nil else { return }
+        guard showsPanes, let tab = activeTab else { return }
+        if tab.showsComputer {
+            selection = .computer
+            return
+        }
         let url = focusedBrowser.directory
         updateSidebarSelection(for: url)
         store?.lastFolder = url.path
@@ -395,25 +467,31 @@ final class WindowState: ObservableObject {
         guard let store else { return }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        let paths = (0..<paneLayout.paneCount).map { browser(at: $0).directory.path }
-        store.savedLayouts.append(SavedLayout(name: trimmed, layoutMode: paneLayout.rawValue, paths: paths))
+        let panes = (0..<paneLayout.paneCount).map(browser(at:))
+        let atComputer = panes.indices.filter { panes[$0].showsComputer }
+        store.savedLayouts.append(SavedLayout(name: trimmed, layoutMode: paneLayout.rawValue, paths: panes.map(\.directory.path),
+                                              computerPanes: atComputer.isEmpty ? nil : atComputer))
         statusMessage = L("Saved layout “\(trimmed)”")
     }
 
     func applySavedLayout(_ layout: SavedLayout) {
         let mode = PaneLayout(rawValue: layout.layoutMode) ?? .dualHorizontal
-        if activeTab == nil { newTab() }
-        setPaneLayout(mode)
+        if activeTab == nil { newTab(directory: focusedBrowser.directory) }
+        setPaneLayout(mode, placing: false)
         for (idx, path) in layout.paths.enumerated() where idx < mode.paneCount {
             let url = URL(fileURLWithPath: path)
             let pane = browser(at: idx)
+            pane.showsComputer = layout.computerPanes?.contains(idx) == true
+            if pane.showsComputer { continue }
             Task {
                 guard await Task.detached(operation: { FileManager.default.fileExists(atPath: path) }).value else { return }
                 pane.navigate(to: url)
                 persistLayout()
             }
         }
-        showBrowser()
+        if activeTab?.showsComputer == true { selection = .computer }
+        else { showBrowser() }
+        ensureActivePanesLoaded()
         persistLayout()
     }
 
@@ -536,13 +614,21 @@ final class WindowState: ObservableObject {
         }
     }
 
+    /// Whether the panes of the active tab are on screen. One of them can be at the
+    /// computer page, which fills the window when the tab has no other pane.
+    var showsPanes: Bool { isBrowsingFolder || selection == .computer }
+
+    /// Whether files can be copied to the next pane. The computer page is not a folder.
+    var canUseOtherPane: Bool { paneLayout != .single && !otherBrowser.showsComputer }
+
     // MARK: - Tabs
 
-    /// Without a folder the new tab opens where the active one is.
+    /// Without a folder the new tab opens where the settings say.
     func newTab(directory: URL? = nil) {
-        let computer = directory == nil && activeTab?.showsComputer == true
+        let computer = directory == nil && (store?.newTabLocation == .drives || activeTab?.showsComputer == true)
         let tab = TabModel(directory: directory ?? focusedBrowser.directory, autoLoad: !computer)
-        tab.showsComputer = computer
+        if directory == nil, !computer { tab.browser.copyViewOptions(from: focusedBrowser) }
+        for pane in [tab.browser] + tab.extraPanes { pane.showsComputer = computer }
         configureTab(tab)
         tabs.append(tab)
         activateTab(tab.id)
@@ -589,7 +675,7 @@ final class WindowState: ObservableObject {
         persistTabs()
     }
 
-    /// The computer page belongs to a tab as a folder does. A tag keeps its own tab.
+    /// The computer page belongs to the active pane as a folder does. A tag keeps its own tab.
     private func ensureComputerTab() {
         if activeTab?.isTagTab != false {
             let tab: TabModel
@@ -684,7 +770,7 @@ final class WindowState: ObservableObject {
                 selection = sidebarItem(for: focusedBrowser.directory)
                 tab.ensureVisiblePanesLoaded()
             }
-            else { newTab() }
+            else { newTab(directory: focusedBrowser.directory) }
         }
     }
 
@@ -1024,9 +1110,12 @@ final class WindowState: ObservableObject {
         guard paneLayout != .single else { return }
         let active = focusedBrowser
         let other = otherBrowser
-        let a = active.directory
+        let a = active.directory, atComputer = (active.showsComputer, other.showsComputer)
         active.navigate(to: other.directory)
         other.navigate(to: a)
+        active.showsComputer = atComputer.1
+        other.showsComputer = atComputer.0
+        syncFocusedLocation()
         persistLayout()
     }
 
@@ -1227,7 +1316,7 @@ final class WindowState: ObservableObject {
     }
 
     func copyToOtherPane(move: Bool) {
-        guard paneLayout != .single else { return }
+        guard canUseOtherPane else { return }
         let urls = selectedFiles
         guard !urls.isEmpty else { return }
         let dest = otherBrowser.directory

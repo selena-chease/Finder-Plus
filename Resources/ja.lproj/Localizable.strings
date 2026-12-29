@@ -1064,3 +1064,12 @@
 "Eject" = "取り出す";
 "Ejected “%@”" = "“%@”を取り出しました";
 "Open in New Tab" = "新規タブで開く";
+"PANES" = "ペイン";
+"New panes show" = "新しいペインの表示内容";
+"What the added panes open with when you split a tab" = "タブを分割したときに追加されるペインで開く場所";
+"Duplicate of the active pane" = "アクティブなペインの複製";
+"Computer drives page" = "コンピュータのドライブページ";
+"Root folder of the current drive" = "現在のドライブのルートフォルダ";
+"The tab’s original pane" = "タブの元のペイン";
+"New tabs show" = "新しいタブの表示内容";
+"What a tab opened with ⌘T or the + button starts with" = "⌘Tまたは＋ボタンで開いたタブに最初に表示する場所";

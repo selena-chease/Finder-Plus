@@ -1064,3 +1064,12 @@
 "Eject" = "Ejetar";
 "Ejected “%@”" = "“%@” ejetado";
 "Open in New Tab" = "Abrir em Nova Aba";
+"PANES" = "PAINÉIS";
+"New panes show" = "Os novos painéis mostram";
+"What the added panes open with when you split a tab" = "O que abrem os painéis adicionados ao dividir um separador";
+"Duplicate of the active pane" = "Duplicado do painel ativo";
+"Computer drives page" = "Página das unidades do computador";
+"Root folder of the current drive" = "Pasta raiz da unidade atual";
+"The tab’s original pane" = "Painel original do separador";
+"New tabs show" = "Os novos separadores mostram";
+"What a tab opened with ⌘T or the + button starts with" = "Com que começa um separador aberto com ⌘T ou o botão +";

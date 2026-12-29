@@ -53,7 +53,9 @@ Az oldalsáv csoportjai: Kezdőlap, Helyek, Meghajtók, Munkaterületek, Gyűjte
 
 ### Lapok
 
-Minden lap saját mappával, nézettel és panelelrendezéssel rendelkezik. Új lap: **⌘T**, bezárás: **⌘W**, váltás: **⌃Tab** és **⌃⇧Tab**. Jobb kattintással rögzítheti, megkettőzheti, átnevezheti vagy színezheti a lapot. A rögzített lapot a ⌘W nem zárja be. A program alapesetben a következő indításkor visszaállítja a lapokat.
+Minden lap saját mappával, nézettel és panelelrendezéssel rendelkezik. Új lap: **⌘T** vagy a **+** gomb, bezárás: **⌘W**, váltás: **⌃Tab** és **⌃⇧Tab**. Jobb kattintással rögzítheti, megkettőzheti, átnevezheti vagy színezheti a lapot. A rögzített lapot a ⌘W nem zárja be. A program alapesetben a következő indításkor visszaállítja a lapokat.
+
+Az új lap alapesetben az aktív panel másolata: ugyanaz a mappa, ugyanazzal a nézettel. A **Beállítások → Ablak és lapok → Lapok** részben azt is választhatja, hogy a számítógép meghajtóinak oldalával nyíljon meg.
 
 ### Nézetek
 
@@ -95,6 +97,15 @@ A méret mindenhol a lemezen ténylegesen elfoglalt helyet jelenti, ezért elté
 ### Több panel egy ablakban
 
 A **⌘D** két panelre osztja az ablakot; a Panelelrendezés menüben egymás alatti, három- és négypaneles elrendezés is van. A **Tab** a következő panelre lép, a **⌘U** felcseréli őket. Az **F5** a kijelölt elemeket a következő panel mappájába másolja, az **F6** áthelyezi. A gyakran használt elrendezést a **Jelenlegi elrendezés mentése…** paranccsal elmentheti; ez a panelek mappáit is megjegyzi.
+
+Hogy a felosztáskor megjelenő új panelek mit mutassanak, a **Beállítások → Ablak és lapok → Panelek** részben választhatja ki:
+
+- **Az aktív panel másolata:** ugyanaz a mappa, ugyanazzal a nézettel.
+- **A számítógép meghajtóinak oldala:** a meghajtók listája; a megnyitott meghajtó ugyanabban a panelben jelenik meg.
+- **Az aktuális meghajtó gyökérmappája:** annak a meghajtónak a legfelső mappája, amelyen az aktív panel mappája van.
+- **A lap eredeti panelje** (alapértelmezés): az a mappa, amellyel a lapot megnyitotta, vagy amelyet a panel legutóbb mutatott.
+
+A már látható paneleket a beállítás nem változtatja meg, és a mentett elrendezések a saját mappáikkal nyílnak meg.
 
 ### Infópanel
 
@@ -573,6 +584,8 @@ A beállítások (**⌘,**) hat lapon vannak: Általános, Megjelenés, Ablak é
 | Infógomb és típuscímkék | Megjelenés | Ikonnézetben a mappák „i” gombja, amely az infópanelt nyitja meg, és a fájlok típuscímkéje (például TXT) |
 | Lapok és mappa visszaállítása indításkor | Ablak és lapok |  |
 | Ejtőpolc az oldalsávon | Ablak és lapok |  |
+| Az új lapok tartalma | Ablak és lapok | Az aktív panel másolata vagy a számítógép meghajtóinak oldala |
+| Az új panelek tartalma | Ablak és lapok | Mit mutassanak a lap felosztásakor hozzáadott panelek |
 | Lapsáv helye és stílusa | Ablak és lapok | Felül vagy az oldalsávban; a felső lapok Liquid Glass, Finder vagy Klasszikus (macOS Sequoia) stílusúak |
 
 ### Hol tárolja az adatokat?
