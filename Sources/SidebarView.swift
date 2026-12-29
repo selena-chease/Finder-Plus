@@ -42,7 +42,7 @@ struct SidebarView: View {
                     } header: {
                         if let first = window.orderedTabs.first {
                             sectionHeader("Tabs", help: L10n.ui("New Tab", store.locale)) {
-                                window.newTab(directory: window.focusedBrowser.directory)
+                                window.newTab()
                             }
                                 .modifier(leadingDrop(group: tabGroup(first), order: tabIDs(pinned: first.pinned)))
                         }

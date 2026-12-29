@@ -109,6 +109,7 @@ struct PersistedTab: Codable, Hashable {
     var panePaths: [String]?
     var focusedPaneIndex: Int?
     var tagName: String? = nil
+    var showsComputer: Bool? = nil
 }
 
 struct SavedLayout: Identifiable, Codable, Hashable {
@@ -303,6 +304,8 @@ final class AppStore: ObservableObject {
     @Published var freeableHint: Int64?
     @Published var packageCountHint: Int?
     @Published private(set) var cachedVolumes: [URL] = []
+    /// Goes up whenever the drives were looked up, also when they are still the same.
+    @Published private(set) var volumeScans = 0
     /// The standard user folders, listed under Locations.
     @Published private(set) var userFolders: [URL] = AppStore.standardFolders
     @Published private(set) var cachedICloudDrive: URL?
@@ -504,6 +507,7 @@ final class AppStore: ObservableObject {
             let folders = Self.standardFolders.filter { FileManager.default.fileExists(atPath: $0.path) }
             await MainActor.run {
                 self.cachedVolumes = vols
+                self.volumeScans += 1
                 if self.userFolders != folders { self.userFolders = folders }
                 self.cachedICloudDrive = cloud
             }
@@ -735,6 +739,12 @@ final class AppStore: ObservableObject {
     /// reported. Asking the drive itself can hang when its server is gone.
     func isMounted(_ path: String) -> Bool {
         cachedVolumes.contains { $0.path != "/" && (path == $0.path || path.hasPrefix($0.path + "/")) }
+    }
+
+    /// Whether a folder is the top folder of a mounted drive.
+    func isDriveRoot(_ url: URL) -> Bool {
+        let path = url.standardizedFileURL.path
+        return path == "/" || cachedVolumes.contains { $0.standardizedFileURL.path == path }
     }
 
     // MARK: Tags

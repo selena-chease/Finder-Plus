@@ -233,7 +233,7 @@ struct AppHeaderBar: View {
                     HeaderButton(symbol: "chevron.right", title: "Forward") { window.goForward() }
                         .disabled(!window.canGoForward)
                     HeaderButton(symbol: "chevron.up", title: "Enclosing Folder") { window.goUp() }
-                        .disabled(!browser.canGoUp)
+                        .disabled(!window.canGoUp)
                     HeaderMenu(symbol: "folder", title: "Folder Hierarchy") {
                         FolderHierarchyMenuItems(browser: browser)
                     }
@@ -458,12 +458,17 @@ struct HeaderActions: View {
         let symbol: String
         let title: String
         var active = false
+        var enabled = true
         let run: () -> Void
         var id: String { symbol }
     }
 
+    /// The computer page shows drives rather than the folder in `browser`.
+    private var onComputer: Bool { !window.canUseFolderBehind }
+
     private var favoriteTargets: [URL] {
-        window.isBrowsingFolder && !browser.selection.isEmpty ? Array(browser.selection) : [browser.directory]
+        if onComputer { return window.selectedDrive.map { [$0] } ?? [] }
+        return window.isBrowsingFolder && !browser.selection.isEmpty ? Array(browser.selection) : [browser.directory]
     }
 
     private var newFolder: Command {
@@ -473,15 +478,19 @@ struct HeaderActions: View {
         Command(symbol: "wand.and.stars", title: L("Tidy \(browser.title)")) { window.tidyFolder(browser.directory) }
     }
     private var terminal: Command {
-        Command(symbol: "terminal", title: L("Open \(window.currentToolFolder.labelName) in Terminal")) { window.openInTerminal() }
+        Command(symbol: "terminal",
+                title: window.canOpenInTools ? L("Open \(window.currentToolFolder.labelName) in Terminal") : "Open in Terminal",
+                enabled: window.canOpenInTools) { window.openInTerminal() }
     }
     private var editor: Command {
         Command(symbol: "chevron.left.forwardslash.chevron.right",
-                title: L("Open \(window.currentToolFolder.labelName) in Editor")) { window.openInEditor() }
+                title: window.canOpenInTools ? L("Open \(window.currentToolFolder.labelName) in Editor") : "Open in Editor",
+                enabled: window.canOpenInTools) { window.openInEditor() }
     }
     private var favorite: Command {
         Command(symbol: "star.fill", title: "Add to or Remove from Favorites",
-                active: favoriteTargets.allSatisfy { store.isBookmarked($0) }) {
+                active: !favoriteTargets.isEmpty && favoriteTargets.allSatisfy { store.isBookmarked($0) },
+                enabled: !favoriteTargets.isEmpty) {
             let targets = favoriteTargets
             if targets.allSatisfy({ store.isBookmarked($0) }) {
                 for url in targets { store.toggleBookmark(url) }
@@ -498,37 +507,54 @@ struct HeaderActions: View {
                 active: browser.showHidden) { browser.showHidden.toggle() }
     }
     private var refresh: Command {
-        Command(symbol: "arrow.clockwise", title: L("Refresh \(browser.title)")) { Task { await browser.reload() } }
+        Command(symbol: "arrow.clockwise", title: onComputer ? "Refresh" : L("Refresh \(browser.title)")) {
+            if onComputer { window.refresh() } else { Task { await browser.reload() } }
+        }
     }
 
     var body: some View {
         HStack(spacing: 2) {
-            switch density {
-            case .icons:
-                let items = store.showFavorites
-                    ? [newFolder, tidy, terminal, editor, favorite, hidden, refresh]
-                    : [newFolder, tidy, terminal, editor, hidden, refresh]
-                ForEach(items, content: button)
-            case .groups, .compact:
-                button(newFolder)
-                menu("terminal", "Open In", [terminal, editor])
-                if store.showFavorites { button(favorite) }
-                menu("ellipsis.circle", "More", [tidy, hidden, refresh], active: browser.showHidden)
-            case .menus:
-                HeaderMenu(symbol: "ellipsis.circle", title: "Actions") {
-                    entries([newFolder])
-                    Divider()
-                    entries([terminal, editor])
-                    Divider()
-                    entries(store.showFavorites ? [favorite, tidy, hidden, refresh] : [tidy, hidden, refresh])
-                }
-            }
+            if onComputer { driveActions } else { folderActions }
         }
         .headerGroup()
     }
 
+    /// There is nothing to create, tidy or hide among the drives.
+    @ViewBuilder private var driveActions: some View {
+        let items = store.showFavorites ? [terminal, editor, favorite, refresh] : [terminal, editor, refresh]
+        if density == .menus {
+            HeaderMenu(symbol: "ellipsis.circle", title: "Actions") { entries(items) }
+        } else {
+            ForEach(items, content: button)
+        }
+    }
+
+    @ViewBuilder private var folderActions: some View {
+        switch density {
+        case .icons:
+            let items = store.showFavorites
+                ? [newFolder, tidy, terminal, editor, favorite, hidden, refresh]
+                : [newFolder, tidy, terminal, editor, hidden, refresh]
+            ForEach(items, content: button)
+        case .groups, .compact:
+            button(newFolder)
+            menu("terminal", "Open In", [terminal, editor])
+            if store.showFavorites { button(favorite) }
+            menu("ellipsis.circle", "More", [tidy, hidden, refresh], active: browser.showHidden)
+        case .menus:
+            HeaderMenu(symbol: "ellipsis.circle", title: "Actions") {
+                entries([newFolder])
+                Divider()
+                entries([terminal, editor])
+                Divider()
+                entries(store.showFavorites ? [favorite, tidy, hidden, refresh] : [tidy, hidden, refresh])
+            }
+        }
+    }
+
     private func button(_ command: Command) -> some View {
         HeaderButton(symbol: command.symbol, title: command.title, active: command.active, action: command.run)
+            .disabled(!command.enabled)
     }
 
     private func menu(_ symbol: String, _ title: String, _ commands: [Command], active: Bool = false) -> some View {
@@ -538,6 +564,7 @@ struct HeaderActions: View {
     private func entries(_ commands: [Command]) -> some View {
         ForEach(commands) { command in
             Button(action: command.run) { Label(L10n.ui(command.title), systemImage: command.symbol) }
+                .disabled(!command.enabled)
         }
     }
 }
@@ -730,7 +757,7 @@ struct BrowserTabBar: View {
                 .padding(.top, 5)
             }
             HeaderButton(symbol: "plus", title: "New Tab") {
-                window.newTab(directory: window.focusedBrowser.directory)
+                window.newTab()
             }
         }
     }
@@ -835,7 +862,7 @@ struct TabChip: View {
         HStack(spacing: 5) {
             Button { window.activateTab(tab.id) } label: {
                 HStack(spacing: 5) {
-                    Image(systemName: tab.isTagTab ? "tag.fill" : "folder.fill").font(.system(size: 10)).foregroundStyle(tint)
+                    Image(systemName: tab.symbol).font(.system(size: 10)).foregroundStyle(tint)
                     Text(tab.title).font(.system(size: 11.5, weight: isActive ? .semibold : .regular))
                         .foregroundStyle(isActive ? Theme.text : Theme.secondary).lineLimit(1)
                     Spacer(minLength: 0)
@@ -915,7 +942,7 @@ private struct FinderTabBar: View {
             .clipShape(Capsule())
             .overlay(Capsule().strokeBorder(Theme.stroke, lineWidth: 0.5).allowsHitTesting(false))
 
-            Button { window.newTab(directory: window.focusedBrowser.directory) } label: {
+            Button { window.newTab() } label: {
                 Image(systemName: "plus")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.text)
@@ -966,7 +993,7 @@ private struct LegacyTabBar: View {
                     }
                 }
             }
-            Button { window.newTab(directory: window.focusedBrowser.directory) } label: {
+            Button { window.newTab() } label: {
                 Image(systemName: "plus")
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.secondary)

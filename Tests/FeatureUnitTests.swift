@@ -31,7 +31,7 @@ import SwiftUI
         store.language = "en"
         L10n.setActive(language: "en")
         try await fileActions(store, in: folder("actions", in: root))
-        try pages(store, in: folder("pages", in: root))
+        try await pages(store, in: folder("pages", in: root))
         try await hiddenSelection(store, in: folder("hidden", in: root))
         try await sheets(store, in: folder("sheets", in: root))
         try await renaming(store, in: folder("renaming", in: root))
@@ -131,7 +131,7 @@ import SwiftUI
         w.setPaneLayout(.single)
     }
 
-    @MainActor static func pages(_ store: AppStore, in root: URL) throws {
+    @MainActor static func pages(_ store: AppStore, in root: URL) async throws {
         let plain = try file("a.txt", in: root), locked = try file("b.finderlock", in: root)
         store.persistedTabs = []
         let w = WindowState(initialDirectory: root, autoLoad: false)
@@ -228,6 +228,91 @@ import SwiftUI
         Unit.check("PG-07b special-page back/forward",
                    freshCantBack && backToAllTags && forwardToTag && backToClean && backToTagFromClean && backToHome,
                    [freshCantBack, backToAllTags, forwardToTag, backToClean, backToTagFromClean, backToHome])
+        // Enclosing Folder: a folder above, then the computer page, and nothing above that or Home.
+        let up = WindowState(initialDirectory: root, autoLoad: false)
+        up.store = w.store
+        up.goUp()
+        let homeStays = !up.canGoUp && up.selection == .home && path(up.focusedBrowser.directory) == path(root)
+        up.openFolder(inner)
+        let folderCan = up.canGoUp
+        up.goUp()
+        let folderUp = up.isBrowsingFolder && path(up.focusedBrowser.directory) == path(root)
+        w.store?.refreshSystemLocations()
+        _ = await Unit.settle { w.store?.volumes.isEmpty == false }
+        // Includes any other drive mounted while the test runs.
+        let drives = Set((w.store?.volumes ?? []).map(\.path)).union(["/"]).sorted()
+        var driveUps: [Bool] = []
+        for drive in drives {
+            up.openFolder(URL(fileURLWithPath: drive))
+            let can = up.canGoUp
+            up.goUp()
+            let there = up.selection == .computer && !up.canGoUp
+            up.goUp()
+            let stays = up.selection == .computer
+            up.goBack()
+            driveUps.append(can && there && stays && up.isBrowsingFolder && up.focusedBrowser.directory.path == drive)
+        }
+        Unit.check("PG-11", homeStays && folderCan && folderUp && driveUps.allSatisfy { $0 }, [homeStays, folderCan, folderUp, drives, driveUps] as [Any])
+        // The computer page: commands act on the selected drive, never on the folder behind.
+        up.selection = .computer
+        up.focusedBrowser.selection = [plain]
+        let top = URL(fileURLWithPath: "/")
+        let unselected = FileCommandState(up)
+        up.showInfo(); up.quickLookSelection()
+        let quiet = !unselected.open && !unselected.showInfo && !unselected.actOnFiles && !up.canQuickLook && !up.canOpenInTools && !up.canUseFolderBehind
+            && up.sheet == nil && up.quickLookURL == nil && up.favoriteTargets.isEmpty
+        up.driveSelection = PeekState(urls: [top], index: 0)
+        let drive = FileCommandState(up)
+        up.showInfo(); up.quickLookSelection()
+        var driveInfo: [URL] = []
+        if case .info(let urls) = up.sheet { driveInfo = urls }
+        let onDrive = drive.open && drive.showInfo && !drive.actOnFiles && !drive.changeFolder && up.canOpenInTools
+            && up.currentToolFolder == top && up.favoriteTargets == [top] && driveInfo == [top] && up.quickLookURL == top
+        up.quickLookSelection()
+        let closes = up.quickLookURL == nil
+        up.quickPreview(url: top, among: [top])
+        let previews = (up.peekState?.url ?? up.quickLookURL) == top && FileShareTargets.toolbar(in: up).isEmpty
+        up.peekState = nil; up.quickLookURL = nil; up.sheet = nil
+        up.focusSearch()
+        let searched = up.selectedDrive == nil && !up.canQuickLook && !up.canOpenInTools
+        up.closeSearch()
+        up.selection = .home
+        let left = up.selectedDrive == nil && !up.canQuickLook
+        Unit.check("PG-12", quiet && onDrive && closes && previews && searched && left, [quiet, onDrive, closes, previews, searched, left])
+        // The computer page is where a tab is, as a folder is.
+        let t = WindowState(initialDirectory: root, autoLoad: false)
+        t.store = w.store
+        t.openFolder(inner)
+        let first = t.tabs[0]
+        t.selection = .computer
+        let marked = t.tabs.count == 1 && first.showsComputer && first.title != inner.lastPathComponent
+            && first.persisted.showsComputer == true && TabModel(persisted: first.persisted).showsComputer
+        t.openInNewTab(root)
+        let second = t.tabs[1]
+        let folderTab = t.isBrowsingFolder && !second.showsComputer && first.showsComputer && second.persisted.showsComputer == nil
+        t.activateTab(first.id)
+        let returns = t.selection == .computer && first.showsComputer && !second.showsComputer
+        t.cycleTab(by: 1)
+        let cycles = t.isBrowsingFolder && t.activeTabID == second.id && first.showsComputer
+        t.cycleTab(by: 1)
+        t.newTab()
+        let copies = t.tabs.count == 3 && t.selection == .computer && t.activeTab?.showsComputer == true && t.activeTabID != first.id
+        t.closeTab(t.activeTabID!)
+        t.activateTab(first.id)
+        t.selection = .packages
+        let above = !t.canGoUp && first.showsComputer
+        t.goBack()
+        let backOnPage = t.selection == .computer
+        t.openFolder(root)
+        let opened = t.activeTabID == first.id && t.isBrowsingFolder && !first.showsComputer
+            && path(t.focusedBrowser.directory) == path(root) && first.title == root.lastPathComponent
+        t.goBack()
+        let backUp = t.selection == .computer && first.showsComputer
+        t.selection = .tag("Work")
+        t.selection = .computer
+        let leavesTag = t.activeTab?.isTagTab == false && t.activeTab?.showsComputer == true && t.tabs.contains { $0.tagName == "Work" && !$0.showsComputer }
+        Unit.check("PG-13", marked && folderTab && returns && cycles && copies && above && backOnPage && opened && backUp && leavesTag,
+                   [marked, folderTab, returns, cycles, copies, above, backOnPage, opened, backUp, leavesTag])
         let bare = Workspace(name: "A", paths: [plain.path]), written = Workspace(name: "B", resources: [WorkspaceResource(kind: .note, title: "t", value: "v")])
         w.store?.workspaces = [bare, written]
         w.selection = .workspace(written.id)

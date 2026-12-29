@@ -126,10 +126,10 @@ struct RootView: View {
             store.applyAppIcon()
             window.attach(store: store)
             ShelfController.shared.attach(store: store)
-            if store.openLastFolderOnLaunch, !window.isBrowsingFolder, let last = store.lastFolder {
+            if store.openLastFolderOnLaunch, window.selection == .home, let last = store.lastFolder {
                 Task {
                     guard await Task.detached(operation: { FileManager.default.fileExists(atPath: last) }).value,
-                          !window.isBrowsingFolder else { return }
+                          window.selection == .home else { return }
                     window.openFolder(URL(fileURLWithPath: last))
                 }
             }
@@ -551,6 +551,7 @@ struct FilesCommands: Commands {
                 if let window { window.sheet = .newFolder(window.focusedBrowser.directory) }
             }
             .keyboardShortcut("n", modifiers: [.command, .shift])
+            .disabled(window?.canUseFolderBehind == false)
             Button("New Folder with Selection…") { window?.newFolderWithSelection(window?.selectedFiles ?? []) }
                 .keyboardShortcut("n", modifiers: [.command, .control])
                 .disabled(!can.actOnFiles)
@@ -603,9 +604,11 @@ struct FilesCommands: Commands {
             Divider()
             Button(window?.dualPane == true ? "Single Pane" : "Dual Pane") { window?.dualPane.toggle() }
                 .keyboardShortcut("d")
+                .disabled(window?.canUseFolderBehind == false)
             if window?.paneLayout.paneCount == 2 {
                 Button("Swap Panes") { window?.swapPanes() }
                     .keyboardShortcut("u")
+                    .disabled(window?.canUseFolderBehind == false)
             }
             Button(window?.showPreview == true ? "Hide Preview" : "Show Preview") { window?.showPreview.toggle() }
                 .keyboardShortcut("p", modifiers: [.command, .shift])
@@ -614,6 +617,7 @@ struct FilesCommands: Commands {
                     Button(L10n.ui(layout.label)) { window?.setPaneLayout(layout) }
                 }
             }
+            .disabled(window?.canUseFolderBehind == false)
             Divider()
             Button("as Icons") { window?.focusedBrowser.viewMode = .icons }
                 .keyboardShortcut("1")
@@ -636,18 +640,17 @@ struct FilesCommands: Commands {
             .keyboardShortcut(".", modifiers: [.command, .shift])
             .disabled(!can.changeFolder)
             Divider()
-            Button("Refresh") {
-                if let window { Task { await window.focusedBrowser.reload() } }
-            }
+            Button("Refresh") { window?.refresh() }
             .keyboardShortcut("r")
         }
         CommandGroup(after: .newItem) {
             Divider()
             Button("Open") {
-                if let window { window.open(window.selectedFiles, in: window.focusedBrowser) }
+                if let drive = window?.selectedDrive { window?.openFolder(drive) }
+                else if let window { window.open(window.selectedFiles, in: window.focusedBrowser) }
             }
             .keyboardShortcut("o")
-            .disabled(!can.actOnFiles)
+            .disabled(!can.open)
             Button("Quick Look") { window?.quickLookSelection() }
                 .keyboardShortcut("y")
                 .disabled(window?.canQuickLook != true)
@@ -679,6 +682,7 @@ struct FilesCommands: Commands {
                 if let window { window.tidyFolder(window.focusedBrowser.directory) }
             }
             .keyboardShortcut("t", modifiers: [.command, .option])
+            .disabled(window?.canUseFolderBehind == false)
             Button("Rename…") {
                 if let window, !window.selectedFiles.isEmpty, let item = window.focusedBrowser.selectedItems.first {
                     window.sheet = .rename(item)
@@ -734,6 +738,7 @@ struct FilesCommands: Commands {
                 .disabled(window?.canGoForward != true)
             Button("Enclosing Folder") { window?.goUp() }
                 .keyboardShortcut(.upArrow, modifiers: .command)
+                .disabled(window?.canGoUp != true)
             Divider()
             Button("Go to Folder…") { window?.showGoToFolder = true }
                 .keyboardShortcut("l")
@@ -752,8 +757,10 @@ struct FilesCommands: Commands {
             Divider()
             Button("Open in Terminal") { window?.openInTerminal() }
                 .keyboardShortcut("t", modifiers: [.command, .option, .shift])
+                .disabled(window?.canOpenInTools == false)
             Button("Open in Editor") { window?.openInEditor() }
                 .keyboardShortcut("e", modifiers: [.command, .option, .shift])
+                .disabled(window?.canOpenInTools == false)
         }
         CommandMenu("Workspaces") {
             let workspaces = Array((store?.workspaces ?? []).prefix(9))

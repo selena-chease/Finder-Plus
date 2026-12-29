@@ -78,8 +78,13 @@ struct ComputerDrivesView: View {
     @EnvironmentObject var window: WindowState
     @State private var volumes: [ComputerVolumeItem] = []
     @State private var selectedID: String?
+    @State private var contentWidth: CGFloat = 0
+    @State private var typing = TypeSelect()
+    @FocusState private var hasKeyboard: Bool
 
     private static let networkTileID = "__network__"
+    private static let tileSpacing: CGFloat = 18
+    private static let contentPadding: CGFloat = 24
 
     private var startupVolumes: [ComputerVolumeItem] { volumes.filter { $0.category == .startup } }
     private var removableVolumes: [ComputerVolumeItem] { volumes.filter { $0.category == .removable } }
@@ -93,51 +98,162 @@ struct ComputerDrivesView: View {
         max(168, iconSize + 56)
     }
 
+    /// The drives in the order shown.
+    private var shownVolumes: [ComputerVolumeItem] { startupVolumes + removableVolumes + remoteVolumes }
+    private var selectedVolume: ComputerVolumeItem? { volumes.first { $0.id == selectedID } }
+
+    /// The tiles of each section on screen.
+    private var tileIDs: [[String]] {
+        [startupVolumes.map(\.id), removableVolumes.map(\.id),
+         remoteVolumes.map(\.id) + (store.showNetwork ? [Self.networkTileID] : [])].filter { !$0.isEmpty }
+    }
+
+    private struct ShownSelection: Equatable {
+        let url: URL?
+        let urls: [URL]
+    }
+
     var body: some View {
+        page
+            .focusable()
+            .focused($hasKeyboard)
+            .focusEffectDisabled()
+            .onAppear(perform: takeKeyboard)
+            // Another tab at this page keeps the view but not the selection.
+            .onChange(of: window.activeTabID) { _, _ in
+                selectedID = nil
+                takeKeyboard()
+            }
+            .onChange(of: window.peekState == nil) { _, closed in if closed { takeKeyboardBack() } }
+            .onKeyPress(phases: [.down, .repeat], action: navigate)
+            .onKeyPress(.space) {
+                guard window.peekState == nil else { return .ignored }
+                // A space can be part of a name being typed.
+                if typing.isActive(), shownVolumes.contains(where: { TypeSelect.startsWith($0.name, typing.preview(" ")) }) {
+                    typeSelect(" ")
+                    return .handled
+                }
+                guard let item = selectedVolume else { return .ignored }
+                window.quickPreview(url: item.url, among: shownVolumes.map(\.url))
+                return .handled
+            }
+            .onKeyPress(.escape) {
+                guard window.peekState == nil, selectedID != nil else { return .ignored }
+                selectedID = nil
+                return .handled
+            }
+            .onChange(of: ShownSelection(url: selectedVolume?.url, urls: shownVolumes.map(\.url)), initial: true) { _, shown in
+                window.driveSelection = shown.url.map { PeekState(urls: shown.urls, index: shown.urls.firstIndex(of: $0) ?? 0) }
+            }
+            .onDisappear { window.driveSelection = nil }
+    }
+
+    /// Never takes the keyboard from a text field.
+    private func takeKeyboard() {
+        guard window.peekState == nil, !(NSApp.keyWindow?.firstResponder is NSText) else { return }
+        hasKeyboard = true
+    }
+
+    /// The view may still count as focused from before, and then `true` changes nothing.
+    private func takeKeyboardBack() {
+        hasKeyboard = false
+        Task {
+            await Task.yield()
+            hasKeyboard = true
+        }
+    }
+
+    private func select(_ id: String) {
+        selectedID = id
+        hasKeyboard = true
+    }
+
+    private func typeSelect(_ characters: String) {
+        let typed = typing.add(characters)
+        if let index = TypeSelect.match(typed, in: shownVolumes.map(\.name)) { selectedID = shownVolumes[index].id }
+    }
+
+    /// Arrows, Home, End, `⌘↓` and typing a name.
+    private func navigate(_ press: KeyPress) -> KeyPress.Result {
+        guard window.peekState == nil else { return .ignored }
+        let modifiers = press.modifiers.intersection([.command, .option, .control])
+        if press.key == .downArrow, modifiers == .command {
+            if let item = selectedVolume { window.openFolder(item.url) }
+            else if selectedID == Self.networkTileID { window.showConnectServer = true }
+            else { return .ignored }
+            return .handled
+        }
+        guard modifiers.isEmpty else { return .ignored }
+        guard let move = KeyMove(press.key) else {
+            // Space, Return, Tab and function keys have their own meaning.
+            let typable = CharacterSet.alphanumerics.union(.punctuationCharacters).union(.symbols)
+            guard !press.characters.isEmpty, press.characters.unicodeScalars.allSatisfy(typable.contains) else { return .ignored }
+            typeSelect(press.characters)
+            return .handled
+        }
+        let ids = tileIDs
+        guard let last = ids.last?.last else { return .ignored }
+        for (section, tiles) in ids.enumerated() {
+            guard let index = tiles.firstIndex(where: { $0 == selectedID }) else { continue }
+            let columns = GridNavigation.columns(width: contentWidth - 2 * Self.contentPadding, minimum: tileMinWidth, spacing: Self.tileSpacing)
+            let target = GridNavigation.target(from: GridPosition(section: section, index: index), move,
+                                               counts: ids.map(\.count), columns: columns)
+            selectedID = ids[target.section][target.index]
+            return .handled
+        }
+        selectedID = move.isBackward && move != .first || move == .last ? last : ids[0][0]
+        return .handled
+    }
+
+    private var page: some View {
         VStack(spacing: 0) {
             if store.tabBarPosition != "side" {
                 BrowserTabBar()
                 Divider().overlay(Theme.stroke)
             }
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    if !startupVolumes.isEmpty {
-                        volumeSection(title: L10n.ui("Startup Disk"), showTopDivider: false) {
-                            volumeGrid(startupVolumes)
+            ScrollViewReader { scroller in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if !startupVolumes.isEmpty {
+                            volumeSection(title: L10n.ui("Startup Disk"), showTopDivider: false) {
+                                volumeGrid(startupVolumes)
+                            }
                         }
-                    }
 
-                    if !removableVolumes.isEmpty {
-                        volumeSection(title: L10n.ui("Removable Volumes"), showTopDivider: !startupVolumes.isEmpty) {
-                            volumeGrid(removableVolumes)
+                        if !removableVolumes.isEmpty {
+                            volumeSection(title: L10n.ui("Removable Volumes"), showTopDivider: !startupVolumes.isEmpty) {
+                                volumeGrid(removableVolumes)
+                            }
                         }
-                    }
 
-                    if !remoteVolumes.isEmpty || store.showNetwork {
-                        volumeSection(title: L10n.ui("Remote Volumes"), showTopDivider: !startupVolumes.isEmpty || !removableVolumes.isEmpty) {
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: tileMinWidth), spacing: 18)], alignment: .leading, spacing: 18) {
-                                ForEach(remoteVolumes) { item in
-                                    volumeTile(item)
-                                }
-                                if store.showNetwork {
-                                    networkTile
+                        if !remoteVolumes.isEmpty || store.showNetwork {
+                            volumeSection(title: L10n.ui("Remote Volumes"), showTopDivider: !startupVolumes.isEmpty || !removableVolumes.isEmpty) {
+                                LazyVGrid(columns: gridColumns, alignment: .leading, spacing: Self.tileSpacing) {
+                                    ForEach(remoteVolumes) { item in
+                                        volumeTile(item)
+                                    }
+                                    if store.showNetwork {
+                                        networkTile.id(Self.networkTileID)
+                                    }
                                 }
                             }
                         }
                     }
+                    .padding(.bottom, 24)
                 }
-                .padding(.bottom, 24)
+                .contentShape(Rectangle())
+                .onTapGesture { selectedID = nil; hasKeyboard = true }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
+                .onChange(of: selectedID) { _, id in if let id { scroller.scrollTo(id) } }
             }
-            .contentShape(Rectangle())
-            .onTapGesture { selectedID = nil }
 
             Divider().overlay(Theme.stroke)
             footerBar
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.windowBG)
-        .task(id: store.volumes.map(\.path)) {
+        .task(id: store.volumeScans) {
             await reloadVolumes()
         }
     }
@@ -164,13 +280,15 @@ struct ComputerDrivesView: View {
                 .padding(.vertical, 10)
             Divider().overlay(Theme.hairline)
             content()
-                .padding(.horizontal, 24)
+                .padding(.horizontal, Self.contentPadding)
                 .padding(.vertical, 20)
         }
     }
 
+    private var gridColumns: [GridItem] { [GridItem(.adaptive(minimum: tileMinWidth), spacing: Self.tileSpacing)] }
+
     private func volumeGrid(_ items: [ComputerVolumeItem]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: tileMinWidth), spacing: 18)], alignment: .leading, spacing: 18) {
+        LazyVGrid(columns: gridColumns, alignment: .leading, spacing: Self.tileSpacing) {
             ForEach(items) { item in
                 volumeTile(item)
             }
@@ -216,19 +334,23 @@ struct ComputerDrivesView: View {
         .fileOSCard(selected: isSelected, chrome: store.showItemCards)
         .contentShape(Rectangle())
         .onClick(
-            select: { selectedID = item.id },
+            select: { select(item.id) },
             open: { window.openFolder(item.url) }
         )
         .contextMenu {
             Button(store.t("sidebar.open")) { window.openFolder(item.url) }
             Button("Open in New Tab") { window.openInNewTab(item.url) }
             Divider()
+            Button("Quick Look") { window.quickLook(item.url, among: shownVolumes.map(\.url)) }
             Button("Get Info") { window.sheet = .info([item.url]) }
             if store.showFavorites {
                 Button(store.isBookmarked(item.url) ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) {
                     store.toggleBookmark(item.url)
                 }
             }
+            Divider()
+            Button("Open in Terminal") { window.openInTerminal(directory: item.url) }
+            Button("Open in Editor") { window.openInEditor(directory: item.url) }
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
             if item.canEject {
                 Divider()
@@ -280,7 +402,7 @@ struct ComputerDrivesView: View {
         .fileOSCard(selected: isSelected, chrome: store.showItemCards)
         .contentShape(Rectangle())
         .onClick(
-            select: { selectedID = Self.networkTileID },
+            select: { select(Self.networkTileID) },
             open: { window.showConnectServer = true }
         )
         .contextMenu {

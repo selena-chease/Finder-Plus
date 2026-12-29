@@ -18,6 +18,8 @@ struct PeekView: View {
 
     private var state: PeekState? { window.peekState }
     private var url: URL? { state?.url }
+    /// A drive has no folder around it to show, and can't be sent.
+    private var isDrive: Bool { url.map(store.isDriveRoot) == true }
 
     var body: some View {
         ZStack {
@@ -80,6 +82,7 @@ struct PeekView: View {
             Spacer()
             Button(ProtectedArchive.isProtected(url) ? "Unlock" : "Open") {
                 if ProtectedArchive.isProtected(url) { window.peekState = nil; window.unlock([url]) }
+                else if isDrive { window.peekState = nil; window.openFolder(url) }
                 else { NSWorkspace.shared.openInBackground(url); store.addRecent(url) }
             }
             .buttonStyle(.plain)
@@ -99,7 +102,7 @@ struct PeekView: View {
             .fixedSize()
             .font(.system(size: 11.5))
 
-            FileShareToolbarButton(urls: FileShareTargets.files([url]), title: store.t("browser.share"))
+            if !isDrive { FileShareToolbarButton(urls: FileShareTargets.files([url]), title: store.t("browser.share")) }
 
             if store.showWorkspaces {
                 Menu("Add to Workspace") {
@@ -121,14 +124,16 @@ struct PeekView: View {
                 .font(.system(size: 11.5))
             }
 
-            Button("Show in Folder") {
-                window.peekState = nil
-                window.openFolder(url.deletingLastPathComponent())
-                window.focusedBrowser.selection = [url]
+            if !isDrive {
+                Button("Show in Folder") {
+                    window.peekState = nil
+                    window.openFolder(url.deletingLastPathComponent())
+                    window.focusedBrowser.selection = [url]
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.secondary)
             }
-            .buttonStyle(.plain)
-            .font(.system(size: 11.5))
-            .foregroundStyle(Theme.secondary)
 
             Button {
                 showInfo.toggle()
@@ -186,7 +191,7 @@ struct PeekView: View {
                 if let modified = facts?.modified {
                     infoRow("Modified", RelativeDate.string(modified))
                 }
-                infoRow("Where", url.deletingLastPathComponent().breadcrumb)
+                if !isDrive { infoRow("Where", url.deletingLastPathComponent().breadcrumb) }
                 let tags = facts?.tags ?? []
                 if !tags.isEmpty {
                     HStack(spacing: 4) {
@@ -293,8 +298,8 @@ struct PeekFacts {
     let apps: [URL]
 
     static func read(_ url: URL) -> PeekFacts {
-        let rv = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .isDirectoryKey, .typeIdentifierKey])
-        let kind = rv?.isDirectory == true ? "Folder"
+        let rv = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .isDirectoryKey, .isVolumeKey, .typeIdentifierKey])
+        let kind = rv?.isDirectory == true && rv?.isVolume != true ? "Folder"
             : (rv?.typeIdentifier.flatMap { KindNames.description(for: $0) } ?? url.pathExtension.uppercased())
         return PeekFacts(url: url, kind: kind, size: Int64(rv?.fileSize ?? 0), modified: rv?.contentModificationDate,
                          tags: FinderTag.names(on: url), tagColors: FinderTag.colorIndices(on: url),

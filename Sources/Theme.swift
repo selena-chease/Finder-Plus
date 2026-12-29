@@ -1132,8 +1132,11 @@ struct FileOSPillButton: View {
                         .frame(width: iconOnly ? 18 : nil, height: iconOnly ? 16 : nil)
                 }
                 if !iconOnly {
+                    // Keeps its full width: long translations wrapped onto two lines beside a page title.
                     Text(L10n.ui(title, locale))
                         .font(.system(size: 11.5, weight: .semibold))
+                        .lineLimit(1)
+                        .fixedSize()
                 }
             }
             .foregroundStyle(prominent ? Theme.text(onFill: color) : Theme.text)

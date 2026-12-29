@@ -170,6 +170,7 @@ struct FileInfoSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var info: FileInfo?
     @State private var measured: (size: Int64, count: Int)?
+    @State private var space: DiskSpace?
     @State private var apps: [URL] = []
     @State private var defaultApp: URL?
     @State private var checksum: String?
@@ -183,6 +184,8 @@ struct FileInfoSheet: View {
     }
 
     private var single: URL? { urls.count == 1 ? urls.first : nil }
+    /// A drive reports its own space; adding up every file on it takes minutes.
+    private var isDrive: Bool { single.flatMap { window.store?.isDriveRoot($0) } == true }
     private var isSingleFile: Bool { single != nil && info?.hasFolder == false && single?.hasDirectoryPath == false }
 
     var body: some View {
@@ -205,10 +208,17 @@ struct FileInfoSheet: View {
             }
             Divider()
             Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 7) {
-                row("Size") {
-                    Text(measured.map(sizeText) ?? L("Calculating…"))
+                if isDrive {
+                    if let space, space.total > 0 {
+                        row("Capacity") { Text(Formatters.amount(space.total)) }
+                        row("Free") { Text(Formatters.amount(space.free)) }
+                    }
+                } else {
+                    row("Size") {
+                        Text(measured.map(sizeText) ?? L("Calculating…"))
+                    }
                 }
-                if let first = urls.first { row("Where") { Text(first.deletingLastPathComponent().path).textSelection(.enabled).lineLimit(2).truncationMode(.middle) } }
+                if !isDrive, let first = urls.first { row("Where") { Text(first.deletingLastPathComponent().path).textSelection(.enabled).lineLimit(2).truncationMode(.middle) } }
                 if let created = info?.created { row("Created") { Text(date(created)) } }
                 if let modified = info?.modified { row("Modified") { Text(date(modified)) } }
                 if let opened = info?.opened { row("Last opened") { Text(date(opened)) } }
@@ -334,6 +344,10 @@ struct FileInfoSheet: View {
             if let current, !found.contains(current) { found.insert(current, at: 0) }
             apps = found
             defaultApp = current
+        }
+        if isDrive, let single {
+            space = await Task.detached(priority: .userInitiated) { DiskSpace.measure(single) }.value
+            return
         }
         let urls = urls
         let work = Task.detached(priority: .utility) { FileInfo.measure(urls) }

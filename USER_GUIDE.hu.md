@@ -73,7 +73,7 @@ A kijelölés billentyűzettel is mozgatható, és a nézet követi:
 - **⇧ + nyíl:** bővíti vagy szűkíti a kijelölést.
 - **Home, End:** az első, illetve az utolsó elem.
 - **Gépelés:** a beírt betűkkel kezdődő nevű elemet jelöli ki; az ékezet és a kis- vagy nagybetű nem számít.
-- **⌘↓:** megnyitja a kijelölt elemet, a **⌘↑** a szülőmappába visz.
+- **⌘↓:** megnyitja a kijelölt elemet, a **⌘↑** a szülőmappába visz. Egy meghajtó legfelső mappájából a számítógép oldala nyílik meg (a Meghajtók csoport első eleme); ott és a Kezdőlapon a parancs nem elérhető. A számítógép oldala ugyanúgy a lapon belül nyílik meg, mint egy mappa, és a meghajtók között is működnek a nyilak, a gépelés, a szóköz (gyorsnézet) és a **⌘↓**.
 
 ### Rendezés és csoportosítás
 

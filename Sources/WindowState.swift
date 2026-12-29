@@ -96,7 +96,12 @@ final class TabModel: ObservableObject, Identifiable {
     @Published var colorName: String?
     @Published var tagName: String?
 
+    /// Whether the tab is at the computer page, above the folder it showed last.
+    @Published var showsComputer = false
+
     var isTagTab: Bool { tagName != nil }
+
+    var symbol: String { isTagTab ? "tag.fill" : showsComputer ? ComputerInfo.symbol : "folder.fill" }
 
     init(directory: URL, autoLoad: Bool = true, panePaths: [String] = [], tagName: String? = nil) {
         self.tagName = tagName
@@ -114,6 +119,7 @@ final class TabModel: ObservableObject, Identifiable {
         pinned = persisted.pinned
         customTitle = persisted.title
         colorName = persisted.color
+        showsComputer = persisted.showsComputer == true && !isTagTab
         paneLayout = PaneLayout(rawValue: persisted.paneLayout ?? "") ?? .single
         focusedPaneIndex = min(max(persisted.focusedPaneIndex ?? 0, 0), paneLayout.paneCount - 1)
     }
@@ -128,12 +134,17 @@ final class TabModel: ObservableObject, Identifiable {
         for pane in extraPanes.prefix(paneLayout.paneCount - 1) { pane.ensureLoaded() }
     }
 
-    var title: String { customTitle ?? tagName ?? browser.title }
+    var title: String { customTitle ?? tagName ?? (showsComputer ? computerTitle : browser.title) }
+
+    private var computerTitle: String {
+        browser.store?.sidebarLabel("drives", "computer", default: ComputerInfo.displayName) ?? ComputerInfo.displayName
+    }
 
     var persisted: PersistedTab {
         PersistedTab(path: browser.directory.path, pinned: pinned, title: customTitle, color: colorName,
                      paneLayout: paneLayout.rawValue, panePaths: extraPanes.map(\.directory.path),
-                     focusedPaneIndex: focusedPaneIndex, tagName: tagName)
+                     focusedPaneIndex: focusedPaneIndex, tagName: tagName,
+                     showsComputer: showsComputer ? true : nil)
     }
 }
 
@@ -229,6 +240,11 @@ final class WindowState: ObservableObject {
                 if case .tag(let name) = selection {
                     ensureTagTab(name)
                 }
+                if selection == .computer { ensureComputerTab() }
+                else if isBrowsingFolder, let tab = activeTab, tab.showsComputer {
+                    tab.showsComputer = false
+                    persistTabs()
+                }
             }
         }
     }
@@ -251,6 +267,8 @@ final class WindowState: ObservableObject {
     @Published var peekState: PeekState?
     /// The item selected on a tag page and those listed with it, for Quick Look in the menu bar.
     @Published var tagSelection: PeekState?
+    /// The same for the drives on the computer page.
+    @Published var driveSelection: PeekState?
     /// Whether a table, and not the pane around it, had the keyboard when Peek opened.
     var peekOpenedFromTable = false
     @Published var errorMessage: String?
@@ -447,9 +465,9 @@ final class WindowState: ObservableObject {
         tabs = restoredTabs
         activeTabID = selectedID ?? restoredTabs[0].id
         if store.openLastFolderOnLaunch, let tab = activeTab {
-            selection = sidebarItem(for: focusedBrowser.directory)
+            selection = page(of: tab)
             resetNavigationHistory()
-            tab.ensureVisiblePanesLoaded()
+            if isBrowsingFolder { tab.ensureVisiblePanesLoaded() }
         }
         persistTabs()
     }
@@ -520,9 +538,11 @@ final class WindowState: ObservableObject {
 
     // MARK: - Tabs
 
+    /// Without a folder the new tab opens where the active one is.
     func newTab(directory: URL? = nil) {
-        let dir = directory ?? focusedBrowser.directory
-        let tab = TabModel(directory: dir)
+        let computer = directory == nil && activeTab?.showsComputer == true
+        let tab = TabModel(directory: directory ?? focusedBrowser.directory, autoLoad: !computer)
+        tab.showsComputer = computer
         configureTab(tab)
         tabs.append(tab)
         activateTab(tab.id)
@@ -569,16 +589,37 @@ final class WindowState: ObservableObject {
         persistTabs()
     }
 
+    /// The computer page belongs to a tab as a folder does. A tag keeps its own tab.
+    private func ensureComputerTab() {
+        if activeTab?.isTagTab != false {
+            let tab: TabModel
+            if let other = tabs.first(where: { !$0.isTagTab }) { tab = other }
+            else {
+                tab = TabModel(directory: focusedBrowser.directory, autoLoad: false)
+                configureTab(tab)
+                tabs.append(tab)
+            }
+            activeTabID = tab.id
+        }
+        activeTab?.showsComputer = true
+        persistTabs()
+    }
+
+    /// What a tab shows.
+    private func page(of tab: TabModel) -> SidebarItem {
+        if let tag = tab.tagName { return .tag(tag) }
+        return tab.showsComputer ? .computer : sidebarItem(for: focusedBrowser.directory)
+    }
+
     func activateTab(_ id: UUID) {
         guard let tab = tabs.first(where: { $0.id == id }) else { return }
         closeSearch()
         activeTabID = id
-        if let tag = tab.tagName {
-            selection = .tag(tag)
+        selection = page(of: tab)
+        guard isBrowsingFolder else {
             persistTabs()
             return
         }
-        selection = sidebarItem(for: focusedBrowser.directory)
         tab.ensureVisiblePanesLoaded()
         store?.lastFolder = focusedBrowser.directory.path
         persistTabs()
@@ -767,7 +808,23 @@ final class WindowState: ObservableObject {
         }
     }
 
+    /// Home and the computer page have nothing above them.
+    var canGoUp: Bool {
+        switch selection ?? .home {
+        case .home, .computer: return false
+        default: return isBrowsingFolder || activeTab?.showsComputer != true
+        }
+    }
+
+    /// Opens the enclosing folder. Above the top folder of a drive is the computer
+    /// page, which lists the drives, rather than `/Volumes`.
     func goUp() {
+        guard canGoUp else { return }
+        if store?.isDriveRoot(focusedBrowser.directory) ?? (focusedBrowser.directory.path == "/") {
+            closeSearch()
+            selection = .computer
+            return
+        }
         showFolder()
         focusedBrowser.goUp()
     }
@@ -882,14 +939,34 @@ final class WindowState: ObservableObject {
 
     func quickLookSelection() {
         if let url = selectedFiles.first { toggleQuickLook(url, among: focusedBrowser.items.map(\.url)) }
-        else if let shown = visibleTagSelection, let url = shown.url { toggleQuickLook(url, among: shown.urls) }
+        else if let shown = visiblePageSelection, let url = shown.url { toggleQuickLook(url, among: shown.urls) }
     }
 
-    var canQuickLook: Bool { !selectedFiles.isEmpty || visibleTagSelection?.url != nil }
+    var canQuickLook: Bool { !selectedFiles.isEmpty || visiblePageSelection?.url != nil }
 
-    private var visibleTagSelection: PeekState? {
-        guard case .tag = selection, handlesFileCommands else { return nil }
-        return tagSelection
+    /// What is selected on a tag page or the computer page, when that is on screen.
+    private var visiblePageSelection: PeekState? {
+        guard handlesFileCommands else { return nil }
+        switch selection {
+        case .tag: return tagSelection
+        case .computer: return driveSelection
+        default: return nil
+        }
+    }
+
+    /// The drive selected on the computer page; `nil` when another page is shown.
+    var selectedDrive: URL? { selection == .computer ? visiblePageSelection?.url : nil }
+
+    /// The computer page shows no folder, so commands must not fall back to the
+    /// one in the tab behind it.
+    var canUseFolderBehind: Bool { selection != .computer }
+
+    /// Whether Open in Terminal and Open in Editor have a folder to open.
+    var canOpenInTools: Bool { canUseFolderBehind || selectedDrive != nil }
+
+    func refresh() {
+        if selection == .computer { store?.refreshSystemLocations() }
+        else { Task { await focusedBrowser.reload() } }
     }
 
     /// Opens the native macOS Quick Look panel. With a browser, the panel can
@@ -963,8 +1040,10 @@ final class WindowState: ObservableObject {
         return URL(fileURLWithPath: parent, isDirectory: true)
     }
 
-    /// `toolFolder` for the active pane. A selection nobody can see doesn't count.
+    /// The selected drive on the computer page, otherwise `toolFolder` for the
+    /// active pane. A selection nobody can see doesn't count.
     var currentToolFolder: URL {
+        if let selectedDrive { return selectedDrive }
         let browser = focusedBrowser
         return isBrowsingFolder && !showSearch ? browser.toolFolder : browser.directory
     }
@@ -985,6 +1064,7 @@ final class WindowState: ObservableObject {
     }
 
     func openInTerminal(directory: URL? = nil) {
+        guard directory != nil || canOpenInTools else { return }
         let dir = directory ?? currentToolFolder
         let name = store?.terminalApp ?? "Terminal"
         let app = store?.appURL(named: name) ?? URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app")
@@ -992,6 +1072,7 @@ final class WindowState: ObservableObject {
     }
 
     func openInEditor(directory: URL? = nil) {
+        guard directory != nil || canOpenInTools else { return }
         let dir = directory ?? currentToolFolder
         let installed = store?.installedApps(named: AppStore.editorCandidates) ?? []
         let name = store?.editorApp ?? installed.first ?? "Xcode"

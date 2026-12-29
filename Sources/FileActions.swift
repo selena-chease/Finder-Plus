@@ -96,6 +96,7 @@ extension BrowserModel {
     let putBack: Bool
     let extract: Bool
     let useOtherPane: Bool
+    let drive: URL?
 
     init(_ window: WindowState?) {
         files = window?.selectedFiles ?? []
@@ -103,11 +104,13 @@ extension BrowserModel {
         putBack = window?.canPutBack(files) == true
         extract = files.contains(where: ArchiveFormat.isArchive)
         useOtherPane = !files.isEmpty && window.map { $0.paneLayout != .single } == true
+        drive = window?.selectedDrive
     }
 
     var actOnFiles: Bool { !files.isEmpty }
-    /// These fall back to the folder on screen.
-    var showInfo: Bool { actOnFiles || changeFolder }
+    /// These fall back to the folder on screen, or act on the selected drive.
+    var showInfo: Bool { actOnFiles || changeFolder || drive != nil }
+    var open: Bool { actOnFiles || drive != nil }
 }
 
 extension WindowState {
@@ -126,7 +129,8 @@ extension WindowState {
 
     /// What Add Selection to Favorites applies to: the selection, or the folder on screen.
     var favoriteTargets: [URL] {
-        selectedFiles.isEmpty ? folderOnScreen.map { [$0] } ?? [] : selectedFiles
+        if let selectedDrive { return [selectedDrive] }
+        return selectedFiles.isEmpty ? folderOnScreen.map { [$0] } ?? [] : selectedFiles
     }
 
     /// Whether anything among these can be put back from the Trash.
@@ -236,6 +240,7 @@ extension WindowState {
     func showInfo() {
         let urls = selectedFiles
         if !urls.isEmpty { sheet = .info(urls) }
+        else if let selectedDrive { sheet = .info([selectedDrive]) }
         else if isBrowsingFolder, handlesFileCommands { sheet = .info([focusedBrowser.directory]) }
     }
 
