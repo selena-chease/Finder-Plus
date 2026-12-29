@@ -503,7 +503,7 @@ final class AppStore: ObservableObject {
         isLoading = true
         apply(state)
         isLoading = false
-        for key in ["spaceLensSunburst", "tagResultsViewMode"] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["spaceLensSunburst", "tagResultsViewMode", GalleryPreviewSize.key] { UserDefaults.standard.removeObject(forKey: key) }
         save(immediately: true)
     }
 

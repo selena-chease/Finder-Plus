@@ -12,7 +12,7 @@ struct GalleryView: View {
     var body: some View {
         VStack(spacing: 0) {
             if let current {
-                PreviewContent(item: current)
+                PreviewContent(item: current, resizable: true)
                     .id(current.url)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Theme.windowBG)

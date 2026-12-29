@@ -132,7 +132,10 @@ struct CommonFilePreview: View {
                         }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
                     }
                 case .nativeIcon:
-                    FileThumbnail(url: url, size: compact ? 172 : 256)
+                    ViewThatFits(in: .vertical) {
+                        if !compact { FileThumbnail(url: url, size: 256) }
+                        FileThumbnail(url: url, size: 172)
+                    }
                 case .protectedItem:
                     ContentUnavailableView("Password Protected", systemImage: "lock.shield.fill", description: Text("Unlock with the master password to access its contents."))
                 case .quickLook:

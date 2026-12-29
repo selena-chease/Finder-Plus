@@ -427,6 +427,7 @@ No case here sends anything to the Trash.
 | TV-04 | The Quick Look menu command after leaving the tag page | Off | ✓ |
 | TV-05 | Down and Space while the table of the detailed list has the keyboard | The next item is previewed | ✓ |
 | TG-05 | …a file that is no database, and none | Empty; nothing created | ✓ |
+| GV-01…04 | Height of the gallery's preview: at first, dragged past both ends, dragged to 300, in a pane too short to divide | 70%; both parts stay visible; 300; not divided | ✓ |
 | UT-01…04 | `Shell.run`: arguments, missing tool, failing tool, one that hangs, 300 KB of output | Passed on as is; `nil`; `nil` or its output; stopped; complete | ✓ |
 | UT-05 | `DiskSpace` of a folder and a missing one | Free is at most the total; `nil` | ✓ |
 | GI-01 | Git branch, read without Git | `qa/branch` | ✓ |

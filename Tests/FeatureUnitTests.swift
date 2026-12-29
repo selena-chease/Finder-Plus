@@ -52,6 +52,7 @@ import SwiftUI
         try await tagPage(store, in: folder("tagpage", in: root))
         try await tools(in: folder("tools", in: root))
         try agents()
+        gallerySize()
         small()
         try fm.removeItem(at: root)
         Unit.finish()
@@ -880,6 +881,19 @@ import SwiftUI
         Unit.check("VS-04", try Unit.error { _ = try sealed.encode([entry], key: nil) } != nil && Unit.error { _ = try sealed.decode(data, key: nil) } != nil
             && Unit.error { _ = try sealed.decode(plain, key: key) } != nil && data.range(of: Data("Hidden title".utf8)) == nil
             && sealed.decode(data, key: key).first?.title == "Hidden title" && open.decode(plain, key: nil).first?.id == entry.id)
+    }
+
+    // MARK: Gallery
+
+    static func gallerySize() {
+        typealias Size = GalleryPreviewSize
+        Unit.check("GV-01", Size.height(share: Size.defaultShare, in: 600) == 420, Size.height(share: Size.defaultShare, in: 600) as Any)
+        // Dragged past either end, both parts stay visible.
+        let ends = [-50, 5000].map { Size.share(forHeight: $0, in: 600).flatMap { Size.height(share: $0, in: 600) } }
+        Unit.check("GV-02", ends == [180, 469], ends)
+        let kept = Size.share(forHeight: 300, in: 600).flatMap { Size.height(share: $0, in: 600) }
+        Unit.check("GV-03", kept == 300, kept as Any)
+        Unit.check("GV-04", Size.height(share: Size.defaultShare, in: 250) == nil && Size.share(forHeight: 200, in: 0) == nil)
     }
 
     // MARK: Finder tags

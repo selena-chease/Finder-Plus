@@ -34,50 +34,87 @@ struct PreviewPane: View {
 
 struct PreviewContent: View {
     let item: FileItem
+    /// In the gallery: the preview fills its share of the height, set by dragging
+    /// the bar under it, and only the details scroll.
+    var resizable = false
     @EnvironmentObject var window: WindowState
     @State private var payload: FilePreviewPayload?
+    @AppStorage(GalleryPreviewSize.key) private var share = GalleryPreviewSize.defaultShare
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                preview
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(item.name)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Theme.text)
-                        .textSelection(.enabled)
-                    Text(L10n.ui(item.kind))
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Theme.secondary)
-                }
-
-                HStack(spacing: 6) {
-                    if ProtectedArchive.isProtected(item.url) {
-                        FileOSPillButton(title: "Unlock", symbol: "lock.open", prominent: true, iconOnly: true) { window.unlock([item.url]) }
+        Group {
+            if resizable {
+                GeometryReader { geo in
+                    if let height = GalleryPreviewSize.height(share: share, in: geo.size.height) {
+                        divided(previewHeight: height, total: geo.size.height)
                     } else {
-                        FileOSPillButton(title: "Open", symbol: "arrow.up.forward.app", prominent: true, iconOnly: true) { window.open([item.url], in: window.focusedBrowser) }
-                        FileOSPillButton(title: "Peek", symbol: "eye", iconOnly: true) { window.peek(url: item.url, in: window.focusedBrowser) }
-                        FileOSPillButton(title: "Quick Look", symbol: "doc.text.magnifyingglass", iconOnly: true) { window.quickLook(item.url) }
+                        scrolling
                     }
                 }
-
-                Divider().overlay(Theme.stroke)
-
-                // The Photos library's tags are never read, so they can't be edited here.
-                if item.ext != "photoslibrary" { InspectorTagsSection(item: item) }
-                InspectorInfoSection(item: item, payload: payload)
+            } else {
+                scrolling
             }
-            .padding(14)
         }
         .task(id: item.url) {
             await load()
         }
     }
 
-    private var preview: some View {
-        CommonFilePreview(url: item.url, payload: payload, compact: true)
-            .frame(height: 232)
-            .clipped()
+    private var scrolling: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                CommonFilePreview(url: item.url, payload: payload, compact: true)
+                    .frame(height: 232)
+                    .clipped()
+                details
+            }
+            .padding(14)
+        }
+    }
+
+    private func divided(previewHeight: CGFloat, total: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            CommonFilePreview(url: item.url, payload: payload)
+                .frame(height: previewHeight)
+                .clipped()
+            GalleryPreviewDivider(share: $share, total: total)
+            ScrollView {
+                details
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .coordinateSpace(name: GalleryPreviewDivider.space)
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.name)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                    .textSelection(.enabled)
+                Text(L10n.ui(item.kind))
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.secondary)
+            }
+
+            HStack(spacing: 6) {
+                if ProtectedArchive.isProtected(item.url) {
+                    FileOSPillButton(title: "Unlock", symbol: "lock.open", prominent: true, iconOnly: true) { window.unlock([item.url]) }
+                } else {
+                    FileOSPillButton(title: "Open", symbol: "arrow.up.forward.app", prominent: true, iconOnly: true) { window.open([item.url], in: window.focusedBrowser) }
+                    FileOSPillButton(title: "Peek", symbol: "eye", iconOnly: true) { window.peek(url: item.url, in: window.focusedBrowser) }
+                    FileOSPillButton(title: "Quick Look", symbol: "doc.text.magnifyingglass", iconOnly: true) { window.quickLook(item.url) }
+                }
+            }
+
+            Divider().overlay(Theme.stroke)
+
+            // The Photos library's tags are never read, so they can't be edited here.
+            if item.ext != "photoslibrary" { InspectorTagsSection(item: item) }
+            InspectorInfoSection(item: item, payload: payload)
+        }
     }
 
     private func load() async {
@@ -87,6 +124,75 @@ struct PreviewContent: View {
         payload = loaded
     }
 
+}
+
+/// How the gallery divides its height between the preview and the details under it.
+enum GalleryPreviewSize {
+    static let key = "galleryPreviewShare"
+    static let defaultShare = 0.7
+    static let minPreview: CGFloat = 180
+    /// Room for the name, the kind and the buttons.
+    static let minDetails: CGFloat = 120
+
+    /// The preview's height, or nil when both parts don't fit, such as in a short pane.
+    static func height(share: Double, in total: CGFloat) -> CGFloat? {
+        let largest = total - minDetails - GalleryPreviewDivider.thickness
+        guard largest >= minPreview else { return nil }
+        return min(largest, max(minPreview, (total * share).rounded()))
+    }
+
+    /// What to remember for a preview dragged to `height`, within the limits.
+    static func share(forHeight height: CGFloat, in total: CGFloat) -> Double? {
+        guard total > 0 else { return nil }
+        return self.height(share: height / total, in: total).map { $0 / total }
+    }
+}
+
+private struct GalleryPreviewDivider: View {
+    static let thickness: CGFloat = 11
+    static let space = "galleryPreview"
+    @Binding var share: Double
+    let total: CGFloat
+    @State private var isHovered = false
+
+    var body: some View {
+        ZStack {
+            Rectangle().fill(Theme.stroke).frame(height: 1)
+            Capsule()
+                .fill(isHovered ? Theme.secondary : Theme.tertiary)
+                .frame(width: 36, height: 4)
+                .padding(.horizontal, 6)
+                .background(Theme.windowBG)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: Self.thickness)
+        .contentShape(Rectangle())
+        .onHover { isHovered = $0 }
+        .rowResizePointer()
+        .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .named(Self.space))
+            .onChanged { resize(to: $0.location.y - Self.thickness / 2) })
+        .accessibilityElement()
+        .accessibilityLabel(Text("Preview"))
+        .accessibilityValue(Text(verbatim: share.formatted(.percent.precision(.fractionLength(0)))))
+        .accessibilityAdjustableAction { direction in
+            guard let height = GalleryPreviewSize.height(share: share, in: total) else { return }
+            resize(to: height + (direction == .increment ? 40 : -40))
+        }
+    }
+
+    private func resize(to height: CGFloat) {
+        if let new = GalleryPreviewSize.share(forHeight: height, in: total) { share = new }
+    }
+}
+
+private extension View {
+    @ViewBuilder func rowResizePointer() -> some View {
+        if #available(macOS 15.0, *) {
+            pointerStyle(.rowResize)
+        } else {
+            onHover { ($0 ? NSCursor.resizeUpDown : .arrow).set() }
+        }
+    }
 }
 
 // MARK: - Mode B: Folder at a glance (2-level tree)

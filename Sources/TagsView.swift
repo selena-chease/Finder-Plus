@@ -995,7 +995,7 @@ struct TagResultsView: View {
         return VStack(spacing: 0) {
             if let current {
                 VStack(spacing: 0) {
-                    PreviewContent(item: current.fileItem)
+                    PreviewContent(item: current.fileItem, resizable: true)
                         .id(current.url)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Theme.windowBG)

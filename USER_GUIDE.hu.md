@@ -74,7 +74,7 @@ Az új lap alapesetben az aktív panel másolata: ugyanaz a mappa, ugyanazzal a 
 | --- | --- | --- |
 | Ikonok | ⌘1 | Áttekintés előnézeti képekkel; csak itt lehet csoportosítani |
 | Lista | ⌘2 | Sok fájl, oszlopokkal |
-| Galéria | ⌘3 | Képek és dokumentumok nagy előnézettel |
+| Galéria | ⌘3 | Képek és dokumentumok nagy előnézettel; az előnézet magassága az alatta lévő sávval húzható, és a program megjegyzi |
 | Oszlopok | ⌘4 | Mélyen egymásba ágyazott mappák |
 | Fa | ⌘5 | A mappák helyben nyílnak ki a → és ← billentyűvel; a program megjegyzi, melyik volt nyitva |
 
