@@ -1005,6 +1005,8 @@
 "Date Modified" = "修改日期";
 "Date Created" = "创建日期";
 "Date Added" = "添加日期";
+"Date Last Opened" = "上次打开日期";
+"Comments" = "注释";
 "Extension" = "扩展名";
 "No extension" = "无扩展名";
 "No date" = "无日期";

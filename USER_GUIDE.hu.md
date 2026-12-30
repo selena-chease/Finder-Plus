@@ -93,7 +93,15 @@ A kijelölés billentyűzettel is mozgatható, és a nézet követi:
 
 ### Rendezés és csoportosítás
 
-Név, típus, módosítás, létrehozás, hozzáadás, méret, kiterjesztés és címke szerint rendezhet. A mappák előre kerülnek, az egyenlő elemeket a program név szerint rendezi, a számokat értékük szerint (a „kép 2” megelőzi a „kép 10”-et). Csökkenő sorrendnél a teljes lista megfordul, így a mappák a végére kerülnek.
+Név, típus, módosítás, létrehozás, utolsó megnyitás, hozzáadás, méret, kiterjesztés, verzió, megjegyzés és címke szerint rendezhet. A mappák előre kerülnek, az egyenlő elemeket a program név szerint rendezi, a számokat értékük szerint (a „kép 2” megelőzi a „kép 10”-et). Csökkenő sorrendnél a teljes lista megfordul, így a mappák a végére kerülnek.
+
+Listában és fában az oszlopok úgy működnek, mint a Finderben:
+
+- **Rendezés:** kattintson az oszlop címére; újabb kattintásra megfordul a sorrend. A dátumok a legújabbal, a méretek a legnagyobbal kezdődnek.
+- **Oszlopok megjelenítése és elrejtése:** kattintson jobb gombbal a fejlécre. Választható a módosítás, a létrehozás, az utolsó megnyitás és a hozzáadás dátuma, a méret, a típus, a verzió, a megjegyzések és a címkék. A név mindig látszik.
+- **Oszlopok sorrendje:** húzza arrébb az oszlop címét.
+
+A választás a lista- és a fanézetben, minden panelen közös, és a program megjegyzi. A Számítógép oldalnak saját oszlopai vannak.
 
 Csoportosítás nélkül (**Nincs**) az ikonnézetben a mappák és a fájlok egy közös listában, elkülönítés nélkül látszanak. A többi nézet előre veszi a mappákat.
 

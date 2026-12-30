@@ -36,12 +36,12 @@ enum FileTree {
     }
 
     /// Reads these folders and the expanded folders inside them.
-    static func load(_ folders: [URL], expanded: Set<URL>, showHidden: Bool) -> [URL: [FileItem]] {
+    static func load(_ folders: [URL], expanded: Set<URL>, showHidden: Bool, details: Set<SortKey> = []) -> [URL: [FileItem]] {
         var found: [URL: [FileItem]] = [:]
         var waiting = folders
         while let folder = waiting.popLast() {
             guard found[folder] == nil else { continue }
-            let items = DirectoryLoader.load(folder, showHidden: showHidden)
+            let items = DirectoryLoader.load(folder, showHidden: showHidden, details: details)
             found[folder] = items
             waiting += items.filter { $0.isBrowsable && expanded.contains($0.url) }.map(\.url)
         }
@@ -57,49 +57,9 @@ struct FileTreeView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        ScrollViewReader { proxy in
-        Table(of: TreeRow.self, selection: $browser.selection) {
-            TableColumn(store.t("browser.name")) { row in
-                nameCell(row)
-            }
-            .width(min: 240, ideal: 360)
-            TableColumn(store.t("browser.dateModified")) { row in
-                detail(RelativeDate.string(row.item.modified))
-            }
-            .width(min: 120, ideal: 150)
-            TableColumn(store.t("browser.size")) { row in
-                if let drive = row.item.drive { DriveSpaceText(drive: drive) }
-                else if row.item.isBrowsable { FolderItemCount(url: row.item.url) }
-                else { detail(Formatters.size(row.item.size)) }
-            }
-            .width(min: 70, ideal: 140)
-            TableColumn(store.t("browser.kind")) { row in
-                detail(L10n.ui(row.item.kind))
-            }
-            .width(min: 90, ideal: 130)
-        } rows: {
-            // Dragging a selected row takes the whole selection along.
-            ForEach(browser.treeRows) { row in
-                TableRow(row).itemProvider { row.item.drive == nil ? NSItemProvider(object: row.item.url as NSURL) : nil }
-            }
-        }
-        .alternatingRowBackgrounds(.disabled)
-        .scrollContentBackground(.hidden)
-        .background(Theme.windowBG)
-        .onKeyPress(.rightArrow) { browser.expandSelection() ? .handled : .ignored }
-        .onKeyPress(.leftArrow) { browser.collapseSelection() ? .handled : .ignored }
-        .contextMenu(forSelectionType: URL.self) { urls in
-            if urls.isEmpty { FolderContextMenu(directory: browser.directory, browser: browser) }
-            else { ItemContextMenu(urls: browser.inOrder(urls), browser: browser) }
-        } primaryAction: { urls in
-            window.open(Array(urls), in: browser)
-        }
-        .onChange(of: browser.reveal) { _, request in if let request { proxy.reveal(row: request.url) } }
-        }
-    }
-
-    private func detail(_ text: String) -> some View {
-        Text(text).font(.system(size: 11.5)).foregroundStyle(Theme.secondary)
+        FileTable(browser: browser, rows: browser.treeRows, nameWidth: (240, 360)) { nameCell($0) }
+            .onKeyPress(.rightArrow) { browser.expandSelection() ? .handled : .ignored }
+            .onKeyPress(.leftArrow) { browser.collapseSelection() ? .handled : .ignored }
     }
 
     private func nameCell(_ row: TreeRow) -> some View {

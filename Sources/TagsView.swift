@@ -567,7 +567,7 @@ struct TagResultsView: View {
             case .ext:
                 result = a.url.pathExtension.localizedStandardCompare(b.url.pathExtension)
                 if result == .orderedSame { return a.name.localizedStandardCompare(b.name) == .orderedAscending }
-            case .created, .added, .tags:
+            case .created, .opened, .added, .version, .comments, .tags:
                 return false // Not offered here: see `sortKeys`.
             }
             return result == .orderedAscending

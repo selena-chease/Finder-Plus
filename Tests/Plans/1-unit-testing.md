@@ -445,6 +445,11 @@ No case here sends anything to the Trash.
 | CP-07 | End and Home on the computer page, in each of its five views | The last and the first entry; Quick Look follows | ✓ |
 | CP-08 | Rename with a drive, a folder inside it, both, and Network selected; empty names and names with / or : | Offered for one drive that allows it or for one item inside; bad names are refused | ✓ |
 | CP-09 | A drive gets another path while a folder on it is open | The tab, its history, the selection, Undo, favorites and saved tabs follow; a drive with a similar name is left alone | ✓ |
+| LC-01, 02 | Click Date Modified, Size and Name twice each in the list and the tree; then sort by Kind from the menu | Latest, largest and A first, then the reverse; the arrow follows the menu | ✓ |
+| LC-03 | The columns at first, and the menu of the header | Date Modified, Size, Kind; every column offered, Name fixed | ✓ |
+| LC-04 | Show Comments and hide Kind in the list while another pane shows the tree | Both change; comments are read only from then on | ✓ |
+| LC-05 | The choice after a restart, on the computer page, and after a reset | Kept; apart; back to the first three | ✓ |
+| LC-06 | Sort icons by comment | Comments are read for it | ✓ |
 | GV-01…04 | Height of the gallery's preview: at first, dragged past both ends, dragged to 300, in a pane too short to divide | 70%; both parts stay visible; 300; not divided | ✓ |
 | UT-01…04 | `Shell.run`: arguments, missing tool, failing tool, one that hangs, 300 KB of output | Passed on as is; `nil`; `nil` or its output; stopped; complete | ✓ |
 | UT-05 | `DiskSpace` of a folder and a missing one | Free is at most the total; `nil` | ✓ |

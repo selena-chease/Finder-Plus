@@ -1005,6 +1005,8 @@
 "Date Modified" = "Módosítás dátuma";
 "Date Created" = "Létrehozás dátuma";
 "Date Added" = "Hozzáadás dátuma";
+"Date Last Opened" = "Utolsó megnyitás dátuma";
+"Comments" = "Megjegyzések";
 "Extension" = "Kiterjesztés";
 "No extension" = "Nincs kiterjesztés";
 "No date" = "Nincs dátum";

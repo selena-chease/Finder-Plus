@@ -515,6 +515,8 @@ final class AppStore: ObservableObject {
         apply(state)
         isLoading = false
         for key in ["spaceLensSunburst", "tagResultsViewMode", GalleryPreviewSize.key] { UserDefaults.standard.removeObject(forKey: key) }
+        ListColumns.files.reset()
+        ListColumns.drives.reset()
         save(immediately: true)
     }
 

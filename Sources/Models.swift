@@ -18,13 +18,17 @@ struct FileItem: Identifiable, Hashable {
     var isAlias: Bool = false
     /// Set for a drive on the Computer page, and for Network there.
     var drive: ComputerVolumeItem? = nil
+    /// Read only when a column or the sorting asks for them: see `DirectoryLoader.details`.
+    var opened: Date? = nil
+    var version: String? = nil
+    var comments: String? = nil
 
     var id: URL { url }
 
     func with(tags: [String], colors: [String: Int]) -> FileItem {
         FileItem(url: url, name: name, isDirectory: isDirectory, isPackage: isPackage, isHidden: isHidden,
                  size: size, modified: modified, created: created, kind: kind, tags: tags, tagColorIndices: colors,
-                 added: added, isAlias: isAlias, drive: drive)
+                 added: added, isAlias: isAlias, drive: drive, opened: opened, version: version, comments: comments)
     }
     /// Network on the Computer page: not something on a disk, but a way to connect to a server.
     var isNetwork: Bool { drive?.category == .network }
@@ -58,7 +62,7 @@ enum ViewMode: String, CaseIterable, Identifiable {
 
 enum SortKey: String, CaseIterable, Identifiable {
     /// `date` is the modification date.
-    case name, kind, date, created, added, size, ext, tags
+    case name, kind, date, created, opened, added, size, ext, version, comments, tags
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -66,9 +70,12 @@ enum SortKey: String, CaseIterable, Identifiable {
         case .kind: return "Kind"
         case .date: return "Date Modified"
         case .created: return "Date Created"
+        case .opened: return "Date Last Opened"
         case .added: return "Date Added"
         case .size: return "Size"
         case .ext: return "Extension"
+        case .version: return "Version"
+        case .comments: return "Comments"
         case .tags: return "Tags"
         }
     }
@@ -198,13 +205,47 @@ enum DirectoryLoader {
         }
     }
 
-    static func load(_ url: URL, showHidden: Bool) -> [FileItem] {
+    static func load(_ url: URL, showHidden: Bool, details: Set<SortKey> = []) -> [FileItem] {
         guard let urls = try? SystemApplications.contents(
             of: SystemApplications.sources(of: url),
             keys: Array(keys),
             options: showHidden ? [] : [.skipsHiddenFiles]
         ) else { return [] }
-        return urls.compactMap { Task.isCancelled ? nil : item($0) }
+        return add(details, to: urls.compactMap { Task.isCancelled ? nil : item($0) })
+    }
+
+    /// What takes a look at every item apart, around 2 ms with Spotlight, and is
+    /// therefore read only while it is shown or sorted by.
+    static let details: Set<SortKey> = [.opened, .version, .comments]
+
+    private static func add(_ details: Set<SortKey>, to items: [FileItem]) -> [FileItem] {
+        guard !details.isEmpty, !items.isEmpty else { return items }
+        var items = items
+        items.withUnsafeMutableBufferPointer { buffer in
+            // Each round writes only its own item.
+            nonisolated(unsafe) let buffer = buffer
+            DispatchQueue.concurrentPerform(iterations: buffer.count) { index in
+                let url = buffer[index].url
+                if details.contains(.comments) { buffer[index].comments = comment(on: url) }
+                guard details.contains(.opened) || details.contains(.version),
+                      let known = MDItemCreate(nil, url.path as CFString) else { return }
+                if details.contains(.opened) { buffer[index].opened = MDItemCopyAttribute(known, kMDItemLastUsedDate) as? Date }
+                if details.contains(.version) { buffer[index].version = MDItemCopyAttribute(known, kMDItemVersion) as? String }
+            }
+        }
+        return items
+    }
+
+    /// The comment written in Finder's Get Info. Spotlight has it only after a while.
+    private static func comment(on url: URL) -> String? {
+        let name = "com.apple.metadata:kMDItemFinderComment"
+        let size = getxattr(url.path, name, nil, 0, 0, 0)
+        guard size > 0 else { return nil }
+        var data = Data(count: size)
+        let count = data.withUnsafeMutableBytes { getxattr(url.path, name, $0.baseAddress, $0.count, 0, 0) }
+        guard count == size, let text = try? PropertyListSerialization.propertyList(from: data, format: nil) as? String,
+              !text.isEmpty else { return nil }
+        return text
     }
 
     /// Reads one item from the disk.
@@ -261,9 +302,12 @@ enum DirectoryLoader {
                 } else { result = a.kind.localizedStandardCompare(b.kind) }
             case .date: result = (a.modified ?? .distantPast).compare(b.modified ?? .distantPast)
             case .created: result = (a.created ?? .distantPast).compare(b.created ?? .distantPast)
+            case .opened: result = (a.opened ?? .distantPast).compare(b.opened ?? .distantPast)
             case .added: result = (a.added ?? .distantPast).compare(b.added ?? .distantPast)
             case .size:
                 if a.size != b.size { result = a.size < b.size ? .orderedAscending : .orderedDescending }
+            case .version: result = (a.version ?? "").localizedStandardCompare(b.version ?? "")
+            case .comments: result = (a.comments ?? "").localizedStandardCompare(b.comments ?? "")
             case .ext: result = a.ext.localizedStandardCompare(b.ext)
             case .tags:
                 // Items without tags come after the tagged ones.

@@ -1005,6 +1005,8 @@
 "Date Modified" = "Data modyfikacji";
 "Date Created" = "Data utworzenia";
 "Date Added" = "Data dodania";
+"Date Last Opened" = "Data ostatniego otwarcia";
+"Comments" = "Komentarze";
 "Extension" = "Rozszerzenie";
 "No extension" = "Bez rozszerzenia";
 "No date" = "Bez daty";

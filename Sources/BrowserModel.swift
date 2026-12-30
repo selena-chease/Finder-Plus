@@ -68,7 +68,7 @@ final class BrowserModel: ObservableObject {
             if [viewMode, oldValue].contains(.tree) || [viewMode, oldValue].contains(.icons) { resort() }
         }
     }
-    @Published var sortKey: SortKey = .name { didSet { resort() } }
+    @Published var sortKey: SortKey = .name { didSet { resort(); loadDetails() } }
     @Published var sortAscending = true { didSet { resort() } }
     @Published var grouping: Grouping = .none { didSet { if grouping != oldValue { resort() } } }
     @Published var filter = "" { didSet { resort() } }
@@ -83,6 +83,8 @@ final class BrowserModel: ObservableObject {
     /// Folders open in tree view, remembered while moving between folders.
     private var expandedFolders: Set<URL> = []
     private var treeChildren: [URL: [FileItem]] = [:]
+    /// The details the listing was last read with; `nil` before the first read.
+    private var loadedDetails: Set<SortKey>?
     private var loadToken = UUID()
     private var watchToken = UUID()
     private var watchSource: DispatchSourceFileSystemObject?
@@ -415,11 +417,34 @@ final class BrowserModel: ObservableObject {
         navigate(to: directory.deletingLastPathComponent())
     }
 
+    /// The columns of the list and the tree here.
+    var listColumns: ListColumns { listsDrives ? .drives : .files }
+
+    func sort(by key: SortKey, ascending: Bool) {
+        if sortKey != key { sortKey = key }
+        if sortAscending != ascending { sortAscending = ascending }
+    }
+
+    /// What has to be read apart for the columns on screen and the sorting.
+    private var neededDetails: Set<SortKey> {
+        guard !listsDrives else { return [] }
+        let columns = [.list, .tree].contains(viewMode) ? listColumns.shown : []
+        return columns.union([sortKey]).intersection(DirectoryLoader.details)
+    }
+
+    /// Reads the listing again if it lacks something now shown or sorted by.
+    func loadDetails() {
+        guard let loadedDetails, !neededDetails.isSubset(of: loadedDetails) else { return }
+        Task { await reload() }
+    }
+
     func reload() async {
         let token = UUID()
         loadToken = token
         let url = directory
         let hidden = showHidden
+        let details = neededDetails
+        loadedDetails = details
         // The spinner only shows over an empty pane; a refresh of a listed
         // folder must not publish a change and redraw it twice for nothing.
         if rawItems.isEmpty, !isLoading { isLoading = true }
@@ -429,7 +454,7 @@ final class BrowserModel: ObservableObject {
         let volumes = listsDrives ? store?.volumes ?? [] : nil, network = store?.showNetwork ?? true
         let task = Task.detached(priority: .userInitiated) {
             volumes.map { ComputerVolumeItem.listing(volumes: $0, network: network) }
-                ?? DirectoryLoader.load(url, showHidden: hidden)
+                ?? DirectoryLoader.load(url, showHidden: hidden, details: details)
         }
         scan = task
         var fresh = await task.value
@@ -545,10 +570,10 @@ final class BrowserModel: ObservableObject {
 
     /// Reads one expanded folder, or all of them again, and shows any change.
     private func loadTree(from folder: URL? = nil) async {
-        let root = directory, hidden = showHidden, open = expandedFolders
+        let root = directory, hidden = showHidden, open = expandedFolders, details = neededDetails
         let starts = folder.map { [$0] } ?? rawItems.filter { $0.isBrowsable && open.contains($0.url) }.map(\.url)
         let found = await Task.detached(priority: .userInitiated) {
-            FileTree.load(starts, expanded: open, showHidden: hidden)
+            FileTree.load(starts, expanded: open, showHidden: hidden, details: details)
         }.value
         guard root == directory, hidden == showHidden, viewMode == .tree else { return }
         var next = treeChildren

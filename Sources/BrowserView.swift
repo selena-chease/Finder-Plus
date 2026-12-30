@@ -2232,67 +2232,20 @@ struct FileCard: View {
 struct FileListView: View {
     @ObservedObject var browser: BrowserModel
     @EnvironmentObject var window: WindowState
-    @EnvironmentObject var store: AppStore
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        ScrollViewReader { proxy in
-        Table(of: FileItem.self, selection: $browser.selection) {
-            TableColumn(store.t("browser.name")) { item in
-                NameCell(item: item)
-                    // As in the tree. With a cell lower than the row, the table measured
-                    // every row again while scrolling, which made it stutter.
-                    .frame(height: 18)
-                    .background {
-                        FileListRowStripe(color: Theme.listRowBackground(
-                            alternate: browser.alternateRows.contains(item.id), dark: colorScheme == .dark))
-                            .allowsHitTesting(false)
-                    }
-                    .folderDrop(item, in: window)
-            }
-            .width(min: 220, ideal: 320)
-            TableColumn(store.t("browser.dateModified")) { item in
-                Text(RelativeDate.string(item.modified))
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.secondary)
-            }
-            .width(min: 120, ideal: 150)
-            TableColumn(store.t("browser.size")) { item in
-                if let drive = item.drive {
-                    DriveSpaceText(drive: drive)
-                } else if item.isBrowsable {
-                    FolderItemCount(url: item.url)
-                } else {
-                    Text(Formatters.size(item.size))
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Theme.secondary)
+        FileTable(browser: browser, rows: browser.items, nameWidth: (220, 320)) { item in
+            NameCell(item: item)
+                // As in the tree. With a cell lower than the row, the table measured
+                // every row again while scrolling, which made it stutter.
+                .frame(height: 18)
+                .background {
+                    FileListRowStripe(color: Theme.listRowBackground(
+                        alternate: browser.alternateRows.contains(item.id), dark: colorScheme == .dark))
+                        .allowsHitTesting(false)
                 }
-            }
-            .width(min: 70, ideal: 140)
-            TableColumn(store.t("browser.kind")) { item in
-                Text(L10n.ui(item.kind))
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.secondary)
-            }
-            .width(min: 90, ideal: 130)
-        } rows: {
-            // Dragging a selected row takes the whole selection along.
-            ForEach(browser.items) { item in
-                TableRow(item).itemProvider { item.drive == nil ? NSItemProvider(object: item.url as NSURL) : nil }
-            }
-        }
-        // The custom colors belong only to real file rows, not AppKit's
-        // synthetic empty stripes beneath the last item.
-        .alternatingRowBackgrounds(.disabled)
-        .scrollContentBackground(.hidden)
-        .background(Theme.windowBG)
-        .contextMenu(forSelectionType: URL.self) { urls in
-            if urls.isEmpty { FolderContextMenu(directory: browser.directory, browser: browser) }
-            else { ItemContextMenu(urls: browser.inOrder(urls), browser: browser) }
-        } primaryAction: { urls in
-            window.open(Array(urls), in: browser)
-        }
-        .onChange(of: browser.reveal) { _, request in if let request { proxy.reveal(row: request.url) } }
+                .folderDrop(item, in: window)
         }
     }
 }

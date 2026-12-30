@@ -138,6 +138,14 @@ struct FinderPlusBrowsingRegressions {
         precondition(names(.added) == ["Docs", "árvíz.txt", "7up", "apple.PNG"])
         precondition(names(.ext) == ["Docs", "7up", "apple.PNG", "árvíz.txt"])
         precondition(names(.tags) == ["Docs", "7up", "árvíz.txt", "apple.PNG"], "untagged items come last")
+        var detailed = items
+        detailed[1].opened = now; detailed[2].opened = old
+        detailed[1].version = "10.1"; detailed[2].version = "9.2"
+        detailed[2].comments = "b"; detailed[3].comments = "a"
+        func detailedNames(_ key: SortKey) -> [String] { DirectoryLoader.sort(detailed, by: key, ascending: true).map(\.name) }
+        precondition(detailedNames(.opened) == ["Docs", "7up", "apple.PNG", "árvíz.txt"])
+        precondition(detailedNames(.version) == ["Docs", "7up", "apple.PNG", "árvíz.txt"], "9 comes before 10")
+        precondition(detailedNames(.comments) == ["Docs", "árvíz.txt", "7up", "apple.PNG"])
 
         func labels(_ grouping: Grouping) -> [String] { BrowserModel.sections(items, by: grouping).map(\.label) }
         precondition(labels(.name) == ["A", "D", "#"], "accents share a letter, digits come last")

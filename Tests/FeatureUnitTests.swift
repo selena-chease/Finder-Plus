@@ -53,6 +53,7 @@ import SwiftUI
         try await unreadable(store, in: folder("unreadable", in: root))
         tabs(store, in: root)
         try await newPanes(store, in: root)
+        try await listColumns(store, in: folder("columns", in: root))
         try places(store, in: folder("places", in: root))
         try await spaceLens(in: folder("lens", in: root))
         try await search(in: folder("search", in: root))
@@ -775,6 +776,115 @@ import SwiftUI
         focus.append(w.focusedPaneIndex)
         Unit.check("TB-04", focus == [1, 2, 0, 1, 2, 0, 0], focus)
         store.persistedTabs = []
+    }
+
+    // MARK: - Columns of the list and the tree
+
+    @MainActor static func listColumns(_ store: AppStore, in root: URL) async throws {
+        func table(in view: NSView?) -> NSTableView? {
+            guard let view else { return nil }
+            return (view as? NSTableView) ?? view.subviews.lazy.compactMap { table(in: $0) }.first
+        }
+        ListColumns.files.reset(); ListColumns.drives.reset()
+        let old = try file("old.txt", in: root, "xx"), new = try file("new.txt", in: root, String(repeating: "x", count: 50_000))
+        try fm.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -86_400 * 30)], ofItemAtPath: old.path)
+        let sub = try folder("Sub", in: root)
+        try file("inner.txt", in: sub)
+        let comment = try PropertyListSerialization.data(fromPropertyList: "Final version", format: .binary, options: 0)
+        _ = comment.withUnsafeBytes { setxattr(new.path, "com.apple.metadata:kMDItemFinderComment", $0.baseAddress, comment.count, 0, 0) }
+
+        let w = await window(store, at: root)
+        func open(_ browser: BrowserModel, _ mode: ViewMode) async -> (NSWindow, NSTableView)? {
+            browser.viewMode = mode
+            let view = mode == .tree ? AnyView(FileTreeView(browser: browser)) : AnyView(FileListView(browser: browser))
+            let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 400), styleMask: [.titled], backing: .buffered, defer: false)
+            panel.isReleasedWhenClosed = false
+            panel.contentView = NSHostingView(rootView: view.environmentObject(w).environmentObject(store).environmentObject(FolderStats()))
+            panel.contentView?.layoutSubtreeIfNeeded()
+            _ = await Unit.settle { table(in: panel.contentView)?.numberOfRows ?? 0 > 0 }
+            return table(in: panel.contentView).map { (panel, $0) }
+        }
+        func titles(_ table: NSTableView) -> [String] { table.tableColumns.filter { !$0.isHidden }.map(\.title) }
+        // What a click on the title sends.
+        func click(_ title: String, in table: NSTableView) {
+            guard let next = table.tableColumns.first(where: { $0.title == title })?.sortDescriptorPrototype else { return }
+            let current = table.sortDescriptors.first
+            table.sortDescriptors = [current?.key == next.key ? current?.reversedSortDescriptor as? NSSortDescriptor ?? next : next]
+        }
+        // What a right-click on the header opens.
+        func headerMenu(of table: NSTableView) -> NSMenu? {
+            guard let header = table.headerView, let window = table.window else { return nil }
+            let point = header.convert(NSPoint(x: header.bounds.midX, y: header.bounds.midY), to: nil)
+            guard let event = NSEvent.mouseEvent(with: .rightMouseDown, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                 windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1),
+                  let menu = header.menu(for: event) else { return nil }
+            menu.delegate?.menuNeedsUpdate?(menu)
+            return menu
+        }
+        func choose(_ title: String, in table: NSTableView) {
+            guard let menu = headerMenu(of: table) else { return }
+            if let index = menu.items.firstIndex(where: { $0.title == title }) { menu.performActionForItem(at: index) }
+        }
+
+        let browser = w.focusedBrowser
+        for (id, mode) in [("LC-01", ViewMode.list), ("LC-02", .tree)] {
+            browser.sort(by: .name, ascending: true)
+            await browser.reload()
+            guard let (panel, table) = await open(browser, mode) else { Unit.check(id, false, "no table"); continue }
+            func shown() -> [String] { browser.visibleItems.map(\.name) }
+            var got: [[String]] = []
+            for (title, expected) in [("Date Modified", ["new.txt", "old.txt"]), ("Date Modified", ["old.txt", "new.txt"]),
+                                      ("Size", ["new.txt", "old.txt"]), ("Size", ["old.txt", "new.txt"]),
+                                      ("Name", ["new.txt", "old.txt"]), ("Name", ["old.txt", "new.txt"])] {
+                click(title, in: table)
+                _ = await Unit.settle(3) { shown().filter { $0 != "Sub" } == expected }
+                got.append(shown().filter { $0 != "Sub" })
+            }
+            let toggles = got == [["new.txt", "old.txt"], ["old.txt", "new.txt"], ["new.txt", "old.txt"], ["old.txt", "new.txt"],
+                                  ["new.txt", "old.txt"], ["old.txt", "new.txt"]]
+            // The Sort by menu moves the arrow too.
+            browser.sort(by: .kind, ascending: true)
+            let arrow = await Unit.settle(3) {
+                table.sortDescriptors.first?.key == table.tableColumns.first { $0.title == "Kind" }?.sortDescriptorPrototype?.key
+            }
+            Unit.check(id, toggles && arrow, [got, arrow])
+            panel.close()
+        }
+
+        let second = BrowserModel(directory: root, autoLoad: false)
+        await second.reload()
+        browser.sort(by: .name, ascending: true)
+        guard let (list, listTable) = await open(browser, .list), let (tree, treeTable) = await open(second, .tree) else {
+            return Unit.check("LC-03", false, "no table")
+        }
+        let first = titles(listTable)
+        let menu = headerMenu(of: listTable)
+        let entries = menu?.items.map(\.title) ?? []
+        let offered = ["Name", "Date Modified", "Date Created", "Date Last Opened", "Date Added", "Size", "Kind", "Version", "Comments", "Tags"]
+        let fixed = menu?.items.first { $0.title == "Name" }?.isEnabled == false
+        Unit.check("LC-03", first == ["Name", "Date Modified", "Size", "Kind"] && entries.filter(offered.contains) == offered && fixed, [first, entries, fixed])
+
+        let unread = browser.item(for: browser.items.first { $0.name == "new.txt" }!.url)?.comments == nil
+        choose("Comments", in: listTable)
+        choose("Kind", in: listTable)
+        let wanted = ["Name", "Date Modified", "Size", "Comments"]
+        let both = await Unit.settle(3) { titles(listTable) == wanted && titles(treeTable) == wanted }
+        let read = await Unit.settle(3) { [browser, second].allSatisfy { $0.items.first { $0.name == "new.txt" }?.comments == "Final version" } }
+        Unit.check("LC-04", both && unread && read, [titles(listTable), titles(treeTable), unread, read])
+
+        let saved = ListColumns(key: "listColumns", offered: ListColumns.files.offered).shown == [.date, .size, .comments]
+        let apart = ListColumns.drives.shown == ListColumns.standard
+        list.close(); tree.close()
+        ListColumns.files.reset()
+        let reset = ListColumns.files.shown == ListColumns.standard && UserDefaults.standard.data(forKey: "listColumns") == nil
+        Unit.check("LC-05", saved && apart && reset, [saved, apart, reset])
+
+        // Sorting by something no column shows reads it as well.
+        let icons = BrowserModel(directory: root, autoLoad: false)
+        await icons.reload()
+        icons.sort(by: .comments, ascending: false)
+        let sorted = await Unit.settle(3) { icons.items.first?.comments == "Final version" }
+        Unit.check("LC-06", sorted, icons.items.map(\.name))
     }
 
     @MainActor static func newPanes(_ store: AppStore, in root: URL) async throws {

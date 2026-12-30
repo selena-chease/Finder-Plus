@@ -1005,6 +1005,8 @@
 "Date Modified" = "変更日";
 "Date Created" = "作成日";
 "Date Added" = "追加日";
+"Date Last Opened" = "最後に開いた日";
+"Comments" = "コメント";
 "Extension" = "拡張子";
 "No extension" = "拡張子なし";
 "No date" = "日付なし";
