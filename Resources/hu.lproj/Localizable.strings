@@ -1,3 +1,4 @@
+"%@ (default)" = "%@ (alapértelmezett)";
 "%@ cores" = "%@ mag";
 "%@ free of %@" = "%@ szabad / %@";
 "%@ in files · 64 MiB collection limit" = "%@ fájlokban · gyűjteménykorlát: 64 MiB";
@@ -575,6 +576,7 @@
 "Orange" = "Narancssárga";
 "Other" = "Egyéb";
 "Other items" = "Egyéb elemek";
+"Other…" = "Egyéb…";
 "Overcast" = "Borult";
 "Overview" = "Áttekintés";
 "Pages" = "Oldalak";

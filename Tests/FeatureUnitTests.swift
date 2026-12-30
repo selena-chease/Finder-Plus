@@ -26,6 +26,18 @@ import SwiftUI
     @MainActor static func main() async throws {
         L10n.setActive(language: "en")
         let root = try Unit.scratch("features")
+        try await liveBrowsing(in: folder("basic-browsing", in: root))
+        try await sharing(in: folder("basic-sharing", in: root))
+        try partialCopy(in: folder("basic-copy", in: root))
+        try await searchBoundaries(in: folder("basic-search", in: root))
+        try await previewBoundaries(in: folder("basic-preview", in: root))
+        volumeScanning()
+        // A focused run is useful when an unrelated Feature regression crashes.
+        if ProcessInfo.processInfo.environment["FINDER_PLUS_BASIC_ONLY"] == "1" {
+            try fm.removeItem(at: root)
+            Unit.finish()
+        }
+
         let store = AppStore()
         // The store starts with the Mac's own language.
         store.language = "en"
@@ -49,6 +61,7 @@ import SwiftUI
         try protection(in: folder("protection", in: root))
         try tags(in: folder("tags", in: root))
         try await tagMenu(store, in: folder("tagmenu", in: root))
+        try await openWith(store, in: folder("openwith", in: root))
         try await tagPage(store, in: folder("tagpage", in: root))
         try await tools(in: folder("tools", in: root))
         try agents()
@@ -56,6 +69,203 @@ import SwiftUI
         small()
         try fm.removeItem(at: root)
         Unit.finish()
+    }
+
+    // MARK: Basic workflow extensions (Tests/Plans/4-basic-functionality-testing.md)
+
+    @MainActor static func liveBrowsing(in root: URL) async throws {
+        let a = try folder("A", in: root), b = try folder("B", in: root), c = try folder("C", in: root)
+        let keep = try file("keep.txt", in: a)
+        let remove = try file("remove.txt", in: a)
+        try file("other.txt", in: b)
+        try file("final 2.txt", in: c)
+        try file("final 10.txt", in: c)
+        try file("ignore.md", in: c)
+        let browser = BrowserModel(directory: a, autoLoad: false)
+        browser.ensureLoaded()
+        func shown() -> [String] { browser.items.map(\.name) }
+        let loaded = await Unit.settle { shown() == ["keep.txt", "remove.txt"] && !browser.isLoading }
+        Unit.check("BF-01 first load", loaded, ["listing": shown().joined(separator: ", "),
+            "resource error": Unit.error { _ = try keep.resourceValues(forKeys: DirectoryLoader.keys) }?.localizedDescription ?? "none"])
+        browser.selection = [keep, remove]
+        // These are external filesystem edits, not BrowserModel operations.
+        let added = try file("added.txt", in: a)
+        let addedShown = await Unit.settle { shown() == ["added.txt", "keep.txt", "remove.txt"] }
+        Unit.check("BF-02 watcher adds file without manual refresh", addedShown, shown())
+        try fm.moveItem(at: added, to: a.appendingPathComponent("renamed.txt"))
+        try fm.removeItem(at: remove)
+        let changesShown = await Unit.settle {
+            shown() == ["keep.txt", "renamed.txt"] && names(browser.selection) == ["keep.txt"]
+        }
+        Unit.check("BF-03 watcher renames and prunes selection", changesShown, [shown(), names(browser.selection)])
+        // Queue multiple navigation requests before the main actor yields.
+        browser.navigate(to: b)
+        browser.navigate(to: a)
+        browser.navigate(to: c)
+        browser.filter = "ignore"
+        browser.filter = "FINAL"
+        browser.sortAscending = false
+        let latest = await Unit.settle { shown() == ["final 10.txt", "final 2.txt"] && !browser.isLoading }
+        Unit.check("BF-04 latest navigation, filter and sort win", latest && path(browser.directory) == path(c)
+            && browser.selection.isEmpty, shown())
+        // An event in the old folder must not bring its items back.
+        try file("final old.txt", in: a)
+        try file("final 20.txt", in: c)
+        let refreshed = await Unit.settle { shown() == ["final 20.txt", "final 10.txt", "final 2.txt"] }
+        Unit.check("BF-05 watcher follows the last directory", refreshed && path(browser.directory) == path(c), shown())
+        browser.selectAll()
+        Unit.check("BF-06 select all respects the visible filter", names(browser.selection) == ["final 10.txt", "final 2.txt", "final 20.txt"], names(browser.selection))
+        if let clicked = browser.items.first?.url {
+            Unit.check("BF-07 context action follows display order", browser.targets(clicked: clicked).map(\.lastPathComponent) == shown())
+        } else {
+            Unit.check("BF-07 context action follows display order", false, "no listed items")
+        }
+    }
+
+    @MainActor static func sharing(in root: URL) async throws {
+        _ = try folder("sub", in: root)
+        let a = try file("a.txt", in: root)
+        let z = try file("z.txt", in: root)
+        let link = root.appendingPathComponent("link.txt")
+        try fm.createSymbolicLink(at: link, withDestinationURL: a)
+        let alternate = URL(fileURLWithPath: root.path + "/sub/../a.txt")
+        let web = URL(string: "https://example.invalid/a.txt")!
+        let files = FileShareTargets.files([z, a, alternate, link, web, z])
+        Unit.check("BF-08 share targets deduplicate, reject web URLs and sort", files.map(\.lastPathComponent) == ["a.txt", "link.txt", "z.txt"], files)
+        Unit.check("BF-09 share keeps selected symlink rather than resolving it", files.contains(link) && files.contains(a))
+        let context = FileShareTargets.context(clicked: alternate, selection: [a, z])
+        Unit.check("BF-10 equivalent context-click uses entire selection", context == [a, z], context)
+
+        let browser = BrowserModel(directory: root, autoLoad: false)
+        await browser.reload()
+        browser.selection = [a, link]
+        Unit.check("BF-11 share cache initially reflects selection", browser.shareTargets == [a, link], browser.shareTargets)
+        browser.selection = [z]
+        Unit.check("BF-12 share cache invalidates when selection changes", browser.shareTargets == [z], browser.shareTargets)
+        browser.selection = []
+        Unit.check("BF-13 clearing selection clears share cache", browser.shareTargets.isEmpty, browser.shareTargets)
+    }
+
+    static func partialCopy(in root: URL) throws {
+        let source = try folder("source", in: root), target = try folder("target", in: root)
+        let bin = try folder("fake-trash", in: root)
+        let first = try file("first.txt", in: source, "first")
+        let missing = source.appendingPathComponent("missing.txt")
+        let last = try file("last.txt", in: source, "last")
+        let copied = target.appendingPathComponent("first.txt")
+        func text(_ url: URL) -> String? { try? String(contentsOf: url, encoding: .utf8) }
+        func fakeTrash(_ url: URL) throws -> URL {
+            let dest = bin.appendingPathComponent(UUID().uuidString)
+            try fm.moveItem(at: url, to: dest)
+            return dest
+        }
+        var journal: [FileJournalEntry] = []
+        do {
+            _ = try FileOps.copy([first, missing, last], to: target, moveToTrash: fakeTrash)
+            Unit.check("BF-14 copy reports partial failure", false, "copy succeeded despite missing source")
+        } catch let error as TransferBatchError {
+            journal = error.journal
+            Unit.check("BF-14 copy reports partial failure", journal.count == 1 && journal.first?.kind == .copied
+                && journal.first?.from.path == first.path && journal.first?.to.path == copied.path, journal)
+        } catch {
+            Unit.check("BF-14 copy reports partial failure", false, error)
+        }
+        Unit.check("BF-15 partial copy preserves originals and stops before next file",
+                   text(first) == "first" && text(last) == "last" && text(copied) == "first"
+                   && !exists("missing.txt", in: target) && !exists("last.txt", in: target))
+        let redo = try FileOps.undo(journal, moveToTrash: fakeTrash)
+        Unit.check("BF-16 undo restores pre-copy tree", redo.count == 1 && !exists("first.txt", in: target)
+                   && text(first) == "first" && text(last) == "last")
+        let redone = try FileOps.redo(redo, moveToTrash: fakeTrash)
+        Unit.check("BF-17 redo restores only the completed copy", redone.count == 1 && text(copied) == "first"
+                   && !exists("last.txt", in: target) && text(first) == "first" && text(last) == "last")
+    }
+
+    @MainActor static func searchBoundaries(in root: URL) async throws {
+        let local = try folder("local", in: root), outside = try folder("outside", in: root)
+        try file("outside-needle.txt", in: outside)
+        try fm.createSymbolicLink(at: local.appendingPathComponent("linked-folder"), withDestinationURL: outside)
+        try file("needle hidden.txt", in: folder(".private", in: local))
+        try file("needle photo.txt", in: folder("Photos.photoslibrary", in: local))
+        try file("needle inside.txt", in: folder("nested", in: local))
+        try file("early.txt", in: local, "needle " + String(repeating: "x", count: 100_000))
+        try file("late.txt", in: local, String(repeating: "x", count: 100_001) + "needle")
+        try file("final.txt", in: local)
+        let nameHits = SearchModel.scan(local, for: "needle", contents: false).compactMap { $0.url?.lastPathComponent }
+        Unit.check("BF-18 local search skips hidden folders, photo libraries and linked directories",
+                   nameHits == ["needle inside.txt"], nameHits)
+        let contentHits = SearchModel.scan(local, for: "needle", contents: true).compactMap { $0.url?.lastPathComponent }
+        Unit.check("BF-19 content search is bounded", Set(contentHits) == ["early.txt", "needle inside.txt"]
+                   && contentHits.count == 2, contentHits)
+        let model = SearchModel()
+        model.search("needle", includeContents: true, workspaces: [], bookmarks: [], scope: .currentFolder, currentFolder: local)
+        await Task.yield()
+        model.search("final", includeContents: false, workspaces: [], bookmarks: [], scope: .currentFolder, currentFolder: local)
+        let done = await Unit.settle { !model.isSearching }
+        Unit.check("BF-20 superseded search cannot overwrite results", done && model.results.compactMap { $0.url?.lastPathComponent } == ["final.txt"]
+                   && model.counts == [.document: 1], model.results.map(\.title))
+        model.search("needle", includeContents: true, workspaces: [], bookmarks: [], scope: .currentFolder, currentFolder: local)
+        model.prepareForSearch(pending: false)
+        Unit.check("BF-21 closing search clears pending work and results", !model.isSearching && model.results.isEmpty
+                   && model.counts.isEmpty && !model.isCut)
+    }
+
+    static func previewBoundaries(in root: URL) async throws {
+        let many = try folder("many", in: root)
+        for i in 1...85 { try file("file \(i).txt", in: many) }
+        try file(".secret", in: many)
+        let folderPreview = await FilePreviewPayload.load(many)
+        if case .folder(let children, let count) = folderPreview.content {
+            Unit.check("BF-22 folder preview has true count and bounded natural order",
+                       count == 85 && children.map(\.lastPathComponent) == (1...80).map { "file \($0).txt" },
+                       [count, children.count, children.last?.lastPathComponent ?? ""] as [Any])
+        } else { Unit.check("BF-22 folder preview has true count and bounded natural order", false) }
+
+        let image = root.appendingPathComponent("wide.png")
+        let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 3000, pixelsHigh: 100,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        // Initialize pixels rather than relying on allocator contents.
+        if let bytes = bitmap.bitmapData { memset(bytes, 0xFF, bitmap.bytesPerRow * bitmap.pixelsHigh) }
+        try bitmap.representation(using: .png, properties: [:])!.write(to: image)
+        let payload = await FilePreviewPayload.load(image)
+        if case .image(let thumb) = payload.content {
+            let limit = CGFloat(FilePreviewPayload.maximumImageDimension)
+            Unit.check("BF-23 image preview downsamples but retains original dimensions",
+                       payload.dimensions == "3000 × 100" && thumb.size.width == limit && thumb.size.height == 80,
+                       [payload.dimensions ?? "", NSStringFromSize(thumb.size)])
+        } else { Unit.check("BF-23 image preview downsamples but retains original dimensions", false) }
+
+        let long = String(repeating: "字", count: 2001)
+        let plain = try file("long.txt", in: root, long)
+        let markdown = try file("long.md", in: root, long)
+        let plainPayload = FilePreviewPayload.read(plain), markdownPayload = FilePreviewPayload.read(markdown)
+        if case .text(let plainText) = plainPayload.content, case .text(let markdownText) = markdownPayload.content {
+            Unit.check("BF-24 long plain text wraps without losing characters; Markdown stays intact",
+                       plainText == String(long.prefix(2000)) + "\n字" && markdownText == long)
+        } else { Unit.check("BF-24 long plain text wraps without losing characters; Markdown stays intact", false) }
+        let unsupported = try file("document.rtf", in: root, "{\\rtf1 hello}")
+        let media = try file("clip.mp4", in: root)
+        // These exercise routing only; neither opens a native preview panel nor plays media.
+        if case .quickLook = FilePreviewPayload.read(unsupported).content { Unit.check("BF-25 RTF routes to Quick Look", true) }
+        else { Unit.check("BF-25 RTF routes to Quick Look", false) }
+        if case .media = FilePreviewPayload.read(media).content { Unit.check("BF-26 video routes to media preview", true) }
+        else { Unit.check("BF-26 video routes to media preview", false) }
+    }
+
+    static func volumeScanning() {
+        let startup = URL(fileURLWithPath: "/", isDirectory: true)
+        let supplied = ComputerVolumeItem.scan(volumes: [startup, startup])
+        let synthesized = ComputerVolumeItem.scan(volumes: [])
+        Unit.check("BF-27 computer page always includes startup disk exactly once",
+                   supplied.count == 1 && synthesized.count == 1 && supplied.first?.id == "/"
+                   && synthesized.first?.id == "/", supplied)
+        if let drive = supplied.first {
+            Unit.check("BF-28 startup disk cannot be ejected and has valid capacity",
+                       drive.category == .startup && !drive.canEject && !drive.name.isEmpty
+                       && drive.total > 0 && drive.free >= 0 && drive.free <= drive.total,
+                       [drive.name, drive.total, drive.free] as [Any])
+        } else { Unit.check("BF-28 startup disk cannot be ejected and has valid capacity", false) }
     }
 
     // MARK: Window actions. None of these sends anything to the Trash.
@@ -1027,6 +1237,45 @@ import SwiftUI
         choose("QA all")
         let removed = await Unit.settle { FinderTag.names(on: a) == ["QA some"] && FinderTag.names(on: b) == ["QA some"] }
         Unit.check("TG-08", added && removed, [FinderTag.names(on: a), FinderTag.names(on: b)])
+    }
+
+    // MARK: Open With
+
+    @MainActor static func openWith(_ store: AppStore, in root: URL) async throws {
+        func app(_ path: String) -> URL { URL(fileURLWithPath: "/QA/\(path).app") }
+        func combine(_ found: [(URL?, [URL])], _ versions: [String: String] = [:]) -> (String?, [String]) {
+            let apps = OpenWithApps.combine(found.map { (preferred: $0.0, all: $0.1) }) { versions[$0.path] }
+            return (apps.preferred?.name, apps.others.map(\.name))
+        }
+        let a = app("Alpha"), b = app("Beta"), c = app("Gamma")
+        let one = combine([(b, [c, b, a])]), unlisted = combine([(c, [a])]), none = combine([(nil, [])])
+        Unit.check("OW-01", one == ("Beta", ["Alpha", "Gamma"]) && unlisted == ("Gamma", ["Alpha"]) && none == (nil, []), [one, unlisted, none])
+        let same = combine([(a, [a, b, c]), (a, [a, c])]), differ = combine([(a, [a, b]), (b, [a, b])]), apart = combine([(a, [a]), (b, [b])])
+        Unit.check("OW-02", same == ("Alpha", ["Gamma"]) && differ == (nil, ["Alpha", "Beta"]) && apart == (nil, []), [same, differ, apart])
+        let old = app("old/Alpha"), copy = app("copy/Alpha")
+        let copies = combine([(a, [old, copy, a])], [a.path: "2.0", copy.path: "2.0", old.path: "1.0"])
+        Unit.check("OW-03", copies == ("Alpha (2.0)", ["Alpha (1.0)"]), copies)
+
+        guard #available(macOS 14.4, *) else { return }
+        let text = try file("note.txt", in: root), sub = try folder("sub", in: root)
+        let locked = try file("secret.txt.finderlock", in: root)
+        let w = await window(store, at: root)
+        func submenu(_ urls: [URL]) -> NSMenu? {
+            let menu = NSHostingMenu(rootView: ItemContextMenu(urls: urls).environmentObject(w).environmentObject(store))
+            menu.update()
+            let found = menu.items.first { $0.title == "Open With" }?.submenu
+            found?.update()
+            return found
+        }
+        let shown = submenu([text])?.items ?? []
+        Unit.check("OW-04", shown.first?.title.hasSuffix(" (default)") == true && shown.first?.image != nil && shown.last?.title == "Other…", shown.map(\.title))
+        Unit.check("OW-05", submenu([sub]) == nil && submenu([text, sub]) == nil && submenu([locked]) == nil
+            && submenu([store.trashURL.appendingPathComponent("gone.txt")]) == nil)
+        w.errorMessage = nil
+        w.open([text], with: root.appendingPathComponent("Missing.app"))
+        let told = await Unit.settle { w.errorMessage != nil }
+        Unit.check("OW-06", told && !store.recentPaths.contains(text.path))
+        w.errorMessage = nil
     }
 
     // MARK: Shell, Git, disk

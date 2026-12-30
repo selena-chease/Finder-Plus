@@ -1,3 +1,4 @@
+"%@ (default)" = "%@ (domyślny)";
 "%@ cores" = "Rdzenie: %@";
 "%@ free of %@" = "%@ wolne z %@";
 "%@ in files · 64 MiB collection limit" = "%@ w plikach · limit kolekcji 64 MiB";
@@ -575,6 +576,7 @@
 "Orange" = "Pomarańczowy";
 "Other" = "Inne";
 "Other items" = "Inne rzeczy";
+"Other…" = "Inny…";
 "Overcast" = "Całkowite zachmurzenie";
 "Overview" = "Przegląd";
 "Pages" = "Strony";

@@ -1,3 +1,4 @@
+"%@ (default)" = "%@ (par défaut)";
 "%@ cores" = "%@ cœurs";
 "%@ free of %@" = "%@ libres sur %@";
 "%@ in files · 64 MiB collection limit" = "%@ dans les fichiers · limite de 64 Mio par collection";
@@ -575,6 +576,7 @@
 "Orange" = "Orange";
 "Other" = "Autre";
 "Other items" = "Autres éléments";
+"Other…" = "Autre…";
 "Overcast" = "Couvert";
 "Overview" = "Vue d’ensemble";
 "Pages" = "Pages";

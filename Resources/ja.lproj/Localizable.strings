@@ -1,3 +1,4 @@
+"%@ (default)" = "%@（デフォルト）";
 "%@ cores" = "%@コア";
 "%@ free of %@" = "%2$@中%1$@空き";
 "%@ in files · 64 MiB collection limit" = "ファイル内 %@・コレクションの上限は64 MiB";
@@ -575,6 +576,7 @@
 "Orange" = "オレンジ";
 "Other" = "その他";
 "Other items" = "その他の項目";
+"Other…" = "その他…";
 "Overcast" = "本曇り";
 "Overview" = "概要";
 "Pages" = "ページ数";

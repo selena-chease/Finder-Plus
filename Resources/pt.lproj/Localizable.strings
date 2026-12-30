@@ -1,3 +1,4 @@
+"%@ (default)" = "%@ (predefinição)";
 "%@ cores" = "%@ núcleos";
 "%@ free of %@" = "%@ livres de %@";
 "%@ in files · 64 MiB collection limit" = "%@ em ficheiros · limite de 64 MiB por coleção";
@@ -575,6 +576,7 @@
 "Orange" = "Laranja";
 "Other" = "Outro";
 "Other items" = "Outros elementos";
+"Other…" = "Outra…";
 "Overcast" = "Muito nublado";
 "Overview" = "Resumo";
 "Pages" = "Páginas";

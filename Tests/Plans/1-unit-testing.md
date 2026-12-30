@@ -7,6 +7,8 @@
 **Baseline:** commit `cf3e35c`, macOS 14+, Swift 5 language mode. If `git log -1` shows a later commit, recheck line numbers and expectations against the source first.
 **Next layers:** [2-integration-testing.md](2-integration-testing.md), [3-ux-testing.md](3-ux-testing.md)
 
+**Additional basic coverage (29 December 2026):** [4-basic-functionality-testing.md](4-basic-functionality-testing.md).
+
 ## 1. Rules for the executing agent
 
 1. **Test, don't fix.** Edit only `Tests/` and `Scripts/`. Never change `Sources/` to make a test pass. Report the bug instead.
@@ -421,6 +423,12 @@ No case here sends anything to the Trash.
 | TG-06 | Tag menu for two files: a tag on both, on one, on neither | Check mark, dash, nothing; each with its coloured dot | ✓ |
 | TG-07 | Remove All Tags in the menu for files with and without tags | Only there when a file has a tag | ✓ |
 | TG-08 | Choose a tag that one file has, then one that both have | Added to both; removed from both | ✓ |
+| OW-01 | Apps for one file; the default app missing from the list; no app | Default apart, the others by name; still the default; nothing | ✓ |
+| OW-02 | Apps for two files: same default, different defaults, no app in common | Only apps that open both; no default; nothing | ✓ |
+| OW-03 | Copies of one app in two versions, one of them twice | Told apart by version; each version once | ✓ |
+| OW-04 | Open With menu of a text file | Default app first, with its icon; Other… last | ✓ |
+| OW-05 | …of a folder, a file and a folder, a protected file, a file in the Trash | No Open With | ✓ |
+| OW-06 | Open a file with an app that is gone | Error shown; not in the recents | ✓ |
 | TV-01 | Arrow keys and End on a tag page, in each of its five views | The selection moves as in a folder view | ✓ |
 | TV-02 | Space on a tag page | Peek opens the selected item and can step through the others | ✓ |
 | TV-03 | Space with Quick Look chosen in Settings, Space again, then the menu command | Opens, closes, opens | ✓ |

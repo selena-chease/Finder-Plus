@@ -2429,10 +2429,21 @@ struct ItemContextMenu: View {
     private func item(_ url: URL) -> FileItem? { (browser ?? window.focusedBrowser).item(for: url) }
     private func isFolder(_ url: URL) -> Bool { item(url)?.isBrowsable ?? url.isBrowsableDirectory }
 
+    /// Folders open here, protected items need their password first, and macOS
+    /// refuses to open what is in the Trash.
+    private var canOpenWith: Bool {
+        !urls.isEmpty && !urls.contains {
+            isFolder($0) || ProtectedArchive.isProtected($0) || window.isTrash($0.deletingLastPathComponent())
+        }
+    }
+
     var body: some View {
         let shareURLs = shareURLs
         let scripts = urls.filter(ScriptRunner.isScript)
         Button(L10n.ui(store.runScriptsOnOpen && !scripts.isEmpty && scripts.count == urls.count ? "Run in Terminal" : "Open", store.locale)) { window.open(urls, in: browser) }
+        if canOpenWith {
+            Menu("Open With") { OpenWithMenuItems(urls: urls) }
+        }
         if !scripts.isEmpty {
             if store.runScriptsOnOpen { Button("Edit Script") { window.editFiles(scripts) } }
             else { Button("Run in Terminal") { scripts.forEach(ScriptRunner.run) } }

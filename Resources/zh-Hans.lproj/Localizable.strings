@@ -1,3 +1,4 @@
+"%@ (default)" = "%@（默认）";
 "%@ cores" = "%@ 核";
 "%@ free of %@" = "%2$@ 中有 %1$@ 可用";
 "%@ in files · 64 MiB collection limit" = "文件中 %@ · 收藏集上限 64 MiB";
@@ -575,6 +576,7 @@
 "Orange" = "橙色";
 "Other" = "其他";
 "Other items" = "其他项目";
+"Other…" = "其他…";
 "Overcast" = "阴天";
 "Overview" = "概览";
 "Pages" = "页数";
