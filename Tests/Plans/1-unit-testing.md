@@ -275,6 +275,7 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | CS-18 | Change different tags on both at once; then a new order | Both changes and the order arrive | ✓ |
 | CS-19 | Rename a tag, delete one, use the deleted one again; wait | The other Mac's lists follow; the file isn't written again | ✓ |
 | CS-20 | Start with what a version without tag sync had noted | The shared colors are taken over, the Mac's other ones sent | ✓ |
+| CS-21 | The folder in iCloud Drive: after turning sync on, with a second Mac, with another app icon, and deleted | It has the app's icon; not written again; the new icon; set again | ✓ |
 | WS-01 | `transfer` onto a clash without a resolution | `pendingConflict` set; no file changed | ✓ |
 | WS-02 | `transfer` as a move with `.replace` | New content in place, `Moved 1 item to …` | ✓ |
 | WS-03 | `undoLast` after WS-02 | Both original files back; `Undid last action (1 item)`; `canRedo` is true | ✓ |

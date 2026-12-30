@@ -695,7 +695,7 @@ A **Beállítások → Általános → Szinkronizálás az iCloud Drive-on át**
 - **Ütközés:** ha két gépen ugyanazt a beállítást vagy munkaterületet módosítja, a későbbi módosítás marad meg. Az egyik gépen törölt elem a többiről is eltűnik.
 - **Címkék:** az átnevezés és a törlés csak az adott gép fájljait módosítja. A többi gépen a címke eltűnik a listákból, és akkor jelenik meg újra, ha ott megnyit egy mappát, amelyben egy fájlon még rajta van.
 - **Mappák:** csak a hivatkozás közös, a fájlok nem. A saját mappán belüli helyek eltérő felhasználónévvel is működnek, a többi ott, ahol a mappa ugyanazon a helyen megvan.
-- **A fájl:** az iCloud Drive `Finder Plus` mappájában lévő `Finder Plus Sync.json`. Olvasható szöveg, ezért ne írjon jelszót a munkaterületek jegyzeteibe vagy a gyorsjegyzetbe.
+- **A fájl:** az iCloud Drive `Finder Plus` mappájában lévő `Finder Plus Sync.json`. Olvasható szöveg, ezért ne írjon jelszót a munkaterületek jegyzeteibe vagy a gyorsjegyzetbe. A mappán a Beállításokban választott programikon látszik, ahogy az Apple programjainak mappáin is.
 
 ### Hol tárolja az adatokat?
 

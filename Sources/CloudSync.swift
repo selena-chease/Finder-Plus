@@ -335,6 +335,8 @@ final class CloudSync: ObservableObject {
         var seen: [String: String] = [:]
         /// What the version that saved this could share; nil before that was noted.
         var fields: [String]?
+        /// The app icon that was put on the folder.
+        var folderIcon: String?
     }
 
     @Published private(set) var status = Status.off
@@ -348,6 +350,8 @@ final class CloudSync: ObservableObject {
     private var remembered: Memory?
     /// Turned on just now: the shared settings win over the ones of this Mac.
     private var joining = false
+    /// The folder and icon last tried, so one that can't be set isn't tried at every sync.
+    private var iconTried: String?
     /// This version shares more than the one that last synced here. What another Mac
     /// shared of it wins, so none of it is sent before the file was read.
     private var updated: Bool { memory.fields != CloudFields.names }
@@ -495,11 +499,36 @@ final class CloudSync: ObservableObject {
         case nil:
             status = .synced(Date())
             watchFolder()
+            dressFolder()
         case .unavailable: status = .unavailable
         case .unreadable: status = .unreadable
         case .unwritable: status = .unwritable
         }
         if runAgain { runAgain = false; notice(after: 0.3) }
+    }
+
+    /// Puts the app's icon on the folder, and changes it along with the app's. An icon
+    /// that is there already, from another Mac or the user, stays until then.
+    private func dressFolder() {
+        guard let store else { return }
+        let variant = AppIconVariant.from(store.appIcon), shown = memory.folderIcon
+        let folder = file.folder, presenter = presenter, session = session, tried = iconTried
+        queue.async { [weak self] in
+            guard let id = (try? FileManager.default.attributesOfItem(atPath: folder.path))?[.systemFileNumber] as? Int else { return }
+            let attempt = "\(id) \(variant.rawValue)", has = CloudFolderIcon.isSet(on: folder)
+            var done = has
+            if !has || (shown != nil && shown != variant.rawValue) {
+                guard attempt != tried else { return }
+                done = CloudFolderIcon.set(variant, on: folder, for: presenter)
+            }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, session == self.session else { return }
+                    self.iconTried = attempt
+                    if done, self.memory.folderIcon != variant.rawValue { self.memory.folderIcon = variant.rawValue; self.remember() }
+                }
+            }
+        }
     }
 
     /// The first time after turning it on: the items of both sides are kept, and

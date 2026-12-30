@@ -106,7 +106,7 @@ State persists to `~/Library/Application Support/Finder Plus/store.json` (automa
 - **Changes:** when two Macs change the same setting or the same workspace, the later change wins. Deleting an item deletes it on all of them. A file that can't be read is never overwritten.
 - **Tags:** renaming or deleting a tag changes the files of that Mac only. On the others it leaves the lists, and it is listed again once you open a folder there with a file that still has it.
 - **Folders:** only the reference is shared, never the files. Paths in the home folder are stored as `~/…`, so they also work under another user name; other paths work where the same folder exists.
-- **The file:** `Finder Plus/Finder Plus Sync.json` in iCloud Drive, as readable text and protected only by your Apple Account. Don't keep passwords in workspace notes or in the Quick Note. If it is deleted while sync is on, it is written again.
+- **The file:** `Finder Plus/Finder Plus Sync.json` in iCloud Drive, as readable text and protected only by your Apple Account. Don't keep passwords in workspace notes or in the Quick Note. If it is deleted while sync is on, it is written again. The folder shows the app icon chosen in Settings, like the folders of Apple's apps.
 - **Reset to defaults** also turns sync off, so the other Macs keep their settings.
 
 ## Collections

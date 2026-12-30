@@ -35,6 +35,7 @@ import Foundation
         try await keyboard(in: folder("keyboard", in: root))
         try await cloudSync(in: folder("cloud", in: root))
         try await cloudTags(in: folder("cloud-tags", in: root))
+        try await cloudFolderIcon(in: folder("cloud-icon", in: root))
         try await vault()
         try shelf(in: folder("shelf", in: root))
         try fm.removeItem(at: root)
@@ -284,6 +285,42 @@ import Foundation
         ok = await same { updated.tagColors["Ours"] == 0x777777 && a.tagColors["Late"] == 0x020202 }
         Unit.check("CS-20", ok && updated.iCloudSync && a.tagColors["Ours"] == 0x777777, [state(a), state(updated)])
         updated.iCloudSync = false
+        a.iCloudSync = false
+    }
+
+    /// The app's icon on the folder in iCloud Drive.
+    @MainActor static func cloudFolderIcon(in root: URL) async throws {
+        let drive = try folder("Drive", in: root)
+        func mac(_ name: String) throws -> AppStore {
+            AppStore(support: try folder("\(name)-support", in: root), cloudDrive: drive, home: "/Users/\(name)")
+        }
+        let a = try mac("anna"), b = try mac("bela"), shared = a.cloud.file.folder
+        /// The picture lies in the resource fork of the icon file.
+        func picture() -> Data? {
+            let path = shared.appendingPathComponent("Icon\r").path, size = getxattr(path, "com.apple.ResourceFork", nil, 0, 0, 0)
+            guard size > 0 else { return nil }
+            var data = Data(count: size)
+            return data.withUnsafeMutableBytes { getxattr(path, "com.apple.ResourceFork", $0.baseAddress, size, 0, 0) } == size ? data : nil
+        }
+        func written() -> Date? { NativeFileIcon.changed(shared.appendingPathComponent("Icon\r")) }
+        a.iCloudSync = true
+        var ok = await Unit.settle(12) { CloudFolderIcon.isSet(on: shared) && picture() != nil }
+        Unit.check("CS-21 set", ok)
+        try await Task.sleep(nanoseconds: 1_500_000_000)
+        let first = picture(), date = written()
+        b.iCloudSync = true
+        try await Task.sleep(nanoseconds: 2_500_000_000)
+        a.cloud.sync(); b.cloud.sync()
+        try await Task.sleep(nanoseconds: 1_500_000_000)
+        Unit.check("CS-21 left alone", date != nil && written() == date && picture() == first)
+        b.iCloudSync = false
+        a.appIcon = AppIconVariant.filesDark.rawValue
+        ok = await Unit.settle(12) { picture().map { $0 != first } ?? false }
+        Unit.check("CS-21 changed with the app", ok && CloudFolderIcon.isSet(on: shared))
+        try fm.removeItem(at: shared)
+        a.cloud.sync()
+        ok = await Unit.settle(12) { CloudFolderIcon.isSet(on: shared) }
+        Unit.check("CS-21 folder made again", ok && fm.fileExists(atPath: a.cloud.file.url.path))
         a.iCloudSync = false
     }
 

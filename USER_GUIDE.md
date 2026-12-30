@@ -695,7 +695,7 @@ The switch **Settings → General → Sync through iCloud Drive** keeps your Mac
 - **Conflicts:** if you change the same setting or workspace on two Macs, the later change is kept. An item deleted on one Mac also disappears from the others.
 - **Tags:** renaming or deleting a tag changes only the files of that Mac. On the other Macs the tag leaves the lists, and it appears again once you open a folder there with a file that still has it.
 - **Folders:** only the link is shared, not the files. Locations inside your home folder also work with a different user name; others work where the folder exists in the same place.
-- **The file:** `Finder Plus Sync.json` in the `Finder Plus` folder of iCloud Drive. It is readable text, so don't write passwords in workspace notes or in the Quick Note.
+- **The file:** `Finder Plus Sync.json` in the `Finder Plus` folder of iCloud Drive. It is readable text, so don't write passwords in workspace notes or in the Quick Note. The folder shows the app icon chosen in Settings, like the folders of Apple's apps.
 
 ### Where is the data stored?
 
