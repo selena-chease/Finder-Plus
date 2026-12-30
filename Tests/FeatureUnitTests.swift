@@ -68,6 +68,7 @@ import UniformTypeIdentifiers
         try await openWith(store, in: folder("openwith", in: root))
         try await quickActions(store, in: folder("quickactions", in: root))
         try await tabDrags(store, in: folder("tabdrags", in: root))
+        await reorderHighlight()
         try await springLoading(store, in: folder("spring", in: root))
         try await contextMenu(store, in: folder("contextmenu", in: root))
         try await tagPage(store, in: folder("tagpage", in: root))
@@ -76,6 +77,7 @@ import UniformTypeIdentifiers
         try await tools(in: folder("tools", in: root))
         try agents()
         gallerySize()
+        try await galleryKeys(store, in: folder("gallerykeys", in: root))
         try await computerPage(store, in: folder("computer", in: root))
         small()
         try fm.removeItem(at: root)
@@ -1452,6 +1454,101 @@ import UniformTypeIdentifiers
         Unit.check("GV-04", Size.height(share: Size.defaultShare, in: 250) == nil && Size.share(forHeight: 200, in: 0) == nil)
     }
 
+    /// The arrows go on working in the gallery, whatever had the keyboard before.
+    @MainActor static func galleryKeys(_ store: AppStore, in root: URL) async throws {
+        let tag = "fp-\(UUID().uuidString)"
+        // Quick Look shows the first three, in views that take the keyboard along when they are replaced.
+        for name in ["1.rtf", "2.rtf", "3.rtf"] { try file(name, in: root, "{\\rtf1 text}") }
+        for name in ["4.txt", "5.txt"] { try file(name, in: root) }
+        let w = await window(store, at: root), front = Keyboard.window
+        defer { Keyboard.window = front; UserDefaults.standard.removeObject(forKey: "tagResultsViewMode") }
+        func pause(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
+        func show(_ view: some View) async -> NSWindow {
+            let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
+            panel.isReleasedWhenClosed = false
+            panel.contentView = NSHostingView(rootView: view.environmentObject(w).environmentObject(store).environmentObject(FolderStats()))
+            panel.contentView?.layoutSubtreeIfNeeded()
+            Keyboard.window = { [weak panel] in panel }
+            await pause(0.5)
+            return panel
+        }
+        func press(_ text: String, _ code: UInt16, _ modifiers: NSEvent.ModifierFlags = [], in panel: NSWindow) async {
+            panel.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
+                                             windowNumber: panel.windowNumber, context: nil, characters: text, charactersIgnoringModifiers: text,
+                                             isARepeat: false, keyCode: code)!)
+            await pause(0.3)
+        }
+        func right(_ panel: NSWindow) async { await press("\u{F703}", 124, in: panel) }
+        func find(_ view: NSView?, _ matches: @escaping (NSView) -> Bool) -> NSView? {
+            guard let view else { return nil }
+            return matches(view) ? view : view.subviews.lazy.compactMap { find($0, matches) }.first
+        }
+        func selected(_ browser: BrowserModel) -> [String] { names(browser.selection) }
+        /// Selects the first item, gives the keyboard to its preview, and presses the right arrow twice.
+        func leavePreview(_ browser: BrowserModel, _ panel: NSWindow) async -> (Bool, [String]) {
+            browser.selection = [browser.items[0].url]
+            // Not the text of the item shown before, which is about to go.
+            await pause(0.5)
+            let isText = { (view: NSView) in (view as? NSTextView)?.isEditable == false }
+            _ = await Unit.settle { find(panel.contentView, isText) != nil }
+            let took = find(panel.contentView, isText).map { panel.makeFirstResponder($0) } ?? false
+            await pause(0.2)
+            await right(panel)
+            let first = selected(browser)
+            await right(panel)
+            return (took, first + selected(browser))
+        }
+
+        // The table had the keyboard and is gone.
+        let browser = w.focusedBrowser
+        for mode in [ViewMode.list, .tree] {
+            browser.viewMode = mode
+            let panel = await show(BrowserPane(browser: browser, paneIndex: 0))
+            browser.selection = [browser.items[0].url]
+            let took = find(panel.contentView) { $0 is NSTableView }.map { panel.makeFirstResponder($0) } ?? false
+            browser.viewMode = .gallery
+            await pause(0.4)
+            await right(panel)
+            Unit.check("GV-05 \(mode)", took && selected(browser) == ["2.rtf"], [took, selected(browser)] as [Any])
+            panel.contentView = nil
+        }
+
+        // So is the preview that was clicked.
+        var panel = await show(BrowserPane(browser: browser, paneIndex: 0))
+        let (took, reached) = await leavePreview(browser, panel)
+        Unit.check("GV-06", took && reached == ["2.rtf", "3.rtf"], [took, reached] as [Any])
+
+        // The tag field keeps what is typed in it; Escape gives the keyboard back.
+        browser.selection = [browser.items[0].url]
+        let isField = { (view: NSView) in (view as? NSTextField)?.isEditable == true }
+        _ = await Unit.settle { find(panel.contentView, isField) != nil }
+        let field = find(panel.contentView, isField) as? NSTextField
+        let typing = field.map { panel.makeFirstResponder($0) } ?? false
+        await pause(0.2)
+        await press("5", 23, in: panel)
+        await press(" ", 49, in: panel)
+        let text = field?.stringValue
+        await press("\u{7F}", 51, .command, in: panel)
+        let kept = selected(browser) == ["1.rtf"] && exists("1.rtf", in: root) && w.peekState == nil && w.sheet == nil
+        await press("\u{1B}", 53, in: panel)
+        await right(panel)
+        Unit.check("GV-07", typing && text == "5 " && kept && selected(browser) == ["2.rtf"], [typing, text as Any, kept, selected(browser)] as [Any])
+        panel.contentView = nil
+
+        // The gallery of a tag page as well.
+        let urls = browser.items.map(\.url)
+        for url in urls { try FinderTag.set(FinderTagDefinition(name: tag, colorIndex: nil), enabled: true, on: url) }
+        await FinderTagCatalog.shared.registerURLs(urls)
+        UserDefaults.standard.set(TagViewMode.gallery.rawValue, forKey: "tagResultsViewMode")
+        w.selection = .tag(tag)
+        panel = await show(TagResultsView(tagName: tag))
+        _ = await Unit.settle { w.tagged.items.count == 5 }
+        let (tookTagged, tagged) = await leavePreview(w.tagged, panel)
+        Unit.check("GV-08", tookTagged && tagged == ["2.rtf", "3.rtf"], [tookTagged, tagged] as [Any])
+        panel.contentView = nil
+        w.selection = .home
+    }
+
     // MARK: Finder tags
 
     /// Keys on the page of a tag, with real key presses in a window that is never shown.
@@ -2076,6 +2173,38 @@ import UniformTypeIdentifiers
             panel.contentView = nil
             try? await Task.sleep(nanoseconds: 50_000_000)
         }
+    }
+
+    @MainActor final class ReorderState: ObservableObject { @Published var reordering = false }
+    private struct ReorderList: View {
+        @ObservedObject var state: ReorderState
+        var body: some View {
+            List { ForEach(0..<3, id: \.self) { Text("Row \($0)").onDrop(of: [SidebarRowDrag.type], isTargeted: nil) { _ in true } } }
+                .listStyle(.sidebar)
+                .background(ListDropHighlight(hidden: state.reordering))
+        }
+    }
+
+    /// The list lights up the row under a drag, except while rows are put in another order.
+    @MainActor static func reorderHighlight() async {
+        let state = ReorderState()
+        let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 260, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.contentView = NSHostingView(rootView: ReorderList(state: state))
+        panel.contentView?.layoutSubtreeIfNeeded()
+        func find(_ view: NSView) -> NSTableView? { view as? NSTableView ?? view.subviews.lazy.compactMap(find).first }
+        _ = await Unit.settle(3) { panel.contentView.flatMap(find)?.numberOfRows == 3 }
+        guard let table = panel.contentView.flatMap(find) else { return Unit.check("TS-04", false, "no table") }
+        let usual = table.draggingDestinationFeedbackStyle
+        func rows() -> [NSTableView.DraggingDestinationFeedbackStyle] {
+            (0..<table.numberOfRows).compactMap { table.rowView(atRow: $0, makeIfNecessary: true)?.draggingDestinationFeedbackStyle }
+        }
+        state.reordering = true
+        let hidden = await Unit.settle(3) { table.draggingDestinationFeedbackStyle == .none && rows().allSatisfy { $0 == .none } }
+        state.reordering = false
+        let back = await Unit.settle(3) { table.draggingDestinationFeedbackStyle == usual && rows().allSatisfy { $0 == usual } }
+        Unit.check("TS-04", usual != .none && hidden && back, [usual.rawValue, hidden, back] as [Any])
+        panel.contentView = nil
     }
 
     /// Files held over a folder or a drive open it, in the real views.

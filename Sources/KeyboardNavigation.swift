@@ -1,4 +1,40 @@
 import SwiftUI
+import AppKit
+
+/// Who has the keyboard in the window in front.
+@MainActor
+enum Keyboard {
+    /// Replaced by tests, whose windows are never shown.
+    static var window: () -> NSWindow? = { NSApp.keyWindow }
+    /// A pane gets the keys of a field inside it first, and must leave them to it.
+    /// Text that can only be selected, as in a preview, is not typed in.
+    static var isTyping: Bool { (window()?.firstResponder as? NSText)?.isEditable == true }
+}
+
+extension View {
+    /// For the preview of a gallery: one that was clicked has the keyboard, and
+    /// takes it along when that of another item replaces it. A field in it does so too.
+    func returnsKeyboard(whenReplaced url: URL?, to pane: @escaping () -> Void) -> some View {
+        modifier(PreviewKeyboard(url: url, giveBack: pane))
+    }
+}
+
+private struct PreviewKeyboard: ViewModifier {
+    let url: URL?
+    let giveBack: () -> Void
+    @FocusState private var hasKeyboard: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .focused($hasKeyboard)
+            .onChange(of: url) { _, _ in if hasKeyboard { giveBack() } }
+            .onChange(of: hasKeyboard) { _, has in
+                // Escape in the tag field leaves the keyboard to nobody.
+                guard !has else { return }
+                Task { if let window = Keyboard.window(), window.firstResponder === window { giveBack() } }
+            }
+    }
+}
 
 /// What an arrow key, Home or End asks for.
 enum KeyMove {
@@ -142,7 +178,8 @@ extension BrowserModel {
         let sections = keySections.filter { !$0.isEmpty }
         guard !sections.isEmpty else { return false }
         let counts = sections.map(\.count)
-        let start = keyPosition(in: sections, for: move)
+        // With nothing selected the gallery shows the first item, so the keys go on from there.
+        let start = keyPosition(in: sections, for: move) ?? (viewMode == .gallery ? GridPosition(section: 0, index: 0) : nil)
         let target: GridPosition
         if let start {
             target = GridNavigation.target(from: start, move, counts: counts, columns: viewMode == .icons ? columns : 1)

@@ -201,6 +201,7 @@ struct SidebarView: View {
             .environment(\.defaultMinListRowHeight, 24)
             .scrollContentBackground(.hidden)
             .tint(Theme.accent)
+            .background(ListDropHighlight(hidden: reorderDrag.source != nil))
 
             Divider().overlay(Theme.hairline)
 
@@ -1111,6 +1112,47 @@ private struct SidebarInsertionLine: View {
         .frame(height: 6)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// The list lights up the row under any drag it accepts. A row being reordered goes
+/// between two others, which the insertion line shows, never into one.
+struct ListDropHighlight: NSViewRepresentable {
+    let hidden: Bool
+
+    func makeNSView(context: Context) -> Finder { Finder() }
+    func updateNSView(_ view: Finder, context: Context) { view.hides = hidden }
+
+    /// Sits behind the list and finds the table that AppKit draws it with.
+    final class Finder: NSView {
+        var hides = false { didSet { if hides != oldValue { apply() } } }
+        private weak var table: NSTableView?
+        private var usual: NSTableView.DraggingDestinationFeedbackStyle?
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        private func apply() {
+            if table?.window == nil { table = nearestTable(); usual = nil }
+            guard let table else { return }
+            if usual == nil { usual = table.draggingDestinationFeedbackStyle }
+            let style = hides ? .none : usual ?? .sourceList
+            table.draggingDestinationFeedbackStyle = style
+            // The row the drag starts on is already lit.
+            table.enumerateAvailableRowViews { row, _ in
+                row.draggingDestinationFeedbackStyle = style
+                row.needsDisplay = true
+            }
+        }
+
+        private func nearestTable() -> NSTableView? {
+            func find(_ view: NSView) -> NSTableView? { view as? NSTableView ?? view.subviews.lazy.compactMap(find).first }
+            var parent = superview
+            while let view = parent {
+                if let table = find(view) { return table }
+                parent = view.superview
+            }
+            return nil
+        }
     }
 }
 

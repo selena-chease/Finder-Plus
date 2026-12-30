@@ -1656,7 +1656,7 @@ struct BrowserPane: View {
             case .columns:
                 ColumnBrowserView(browser: browser, chain: columns, paneIndex: paneIndex)
             case .gallery:
-                GalleryView(browser: browser)
+                GalleryView(browser: browser, takeKeyboard: takeKeyboardBack)
             }
             if browser.isLoading && browser.items.isEmpty {
                 LateSpinner()
@@ -1694,7 +1694,10 @@ struct BrowserPane: View {
         .onAppear(perform: takeKeyboard)
         .onChange(of: browser.directory) { _, _ in takeKeyboard() }
         .onChange(of: isFocused) { _, _ in if NSApp.currentEvent?.type == .keyDown { takeKeyboard() } }
-        .onChange(of: window.peekState == nil) { _, closed in if closed { takeKeyboardBack() } }
+        // The table takes the keyboard with it when another view replaces it.
+        .onChange(of: browser.viewMode) { _, _ in if !Keyboard.isTyping { takeKeyboardBack() } }
+        // A table gets it back from Peek.
+        .onChange(of: window.peekState == nil) { _, closed in if closed, !window.peekOpenedFromTable { takeKeyboardBack() } }
         .onChange(of: renamingURL == nil) { _, ended in if ended { takeKeyboardBack() } }
         .onChange(of: browser.renameRequest) { _, request in
             guard let request else { return }
@@ -1706,7 +1709,7 @@ struct BrowserPane: View {
         }
         .onKeyPress(phases: [.down, .repeat], action: navigate)
         .onKeyPress(.space) {
-            guard isFocused, window.peekState == nil, !window.showSearch, renamingURL == nil else { return .ignored }
+            guard isFocused, window.peekState == nil, !window.showSearch, renamingURL == nil, !Keyboard.isTyping else { return .ignored }
             let listed = browser.viewMode == .columns ? columns.typingItems(in: browser) : browser.visibleItems
             if browser.continuesTyping(with: " ", among: listed) {
                 type(" ")
@@ -1717,6 +1720,7 @@ struct BrowserPane: View {
             return .handled
         }
         .onKeyPress(.return) {
+            guard !Keyboard.isTyping else { return .ignored }
             if isFocused, browser.selection.count > 1, renamingURL == nil {
                 window.batchRename(Array(browser.selection))
                 return .handled
@@ -1733,7 +1737,7 @@ struct BrowserPane: View {
             return .handled
         }
         .onKeyPress(.escape) {
-            guard isFocused else { return .ignored }
+            guard isFocused, renamingURL != nil || !Keyboard.isTyping else { return .ignored }
             if renamingURL != nil {
                 renamingURL = nil
             } else {
@@ -1743,7 +1747,7 @@ struct BrowserPane: View {
         }
         .onKeyPress(keys: Self.deleteKeys) { press in
             // While a name is typed, `⌘⌫` deletes text and must not touch the file.
-            guard isFocused, renamingURL == nil, press.modifiers.contains(.command) else { return .ignored }
+            guard isFocused, renamingURL == nil, !Keyboard.isTyping, press.modifiers.contains(.command) else { return .ignored }
             if window.isTrash(browser.directory) { window.putBack(Array(browser.selection)) }
             else { window.trash(urls: Array(browser.selection)) }
             return .handled
@@ -1768,7 +1772,7 @@ struct BrowserPane: View {
 
     /// Arrows, Home, End, `⌘↓` and typing a name.
     private func navigate(_ press: KeyPress) -> KeyPress.Result {
-        guard isFocused, renamingURL == nil, window.peekState == nil, !window.showSearch else { return .ignored }
+        guard isFocused, renamingURL == nil, window.peekState == nil, !window.showSearch, !Keyboard.isTyping else { return .ignored }
         let modifiers = press.modifiers.intersection([.command, .option, .control])
         if press.key == .downArrow, modifiers == .command, !browser.selection.isEmpty {
             window.open(Array(browser.selection), in: browser)
@@ -1793,11 +1797,10 @@ struct BrowserPane: View {
         else { browser.typeSelect(characters) }
     }
 
-    /// Peek or a name field had the keyboard. Unless the pane asks for it, closing
-    /// them leaves it nowhere, and the arrow keys and Space do nothing.
+    /// Peek, a name field, a table or a preview had the keyboard. Unless the pane asks
+    /// for it, closing them leaves it nowhere, and the arrow keys and Space do nothing.
     private func takeKeyboardBack() {
-        // A table gets it back from Peek.
-        guard isFocused, !window.showSearch, !window.peekOpenedFromTable else { return }
+        guard isFocused, !window.showSearch else { return }
         // It may still count as focused from before, and then `true` changes nothing.
         hasKeyboard = false
         Task {

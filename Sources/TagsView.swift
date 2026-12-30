@@ -559,7 +559,7 @@ private struct TagPage: View {
             return .handled
         }
         .onKeyPress(.escape) {
-            guard window.peekState == nil else { return .ignored }
+            guard window.peekState == nil, renamingURL != nil || !Keyboard.isTyping else { return .ignored }
             if renamingURL != nil {
                 renamingURL = nil
                 return .handled
@@ -607,7 +607,7 @@ private struct TagPage: View {
 
     // MARK: Keyboard
 
-    private var acceptsKeys: Bool { window.peekState == nil && !window.showSearch && renamingURL == nil }
+    private var acceptsKeys: Bool { window.peekState == nil && !window.showSearch && renamingURL == nil && !Keyboard.isTyping }
 
     /// Arrows, Home, End, `⌘↓` and typing a name.
     private func navigate(_ press: KeyPress) -> KeyPress.Result {
@@ -619,8 +619,6 @@ private struct TagPage: View {
         }
         guard modifiers.isEmpty else { return .ignored }
         if let move = KeyMove(press.key) {
-            // The gallery already shows the first item, so the keys go on from there.
-            if browser.selection.isEmpty, let current, move == .left || move == .right { browser.selection = [current.url] }
             return browser.moveSelection(move, extend: press.modifiers.contains(.shift), columns: columnCount) ? .handled : .ignored
         }
         // Space, Return, Tab and function keys have their own meaning.
@@ -979,6 +977,7 @@ private struct TagPage: View {
                         .id(current.url)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Theme.windowBG)
+                        .returnsKeyboard(whenReplaced: current.url, to: takeKeyboardBack)
                     Divider().overlay(Theme.hairline)
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {

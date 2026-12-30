@@ -313,7 +313,10 @@ struct ComputerDrivesView: View {
             .focusEffectDisabled()
             .onAppear(perform: takeKeyboard)
             .onChange(of: isActive) { _, _ in if NSApp.currentEvent?.type == .keyDown { takeKeyboard() } }
-            .onChange(of: window.peekState == nil) { _, closed in if closed { takeKeyboardBack() } }
+            // The table takes the keyboard with it when another view replaces it.
+            .onChange(of: model.viewMode) { _, _ in if !Keyboard.isTyping { takeKeyboardBack() } }
+            // A table gets it back from Peek.
+            .onChange(of: window.peekState == nil) { _, closed in if closed, !window.peekOpenedFromTable { takeKeyboardBack() } }
             .onChange(of: model.selection) { _, selection in
                 // The tables take the keyboard by themselves, and the icons on a click.
                 guard isActive, window.peekState == nil, !selection.isEmpty, model.viewMode == .columns || model.viewMode == .gallery else { return }
@@ -326,7 +329,7 @@ struct ComputerDrivesView: View {
             }
             .onKeyPress(phases: [.down, .repeat], action: navigate)
             .onKeyPress(.space) {
-                guard isActive, window.peekState == nil, !window.showSearch else { return .ignored }
+                guard isActive, window.peekState == nil, !window.showSearch, !Keyboard.isTyping else { return .ignored }
                 // A space can be part of a name being typed.
                 let listed = model.viewMode == .columns ? columns.typingItems(in: model) : model.visibleItems
                 if model.continuesTyping(with: " ", among: listed) {
@@ -339,18 +342,18 @@ struct ComputerDrivesView: View {
                 return .handled
             }
             .onKeyPress(.return) {
-                guard isActive, let item = window.itemToRename else { return .ignored }
+                guard isActive, !Keyboard.isTyping, let item = window.itemToRename else { return .ignored }
                 window.sheet = .rename(item)
                 return .handled
             }
             .onKeyPress(.escape) {
-                guard isActive, window.peekState == nil, !model.selection.isEmpty else { return .ignored }
+                guard isActive, window.peekState == nil, !Keyboard.isTyping, !model.selection.isEmpty else { return .ignored }
                 model.selection = []
                 return .handled
             }
             .onKeyPress(keys: BrowserPane.deleteKeys) { press in
                 let files = model.selectedFilesInDrives
-                guard isActive, press.modifiers.contains(.command), !files.isEmpty else { return .ignored }
+                guard isActive, !Keyboard.isTyping, press.modifiers.contains(.command), !files.isEmpty else { return .ignored }
                 window.trash(urls: files)
                 return .handled
             }
@@ -375,7 +378,7 @@ struct ComputerDrivesView: View {
         case .list: FileListView(browser: model)
         case .tree: FileTreeView(browser: model)
         case .columns: ColumnBrowserView(browser: model, chain: columns, paneIndex: paneIndex)
-        case .gallery: GalleryView(browser: model)
+        case .gallery: GalleryView(browser: model, takeKeyboard: takeKeyboardBack)
         }
     }
 
@@ -390,8 +393,7 @@ struct ComputerDrivesView: View {
 
     /// The view may still count as focused from before, and then `true` changes nothing.
     private func takeKeyboardBack() {
-        // A table gets it back from Peek.
-        guard isActive, !window.showSearch, !window.peekOpenedFromTable else { return }
+        guard isActive, !window.showSearch else { return }
         hasKeyboard = false
         Task {
             await Task.yield()
@@ -406,7 +408,7 @@ struct ComputerDrivesView: View {
 
     /// Arrows, Home, End, `⌘↓` and typing a name.
     private func navigate(_ press: KeyPress) -> KeyPress.Result {
-        guard isActive, window.peekState == nil, !window.showSearch else { return .ignored }
+        guard isActive, window.peekState == nil, !window.showSearch, !Keyboard.isTyping else { return .ignored }
         let modifiers = press.modifiers.intersection([.command, .option, .control])
         if press.key == .downArrow, modifiers == .command, !model.selection.isEmpty {
             window.open(Array(model.selection), in: model)

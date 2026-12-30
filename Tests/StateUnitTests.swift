@@ -406,6 +406,16 @@ import Foundation
         press(.up)
         Unit.check("KN-04 follows the mouse", steps.last == [order[2]], steps.last as Any)
 
+        // The gallery shows the first item although none is selected.
+        browser.viewMode = .gallery
+        steps = []
+        for (move, extend) in [(KeyMove.right, false), (.left, false), (.right, true), (.last, false)] {
+            browser.selection = []
+            press(move, extend)
+        }
+        Unit.check("KN-11", steps == [[order[1]], [order[0]], Array(order[0...1]), [order[order.count - 1]]] && !browser.moveSelection(.down, extend: false), steps)
+        browser.viewMode = .list
+
         browser.typeSelect("Z")
         Unit.check("KN-05 letter", selected() == ["z9"], selected())
         browser.typing = TypeSelect()

@@ -3,22 +3,33 @@ import AppKit
 
 struct GalleryView: View {
     @ObservedObject var browser: BrowserModel
+    /// Gives the keyboard to the pane, whose keys move through the items.
+    let takeKeyboard: () -> Void
     @EnvironmentObject var window: WindowState
 
     private var current: FileItem? {
         browser.selectedItems.first ?? browser.items.first
     }
 
+    /// The item can be selected already, while the keyboard is somewhere else.
+    private func select(_ item: FileItem) {
+        browser.selection = [item.url]
+        takeKeyboard()
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            if let current {
-                PreviewContent(item: current, resizable: true)
-                    .id(current.url)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Theme.windowBG)
-            } else {
-                Spacer()
+            VStack(spacing: 0) {
+                if let current {
+                    PreviewContent(item: current, resizable: true)
+                        .id(current.url)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Theme.windowBG)
+                } else {
+                    Spacer()
+                }
             }
+            .returnsKeyboard(whenReplaced: current?.url, to: takeKeyboard)
             Divider().overlay(Theme.stroke)
             ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
@@ -52,12 +63,12 @@ struct GalleryView: View {
                             RoundedRectangle(cornerRadius: 9)
                                 .strokeBorder(isSelected ? Theme.accent.opacity(0.8) : Color.clear, lineWidth: 1.5)
                         )
-                        .fileElement(item, in: browser, selected: isSelected, select: { browser.selection = [item.url] }) {
+                        .fileElement(item, in: browser, selected: isSelected, select: { select(item) }) {
                             window.open([item.url], in: browser)
                         }
                         .contentShape(Rectangle())
                         .onTapGesture(count: 2) { window.open([item.url], in: browser) }
-                        .fileDragSource(item, in: browser, look: .gallery(item)) { browser.selection = [item.url] }
+                        .fileDragSource(item, in: browser, look: .gallery(item)) { select(item) }
                         .contextMenu { ItemContextMenu(urls: browser.targets(clicked: item.url), browser: browser) }
                         .takesFiles(into: item, RoundedRectangle(cornerRadius: 9), in: browser, window)
                     }

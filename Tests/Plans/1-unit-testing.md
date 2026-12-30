@@ -318,6 +318,7 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | KN-05 | Type-select: a letter, a space inside a name, accents, a pause | Matching name selected; without a match the next name in order; a pause starts over | ✓ |
 | KN-06 | Column view: right, last, `⇧` up, typing, left | Goes into the folder and back; the columns stay in step | ✓ |
 | KN-07 | `IconHitArea.area` for a file card, a folder in a tall card, an icon wider than the card | The icon and the name without the margins; never outside the card | ✓ |
+| KN-11 | The gallery with nothing selected: right, left, `⇧` right, last | Goes on from the first item, which is the one shown | ✓ |
 | KN-10 | Column view: a preview steps from an open folder to a file, and back | The file is selected and the deeper column closes; the folder opens again | ✓ |
 | BM-01 | Back, forward, then navigate elsewhere | Forward history cleared | ✓ |
 | BM-02 | `goUp` from a subfolder, and at `/` | Parent; no change | ✓ |
@@ -431,6 +432,7 @@ No case here sends anything to the Trash.
 | TS-01 | Files held over a tab, over it only briefly, and from one tab to the next | Opens after the delay; passing over opens nothing; the last tab counts | ✓ |
 | TS-02 | A file and a tab dragged over the real tab bar, in its three styles | The file opens the tab and stays where it is; the tab goes behind the one it is dropped on | ✓ |
 | TS-03 | Other text dropped on a tab after a tab was dragged | No tab moves | ✓ |
+| TS-04 | The list's own mark on the row under a drag, while sidebar rows are reordered and after | Off; back on | ✓ |
 | SL-01 | Files held over a folder in icon view, and over it only briefly | Opens after the delay; passing over opens nothing | ✓ |
 | SL-02 | The pointer rests over a folder in what just opened, then moves | Opens only after it moves | ✓ |
 | SL-03 | Drop on a folder inside the opened one | The file moves there | ✓ |
@@ -539,6 +541,10 @@ No case here sends anything to the Trash.
 | LC-05 | The choice after a restart, on the computer page, and after a reset | Kept; apart; back to the first three | ✓ |
 | LC-06 | Sort icons by comment | Comments are read for it | ✓ |
 | GV-01…04 | Height of the gallery's preview: at first, dragged past both ends, dragged to 300, in a pane too short to divide | 70%; both parts stay visible; 300; not divided | ✓ |
+| GV-05 | From the list and the tree to the gallery while the table has the keyboard, then right | The next item | ✓ |
+| GV-06 | Right twice in the gallery after a click in a Quick Look preview | Both move on, although the preview is gone after the first | ✓ |
+| GV-07 | Letter, space and `⌘⌫` in the tag field of the gallery; Escape, then right | The field gets them and the file stays; the next item | ✓ |
+| GV-08 | GV-06 on the page of a tag | The same | ✓ |
 | UT-01…04 | `Shell.run`: arguments, missing tool, failing tool, one that hangs, 300 KB of output | Passed on as is; `nil`; `nil` or its output; stopped; complete | ✓ |
 | UT-05 | `DiskSpace` of a folder and a missing one | Free is at most the total; `nil` | ✓ |
 | GI-01 | Git branch, read without Git | `qa/branch` | ✓ |
