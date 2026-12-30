@@ -781,6 +781,6 @@ extension URL {
         // A listing names the items of /tmp and /var with /private in front, and a
         // selection without it would not be found there.
         let front = self.path.hasPrefix("/private" + old) ? "/private" : ""
-        return URL(fileURLWithPath: front + new + path.dropFirst(old.count), isDirectory: hasDirectoryPath)
+        return URL(fileURLWithPath: front + new + String(path.dropFirst(old.count)), isDirectory: hasDirectoryPath)
     }
 }
