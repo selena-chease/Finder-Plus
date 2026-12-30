@@ -99,6 +99,7 @@ Az alsó állapotsor bal oldalán az útvonal látszik; bármelyik részére kat
 A **⇧⌘C** vagy az oldalsávon a Mac neve egy oldalon mutatja az indítólemezt, a cserélhető és a távoli köteteket, mindegyiket a szabad helyével. Ide jut akkor is, ha egy meghajtó legfelső mappájából a **⌘↑** billentyűvel feljebb lép.
 
 - A meghajtók is megjeleníthetők mind az öt [nézetben](#nézetek), rendezhetők név, típus, dátum és méret szerint, ikonnézetben pedig csoportosíthatók is. Az oldal a saját nézetét használja, nem a mappákét. A panelek és az előnézeti panel is ugyanúgy működnek, mint a mappáknál.
+- Ikonnézetben a meghajtók ikonmérete és távolsága ugyanaz, mint a fájloké. Az állapotsor jobb szélén lévő csúszka itt és a mappákban egyszerre állítja a méretet.
 - Fa- és oszlopnézetben a meghajtók tartalma helyben is bejárható, és a benne lévő fájlokkal a szokásos műveletek végezhetők el.
 - A nyilak, a gépelés, a **Szóköz**, a **⌘Y**, a **⌘↓** és a **⌘I** a kijelölt meghajtóra hatnak. A meghajtó infóablaka a kapacitást és a szabad helyet mutatja, a fájlokat nem számolja össze.
 - A helyi menüből új lapon, a Terminalban vagy a szerkesztőben is megnyithatja a meghajtót, és a **Kiadás** paranccsal leválaszthatja.

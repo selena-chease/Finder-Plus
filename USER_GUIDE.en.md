@@ -99,6 +99,7 @@ The status bar at the bottom shows the path on the left; click any part of it to
 **⇧⌘C**, or the name of your Mac in the sidebar, shows the startup disk, removable volumes and remote volumes on one page, each with its free space. You also get here by going up with **⌘↑** from the top folder of a drive.
 
 - Drives can be shown in all five [views](#views), sorted by name, kind, date and size, and grouped in icon view. The page uses its own view settings, separate from those of folders. Panes and the inspector work as they do for folders.
+- In icon view the drives have the same icon size and spacing as files. The slider at the right end of the status bar changes the size here and in folders alike.
 - In Tree and Columns you can browse the contents of the drives in place and use the usual actions on the files inside.
 - The arrow keys, typing a name, **Space**, **⌘Y**, **⌘↓** and **⌘I** act on the selected drive. The info window of a drive shows its capacity and free space; it does not add up the files.
 - From the context menu you can open a drive in a new tab, in Terminal or in the editor, and disconnect it with **Eject**.

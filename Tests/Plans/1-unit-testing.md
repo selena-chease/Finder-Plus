@@ -555,6 +555,7 @@ No case here sends anything to the Trash.
 | CP-09 | A drive gets another path while a folder on it is open | The tab, its history, the selection, Undo, favorites and saved tabs follow; a drive with a similar name is left alone | ✓ |
 | CP-10 | A drive and a file selected together; a file inside a drive | No drive command for the mix; Share and AirDrop get the file | ✓ |
 | CP-11 | Check a drive before renaming it: the same one, another at its path, none | Only the same drive is renamed | ✓ |
+| CP-12 | The computer page in icon view with other icon sizes | The icons follow the setting for folders, up to the largest size | ✓ |
 | LC-01, 02 | Click Date Modified, Size and Name twice each in the list and the tree; then sort by Kind from the menu | Latest, largest and A first, then the reverse; the arrow follows the menu | ✓ |
 | LC-03 | The columns at first, and the menu of the header | Date Modified, Size, Kind; every column offered, Name fixed | ✓ |
 | LC-04 | Show Comments and hide Kind in the list while another pane shows the tree | Both change; comments are read only from then on | ✓ |

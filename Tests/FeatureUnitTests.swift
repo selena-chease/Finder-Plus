@@ -1397,6 +1397,26 @@ import UniformTypeIdentifiers
             try? await Task.sleep(nanoseconds: 50_000_000)
         }
 
+        // The icons have the size set for folders, up to the largest.
+        model.viewMode = .icons
+        let sizeBefore = store.iconSizeStep
+        var heights: [CGFloat] = []
+        for size in [0, 3, 5, 6] {
+            store.iconSizeStep = size
+            let page = NSHostingView(rootView: VStack(spacing: 0) { ComputerDrivesView(model: model, paneIndex: 0); ComputerStatusBar(model: model) }
+                .environmentObject(w).environmentObject(store).environmentObject(FolderStats()))
+            let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
+            panel.isReleasedWhenClosed = false
+            panel.contentView = page
+            page.layoutSubtreeIfNeeded()
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            func scroll(_ view: NSView) -> NSScrollView? { view as? NSScrollView ?? view.subviews.lazy.compactMap(scroll).first }
+            heights.append(scroll(page)?.documentView?.frame.height ?? 0)
+            panel.contentView = nil
+        }
+        store.iconSizeStep = sizeBefore
+        Unit.check("CP-12", heights[0] > 0 && zip(heights, heights.dropFirst()).allSatisfy { $0 < $1 }, heights)
+
         // Renaming: a drive that allows it, or one item inside a drive.
         model.viewMode = .tree
         await model.reload()

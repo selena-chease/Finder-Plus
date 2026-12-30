@@ -267,16 +267,7 @@ struct ComputerDrivesView: View {
     @StateObject private var columns = ColumnChain()
     @FocusState private var hasKeyboard: Bool
 
-    private static let tileSpacing: CGFloat = 18
     private static let contentPadding: CGFloat = 24
-
-    private var iconSize: CGFloat {
-        min(max(store.iconPx * 0.72, 76), 132)
-    }
-
-    private var tileMinWidth: CGFloat {
-        max(168, iconSize + 56)
-    }
 
     private var isActive: Bool { paneIndex == window.focusedPaneIndex }
 
@@ -419,7 +410,7 @@ struct ComputerDrivesView: View {
             // Among the icons one drive is selected at a time.
             let extend = press.modifiers.contains(.shift) && model.viewMode != .icons
             if model.viewMode == .columns { return columns.move(move, extend: extend, in: model) ? .handled : .ignored }
-            let count = GridNavigation.columns(width: model.gridWidth, minimum: tileMinWidth, spacing: Self.tileSpacing)
+            let count = GridNavigation.columns(width: model.gridWidth, minimum: store.iconGridMin, spacing: store.iconGridSpacing)
             return model.moveSelection(move, extend: extend, columns: count) ? .handled : .ignored
         }
         // Space, Return, Tab and function keys have their own meaning.
@@ -454,8 +445,8 @@ struct ComputerDrivesView: View {
                                 .padding(.vertical, 10)
                             Divider().overlay(Theme.hairline)
                         }
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: tileMinWidth), spacing: Self.tileSpacing)],
-                                  alignment: .leading, spacing: Self.tileSpacing) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: store.iconGridMin), spacing: store.iconGridSpacing, alignment: .top)],
+                                  alignment: .leading, spacing: store.iconGridSpacing) {
                             ForEach(section.items) { tile($0) }
                         }
                         .padding(.horizontal, Self.contentPadding)
@@ -474,7 +465,7 @@ struct ComputerDrivesView: View {
     private func tile(_ item: FileItem) -> some View {
         let isSelected = model.selection.contains(item.url)
         return VStack(spacing: 8) {
-            DriveIcon(item: item, size: iconSize)
+            DriveIcon(item: item, size: store.iconPx)
                 .finderIconPlate(selected: isSelected)
 
             VStack(spacing: 4) {
@@ -484,16 +475,18 @@ struct ComputerDrivesView: View {
                     .multilineTextAlignment(.center)
                     .selectedNameHighlight(isSelected && FinderSelection.isOn)
 
-                // Network has no size, but its card is as high as the others.
+                // Under small icons the space takes two lines. Network has no size.
                 Text(item.size > 0 ? L("\(Formatters.amount(item.size)), \(Formatters.amount(item.drive?.free ?? 0)) free") : " ")
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.blue)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
             }
         }
-        .frame(maxWidth: .infinity)
         .padding(.vertical, IconHitArea.verticalPadding)
         .padding(.horizontal, 8)
+        // Cards that show their background are all as high as the highest of the row.
+        .frame(maxWidth: .infinity, maxHeight: store.showItemCards ? .infinity : nil, alignment: .top)
         .fileOSCard(selected: isSelected && !FinderSelection.isOn, chrome: store.showItemCards)
         .contentShape(Rectangle())
         .onClick(
@@ -514,19 +507,24 @@ struct ComputerStatusBar: View {
     @ObservedObject var model: BrowserModel
 
     var body: some View {
-        HStack {
+        HStack(spacing: 8) {
             Text(model.title)
-            Spacer()
+            Spacer(minLength: 8)
             HStack(spacing: 6) {
                 Text("\(model.items.count) items")
                 if !model.selection.isEmpty { Text("· " + L("\(model.selection.count) selected")) }
             }
+
+            IconSizeSlider(width: 84, compact: true)
+                .disabled(model.viewMode != .icons)
+                .opacity(model.viewMode == .icons ? 1 : 0.4)
         }
         .font(.system(size: 11))
         .foregroundStyle(Theme.secondary)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 6)
-        .background(Theme.sidebarBG.opacity(0.55))
+        .padding(.leading, 12)
+        .padding(.trailing, 8)
+        .padding(.vertical, 3)
+        .background(Theme.sidebarBG.opacity(0.5))
     }
 }
 
