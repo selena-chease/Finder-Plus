@@ -175,6 +175,15 @@ extension BrowserModel {
         reveal = RevealRequest(url: url)
     }
 
+    /// A preview opened from here moved to another item, and the selection goes with it.
+    /// Several selected items stay selected.
+    func followPreview(to url: URL) {
+        guard selection.count < 2 else { return }
+        // The column view selects by itself, since only it knows the open columns.
+        if viewMode == .columns { reveal = RevealRequest(url: url) }
+        else if item(for: url) != nil { selectFromKeyboard(url) }
+    }
+
     /// Typing part of a name selects that item.
     func typeSelect(_ characters: String) {
         let typed = typing.add(characters)
@@ -234,6 +243,17 @@ final class ColumnChain: ObservableObject {
                 DirectoryLoader.sort(DirectoryLoader.load(url, showHidden: hidden), by: .name, ascending: true)
             }.value
             contents[url] = loaded
+        }
+    }
+
+    /// Selects an item that was asked for without being selected, as a preview does.
+    func follow(_ url: URL, in browser: BrowserModel) {
+        guard !browser.selection.contains(url) else { return }
+        for column in folders.indices.reversed() {
+            if let item = items(column, of: browser).first(where: { $0.url == url }) {
+                select(item, atColumn: column, in: browser)
+                return
+            }
         }
     }
 

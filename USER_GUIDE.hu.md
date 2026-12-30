@@ -557,7 +557,7 @@ Az oldalsáv Ejtőpolcán egy fájlra kattintva a program a vágólapra másolja
 
 ## Előnézet és megosztás
 
-A **Szóköz** a Bepillantást, a **⌘Y** a macOS Gyorsnézetét nyitja meg. A Bepillantásban a ← és → a fájlok között lép. A beállításokban választhatja, hogy a Szóköz is a Gyorsnézetet nyissa meg.
+A **Szóköz** a Bepillantást, a **⌘Y** a macOS Gyorsnézetét nyitja meg. A ← és → mindkettőben a fájlok között lép, és a kijelölés is követi. A beállításokban választhatja, hogy a Szóköz is a Gyorsnézetet nyissa meg.
 
 A szövegfájlokból az első 512 KB látszik. A program a képeket, PDF-eket, hangokat, videókat és szövegeket maga jeleníti meg, a többit a macOS megjelenítőjével.
 

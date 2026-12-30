@@ -1536,7 +1536,7 @@ struct BrowserPane: View {
         .focused($hasKeyboard)
         .onChange(of: browser.selection) { _, selection in
             // The list takes the keyboard by itself; icons do it on a click.
-            guard isFocused, !selection.isEmpty, browser.viewMode == .columns || browser.viewMode == .gallery else { return }
+            guard isFocused, window.peekState == nil, !selection.isEmpty, browser.viewMode == .columns || browser.viewMode == .gallery else { return }
             hasKeyboard = true
         }
         .focusEffectDisabled()
@@ -1785,7 +1785,8 @@ struct ColumnBrowserView: View {
                 .frame(maxHeight: .infinity, alignment: .leading)
             }
             // Moving with the keyboard keeps the newest column in sight.
-            .onChange(of: browser.reveal) { _, _ in
+            .onChange(of: browser.reveal) { _, request in
+                if let request { chain.follow(request.url, in: browser) }
                 if let last = chain.folders.last { proxy.scrollTo(last.path, anchor: .trailing) }
             }
         }

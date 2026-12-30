@@ -59,8 +59,8 @@ struct PeekView: View {
         .background(PeekKeyMonitor(onOpen: { window.peekOpenedFromTable = $0 }, onKey: { code in
             switch code {
             case 53, 49: window.peekState = nil; return true
-            case 123: step(-1); return true
-            case 124: step(1); return true
+            case 123: window.stepPeek(-1); return true
+            case 124: window.stepPeek(1); return true
             default: return false
             }
         }))
@@ -235,7 +235,7 @@ struct PeekView: View {
 
     private func footer(state: PeekState) -> some View {
         HStack(spacing: 10) {
-            Button { step(-1) } label: {
+            Button { window.stepPeek(-1) } label: {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(Theme.secondary)
@@ -248,7 +248,7 @@ struct PeekView: View {
             Text("\(state.index + 1) of \(state.urls.count)")
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Theme.secondary)
-            Button { step(1) } label: {
+            Button { window.stepPeek(1) } label: {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(Theme.secondary)
@@ -268,14 +268,6 @@ struct PeekView: View {
     private func subtitle(_ url: URL) -> String {
         [url.pathExtension.uppercased(), Formatters.size(currentFacts?.size ?? 0), RelativeDate.string(currentFacts?.modified)]
             .filter { !$0.isEmpty }.joined(separator: " · ")
-    }
-
-    private func step(_ delta: Int) {
-        guard var state = window.peekState else { return }
-        let next = state.index + delta
-        guard state.urls.indices.contains(next) else { return }
-        state.index = next
-        window.peekState = state
     }
 
     private func load(_ url: URL) async {

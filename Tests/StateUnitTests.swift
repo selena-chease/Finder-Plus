@@ -25,7 +25,7 @@ import Foundation
         try persistence()
         L10n.setActive(language: "en")
         let store = AppStore()
-        try settings(store, in: folder("settings", in: root))
+        try await settings(store, in: folder("settings", in: root))
         try await transfers(store, in: folder("transfers", in: root))
         try await panes(store, in: folder("panes", in: root))
         try await history(store, in: folder("history", in: root))
@@ -115,6 +115,16 @@ import Foundation
             && browser.selection == [folderB.url] && chain.folders.count == 2, [inside, last, both, typedInColumn, listed(browser.selection)])
         Unit.check("KN-08", known == ["x", "y"] && browser.selectedItems.map(\.name) == ["B"]
             && DirectoryLoader.item(folderB.url)?.name == "B" && DirectoryLoader.item(root.appendingPathComponent("none")) == nil, known)
+
+        // A preview asks for an item without selecting it; the columns then open or close with it.
+        let plain = browser.items.first { $0.name == "a1" }!
+        browser.followPreview(to: plain.url)
+        let asked = browser.reveal?.url == plain.url && browser.selection == [folderB.url]
+        chain.follow(plain.url, in: browser)
+        let closed = browser.selection == [plain.url] && chain.folders == [root]
+        chain.follow(folderB.url, in: browser)
+        let reopened = await Unit.settle { browser.selection == [folderB.url] && chain.folders.count == 2 && chain.items(1, of: browser).count == 3 }
+        Unit.check("KN-10", asked && closed && reopened, [asked, closed, reopened])
 
         // A refresh keeps what is selected in a deeper column, unless it is gone.
         _ = chain.move(.right, extend: false, in: browser)
@@ -308,7 +318,7 @@ import Foundation
         try fm.removeItem(at: url)
     }
 
-    @MainActor static func settings(_ store: AppStore, in root: URL) throws {
+    @MainActor static func settings(_ store: AppStore, in root: URL) async throws {
         let old = root.path + "/old", new = root.path + "/new"
         store.pinnedFolders = [old + "/in"]
         store.recentPaths = [old]
@@ -355,6 +365,37 @@ import Foundation
             return previews.quickLookURL
         }
         Unit.check("AS-18 Space opens and closes Quick Look every time", shown == [first, nil, first, second, nil], shown)
+
+        // The selection goes with the preview, but several selected items stay selected.
+        let followed = try folder("follow", in: root)
+        for name in ["f1", "f2", "f3"] { try file(name, in: followed) }
+        let follow = WindowState(initialDirectory: followed, autoLoad: false), pane = follow.focusedBrowser
+        follow.attach(store: store)
+        follow.selection = .folder(followed.path)
+        pane.viewMode = .list
+        await pane.reload()
+        let files = pane.items.map(\.url)
+        func names(_ urls: Set<URL>) -> [String] { urls.map(\.lastPathComponent).sorted() }
+        pane.selection = [files[0]]
+        follow.quickPreview(url: files[0], in: pane)
+        var went = [names(pane.selection)]
+        follow.quickLookMoved(to: files[1]); went.append(names(pane.selection))
+        let scrolled = pane.reveal?.url == files[1]
+        follow.quickLookMoved(to: nil); went.append(names(pane.selection))
+        follow.quickLookSelection()
+        follow.quickLookMoved(to: files[2]); went.append(names(pane.selection))
+        follow.quickLookURL = nil
+        Unit.check("AS-26 Quick Look", went == [["f1"], ["f2"], ["f2"], ["f3"]] && scrolled && follow.quickLookURL == nil, went)
+        store.nativeQuickPreview = false
+        follow.quickPreview(url: files[2], in: pane)
+        went = [-1, -1, -1, 1].map { follow.stepPeek($0); return names(pane.selection) }
+        Unit.check("AS-26 Peek", went == [["f2"], ["f1"], ["f1"], ["f2"]] && follow.peekState?.index == 1, went)
+        follow.peekState = nil
+        pane.selection = [files[0], files[1]]
+        follow.quickLook(files[0], in: pane)
+        follow.quickLookMoved(to: files[2])
+        Unit.check("AS-26 several selected", names(pane.selection) == ["f1", "f2"], names(pane.selection))
+        follow.quickLookURL = nil
         store.nativeQuickPreview = nativeBefore
 
         store.homeNote = "persist"

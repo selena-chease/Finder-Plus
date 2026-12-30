@@ -209,7 +209,7 @@ struct RootView: View {
         }
         .modifier(EmptyTrashAlert(window: window))
         .modifier(DeleteWorkspaceAlert(window: window))
-        .quickLookPreview($window.quickLookURL, in: window.quickLookItems)
+        .quickLookPreview(Binding(get: { window.quickLookURL }, set: { window.quickLookMoved(to: $0) }), in: window.quickLookItems)
     }
 
     private var errorPresented: Binding<Bool> {

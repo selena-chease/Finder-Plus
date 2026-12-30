@@ -299,7 +299,7 @@ struct ComputerDrivesView: View {
             .onChange(of: window.peekState == nil) { _, closed in if closed { takeKeyboardBack() } }
             .onChange(of: model.selection) { _, selection in
                 // The tables take the keyboard by themselves, and the icons on a click.
-                guard isActive, !selection.isEmpty, model.viewMode == .columns || model.viewMode == .gallery else { return }
+                guard isActive, window.peekState == nil, !selection.isEmpty, model.viewMode == .columns || model.viewMode == .gallery else { return }
                 hasKeyboard = true
             }
             .onKeyPress(keys: [.tab]) { press in
@@ -318,7 +318,7 @@ struct ComputerDrivesView: View {
                 }
                 let shown = shownSelection
                 guard let url = shown.url else { return .ignored }
-                window.quickPreview(url: url, among: shown.urls)
+                window.quickPreview(url: url, among: shown.urls, in: model)
                 return .handled
             }
             .onKeyPress(.return) {

@@ -253,6 +253,7 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | AS-23 | Load a store that still has the AirDrop row under Locations | Its place, name and removal are dropped, the rest stays | ✓ |
 | AS-24 | Steps of the space between icons, and a stored step out of range | Seven, rising, 14 pt in the middle; the nearest valid step | ✓ |
 | AS-25 | Move a photo of a memories collection within its month and to another month; add one later | Moved, unchanged, at the end of its month | ✓ |
+| AS-26 | Step to another item in Quick Look and in Peek, with one item selected and with two | The selected item follows and is scrolled to; two selected items stay selected | ✓ |
 | WS-01 | `transfer` onto a clash without a resolution | `pendingConflict` set; no file changed | ✓ |
 | WS-02 | `transfer` as a move with `.replace` | New content in place, `Moved 1 item to …` | ✓ |
 | WS-03 | `undoLast` after WS-02 | Both original files back; `Undid last action (1 item)`; `canRedo` is true | ✓ |
@@ -277,6 +278,7 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | KN-05 | Type-select: a letter, a space inside a name, accents, a pause | Matching name selected; without a match the next name in order; a pause starts over | ✓ |
 | KN-06 | Column view: right, last, `⇧` up, typing, left | Goes into the folder and back; the columns stay in step | ✓ |
 | KN-07 | `IconHitArea.area` for a file card, a folder in a tall card, an icon wider than the card | The icon and the name without the margins; never outside the card | ✓ |
+| KN-10 | Column view: a preview steps from an open folder to a file, and back | The file is selected and the deeper column closes; the folder opens again | ✓ |
 | BM-01 | Back, forward, then navigate elsewhere | Forward history cleared | ✓ |
 | BM-02 | `goUp` from a subfolder, and at `/` | Parent; no change | ✓ |
 | BM-03 | Navigate A → B → C quickly, before A loads | Items belong to C only | ✓ |
