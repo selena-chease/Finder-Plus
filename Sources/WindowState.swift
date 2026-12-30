@@ -494,10 +494,16 @@ final class WindowState: ObservableObject {
         for (idx, path) in layout.paths.enumerated() where idx < mode.paneCount {
             let url = URL(fileURLWithPath: path)
             let pane = browser(at: idx)
+            let placement = UUID()
+            pane.placement = placement
             pane.showsComputer = layout.computerPanes?.contains(idx) == true
             if pane.showsComputer { continue }
+            let start = pane.directory
             Task {
                 guard await Task.detached(operation: { FileManager.default.fileExists(atPath: path) }).value else { return }
+                // Looking for the folder can take a while. A layout chosen since, or
+                // another folder opened in the pane, must not be undone by this one.
+                guard pane.placement == placement, pane.directory == start, !pane.showsComputer else { return }
                 pane.navigate(to: url)
                 persistLayout()
             }

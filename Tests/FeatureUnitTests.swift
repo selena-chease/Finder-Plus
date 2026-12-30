@@ -1347,6 +1347,8 @@ import UniformTypeIdentifiers
         w.recordUndo([FileJournalEntry(from: sub.appendingPathComponent("a.txt"), to: sub.appendingPathComponent("doc.txt"))], message: "")
         store.toggleBookmark(before)
         store.driveMoved(from: before, to: after)
+        // The new listing drops what it doesn't have from the selection, so wait for it.
+        _ = await Unit.settle { w.focusedBrowser.items.map { path($0.url) } == [path(newSub.appendingPathComponent("doc.txt"))] }
         await w.focusedBrowser.reload()
         let tab = path(w.focusedBrowser.directory) == path(newSub) && w.focusedBrowser.backStack.last.map(path) == path(after)
         let chosen = w.focusedBrowser.selection.map(path) == [path(newSub.appendingPathComponent("doc.txt"))]

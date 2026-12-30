@@ -108,6 +108,8 @@ final class BrowserModel: ObservableObject {
     private var watchSource: DispatchSourceFileSystemObject?
     private var refreshTask: Task<Void, Never>?
     private var hasLoadedOnce = false
+    /// The latest saved layout to choose this pane's folder: see `applySavedLayout`.
+    var placement: UUID?
     weak var store: AppStore? { didSet { drivesModel?.store = store } }
 
     init(directory: URL, autoLoad: Bool = true, listsDrives: Bool = false, listsTagged: Bool = false) {
@@ -763,6 +765,9 @@ extension URL {
     func moved(from old: String, to new: String) -> URL {
         let path = standardizedFileURL.path
         guard path == old || path.hasPrefix(old + "/") else { return self }
-        return URL(fileURLWithPath: new + path.dropFirst(old.count), isDirectory: hasDirectoryPath)
+        // A listing names the items of /tmp and /var with /private in front, and a
+        // selection without it would not be found there.
+        let front = self.path.hasPrefix("/private" + old) ? "/private" : ""
+        return URL(fileURLWithPath: front + new + path.dropFirst(old.count), isDirectory: hasDirectoryPath)
     }
 }

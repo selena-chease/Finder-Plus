@@ -161,7 +161,7 @@ import Foundation
 - **Compare folder URLs by path** (`.standardizedFileURL.path`). `appendingPathComponent` adds a trailing slash to a folder that exists, so equal folders can compare as different URLs.
 - **Set the language to `en` first.** Messages follow the Mac's language otherwise.
 - **`FileManager.homeDirectoryForCurrentUser` is cached in a static** (`SystemFolderNames`). Set the home through the environment, not mid-test.
-- **`UserDefaults` is not isolated** by `CFFIXED_USER_HOME`. Avoid testing `@AppStorage` values here.
+- **`UserDefaults` is not isolated** by `CFFIXED_USER_HOME`. macOS keeps it by program name, so `test_unit.sh` gives every run a name of its own and deletes those preferences afterwards; otherwise two runs at once change each other's settings. Avoid testing `@AppStorage` values here.
 - **`BrowserModel` starts loading by itself.** Calling `reload()` right after creating one can return with an empty list. Pass `autoLoad: false`, or wait for `items` with `Unit.settle`.
 - `WindowState` operations return at once. Wait with `Unit.settle`, not a fixed sleep.
 
@@ -271,6 +271,7 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | WS-15 | `FolderSetMenuItems.names` for two folders both called `S` | Parent added: `q1/S`, `q2/S` | ✓ |
 | WS-16 | `replays` after two moves, an undo and a redo | 1 after the undo, 2 after the redo; new actions don't count | ✓ |
 | WS-17 | `recordings` with a full history, and a step recorded while `forgetMissingUndoSteps` runs | Goes up with every step although the count stays 50; the new step is kept | ✓ |
+| WS-18 | Apply several saved layouts in a row, and open another folder while a layout is being applied | The last layout wins; the opened folder stays | ✓ |
 | FC-01 | `FolderComparison.compare` by size and date: equal, 1.5 s apart, newer, older, other size, other case, nested, package, file against folder | Marks of the left side; inside subfolders only differences | ✓ |
 | FC-02 | The same, right side | Newer and older turned round; a folder only here is not looked into | ✓ |
 | FC-03 | Its summary | Counts of the top level only | ✓ |

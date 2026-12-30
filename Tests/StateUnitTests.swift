@@ -610,7 +610,26 @@ import Foundation
         w.applySavedLayout(SavedLayout(name: "G", layoutMode: PaneLayout.dualHorizontal.rawValue, paths: [left.path, gone.path]))
         let first = await Unit.settle { path(w.browser(at: 0).directory) == path(left) }
         try await Task.sleep(nanoseconds: 300_000_000)
-        Unit.check("WS-09", first && path(w.browser(at: 1).directory) == path(left), w.browser(at: 1).directory)
+        Unit.check("WS-09", first && path(w.browser(at: 1).directory) == path(left), [w.browser(at: 0).directory, w.browser(at: 1).directory])
+
+        // The folders of a layout are looked for in the background, in any order.
+        func layout(_ first: URL, _ second: URL) -> SavedLayout {
+            SavedLayout(name: "O", layoutMode: PaneLayout.dualHorizontal.rawValue, paths: [first.path, second.path])
+        }
+        var overtaken = 0
+        for _ in 0..<20 {
+            for _ in 0..<5 { w.applySavedLayout(layout(right, left)) }
+            w.applySavedLayout(layout(left, right))
+            _ = await Unit.settle { path(w.browser(at: 0).directory) == path(left) && path(w.browser(at: 1).directory) == path(right) }
+            try await Task.sleep(nanoseconds: 20_000_000)
+            if path(w.browser(at: 0).directory) != path(left) || path(w.browser(at: 1).directory) != path(right) { overtaken += 1 }
+        }
+        let other = try folder("other", in: root)
+        w.applySavedLayout(layout(right, left))
+        w.browser(at: 0).navigate(to: other)
+        _ = await Unit.settle { path(w.browser(at: 1).directory) == path(left) }
+        try await Task.sleep(nanoseconds: 100_000_000)
+        Unit.check("WS-18", overtaken == 0 && path(w.browser(at: 0).directory) == path(other), [overtaken, w.browser(at: 0).directory])
         w.tidyFolder(left)
         Unit.check("WS-07", w.selection == .smartDownloads && w.tidyTargetURL.map(path) == path(left), w.tidyTargetURL as Any)
     }
