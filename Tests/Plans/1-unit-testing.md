@@ -358,6 +358,7 @@ No case here sends anything to the Trash.
 | PG-11 | Enclosing Folder on Home, in a folder, in the top folder of every mounted drive, on the computer page; then Back | Off on Home and the computer page; the folder above; the computer page; Back returns to the drive | ✓ |
 | PG-12 | The computer page without and with a drive selected, while searching, and after leaving it: Open, Get Info, Quick Look, Favorites, Terminal, sharing | They act on the selected drive, and never on the folder behind the page | ✓ |
 | PG-13 | The computer page in a tab: switch away and back, New Tab, open a folder, Back, restore, and from a tag tab | The tab keeps the page and its title until a folder is opened in it; New Tab copies it; the tag keeps its own tab | ✓ |
+| PG-14 | Get Info set to Finder Plus, then to Finder: one item, the folder on screen, 11 items, and when Finder refuses | The app's own sheet; Finder's window; the sheet for more than 10 items and when Finder refuses | ✓ |
 | SH-01 | Press the default button of the New Folder sheet | The folder is made; no crash | ✓ |
 | SH-02 | The same for New Folder with Selection | Both files are inside | ✓ |
 | SH-03 | The same for Rename | No crash | ✓ |

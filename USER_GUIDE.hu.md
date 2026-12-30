@@ -338,6 +338,8 @@ Jobb kattintás egy vagy több fájlra, majd **Megnyitás ezzel**. Elöl az alap
 
 A **⌘I** a méretet, a dátumokat, a címkéket és a megnyitó alkalmazást mutatja, több elemre összesítve is. Itt zárolhat egy elemet, módosíthatja a jogosultságokat, és kiszámíthatja egy fájl SHA-256 ellenőrző összegét, amellyel két fájl vagy egy letöltés azonossága igazolható. Zárat és jogosultságot csak az elem tulajdonosa módosíthat.
 
+Ha inkább a Finder saját infóablakát használná, válassza a **Finder** lehetőséget a Beállítások **Ablak és lapok** lapján. A Finder elemenként külön ablakot nyit, ezért 10-nél több elem mindig a Finder Plus összesítő ablakában jelenik meg.
+
 ### Visszavonás
 
 A **⌘Z** visszavon, a **⇧⌘Z** újra végrehajt. Egy másolás visszavonásakor a másolat a Kukába kerül. Új művelet után a korábbi „újra” lépések elvesznek.
@@ -604,6 +606,7 @@ A beállítások (**⌘,**) hét lapon vannak: Általános, Megjelenés, Ablak �
 | Ikonméret | Megjelenés | 7 fokozat |
 | Infógomb és típuscímkék | Megjelenés | Ikonnézetben a mappák „i” gombja, amely az infópanelt nyitja meg, és a fájlok típuscímkéje (például TXT) |
 | Lapok és mappa visszaállítása indításkor | Ablak és lapok |  |
+| Infó megjelenítése | Ablak és lapok | A Finder Plus vagy a Finder ablakában |
 | Ejtőpolc az oldalsávon | Ablak és lapok |  |
 | Az új lapok tartalma | Ablak és lapok | Az aktív panel másolata vagy a számítógép meghajtóinak oldala |
 | Az új panelek tartalma | Ablak és lapok | Mit mutassanak a lap felosztásakor hozzáadott panelek |

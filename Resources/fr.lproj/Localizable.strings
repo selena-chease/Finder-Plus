@@ -1075,3 +1075,4 @@
 "The tab’s original pane" = "Volet d’origine de l’onglet";
 "New tabs show" = "Les nouveaux onglets affichent";
 "What a tab opened with ⌘T or the + button starts with" = "Ce qu’affiche d’abord un onglet ouvert avec ⌘T ou le bouton +";
+"Show details in Finder Plus or in Finder’s own window. More than 10 items always open in Finder Plus." = "Afficher les détails dans Finder Plus ou dans la fenêtre du Finder. Au-delà de 10 éléments, ils s’ouvrent toujours dans Finder Plus.";

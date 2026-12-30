@@ -2402,7 +2402,7 @@ struct FolderContextMenu: View {
         Button("New Folder…") { window.sheet = .newFolder(directory) }
         Button("New File") { window.newFile(in: directory) }
         Button("Paste") { window.paste(into: directory) }
-        Button("Get Info") { window.sheet = .info([directory]) }
+        Button("Get Info") { window.showInfo([directory]) }
         Divider()
         Button("Open in Terminal") { window.openInTerminal(directory: directory) }
         Button("Open in Editor") { window.openInEditor(directory: directory) }
@@ -2473,7 +2473,7 @@ struct ItemContextMenu: View {
             Button("New Folder with Selection…") { window.newFolderWithSelection(urls) }
             Button("Move to Trash") { window.trash(urls: urls) }
         }
-        Button("Get Info") { window.sheet = .info(urls) }
+        Button("Get Info") { window.showInfo(urls) }
         Menu("Tags") { FinderTagMenuItems(urls: urls, browser: browser) }
         if store.showFavorites {
             let allBookmarked = !urls.isEmpty && urls.allSatisfy { store.isBookmarked($0) }

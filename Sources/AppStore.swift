@@ -157,6 +157,7 @@ struct PersistedState: Codable {
     var newTabLocation: String?
     var showPreviewByDefault: Bool?
     var nativeQuickPreview: Bool?
+    var finderInfoWindow: Bool?
     var showItemCards: Bool?
     var showFolderInfoButton: Bool?
     var searchViews: [String: String]?
@@ -256,6 +257,8 @@ final class AppStore: ObservableObject {
     @Published var showPreviewByDefault = false { didSet { save() } }
     /// Space bar preview: macOS Quick Look when true, the built-in Peek otherwise.
     @Published var nativeQuickPreview = false { didSet { save() } }
+    /// Get Info opens Finder's own window instead of the one in the app.
+    @Published var finderInfoWindow = false { didSet { save() } }
     /// The card (background and border) drawn around each file and folder in icon view.
     @Published var showItemCards = true { didSet { save() } }
     /// The info button on folder icons in icon view.
@@ -418,6 +421,7 @@ final class AppStore: ObservableObject {
         newTabLocation = state.newTabLocation.flatMap(NewTabLocation.init) ?? .duplicate
         showPreviewByDefault = state.showPreviewByDefault ?? false
         nativeQuickPreview = state.nativeQuickPreview ?? false
+        finderInfoWindow = state.finderInfoWindow ?? false
         showItemCards = state.showItemCards ?? true
         showFolderInfoButton = state.showFolderInfoButton ?? true
         searchViews = state.searchViews ?? [:]
@@ -563,6 +567,7 @@ final class AppStore: ObservableObject {
         state.newTabLocation = newTabLocation.rawValue
         state.showPreviewByDefault = showPreviewByDefault
         state.nativeQuickPreview = nativeQuickPreview
+        state.finderInfoWindow = finderInfoWindow
         state.showItemCards = showItemCards
         state.showFolderInfoButton = showFolderInfoButton
         state.searchViews = searchViews

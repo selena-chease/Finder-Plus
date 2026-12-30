@@ -164,6 +164,24 @@ struct FileInfo {
 
 // MARK: - Get Info
 
+/// Finder's own Get Info window, opened through the service Finder offers to
+/// other apps. Unlike AppleScript, it needs no permission to control Finder.
+@MainActor
+enum FinderInfo {
+    /// Finder opens a window for each item, however many there are.
+    static let limit = 10
+
+    /// Whether Finder took the request. Replaced in tests.
+    static var show: ([URL]) -> Bool = { urls in
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.clearContents()
+        // The service reports success even for a pasteboard without files, and relative URLs aren't written.
+        guard !urls.isEmpty, board.writeObjects(urls.map { $0.absoluteURL as NSURL }) else { return false }
+        return NSPerformService("Finder/Show Info", board)
+    }
+}
+
 struct FileInfoSheet: View {
     let urls: [URL]
     @EnvironmentObject var window: WindowState

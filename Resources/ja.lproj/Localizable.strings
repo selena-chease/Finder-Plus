@@ -1075,3 +1075,4 @@
 "The tab’s original pane" = "タブの元のペイン";
 "New tabs show" = "新しいタブの表示内容";
 "What a tab opened with ⌘T or the + button starts with" = "⌘Tまたは＋ボタンで開いたタブに最初に表示する場所";
+"Show details in Finder Plus or in Finder’s own window. More than 10 items always open in Finder Plus." = "詳細をFinder PlusまたはFinderのウインドウに表示します。10項目を超える場合は常にFinder Plusで開きます。";

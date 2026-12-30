@@ -1075,3 +1075,4 @@
 "The tab’s original pane" = "标签页的原始窗格";
 "New tabs show" = "新标签页显示";
 "What a tab opened with ⌘T or the + button starts with" = "使用 ⌘T 或 + 按钮打开的标签页最初显示的内容";
+"Show details in Finder Plus or in Finder’s own window. More than 10 items always open in Finder Plus." = "在 Finder Plus 或访达自己的窗口中显示详细信息。超过 10 个项目时始终在 Finder Plus 中打开。";

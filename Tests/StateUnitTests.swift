@@ -167,6 +167,7 @@ import Foundation
         state.newTabLocation = NewTabLocation.drives.rawValue
         state.showPreviewByDefault = true
         state.nativeQuickPreview = true
+        state.finderInfoWindow = true
         state.showItemCards = false
         state.showFolderInfoButton = false
         state.searchViews = ["Documents": "gallery"]
@@ -229,7 +230,7 @@ import Foundation
 
         try Data(#"{"folderBookmarks":[],"workspaces":[],"webBookmarks":[],"networkServers":[],"pinnedFolders":[],"recentPaths":[],"folderNotes":{}}"#.utf8).write(to: url)
         let old = AppStore()
-        Unit.check("AS-14", old.appearance == "dark" && old.iconDensity == "medium" && old.restoreTabs && old.showItemCards && old.showFolderInfoButton
+        Unit.check("AS-14", old.appearance == "dark" && old.iconDensity == "medium" && old.restoreTabs && old.showItemCards && old.showFolderInfoButton && !old.finderInfoWindow
             && old.showSidebarShelf && old.showWorkspaces && old.showCollections && old.showFavorites && old.showNetwork
             && old.tabBarPosition == "top" && old.language == "system" && old.themeAccent == Theme.defaultAccent
             && old.enabledWidgets == HomeWidgets.defaults && old.collections.isEmpty

@@ -239,9 +239,15 @@ extension WindowState {
 
     func showInfo() {
         let urls = selectedFiles
-        if !urls.isEmpty { sheet = .info(urls) }
-        else if let selectedDrive { sheet = .info([selectedDrive]) }
-        else if isBrowsingFolder, handlesFileCommands { sheet = .info([focusedBrowser.directory]) }
+        if !urls.isEmpty { showInfo(urls) }
+        else if let selectedDrive { showInfo([selectedDrive]) }
+        else if isBrowsingFolder, handlesFileCommands { showInfo([focusedBrowser.directory]) }
+    }
+
+    /// Get Info, in the window chosen in Settings.
+    func showInfo(_ urls: [URL]) {
+        if store?.finderInfoWindow == true, urls.count <= FinderInfo.limit, FinderInfo.show(urls) { return }
+        sheet = .info(urls)
     }
 
     /// An alias to a folder opens here rather than in Finder.

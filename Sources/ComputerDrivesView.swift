@@ -349,7 +349,7 @@ struct ComputerDrivesView: View {
             Button("Open in New Tab") { window.openInNewTab(item.url) }
             Divider()
             Button("Quick Look") { window.quickLook(item.url, among: shownVolumes.map(\.url)) }
-            Button("Get Info") { window.sheet = .info([item.url]) }
+            Button("Get Info") { window.showInfo([item.url]) }
             if store.showFavorites {
                 Button(store.isBookmarked(item.url) ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) {
                     store.toggleBookmark(item.url)

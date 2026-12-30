@@ -457,6 +457,17 @@ struct SettingsView: View {
                     .pickerStyle(.segmented)
                     .fixedSize()
                 }
+                Divider().overlay(Theme.hairline)
+                settingsRow("Get Info", subtitle: "Show details in Finder Plus or in Finder’s own window. More than 10 items always open in Finder Plus.") {
+                    Picker("", selection: $store.finderInfoWindow) {
+                        Text(L("Finder Plus")).tag(false)
+                        Text(L("Finder")).tag(true)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                    .accessibilityLabel(L("Get Info"))
+                }
             }
 
             SettingsCard(title: "SIDEBAR") {

@@ -389,6 +389,27 @@ import SwiftUI
         if case .info(let urls) = w.sheet { info = urls }
         Unit.check("PG-05", info.map(path) == [path(root)], info)
         w.sheet = nil
+        // Get Info in Finder's window, when Settings says so.
+        let ownInfo = store.finderInfoWindow, realFinder = FinderInfo.show
+        var sent: [[URL]] = [], accepts = true
+        FinderInfo.show = { sent.append($0); return accepts }
+        store.finderInfoWindow = false
+        w.showInfo([plain])
+        let inApp = sent.isEmpty && w.sheet != nil
+        w.sheet = nil
+        store.finderInfoWindow = true
+        w.showInfo([plain]); w.showInfo()
+        let inFinder = sent.map { $0.map(path) } == [[path(plain)], [path(root)]] && w.sheet == nil
+        w.showInfo(Array(repeating: plain, count: FinderInfo.limit + 1))
+        let many = sent.count == 2 && w.sheet != nil
+        w.sheet = nil
+        accepts = false
+        w.showInfo([plain])
+        let refused = sent.count == 3 && w.sheet != nil
+        w.sheet = nil
+        FinderInfo.show = realFinder
+        store.finderInfoWindow = ownInfo
+        Unit.check("PG-14", inApp && inFinder && many && refused, [inApp, inFinder, many, refused])
         // The menu offers only what would do something.
         let nothing = FileCommandState(w)
         w.focusedBrowser.selection = [plain]

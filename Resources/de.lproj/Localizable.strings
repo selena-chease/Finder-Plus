@@ -1075,3 +1075,4 @@
 "The tab’s original pane" = "Ursprünglicher Bereich des Tabs";
 "New tabs show" = "Neue Tabs zeigen";
 "What a tab opened with ⌘T or the + button starts with" = "Womit ein Tab beginnt, der mit ⌘T oder der Taste + geöffnet wird";
+"Show details in Finder Plus or in Finder’s own window. More than 10 items always open in Finder Plus." = "Details in Finder Plus oder im Fenster des Finders anzeigen. Mehr als 10 Objekte werden immer in Finder Plus geöffnet.";
