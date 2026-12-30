@@ -1924,6 +1924,27 @@ import UniformTypeIdentifiers
             panel.contentView = nil
             try? await Task.sleep(nanoseconds: 100_000_000)
         }
+        // The standard icons and the slider at the bottom right follow the size set for folders.
+        let sizeBefore = store.iconSizeStep
+        store.iconSizeStep = 0
+        let page = await tagPanel(tag, .standardIcons, w, store)
+        func iconWidth() -> CGFloat {
+            let source = DragSourceView.live.allObjects.first { $0.window === page && $0.url == text }
+            return source?.draggingItems([text], from: .zero).first?.draggingFrame.width ?? 0
+        }
+        func slider() -> Data? {
+            guard let view = page.contentView else { return nil }
+            let corner = NSRect(x: 585, y: view.isFlipped ? view.bounds.height - 21 : 0, width: 85, height: 21)
+            guard let picture = view.bitmapImageRepForCachingDisplay(in: corner) else { return nil }
+            view.cacheDisplay(in: corner, to: picture)
+            return picture.tiffRepresentation
+        }
+        let small = iconWidth(), before = slider(), steady = slider() == before
+        store.iconSizeStep = 2
+        let larger = await Unit.settle(3) { iconWidth() > small && slider() != before }
+        Unit.check("TV-21", small >= 72 && before != nil && steady && larger, [small, iconWidth(), steady, slider() != before] as [Any])
+        page.contentView = nil
+        store.iconSizeStep = sizeBefore
         w.selection = .home
         let file = DragLook(width: 100, top: 12).iconFrame(in: CGSize(width: 160, height: 180), isFolder: false)
         let folder = DragLook(width: 100, top: 26).iconFrame(in: CGSize(width: 160, height: 180), isFolder: true)

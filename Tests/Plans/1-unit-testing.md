@@ -543,6 +543,7 @@ No case here sends anything to the Trash.
 | TV-18 | Tag a missing file, one that has the tag, and one without | An error; the last one gets the tag, the other keeps it once | ✓ |
 | TV-19 | The All Tags page before a view was chosen, and in each view | Cards at first; each view draws the tags its own way | ✓ |
 | TV-20 | Sort tags by custom order, name and color, both ways | Numbers by value; one color together by name; grays after the colors, tags without a color last | ✓ |
+| TV-21 | Another icon size while a tag page shows Standard Icons | The icons grow, and the slider in the status bar moves | ✓ |
 | DR-01 | Drag pictures of a folder, a picture, a text file and an item out of sight, in four views | As large as the icon, over their own cell; the last one without a picture | ✓ |
 | DR-02 | Place of the icon of a file, a folder and a row | Centred; 0.72 high; at the left edge | ✓ |
 | TG-05 | …a file that is no database, and none | Empty; nothing created | ✓ |

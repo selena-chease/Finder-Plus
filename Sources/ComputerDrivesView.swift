@@ -506,18 +506,30 @@ struct ComputerDrivesView: View {
 struct ComputerStatusBar: View {
     @ObservedObject var model: BrowserModel
 
+    var body: some View { PageStatusBar(model: model, title: model.title, resizesIcons: model.viewMode == .icons) }
+}
+
+/// The status bar of a page that isn't a folder: the Computer page and the page of a tag.
+struct PageStatusBar: View {
+    @ObservedObject var model: BrowserModel
+    let title: String
+    /// Whether the view on screen follows the icon size.
+    let resizesIcons: Bool
+
     var body: some View {
         HStack(spacing: 8) {
-            Text(model.title)
+            Text(title).lineLimit(1)
             Spacer(minLength: 8)
             HStack(spacing: 6) {
                 Text("\(model.items.count) items")
                 if !model.selection.isEmpty { Text("· " + L("\(model.selection.count) selected")) }
             }
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
 
             IconSizeSlider(width: 84, compact: true)
-                .disabled(model.viewMode != .icons)
-                .opacity(model.viewMode == .icons ? 1 : 0.4)
+                .disabled(!resizesIcons)
+                .opacity(resizesIcons ? 1 : 0.4)
         }
         .font(.system(size: 11))
         .foregroundStyle(Theme.secondary)

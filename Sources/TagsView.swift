@@ -510,6 +510,9 @@ private struct TagPage: View {
             } else {
                 contentBody
             }
+            Divider().overlay(Theme.stroke)
+            // Cards have a size of their own.
+            PageStatusBar(model: browser, title: tagName, resizesIcons: viewMode == .standardIcons)
         }
         .background(Theme.windowBG)
         // Beside the folders listed here, which take files themselves.
