@@ -26,7 +26,9 @@ struct GalleryView: View {
                     ForEach(browser.items) { item in
                         let isSelected = browser.selection.contains(item.url)
                         VStack(spacing: 5) {
-                            if item.isBrowsable {
+                            if item.drive != nil {
+                                DriveIcon(item: item, size: 50).frame(width: 64)
+                            } else if item.isBrowsable {
                                 FolderIcon(url: item.url, color: Theme.accent, symbol: "folder.fill", width: 58)
                                     .frame(width: 64, height: 50)
                             } else {

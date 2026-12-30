@@ -384,6 +384,13 @@ final class AppStore: ObservableObject {
         nc.addObserver(forName: NSWorkspace.didUnmountNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.refreshSystemLocations() }
         }
+        nc.addObserver(forName: NSWorkspace.didRenameVolumeNotification, object: nil, queue: .main) { [weak self] note in
+            let old = note.userInfo?["NSWorkspaceVolumeOldURLKey"] as? URL, new = note.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL
+            Task { @MainActor in
+                if let old, let new { self?.driveMoved(from: old, to: new) }
+                self?.refreshSystemLocations()
+            }
+        }
     }
 
     /// Takes over saved values; anything missing gets its default.
@@ -509,6 +516,16 @@ final class AppStore: ObservableObject {
         isLoading = false
         for key in ["spaceLensSunburst", "tagResultsViewMode", GalleryPreviewSize.key] { UserDefaults.standard.removeObject(forKey: key) }
         save(immediately: true)
+    }
+
+    /// A renamed drive has another path, and so does everything on it.
+    let driveMoves = PassthroughSubject<(from: String, to: String), Never>()
+
+    func driveMoved(from old: URL, to new: URL) {
+        let old = old.standardizedFileURL.path, new = new.standardizedFileURL.path
+        guard old != new, old != "/", new != "/" else { return }
+        moveNote(from: old, to: new)
+        driveMoves.send((old, new))
     }
 
     func refreshSystemLocations() {

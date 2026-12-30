@@ -68,7 +68,8 @@ struct FileTreeView: View {
             }
             .width(min: 120, ideal: 150)
             TableColumn(store.t("browser.size")) { row in
-                if row.item.isBrowsable { FolderItemCount(url: row.item.url) }
+                if let drive = row.item.drive { DriveSpaceText(drive: drive) }
+                else if row.item.isBrowsable { FolderItemCount(url: row.item.url) }
                 else { detail(Formatters.size(row.item.size)) }
             }
             .width(min: 70, ideal: 140)
@@ -79,7 +80,7 @@ struct FileTreeView: View {
         } rows: {
             // Dragging a selected row takes the whole selection along.
             ForEach(browser.treeRows) { row in
-                TableRow(row).itemProvider { NSItemProvider(object: row.item.url as NSURL) }
+                TableRow(row).itemProvider { row.item.drive == nil ? NSItemProvider(object: row.item.url as NSURL) : nil }
             }
         }
         .alternatingRowBackgrounds(.disabled)
@@ -88,7 +89,7 @@ struct FileTreeView: View {
         .onKeyPress(.rightArrow) { browser.expandSelection() ? .handled : .ignored }
         .onKeyPress(.leftArrow) { browser.collapseSelection() ? .handled : .ignored }
         .contextMenu(forSelectionType: URL.self) { urls in
-            if urls.isEmpty { FolderContextMenu(directory: browser.directory) }
+            if urls.isEmpty { FolderContextMenu(directory: browser.directory, browser: browser) }
             else { ItemContextMenu(urls: browser.inOrder(urls), browser: browser) }
         } primaryAction: { urls in
             window.open(Array(urls), in: browser)

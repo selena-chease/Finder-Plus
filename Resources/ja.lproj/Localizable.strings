@@ -1076,3 +1076,12 @@
 "New tabs show" = "新しいタブの表示内容";
 "What a tab opened with ⌘T or the + button starts with" = "⌘Tまたは＋ボタンで開いたタブに最初に表示する場所";
 "Show details in Finder Plus or in Finder’s own window. More than 10 items always open in Finder Plus." = "詳細をFinder PlusまたはFinderのウインドウに表示します。10項目を超える場合は常にFinder Plusで開きます。";
+"Removable Volume" = "リムーバブルボリューム";
+"Remote Volume" = "リモートボリューム";
+"Over 1 TB" = "1 TB以上";
+"100 GB – 1 TB" = "100 GB – 1 TB";
+"10 – 100 GB" = "10 – 100 GB";
+"Under 10 GB" = "10 GB未満";
+"Unknown size" = "サイズ不明";
+"Network" = "ネットワーク";
+"The drive couldn’t be renamed to “%@”. The name may be too long or have characters this drive doesn’t allow." = "ドライブの名前を“%@”に変更できませんでした。名前が長すぎるか、このドライブで使えない文字が含まれている可能性があります。";

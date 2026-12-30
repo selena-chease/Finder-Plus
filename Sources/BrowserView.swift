@@ -22,22 +22,12 @@ struct BrowserContainerView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 if window.showPreview {
                     Divider().overlay(Theme.stroke)
-                    Group {
-                        if window.focusedBrowser.showsComputer {
-                            Image(systemName: ComputerInfo.symbol)
-                                .font(.system(size: 34))
-                                .foregroundStyle(Theme.tertiary)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                .background(Theme.sidebarBG.opacity(0.45))
-                        } else {
-                            PreviewPane(browser: window.focusedBrowser)
-                        }
-                    }
+                    PreviewPane(browser: window.focusedBrowser.showsComputer ? window.focusedBrowser.drives : window.focusedBrowser)
                     .frame(width: 268)
                 }
             }
             Divider().overlay(Theme.stroke)
-            if window.focusedBrowser.showsComputer { ComputerStatusBar() }
+            if window.focusedBrowser.showsComputer { ComputerStatusBar(model: window.focusedBrowser.drives) }
             else { StatusBar(browser: window.focusedBrowser) }
         }
         .background(Theme.windowBG)
@@ -63,7 +53,7 @@ struct BrowserContainerView: View {
         switch window.paneLayout {
         case .single:
             if let tab = window.activeTab {
-                BrowserPane(browser: tab.browser, paneIndex: 0)
+                PaneContent(browser: tab.browser, index: 0, showsPath: false)
                     .id(tab.id)
             }
         case .dualHorizontal:
@@ -118,28 +108,35 @@ struct BrowserContainerView: View {
     }
 }
 
-/// One pane of a split tab: a folder, or the computer page.
+/// One pane: a folder, or the computer page.
 private struct PaneContent: View {
     @ObservedObject var browser: BrowserModel
     let index: Int
+    /// Where the pane is, when the tab is split.
+    var showsPath = true
 
     var body: some View {
         VStack(spacing: 0) {
             if browser.showsComputer {
-                HStack(spacing: 6) {
-                    Image(systemName: ComputerInfo.symbol)
-                    Text(browser.title).lineLimit(1)
-                    Spacer(minLength: 6)
+                if showsPath {
+                    HStack(spacing: 6) {
+                        Image(systemName: ComputerInfo.symbol)
+                        Text(browser.title).lineLimit(1)
+                        Spacer(minLength: 6)
+                    }
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Theme.secondary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    Divider().overlay(Theme.hairline)
                 }
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(Theme.secondary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                Divider().overlay(Theme.hairline)
-                ComputerDrivesView(paneIndex: index)
+                ComputerDrivesView(model: browser.drives, paneIndex: index)
+                    .id(ObjectIdentifier(browser.drives))
             } else {
-                PathBarView(browser: browser, compact: true)
-                Divider().overlay(Theme.hairline)
+                if showsPath {
+                    PathBarView(browser: browser, compact: true)
+                    Divider().overlay(Theme.hairline)
+                }
                 BrowserPane(browser: browser, paneIndex: index)
                     .id(ObjectIdentifier(browser))
             }
@@ -284,8 +281,8 @@ struct AppHeaderBar: View {
                     ViewThatFits(in: .horizontal) {
                         ForEach(HeaderDensity.allCases) { density in
                             HStack(spacing: 10) {
-                                if window.isBrowsingFolder && !window.showSearch {
-                                    BrowserTopBar(browser: browser, density: density)
+                                if window.showsPanes && !window.showSearch {
+                                    BrowserTopBar(browser: window.shownBrowser, density: density)
                                 }
                                 HeaderActions(browser: browser, density: density)
                             }
@@ -295,16 +292,19 @@ struct AppHeaderBar: View {
                     .layoutPriority(1)
                     // Outside the alternatives above, so that a large selection is
                     // handed to these menus once rather than once per layout.
-                    HStack(spacing: 2) {
-                        HeaderMenu(symbol: "tag", title: "Tags") {
-                            FinderTagMenuItems(urls: selectedURLs, browser: browser)
+                    // A drive can't be tagged, shared or thrown away.
+                    if window.selection != .computer {
+                        HStack(spacing: 2) {
+                            HeaderMenu(symbol: "tag", title: "Tags") {
+                                FinderTagMenuItems(urls: selectedURLs, browser: browser)
+                            }
+                            .disabled(selectedURLs.isEmpty)
+                            FileShareToolbarButton(urls: FileShareTargets.toolbar(in: window), title: store.t("browser.share"))
+                            HeaderButton(symbol: "trash", title: "Move to Trash") { window.trash(urls: selectedURLs) }
+                                .disabled(selectedURLs.isEmpty || isInTrash)
                         }
-                        .disabled(selectedURLs.isEmpty)
-                        FileShareToolbarButton(urls: FileShareTargets.toolbar(in: window), title: store.t("browser.share"))
-                        HeaderButton(symbol: "trash", title: "Move to Trash") { window.trash(urls: selectedURLs) }
-                            .disabled(selectedURLs.isEmpty || isInTrash)
+                        .headerGroup()
                     }
-                    .headerGroup()
                 }
                 Spacer(minLength: 0).layoutPriority(-1)
 
@@ -502,7 +502,7 @@ struct HeaderActions: View {
     private var onComputer: Bool { !window.canUseFolderBehind }
 
     private var favoriteTargets: [URL] {
-        if onComputer { return window.selectedDrive.map { [$0] } ?? [] }
+        if onComputer { return window.favoriteTargets }
         return window.isBrowsingFolder && !browser.selection.isEmpty ? Array(browser.selection) : [browser.directory]
     }
 
@@ -670,8 +670,9 @@ struct BrowserTopBar: View {
     }
 
     private func selectGroup(_ group: Grouping) {
-        browser.grouping = group
+        // First the view: the drives come back to icons grouped by kind.
         if group != .none { browser.viewMode = .icons }
+        browser.grouping = group
     }
 
     private func groupTitle(_ group: Grouping) -> String {
@@ -692,13 +693,13 @@ struct BrowserTopBar: View {
 
     private var sortPicker: some View {
         Picker("Sort by", selection: $browser.sortKey) {
-            ForEach(SortKey.allCases) { key in Text(sortTitle(key)).tag(key) }
+            ForEach(browser.listsDrives ? SortKey.forDrives : SortKey.allCases) { key in Text(sortTitle(key)).tag(key) }
         }.pickerStyle(.inline)
     }
 
     private var groupPicker: some View {
         Picker("Group by", selection: Binding(get: { browser.grouping }, set: selectGroup)) {
-            ForEach(Grouping.allCases) { group in Text(groupTitle(group)).tag(group) }
+            ForEach(browser.listsDrives ? Grouping.forDrives : Grouping.allCases) { group in Text(groupTitle(group)).tag(group) }
         }.pickerStyle(.inline)
     }
 
@@ -1717,7 +1718,9 @@ struct ColumnBrowserView: View {
                                         let isNextDir = idx + 1 < chain.folders.count && chain.folders[idx + 1] == item.url
                                         let isSelected = browser.selection.contains(item.url) || isNextDir
                                         HStack(spacing: 7) {
-                                            if item.isBrowsable {
+                                            if item.drive != nil {
+                                                DriveIcon(item: item, size: 16)
+                                            } else if item.isBrowsable {
                                                 FolderGlyph(url: item.url, size: 12.5, color: isSelected ? Theme.onAccent : Theme.accent)
                                             } else {
                                                 AsyncFileIcon(url: item.url)
@@ -1772,7 +1775,7 @@ struct ColumnBrowserView: View {
                         }
                         .frame(width: 235)
                         .contentShape(Rectangle())
-                        .contextMenu { FolderContextMenu(directory: dirURL) }
+                        .contextMenu { FolderContextMenu(directory: dirURL, browser: browser) }
                         .id(dirURL.path)
                         Divider().overlay(Theme.stroke)
                     }
@@ -1788,7 +1791,7 @@ struct ColumnBrowserView: View {
         .onChange(of: browser.directory) { _, folder in chain.reset(to: folder) }
         // The first column follows the browser's own listing. Reload the deeper
         // ones with it, so trashed, renamed or moved items don't linger.
-        .onChange(of: browser.items) { _, _ in chain.reloadDeeper(showHidden: browser.showHidden) }
+        .onChange(of: browser.columnReloads) { _, _ in chain.reloadDeeper(showHidden: browser.showHidden) }
     }
 
     private func select(_ item: FileItem, atColumn idx: Int) {
@@ -2251,7 +2254,9 @@ struct FileListView: View {
             }
             .width(min: 120, ideal: 150)
             TableColumn(store.t("browser.size")) { item in
-                if item.isBrowsable {
+                if let drive = item.drive {
+                    DriveSpaceText(drive: drive)
+                } else if item.isBrowsable {
                     FolderItemCount(url: item.url)
                 } else {
                     Text(Formatters.size(item.size))
@@ -2269,7 +2274,7 @@ struct FileListView: View {
         } rows: {
             // Dragging a selected row takes the whole selection along.
             ForEach(browser.items) { item in
-                TableRow(item).itemProvider { NSItemProvider(object: item.url as NSURL) }
+                TableRow(item).itemProvider { item.drive == nil ? NSItemProvider(object: item.url as NSURL) : nil }
             }
         }
         // The custom colors belong only to real file rows, not AppKit's
@@ -2278,7 +2283,7 @@ struct FileListView: View {
         .scrollContentBackground(.hidden)
         .background(Theme.windowBG)
         .contextMenu(forSelectionType: URL.self) { urls in
-            if urls.isEmpty { FolderContextMenu(directory: browser.directory) }
+            if urls.isEmpty { FolderContextMenu(directory: browser.directory, browser: browser) }
             else { ItemContextMenu(urls: browser.inOrder(urls), browser: browser) }
         } primaryAction: { urls in
             window.open(Array(urls), in: browser)
@@ -2370,6 +2375,8 @@ struct NameCell: View {
         HStack(spacing: 7) {
             if ProtectedArchive.isProtected(item.url) {
                 Image(systemName: "lock.shield.fill").font(.system(size: 13)).foregroundStyle(Theme.accentText)
+            } else if item.drive != nil {
+                DriveIcon(item: item, size: 16)
             } else if item.isBrowsable {
                 FolderGlyph(url: item.url, size: 13)
             } else {
@@ -2392,9 +2399,18 @@ struct NameCell: View {
 /// The menu of a folder's empty space.
 struct FolderContextMenu: View {
     let directory: URL
+    var browser: BrowserModel? = nil
     @EnvironmentObject var window: WindowState
 
     var body: some View {
+        // Nothing can be created or pasted among the drives.
+        if let browser, browser.listsDrives, directory == browser.directory {
+            Button("Connect to Server…") { window.showConnectServer = true }
+            Button("Refresh") { window.refresh() }
+        } else { folderItems }
+    }
+
+    @ViewBuilder private var folderItems: some View {
         if window.isTrash(directory) {
             Button("Empty Trash…") { window.confirmEmptyTrash() }
             Divider()
@@ -2438,6 +2454,11 @@ struct ItemContextMenu: View {
     }
 
     var body: some View {
+        let drives = browser?.listsDrives == true ? urls.compactMap(item).filter { $0.drive != nil } : []
+        if drives.isEmpty { fileItems } else { DriveMenuItems(items: drives) }
+    }
+
+    @ViewBuilder private var fileItems: some View {
         let shareURLs = shareURLs
         let scripts = urls.filter(ScriptRunner.isScript)
         Button(L10n.ui(store.runScriptsOnOpen && !scripts.isEmpty && scripts.count == urls.count ? "Run in Terminal" : "Open", store.locale)) { window.open(urls, in: browser) }
@@ -2629,11 +2650,11 @@ struct RenameSheet: View {
             }
         }
         .padding(20)
-        .onAppear { name = item.url.lastPathComponent }
+        .onAppear { name = item.drive?.name ?? item.url.lastPathComponent }
     }
 
     private func rename() {
-        window.rename(item.url, to: name)
+        if let drive = item.drive { window.rename(drive, to: name) } else { window.rename(item.url, to: name) }
         dismiss()
     }
 }

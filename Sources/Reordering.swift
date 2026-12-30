@@ -97,3 +97,11 @@ extension View {
         modifier(Reorderable(id: id, ids: ids, axis: axis, spacing: spacing, drag: drag, onMove: onMove))
     }
 }
+
+/// A plain button inside a larger item that can be dragged. With the styles of the
+/// system the button keeps the mouse, and the item only moves from the area around it.
+struct DraggableButtonStyle: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.onTapGesture { configuration.trigger() }
+    }
+}

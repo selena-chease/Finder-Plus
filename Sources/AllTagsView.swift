@@ -91,7 +91,7 @@ struct AllTagsView: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(DraggableButtonStyle())
             Button {
                 if hidden { store.showSidebarItem("tags", tag.name) } else { store.hideSidebarItem("tags", tag.name) }
             } label: {
@@ -99,7 +99,7 @@ struct AllTagsView: View {
                     .font(.system(size: 12)).foregroundStyle(hidden ? Theme.tertiary : Theme.accentText)
                     .frame(width: 26, height: 26).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(DraggableButtonStyle())
             .help(hidden ? "Show in Sidebar" : "Hide")
             .accessibilityLabel(hidden ? "Show in Sidebar" : "Hide")
         }

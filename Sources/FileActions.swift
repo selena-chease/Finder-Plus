@@ -57,7 +57,8 @@ enum EditCommand {
     func run(_ window: WindowState?) {
         let key = NSApp.keyWindow
         guard !(key?.firstResponder is NSText), key?.attachedSheet == nil, key?.sheetParent == nil,
-              let window, window.handlesFileCommands, window.isBrowsingFolder || self == .undo || self == .redo else {
+              let window, window.handlesFileCommands, window.isBrowsingFolder || self == .undo || self == .redo
+                || (self == .cut || self == .copy) && !window.selectedFiles.isEmpty else {
             NSApp.sendAction(textAction, to: nil, from: nil)
             return
         }
@@ -80,6 +81,12 @@ extension BrowserModel {
         return inOrder(selection)
     }
 
+    /// The selection on the computer page; empty as long as a drive is part of it.
+    var selectedFilesInDrives: [URL] {
+        guard listsDrives, !selection.contains(where: { item(for: $0)?.drive != nil }) else { return [] }
+        return inOrder(selection)
+    }
+
     func selectAll() {
         // In column view the selection can be in a deeper folder than this listing.
         if viewMode == .columns, let first = selection.first, item(for: first) == nil { return }
@@ -97,14 +104,20 @@ extension BrowserModel {
     let extract: Bool
     let useOtherPane: Bool
     let drive: URL?
+    let rename: Bool
+
+    /// The computer page can be shown in every view as well.
+    let changeView: Bool
 
     init(_ window: WindowState?) {
         files = window?.selectedFiles ?? []
+        changeView = window.map { $0.showsPanes && $0.handlesFileCommands } ?? false
         changeFolder = window?.folderOnScreen != nil
         putBack = window?.canPutBack(files) == true
         extract = files.contains(where: ArchiveFormat.isArchive)
         useOtherPane = !files.isEmpty && window?.canUseOtherPane == true
         drive = window?.selectedDrive
+        rename = window?.itemToRename != nil
     }
 
     var actOnFiles: Bool { !files.isEmpty }
@@ -119,7 +132,11 @@ extension WindowState {
 
     /// The selection of the folder on screen; empty when another page is shown.
     var selectedFiles: [URL] {
-        guard isBrowsingFolder, handlesFileCommands else { return [] }
+        guard handlesFileCommands else { return [] }
+        // The tree and the columns of the computer page reach into the drives.
+        // File commands act on what is in there, never on a drive.
+        if selection == .computer { return focusedBrowser.drives.selectedFilesInDrives }
+        guard isBrowsingFolder else { return [] }
         let browser = focusedBrowser
         return browser.selection.first.map(browser.targets(clicked:)) ?? []
     }
@@ -370,7 +387,8 @@ private struct FileDragSource: ViewModifier {
                 DragGesture(minimumDistance: 0)
                     .onChanged { [source] value in
                         press()
-                        guard !source.dragging, hypot(value.translation.width, value.translation.height) >= 5 else { return }
+                        // A whole drive can't be moved.
+                        guard !source.dragging, browser.item(for: url)?.drive == nil, hypot(value.translation.width, value.translation.height) >= 5 else { return }
                         source.dragging = true
                         source.selectsOnRelease = false
                         source.beginDrag(of: browser.targets(clicked: url)) { [weak source] in source?.dragging = false }
@@ -407,7 +425,7 @@ extension View {
     /// Lets a folder's cell in a table take files. Beside a folder, also on a
     /// file's row, a drop belongs to the pane.
     @ViewBuilder func folderDrop(_ item: FileItem, in window: WindowState) -> some View {
-        if item.isBrowsable {
+        if item.isBrowsable, item.drive == nil {
             // The whole cell, not only the icon and the name.
             frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                 .dropDestination(for: URL.self) { urls, _ in

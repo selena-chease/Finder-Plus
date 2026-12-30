@@ -66,6 +66,7 @@ import SwiftUI
         try await tools(in: folder("tools", in: root))
         try agents()
         gallerySize()
+        try await computerPage(store, in: folder("computer", in: root))
         small()
         try fm.removeItem(at: root)
         Unit.finish()
@@ -1113,6 +1114,130 @@ import SwiftUI
         Unit.check("VS-04", try Unit.error { _ = try sealed.encode([entry], key: nil) } != nil && Unit.error { _ = try sealed.decode(data, key: nil) } != nil
             && Unit.error { _ = try sealed.decode(plain, key: key) } != nil && data.range(of: Data("Hidden title".utf8)) == nil
             && sealed.decode(data, key: key).first?.title == "Hidden title" && open.decode(plain, key: nil).first?.id == entry.id)
+    }
+
+    // MARK: The Computer page
+
+    @MainActor static func computerPage(_ store: AppStore, in root: URL) async throws {
+        func drive(_ name: String, _ category: ComputerVolumeItem.Category, _ total: Int64) -> FileItem {
+            let url = URL(fileURLWithPath: "/Volumes/" + name, isDirectory: true)
+            let volume = ComputerVolumeItem(url: url, name: name, total: total, free: total / 2, category: category, canEject: false)
+            return FileItem(url: url, name: name, isDirectory: category != .network, isPackage: false, isHidden: false, size: total,
+                            modified: nil, created: nil, kind: category.kind, tags: [], drive: volume)
+        }
+        let made = [drive("Network", .network, 0), drive("NAS", .remote, 4_000_000_000_000), drive("Stick", .removable, 8_000_000_000),
+                    drive("Mac", .startup, 494_000_000_000), drive("Backup", .removable, 2_000_000_000_000)]
+        func layout(_ grouping: Grouping, _ key: SortKey = .name) -> [String] {
+            BrowserModel.sections(DirectoryLoader.sort(made, by: key, ascending: true), by: grouping)
+                .map { $0.label + ": " + $0.items.map(\.name).joined(separator: ", ") }
+        }
+        let kinds = layout(.kind), sizes = layout(.size, .size)
+        Unit.check("CP-01", kinds == ["Startup Disk: Mac", "Removable Volumes: Backup, Stick", "Remote Volumes: NAS, Network"], kinds)
+        Unit.check("CP-02", sizes == ["Over 1 TB: Backup, NAS", "100 GB – 1 TB: Mac", "Under 10 GB: Stick", "Unknown size: Network"], sizes)
+        let byKind = DirectoryLoader.sort(made, by: .kind, ascending: true).map(\.name)
+        Unit.check("CP-03", byKind == ["Mac", "Backup", "Stick", "NAS", "Network"], byKind)
+
+        // A view of its own, apart from the folder behind the page.
+        let w = await window(store, at: root)
+        w.selection = .computer
+        let model = w.focusedBrowser.drives
+        await model.reload()
+        let starts = model.viewMode == .icons && model.grouping == .kind && w.shownBrowser === model
+        let listed = model.items.contains { $0.url.path == "/" && $0.drive?.category == .startup } && model.items.last?.isNetwork == store.showNetwork
+        w.shownBrowser.viewMode = .list
+        let list = model.grouping == .none && w.focusedBrowser.viewMode == .icons
+        w.shownBrowser.viewMode = .icons
+        let regrouped = model.grouping == .kind
+        model.sortKey = .size; model.viewMode = .tree
+        let copy = BrowserModel(directory: root, autoLoad: false)
+        copy.copyViewOptions(from: w.focusedBrowser)
+        let copied = copy.drives.viewMode == .tree && copy.drives.sortKey == .size && copy.viewMode == .icons
+        Unit.check("CP-04", starts && listed && list && regrouped && copied, [starts, listed, list, regrouped, copied])
+
+        // File commands reach what is inside a drive, but never a drive.
+        let top = URL(fileURLWithPath: "/", isDirectory: true)
+        guard let startup = model.items.first(where: { $0.url.path == top.path })?.url else { return Unit.check("CP-05", false) }
+        model.selection = [startup]
+        let onDrive = FileCommandState(w)
+        let safe = !onDrive.actOnFiles && onDrive.changeView && !onDrive.changeFolder && w.selectedFiles.isEmpty
+        model.setExpanded(startup, true)
+        let opened = await Unit.settle { model.treeRows.contains { $0.item.url.path == "/Users" } }
+        guard let inside = model.treeRows.first(where: { $0.item.url.path == "/Users" })?.item.url else { return Unit.check("CP-05", false, "tree") }
+        model.selection = [startup, inside]
+        let mixed = w.selectedFiles.isEmpty
+        model.selection = [inside]
+        let onFile = FileCommandState(w)
+        let reaches = onFile.files.map(\.path) == ["/Users"] && onFile.drive == nil && w.canOpenInTools && w.currentToolFolder.path == "/Users"
+        Unit.check("CP-05", safe && opened && mixed && reaches, [safe, opened, mixed, reaches])
+
+        if let network = model.items.first(where: \.isNetwork)?.url {
+            w.open([network], in: model)
+            Unit.check("CP-06", w.showConnectServer && w.selection == .computer && !BrowserModel.previewable(model.items).contains(network))
+            w.showConnectServer = false
+        }
+
+        // The page on screen, in each view: End selects the last entry, Home the first, and Quick Look follows.
+        for mode in ViewMode.allCases {
+            model.selection = []; model.sortKey = .name; model.viewMode = mode
+            let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
+            panel.isReleasedWhenClosed = false
+            panel.contentView = NSHostingView(rootView: ComputerDrivesView(model: model, paneIndex: 0)
+                .environmentObject(w).environmentObject(store).environmentObject(FolderStats()))
+            panel.contentView?.layoutSubtreeIfNeeded()
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            func press(_ text: String, _ code: UInt16) async {
+                panel.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                 windowNumber: panel.windowNumber, context: nil, characters: text, charactersIgnoringModifiers: text,
+                                                 isARepeat: false, keyCode: code)!)
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            }
+            await press("\u{F72B}", 119)
+            let last = model.selection == Set(model.visibleItems.suffix(1).map(\.url))
+            await press("\u{F729}", 115)
+            let first = model.selection == Set(model.visibleItems.prefix(1).map(\.url)) && w.driveSelection?.url == model.visibleItems.first?.url
+            Unit.check("CP-07 \(mode.rawValue)", last && first, [last, first, model.selection.map(\.path)] as [Any])
+            panel.contentView = nil
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+
+        // Renaming: a drive that allows it, or one item inside a drive.
+        model.viewMode = .tree
+        await model.reload()
+        _ = await Unit.settle { model.treeRows.contains { $0.item.url == inside } }
+        let listedDrive = model.items.first { $0.url == startup }?.drive
+        model.selection = [startup]
+        let asked = w.itemToRename?.drive == (listedDrive?.canRename == true ? listedDrive : nil) && FileCommandState(w).rename == listedDrive?.canRename
+        model.selection = [inside]
+        let single = w.itemToRename?.url.path == "/Users"
+        model.selection = [startup, inside]
+        let several = w.itemToRename == nil
+        model.selection = Set(model.items.filter(\.isNetwork).map(\.url))
+        let network = w.itemToRename == nil
+        let badNames = ["", "  ", "a/b", "a:b"].allSatisfy { name in
+            // A folder that isn't there, so that nothing could be renamed.
+            Unit.error { try ComputerVolumeItem.rename(root.appendingPathComponent("no drive"), to: name) }.map { "\($0)" } == "\(FileOpsError.invalidName)"
+        }
+        Unit.check("CP-08", asked && single && several && network && badNames, [asked, single, several, network, badNames])
+        w.selection = .home
+
+        // A renamed drive has another path. Two folders stand in for it here.
+        let before = try folder("Old Drive", in: root), after = try folder("New Drive", in: root)
+        for drive in [before, after] { try file("doc.txt", in: folder("Sub", in: drive)) }
+        let sub = before.appendingPathComponent("Sub"), newSub = after.appendingPathComponent("Sub")
+        w.openFolder(before); w.openFolder(sub)
+        _ = await Unit.settle { !w.focusedBrowser.items.isEmpty }
+        w.focusedBrowser.selection = Set(w.focusedBrowser.items.map(\.url))
+        w.recordUndo([FileJournalEntry(from: sub.appendingPathComponent("a.txt"), to: sub.appendingPathComponent("doc.txt"))], message: "")
+        store.toggleBookmark(before)
+        store.driveMoved(from: before, to: after)
+        await w.focusedBrowser.reload()
+        let tab = path(w.focusedBrowser.directory) == path(newSub) && w.focusedBrowser.backStack.last.map(path) == path(after)
+        let chosen = w.focusedBrowser.selection.map(path) == [path(newSub.appendingPathComponent("doc.txt"))]
+        let undo = w.undoSteps.last?.first.map { path($0.from) } == path(newSub.appendingPathComponent("a.txt"))
+        let saved = store.isBookmarked(after) && !store.isBookmarked(before) && store.persistedTabs.contains { $0.path == newSub.standardizedFileURL.path }
+        let similar = URL(fileURLWithPath: "/Volumes/Old 2/a").moved(from: "/Volumes/Old", to: "/Volumes/New").path == "/Volumes/Old 2/a"
+        store.toggleBookmark(after)
+        Unit.check("CP-09", tab && chosen && undo && saved && similar, [tab, chosen, undo, saved, similar])
     }
 
     // MARK: Gallery

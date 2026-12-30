@@ -1076,3 +1076,12 @@
 "New tabs show" = "新标签页显示";
 "What a tab opened with ⌘T or the + button starts with" = "使用 ⌘T 或 + 按钮打开的标签页最初显示的内容";
 "Show details in Finder Plus or in Finder’s own window. More than 10 items always open in Finder Plus." = "在 Finder Plus 或访达自己的窗口中显示详细信息。超过 10 个项目时始终在 Finder Plus 中打开。";
+"Removable Volume" = "可移除宗卷";
+"Remote Volume" = "远程宗卷";
+"Over 1 TB" = "1 TB 以上";
+"100 GB – 1 TB" = "100 GB – 1 TB";
+"10 – 100 GB" = "10 – 100 GB";
+"Under 10 GB" = "10 GB 以下";
+"Unknown size" = "未知大小";
+"Network" = "网络";
+"The drive couldn’t be renamed to “%@”. The name may be too long or have characters this drive doesn’t allow." = "无法将驱动器重命名为“%@”。名称可能过长，或包含此驱动器不允许的字符。";

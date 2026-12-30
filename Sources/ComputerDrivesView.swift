@@ -19,11 +19,24 @@ enum ComputerInfo {
     )
 }
 
-struct ComputerVolumeItem: Identifiable, Equatable {
-    enum Category: Equatable {
+struct ComputerVolumeItem: Identifiable, Hashable {
+    /// In the order of the sections.
+    enum Category: Int, Hashable {
         case startup
         case removable
         case remote
+        /// Not a drive: the way to connect to a server.
+        case network
+
+        /// The kind of one drive, in English.
+        var kind: String {
+            switch self {
+            case .startup: return "Startup Disk"
+            case .removable: return "Removable Volume"
+            case .remote: return "Remote Volume"
+            case .network: return "Network"
+            }
+        }
     }
 
     let url: URL
@@ -32,8 +45,27 @@ struct ComputerVolumeItem: Identifiable, Equatable {
     let free: Int64
     let category: Category
     let canEject: Bool
+    /// False for servers and for read-only drives.
+    var canRename = false
 
     var id: String { url.path }
+
+    /// Gives the drive another name. macOS also moves its folder in /Volumes.
+    nonisolated static func rename(_ url: URL, to newName: String) throws {
+        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, !name.contains("/"), !name.contains(":") else { throw FileOpsError.invalidName }
+        var url = url, values = URLResourceValues()
+        values.volumeName = name
+        do { try url.setResourceValues(values) } catch CocoaError.fileWriteUnknown {
+            // macOS only says that a file couldn't be saved. FAT drives take 11 characters.
+            throw NameRefused(name: name)
+        }
+    }
+
+    struct NameRefused: LocalizedError {
+        let name: String
+        var errorDescription: String? { L("The drive couldn’t be renamed to “\(name)”. The name may be too long or have characters this drive doesn’t allow.") }
+    }
 
     nonisolated static func scan(volumes: [URL]) -> [ComputerVolumeItem] {
         let root = URL(fileURLWithPath: "/", isDirectory: true)
@@ -48,6 +80,8 @@ struct ComputerVolumeItem: Identifiable, Equatable {
             .volumeIsRemovableKey,
             .volumeIsEjectableKey,
             .volumeIsInternalKey,
+            .volumeSupportsRenamingKey,
+            .volumeIsReadOnlyKey,
         ]
 
         for url in candidates {
@@ -66,290 +100,81 @@ struct ComputerVolumeItem: Identifiable, Equatable {
                 total: disk?.total ?? 0,
                 free: disk?.free ?? 0,
                 category: category,
-                canEject: canEject
+                canEject: canEject,
+                canRename: isLocal && rv?.volumeSupportsRenaming == true && rv?.volumeIsReadOnly == false
             ))
+        }
+        return items
+    }
+
+    /// The Computer page as a listing, so the views for folders can show it.
+    nonisolated static func listing(volumes: [URL], network: Bool) -> [FileItem] {
+        var items = scan(volumes: volumes).map { drive -> FileItem in
+            let rv = try? drive.url.resourceValues(forKeys: [.volumeCreationDateKey, .creationDateKey, .contentModificationDateKey])
+            return FileItem(url: drive.url, name: drive.name, isDirectory: true, isPackage: false, isHidden: false,
+                            size: drive.total, modified: rv?.contentModificationDate, created: rv?.volumeCreationDate ?? rv?.creationDate,
+                            kind: drive.category.kind, tags: [], drive: drive)
+        }
+        if network {
+            let name = L10n.t("sidebar.network", language: L10n.active)
+            let entry = ComputerVolumeItem(url: URL(fileURLWithPath: "/Network", isDirectory: true), name: name,
+                                           total: 0, free: 0, category: .network, canEject: false)
+            items.append(FileItem(url: entry.url, name: name, isDirectory: false, isPackage: false, isHidden: false, size: 0,
+                                  modified: nil, created: nil, kind: entry.category.kind, tags: [], drive: entry))
         }
         return items
     }
 }
 
-struct ComputerDrivesView: View {
-    /// The pane showing the page; `nil` when it fills the window.
-    var paneIndex: Int?
-    @EnvironmentObject var store: AppStore
-    @EnvironmentObject var window: WindowState
-    @State private var volumes: [ComputerVolumeItem] = []
-    @State private var selectedID: String?
-    @State private var contentWidth: CGFloat = 0
-    @State private var typing = TypeSelect()
-    @FocusState private var hasKeyboard: Bool
-
-    private static let networkTileID = "__network__"
-    private static let tileSpacing: CGFloat = 18
-    private static let contentPadding: CGFloat = 24
-
-    private var startupVolumes: [ComputerVolumeItem] { volumes.filter { $0.category == .startup } }
-    private var removableVolumes: [ComputerVolumeItem] { volumes.filter { $0.category == .removable } }
-    private var remoteVolumes: [ComputerVolumeItem] { volumes.filter { $0.category == .remote } }
-
-    private var iconSize: CGFloat {
-        min(max(store.iconPx * 0.72, 76), 132)
-    }
-
-    private var tileMinWidth: CGFloat {
-        max(168, iconSize + 56)
-    }
-
-    /// The drives in the order shown.
-    private var shownVolumes: [ComputerVolumeItem] { startupVolumes + removableVolumes + remoteVolumes }
-    private var selectedVolume: ComputerVolumeItem? { volumes.first { $0.id == selectedID } }
-
-    /// The tiles of each section on screen.
-    private var tileIDs: [[String]] {
-        [startupVolumes.map(\.id), removableVolumes.map(\.id),
-         remoteVolumes.map(\.id) + (store.showNetwork ? [Self.networkTileID] : [])].filter { !$0.isEmpty }
-    }
-
-    private var isActive: Bool { paneIndex == nil || paneIndex == window.focusedPaneIndex }
-
-    private struct ShownSelection: Equatable {
-        let isActive: Bool
-        let url: URL?
-        let urls: [URL]
-    }
+/// The icon of a drive, or the globe of Network.
+struct DriveIcon: View {
+    let item: FileItem
+    let size: CGFloat
 
     var body: some View {
-        page
-            .focusable()
-            .focused($hasKeyboard)
-            .focusEffectDisabled()
-            .onAppear(perform: takeKeyboard)
-            // Another tab at this page keeps the view but not the selection.
-            .onChange(of: window.activeTabID) { _, _ in
-                selectedID = nil
-                takeKeyboard()
-            }
-            .onChange(of: isActive) { _, _ in if NSApp.currentEvent?.type == .keyDown { takeKeyboard() } }
-            .onChange(of: window.peekState == nil) { _, closed in if closed, isActive { takeKeyboardBack() } }
-            .onKeyPress(keys: [.tab]) { press in
-                guard paneIndex != nil, press.modifiers.isDisjoint(with: [.control, .command]) else { return .ignored }
-                window.cyclePaneFocus()
-                return .handled
-            }
-            .onKeyPress(phases: [.down, .repeat], action: navigate)
-            .onKeyPress(.space) {
-                guard isActive, window.peekState == nil else { return .ignored }
-                // A space can be part of a name being typed.
-                if typing.isActive(), shownVolumes.contains(where: { TypeSelect.startsWith($0.name, typing.preview(" ")) }) {
-                    typeSelect(" ")
-                    return .handled
-                }
-                guard let item = selectedVolume else { return .ignored }
-                window.quickPreview(url: item.url, among: shownVolumes.map(\.url))
-                return .handled
-            }
-            .onKeyPress(.escape) {
-                guard isActive, window.peekState == nil, selectedID != nil else { return .ignored }
-                selectedID = nil
-                return .handled
-            }
-            .onChange(of: ShownSelection(isActive: isActive, url: selectedVolume?.url, urls: shownVolumes.map(\.url)), initial: true) { _, shown in
-                guard shown.isActive else { return }
-                window.driveSelection = shown.url.map { PeekState(urls: shown.urls, index: shown.urls.firstIndex(of: $0) ?? 0) }
-            }
-            .onDisappear { if isActive { window.driveSelection = nil } }
-            .overlay(alignment: .top) {
-                if paneIndex != nil && isActive { Rectangle().fill(Theme.accent).frame(height: 2) }
-            }
-    }
-
-    /// Never takes the keyboard from a text field.
-    private func takeKeyboard() {
-        guard isActive, window.peekState == nil, !(NSApp.keyWindow?.firstResponder is NSText) else { return }
-        hasKeyboard = true
-    }
-
-    /// The view may still count as focused from before, and then `true` changes nothing.
-    private func takeKeyboardBack() {
-        hasKeyboard = false
-        Task {
-            await Task.yield()
-            hasKeyboard = true
-        }
-    }
-
-    private func select(_ id: String) {
-        selectedID = id
-        hasKeyboard = true
-    }
-
-    private func typeSelect(_ characters: String) {
-        let typed = typing.add(characters)
-        if let index = TypeSelect.match(typed, in: shownVolumes.map(\.name)) { selectedID = shownVolumes[index].id }
-    }
-
-    /// Arrows, Home, End, `⌘↓` and typing a name.
-    private func navigate(_ press: KeyPress) -> KeyPress.Result {
-        guard isActive, window.peekState == nil else { return .ignored }
-        let modifiers = press.modifiers.intersection([.command, .option, .control])
-        if press.key == .downArrow, modifiers == .command {
-            if let item = selectedVolume { window.openFolder(item.url) }
-            else if selectedID == Self.networkTileID { window.showConnectServer = true }
-            else { return .ignored }
-            return .handled
-        }
-        guard modifiers.isEmpty else { return .ignored }
-        guard let move = KeyMove(press.key) else {
-            // Space, Return, Tab and function keys have their own meaning.
-            let typable = CharacterSet.alphanumerics.union(.punctuationCharacters).union(.symbols)
-            guard !press.characters.isEmpty, press.characters.unicodeScalars.allSatisfy(typable.contains) else { return .ignored }
-            typeSelect(press.characters)
-            return .handled
-        }
-        let ids = tileIDs
-        guard let last = ids.last?.last else { return .ignored }
-        for (section, tiles) in ids.enumerated() {
-            guard let index = tiles.firstIndex(where: { $0 == selectedID }) else { continue }
-            let columns = GridNavigation.columns(width: contentWidth - 2 * Self.contentPadding, minimum: tileMinWidth, spacing: Self.tileSpacing)
-            let target = GridNavigation.target(from: GridPosition(section: section, index: index), move,
-                                               counts: ids.map(\.count), columns: columns)
-            selectedID = ids[target.section][target.index]
-            return .handled
-        }
-        selectedID = move.isBackward && move != .first || move == .last ? last : ids[0][0]
-        return .handled
-    }
-
-    private var page: some View {
-        VStack(spacing: 0) {
-            if paneIndex == nil, store.tabBarPosition != "side" {
-                BrowserTabBar()
-                Divider().overlay(Theme.stroke)
-            }
-
-            ScrollViewReader { scroller in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        if !startupVolumes.isEmpty {
-                            volumeSection(title: L10n.ui("Startup Disk"), showTopDivider: false) {
-                                volumeGrid(startupVolumes)
-                            }
-                        }
-
-                        if !removableVolumes.isEmpty {
-                            volumeSection(title: L10n.ui("Removable Volumes"), showTopDivider: !startupVolumes.isEmpty) {
-                                volumeGrid(removableVolumes)
-                            }
-                        }
-
-                        if !remoteVolumes.isEmpty || store.showNetwork {
-                            volumeSection(title: L10n.ui("Remote Volumes"), showTopDivider: !startupVolumes.isEmpty || !removableVolumes.isEmpty) {
-                                LazyVGrid(columns: gridColumns, alignment: .leading, spacing: Self.tileSpacing) {
-                                    ForEach(remoteVolumes) { item in
-                                        volumeTile(item)
-                                    }
-                                    if store.showNetwork {
-                                        networkTile.id(Self.networkTileID)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    .padding(.bottom, 24)
-                }
-                .contentShape(Rectangle())
-                .onTapGesture { selectedID = nil; hasKeyboard = true }
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
-                .onChange(of: selectedID) { _, id in if let id { scroller.scrollTo(id) } }
-            }
-
-            if paneIndex == nil {
-                Divider().overlay(Theme.stroke)
-                ComputerStatusBar(count: volumes.count + (store.showNetwork ? 1 : 0))
+        Group {
+            if !item.isNetwork {
+                AsyncFileIcon(url: item.url, size: size).aspectRatio(contentMode: .fit)
+            } else if let globe = ComputerInfo.networkGlobeIcon, let copy = globe.copy() as? NSImage {
+                let _ = (copy.size = NSSize(width: size, height: size))
+                Image(nsImage: copy).resizable().aspectRatio(contentMode: .fit)
+            } else {
+                Image(systemName: "network").font(.system(size: size * 0.68)).foregroundStyle(Theme.teal)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.windowBG)
-        .task(id: store.volumeScans) {
-            await reloadVolumes()
-        }
+        .frame(width: size, height: size)
     }
+}
 
-    private func reloadVolumes() async {
-        let current = store.volumes
-        let scanned = await Task.detached(priority: .userInitiated) {
-            ComputerVolumeItem.scan(volumes: current)
-        }.value
-        if !Task.isCancelled {
-            volumes = scanned
-        }
+/// The size of a drive and what is free on it, for the lists.
+struct DriveSpaceText: View {
+    let drive: ComputerVolumeItem
+
+    var body: some View {
+        Text(drive.total > 0 ? L("\(Formatters.amount(drive.total)), \(Formatters.amount(drive.free)) free") : "")
+            .font(.system(size: 11.5))
+            .foregroundStyle(Theme.secondary)
+            .lineLimit(1)
     }
+}
 
-    private func volumeSection<Content: View>(title: String, showTopDivider: Bool, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if showTopDivider {
-                Divider().overlay(Theme.stroke)
-            }
-            Text(title)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.secondary)
-                .padding(.horizontal, 22)
-                .padding(.vertical, 10)
-            Divider().overlay(Theme.hairline)
-            content()
-                .padding(.horizontal, Self.contentPadding)
-                .padding(.vertical, 20)
-        }
-    }
+/// The context menu of drives. Nothing here can change what is on them.
+struct DriveMenuItems: View {
+    let items: [FileItem]
+    @EnvironmentObject var window: WindowState
+    @EnvironmentObject var store: AppStore
 
-    private var gridColumns: [GridItem] { [GridItem(.adaptive(minimum: tileMinWidth), spacing: Self.tileSpacing)] }
-
-    private func volumeGrid(_ items: [ComputerVolumeItem]) -> some View {
-        LazyVGrid(columns: gridColumns, alignment: .leading, spacing: Self.tileSpacing) {
-            ForEach(items) { item in
-                volumeTile(item)
-            }
-        }
-    }
-
-    private func volumeTile(_ item: ComputerVolumeItem) -> some View {
-        let isSelected = selectedID == item.id
-        return VStack(spacing: 8) {
-            AsyncFileIcon(url: item.url, size: iconSize)
-                .aspectRatio(contentMode: .fit)
-                .frame(width: iconSize, height: iconSize)
-                .finderIconPlate(selected: isSelected)
-
-            VStack(spacing: 4) {
-                Text(item.name)
-                    .font(.system(size: 12.5, weight: .medium))
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
-                    .selectedNameHighlight(isSelected && FinderSelection.isOn)
-
-                if item.total > 0 {
-                    Text(L("\(Formatters.amount(item.total)), \(Formatters.amount(item.free)) free"))
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.blue)
-                        .lineLimit(1)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, IconHitArea.verticalPadding)
-        .padding(.horizontal, 8)
-        .fileOSCard(selected: isSelected && !FinderSelection.isOn, chrome: store.showItemCards)
-        .contentShape(Rectangle())
-        .onClick(
-            select: { select(item.id) },
-            open: { window.openFolder(item.url) }
-        )
-        .contextMenu {
+    var body: some View {
+        let drives = items.filter { !$0.isNetwork }
+        if items.count == 1, let item = drives.first {
             Button(store.t("sidebar.open")) { window.openFolder(item.url) }
             Button("Open in New Tab") { window.openInNewTab(item.url) }
             Divider()
-            Button("Quick Look") { window.quickLook(item.url, among: shownVolumes.map(\.url)) }
+            Button("Quick Look") { window.quickLook(item.url, in: window.focusedBrowser.drives) }
             Button("Get Info") { window.showInfo([item.url]) }
+            if item.drive?.canRename == true {
+                Button("Rename…") { window.sheet = .rename(item) }
+            }
             if store.showFavorites {
                 Button(store.isBookmarked(item.url) ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) {
                     store.toggleBookmark(item.url)
@@ -359,38 +184,292 @@ struct ComputerDrivesView: View {
             Button("Open in Terminal") { window.openInTerminal(directory: item.url) }
             Button("Open in Editor") { window.openInEditor(directory: item.url) }
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
-            if item.canEject {
+            if let drive = item.drive, drive.canEject {
                 Divider()
-                Button("Eject") { eject(item) }
+                Button("Eject") { window.eject(drive) }
+            }
+        } else if drives.isEmpty {
+            Button("Connect to Server…") { window.showConnectServer = true }
+        } else {
+            Button("Get Info") { window.showInfo(drives.map(\.url)) }
+        }
+    }
+}
+
+extension WindowState {
+    /// What Rename asks a new name for: one file, or a drive on the computer page.
+    var itemToRename: FileItem? {
+        guard handlesFileCommands else { return nil }
+        let files = selectedFiles
+        if files.isEmpty {
+            // Counted by the selection: what is inside a drive may not be listed yet.
+            guard selection == .computer, focusedBrowser.drives.selection.count == 1,
+                  let item = focusedBrowser.drives.selectedItems.first, item.drive?.canRename == true else { return nil }
+            return item
+        }
+        return files.count == 1 ? shownBrowser.selectedItems.first : nil
+    }
+
+    /// The store hears of the new name from macOS, as when Finder renames a drive.
+    func rename(_ drive: ComputerVolumeItem, to name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines), url = drive.url
+        guard name != drive.name else { return }
+        Task {
+            do {
+                try await Task.detached(priority: .userInitiated) { try ComputerVolumeItem.rename(url, to: name) }.value
+                statusMessage = L("Renamed to “\(name)”")
+            } catch {
+                errorMessage = error.localizedDescription
             }
         }
     }
 
-    private var networkTile: some View {
-        let isSelected = selectedID == Self.networkTileID
-        return VStack(spacing: 8) {
-            Group {
-                if let globe = ComputerInfo.networkGlobeIcon, let copy = globe.copy() as? NSImage {
-                    let _ = (copy.size = NSSize(width: iconSize, height: iconSize))
-                    Image(nsImage: copy)
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                } else {
-                    Image(systemName: "network")
-                        .font(.system(size: iconSize * 0.68, weight: .regular))
-                        .foregroundStyle(Theme.teal)
-                }
+    func eject(_ drive: ComputerVolumeItem) {
+        let url = drive.url, name = drive.name
+        Task {
+            do {
+                try await Task.detached(priority: .userInitiated) {
+                    try NSWorkspace.shared.unmountAndEjectDevice(at: url)
+                }.value
+                store?.refreshSystemLocations()
+                statusMessage = L("Ejected “\(name)”")
+            } catch {
+                errorMessage = error.localizedDescription
             }
-            .frame(width: iconSize, height: iconSize)
-            .finderIconPlate(selected: isSelected)
+        }
+    }
+}
+
+/// The Computer page: the drives, in any of the views a folder has. The tree and
+/// the columns also lead into the drives.
+struct ComputerDrivesView: View {
+    @ObservedObject var model: BrowserModel
+    let paneIndex: Int
+    @EnvironmentObject var store: AppStore
+    @EnvironmentObject var window: WindowState
+    @StateObject private var columns = ColumnChain()
+    @FocusState private var hasKeyboard: Bool
+
+    private static let tileSpacing: CGFloat = 18
+    private static let contentPadding: CGFloat = 24
+
+    private var iconSize: CGFloat {
+        min(max(store.iconPx * 0.72, 76), 132)
+    }
+
+    private var tileMinWidth: CGFloat {
+        max(168, iconSize + 56)
+    }
+
+    private var isActive: Bool { paneIndex == window.focusedPaneIndex }
+
+    private struct Source: Equatable {
+        let scans: Int
+        let network: Bool
+        let language: String
+    }
+
+    private struct ShownSelection: Equatable {
+        let isActive: Bool
+        let url: URL?
+        let urls: [URL]
+    }
+
+    /// What Space and Quick Look preview and step through.
+    private var shownSelection: ShownSelection {
+        let listed = model.viewMode == .columns ? columns.typingItems(in: model) : model.visibleItems
+        return ShownSelection(isActive: isActive, url: model.selectedItems.first { !$0.isNetwork }?.url,
+                              urls: BrowserModel.previewable(listed))
+    }
+
+    var body: some View {
+        page
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.windowBG)
+            .contentShape(Rectangle())
+            .contextMenu { FolderContextMenu(directory: model.directory, browser: model) }
+            .task(id: Source(scans: store.volumeScans, network: store.showNetwork, language: store.language)) {
+                await model.reload()
+            }
+            .focusable()
+            .focused($hasKeyboard)
+            .focusEffectDisabled()
+            .onAppear(perform: takeKeyboard)
+            .onChange(of: isActive) { _, _ in if NSApp.currentEvent?.type == .keyDown { takeKeyboard() } }
+            .onChange(of: window.peekState == nil) { _, closed in if closed { takeKeyboardBack() } }
+            .onChange(of: model.selection) { _, selection in
+                // The tables take the keyboard by themselves, and the icons on a click.
+                guard isActive, !selection.isEmpty, model.viewMode == .columns || model.viewMode == .gallery else { return }
+                hasKeyboard = true
+            }
+            .onKeyPress(keys: [.tab]) { press in
+                guard window.paneLayout != .single, press.modifiers.isDisjoint(with: [.control, .command]) else { return .ignored }
+                window.cyclePaneFocus()
+                return .handled
+            }
+            .onKeyPress(phases: [.down, .repeat], action: navigate)
+            .onKeyPress(.space) {
+                guard isActive, window.peekState == nil, !window.showSearch else { return .ignored }
+                // A space can be part of a name being typed.
+                let listed = model.viewMode == .columns ? columns.typingItems(in: model) : model.visibleItems
+                if model.continuesTyping(with: " ", among: listed) {
+                    type(" ")
+                    return .handled
+                }
+                let shown = shownSelection
+                guard let url = shown.url else { return .ignored }
+                window.quickPreview(url: url, among: shown.urls)
+                return .handled
+            }
+            .onKeyPress(.return) {
+                guard isActive, let item = window.itemToRename else { return .ignored }
+                window.sheet = .rename(item)
+                return .handled
+            }
+            .onKeyPress(.escape) {
+                guard isActive, window.peekState == nil, !model.selection.isEmpty else { return .ignored }
+                model.selection = []
+                return .handled
+            }
+            .onKeyPress(keys: BrowserPane.deleteKeys) { press in
+                let files = model.selectedFilesInDrives
+                guard isActive, press.modifiers.contains(.command), !files.isEmpty else { return .ignored }
+                window.trash(urls: files)
+                return .handled
+            }
+            .onChange(of: shownSelection, initial: true) { _, shown in
+                guard shown.isActive else { return }
+                window.driveSelection = shown.url.map { PeekState(urls: shown.urls, index: shown.urls.firstIndex(of: $0) ?? 0) }
+            }
+            .onDisappear {
+                // Another tab at this page has already set its own.
+                guard window.selection != .computer else { return }
+                window.driveSelection = nil
+                if !model.selection.isEmpty { model.selection = [] }
+            }
+            .overlay(alignment: .top) {
+                if window.paneLayout != .single && isActive { Rectangle().fill(Theme.accent).frame(height: 2) }
+            }
+    }
+
+    @ViewBuilder private var page: some View {
+        switch model.viewMode {
+        case .icons: iconPage
+        case .list: FileListView(browser: model)
+        case .tree: FileTreeView(browser: model)
+        case .columns: ColumnBrowserView(browser: model, chain: columns, paneIndex: paneIndex)
+        case .gallery: GalleryView(browser: model)
+        }
+    }
+
+    // MARK: Keyboard
+
+    /// Never takes the keyboard from a text field or from a table.
+    private func takeKeyboard() {
+        let responder = NSApp.keyWindow?.firstResponder
+        guard isActive, window.peekState == nil, !window.showSearch, !(responder is NSText), !(responder is NSTableView) else { return }
+        hasKeyboard = true
+    }
+
+    /// The view may still count as focused from before, and then `true` changes nothing.
+    private func takeKeyboardBack() {
+        // A table gets it back from Peek.
+        guard isActive, !window.showSearch, !window.peekOpenedFromTable else { return }
+        hasKeyboard = false
+        Task {
+            await Task.yield()
+            hasKeyboard = true
+        }
+    }
+
+    private func type(_ characters: String) {
+        if model.viewMode == .columns { columns.typeSelect(characters, in: model) }
+        else { model.typeSelect(characters) }
+    }
+
+    /// Arrows, Home, End, `⌘↓` and typing a name.
+    private func navigate(_ press: KeyPress) -> KeyPress.Result {
+        guard isActive, window.peekState == nil, !window.showSearch else { return .ignored }
+        let modifiers = press.modifiers.intersection([.command, .option, .control])
+        if press.key == .downArrow, modifiers == .command, !model.selection.isEmpty {
+            window.open(Array(model.selection), in: model)
+            return .handled
+        }
+        guard modifiers.isEmpty else { return .ignored }
+        if let move = KeyMove(press.key) {
+            // Among the icons one drive is selected at a time.
+            let extend = press.modifiers.contains(.shift) && model.viewMode != .icons
+            if model.viewMode == .columns { return columns.move(move, extend: extend, in: model) ? .handled : .ignored }
+            let count = GridNavigation.columns(width: model.gridWidth, minimum: tileMinWidth, spacing: Self.tileSpacing)
+            return model.moveSelection(move, extend: extend, columns: count) ? .handled : .ignored
+        }
+        // Space, Return, Tab and function keys have their own meaning.
+        let typable = CharacterSet.alphanumerics.union(.punctuationCharacters).union(.symbols)
+        guard !press.characters.isEmpty, press.characters.unicodeScalars.allSatisfy(typable.contains) else { return .ignored }
+        type(press.characters)
+        return .handled
+    }
+
+    // MARK: Icons
+
+    private var sections: [(label: String, items: [FileItem])] {
+        switch model.grouping {
+        case .none: return [("", model.items)]
+        case .date: return model.dateGroups
+        default: return model.itemGroups
+        }
+    }
+
+    private var iconPage: some View {
+        ScrollViewReader { scroller in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    let sections = sections
+                    ForEach(sections, id: \.label) { section in
+                        if !section.label.isEmpty {
+                            if section.label != sections.first?.label { Divider().overlay(Theme.stroke) }
+                            Text(L10n.ui(section.label))
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(Theme.secondary)
+                                .padding(.horizontal, 22)
+                                .padding(.vertical, 10)
+                            Divider().overlay(Theme.hairline)
+                        }
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: tileMinWidth), spacing: Self.tileSpacing)],
+                                  alignment: .leading, spacing: Self.tileSpacing) {
+                            ForEach(section.items) { tile($0) }
+                        }
+                        .padding(.horizontal, Self.contentPadding)
+                        .padding(.vertical, 20)
+                    }
+                }
+                .padding(.bottom, 24)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { model.selection = []; hasKeyboard = true }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { model.gridWidth = $0 - 2 * Self.contentPadding }
+            .onChange(of: model.reveal) { _, request in if let request { scroller.scrollTo(request.url) } }
+        }
+    }
+
+    private func tile(_ item: FileItem) -> some View {
+        let isSelected = model.selection.contains(item.url)
+        return VStack(spacing: 8) {
+            DriveIcon(item: item, size: iconSize)
+                .finderIconPlate(selected: isSelected)
 
             VStack(spacing: 4) {
-                Text(store.t("sidebar.network"))
+                Text(item.name)
                     .font(.system(size: 12.5, weight: .medium))
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
                     .selectedNameHighlight(isSelected && FinderSelection.isOn)
-                Text(" ")
+
+                // Network has no size, but its card is as high as the others.
+                Text(item.size > 0 ? L("\(Formatters.amount(item.size)), \(Formatters.amount(item.drive?.free ?? 0)) free") : " ")
                     .font(.system(size: 11))
+                    .foregroundStyle(Theme.blue)
+                    .lineLimit(1)
             }
         }
         .frame(maxWidth: .infinity)
@@ -399,40 +478,29 @@ struct ComputerDrivesView: View {
         .fileOSCard(selected: isSelected && !FinderSelection.isOn, chrome: store.showItemCards)
         .contentShape(Rectangle())
         .onClick(
-            select: { select(Self.networkTileID) },
-            open: { window.showConnectServer = true }
+            select: {
+                model.selection = [item.url]
+                model.anchor = item.url
+                model.cursor = (item.url, 0)
+                hasKeyboard = true
+            },
+            open: { window.open([item.url], in: model) }
         )
-        .contextMenu {
-            Button("Connect to Server…") { window.showConnectServer = true }
-        }
-    }
-
-    private func eject(_ item: ComputerVolumeItem) {
-        let url = item.url
-        let name = item.name
-        Task {
-            do {
-                try await Task.detached(priority: .userInitiated) {
-                    try NSWorkspace.shared.unmountAndEjectDevice(at: url)
-                }.value
-                store.refreshSystemLocations()
-                window.statusMessage = L("Ejected “\(name)”")
-            } catch {
-                window.errorMessage = error.localizedDescription
-            }
-        }
+        .contextMenu { DriveMenuItems(items: [item]) }
     }
 }
 
 struct ComputerStatusBar: View {
-    var count: Int?
-    @EnvironmentObject var store: AppStore
+    @ObservedObject var model: BrowserModel
 
     var body: some View {
         HStack {
-            Text(store.sidebarLabel("drives", "computer", default: ComputerInfo.displayName))
+            Text(model.title)
             Spacer()
-            if let count { Text("\(count) items") }
+            HStack(spacing: 6) {
+                Text("\(model.items.count) items")
+                if !model.selection.isEmpty { Text("· " + L("\(model.selection.count) selected")) }
+            }
         }
         .font(.system(size: 11))
         .foregroundStyle(Theme.secondary)

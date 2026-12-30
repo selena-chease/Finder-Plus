@@ -1076,3 +1076,12 @@
 "New tabs show" = "Os novos separadores mostram";
 "What a tab opened with ⌘T or the + button starts with" = "Com que começa um separador aberto com ⌘T ou o botão +";
 "Show details in Finder Plus or in Finder’s own window. More than 10 items always open in Finder Plus." = "Mostrar os detalhes no Finder Plus ou na janela do Finder. Mais de 10 itens abrem sempre no Finder Plus.";
+"Removable Volume" = "Volume amovível";
+"Remote Volume" = "Volume remoto";
+"Over 1 TB" = "Mais de 1 TB";
+"100 GB – 1 TB" = "100 GB – 1 TB";
+"10 – 100 GB" = "10 – 100 GB";
+"Under 10 GB" = "Menos de 10 GB";
+"Unknown size" = "Tamanho desconhecido";
+"Network" = "Rede";
+"The drive couldn’t be renamed to “%@”. The name may be too long or have characters this drive doesn’t allow." = "Não foi possível mudar o nome da unidade para “%@”. O nome pode ser longo demais ou ter caracteres que esta unidade não permite.";

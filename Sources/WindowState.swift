@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 import SwiftUI
 import AppKit
 
@@ -517,8 +518,25 @@ final class WindowState: ObservableObject {
         for tab in tabs { configureTab(tab) }
         fallbackBrowser.store = store
         restoreTabsIfNeeded()
+        driveMoves = store.driveMoves.sink { [weak self] in self?.followDrive(from: $0.from, to: $0.to) }
         // A day-old copy made for the clipboard is no longer needed.
         Task.detached(priority: .background) { FolderSets.removeStages(olderThan: 86_400) }
+    }
+
+    private var driveMoves: AnyCancellable?
+
+    /// Tabs, history and Undo stay with a drive that got another name.
+    private func followDrive(from old: String, to new: String) {
+        for tab in tabs {
+            for browser in [tab.browser] + tab.extraPanes { browser.followDrive(from: old, to: new) }
+        }
+        fallbackBrowser.followDrive(from: old, to: new)
+        func moved(_ entry: FileJournalEntry) -> FileJournalEntry {
+            FileJournalEntry(from: entry.from.moved(from: old, to: new), to: entry.to.moved(from: old, to: new), kind: entry.kind)
+        }
+        undoSteps = undoSteps.map { $0.map(moved) }
+        redoSteps = redoSteps.map { $0.map { RedoEntry(entry: moved($0.entry), trashedAt: $0.trashedAt?.moved(from: old, to: new)) } }
+        persistTabs()
     }
 
     // MARK: - Persistence
@@ -993,6 +1011,8 @@ final class WindowState: ObservableObject {
         openRequest = request
         let listed = source ?? focusedBrowser
         let known = urls.compactMap { url in listed.item(for: url).map { (url, $0.isBrowsable) } }
+        // Network is not a folder; servers are reached through its window.
+        if listed.listsDrives, urls.contains(where: { listed.item(for: $0)?.isNetwork == true }) { showConnectServer = true; return nil }
         if known.count == urls.count { open(known, in: source, inNewTab: inNewTab); return nil }
         return Task {
             let checked = await Task.detached(priority: .userInitiated) { urls.map { ($0, $0.isBrowsableDirectory) } }.value
@@ -1024,8 +1044,8 @@ final class WindowState: ObservableObject {
     }
 
     func quickLookSelection() {
-        if let url = selectedFiles.first { toggleQuickLook(url, among: focusedBrowser.items.map(\.url)) }
-        else if let shown = visiblePageSelection, let url = shown.url { toggleQuickLook(url, among: shown.urls) }
+        if let shown = visiblePageSelection, let url = shown.url { toggleQuickLook(url, among: shown.urls) }
+        else if let url = selectedFiles.first { toggleQuickLook(url, among: focusedBrowser.items.map(\.url)) }
     }
 
     var canQuickLook: Bool { !selectedFiles.isEmpty || visiblePageSelection?.url != nil }
@@ -1040,15 +1060,19 @@ final class WindowState: ObservableObject {
         }
     }
 
-    /// The drive selected on the computer page; `nil` when another page is shown.
-    var selectedDrive: URL? { selection == .computer ? visiblePageSelection?.url : nil }
+    /// The drive selected on the computer page; `nil` when another page is shown, or
+    /// when a file inside a drive is selected there.
+    var selectedDrive: URL? { selection == .computer && selectedFiles.isEmpty ? visiblePageSelection?.url : nil }
+
+    /// What the view commands act on: the folder of the active pane, or its drives on the computer page.
+    var shownBrowser: BrowserModel { selection == .computer ? focusedBrowser.drives : focusedBrowser }
 
     /// The computer page shows no folder, so commands must not fall back to the
     /// one in the tab behind it.
     var canUseFolderBehind: Bool { selection != .computer }
 
     /// Whether Open in Terminal and Open in Editor have a folder to open.
-    var canOpenInTools: Bool { canUseFolderBehind || selectedDrive != nil }
+    var canOpenInTools: Bool { canUseFolderBehind || selectedDrive != nil || !selectedFiles.isEmpty }
 
     func refresh() {
         if selection == .computer { store?.refreshSystemLocations() }
@@ -1058,7 +1082,7 @@ final class WindowState: ObservableObject {
     /// Opens the native macOS Quick Look panel. With a browser, the panel can
     /// step through that folder's other (unprotected) items.
     func quickLook(_ url: URL, in browser: BrowserModel? = nil) {
-        quickLook(url, among: browser?.items.map(\.url) ?? [])
+        quickLook(url, among: browser.map { BrowserModel.previewable($0.items) } ?? [])
     }
 
     func quickLook(_ url: URL, among listed: [URL]) {
@@ -1093,7 +1117,7 @@ final class WindowState: ObservableObject {
     }
 
     func peek(url: URL, in browser: BrowserModel) {
-        peek(url: url, among: browser.visibleItems.map(\.url))
+        peek(url: url, among: BrowserModel.previewable(browser.visibleItems))
     }
 
     private func peek(url: URL, among urls: [URL]) {
@@ -1133,6 +1157,7 @@ final class WindowState: ObservableObject {
     /// active pane. A selection nobody can see doesn't count.
     var currentToolFolder: URL {
         if let selectedDrive { return selectedDrive }
+        if selection == .computer { return focusedBrowser.drives.toolFolder }
         let browser = focusedBrowser
         return isBrowsingFolder && !showSearch ? browser.toolFolder : browser.directory
     }
@@ -1455,7 +1480,10 @@ final class WindowState: ObservableObject {
     func reloadAllPanes() async {
         guard let tab = activeTab else { return }
         let browsers = [tab.browser] + Array(tab.extraPanes.prefix(tab.paneLayout.paneCount - 1))
-        for browser in browsers { await browser.reload() }
+        for browser in browsers {
+            await browser.reload()
+            if browser.showsComputer { await browser.drives.reload() }
+        }
     }
 
     func moveNotes(_ journal: [FileJournalEntry]) {

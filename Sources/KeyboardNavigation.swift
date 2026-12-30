@@ -18,6 +18,9 @@ enum KeyMove {
 
     /// Towards the start of the list.
     var isBackward: Bool { self == .left || self == .up || self == .first }
+
+    /// With nothing selected, whether the key leads to the last item.
+    var startsAtEnd: Bool { self == .left || self == .up || self == .last }
 }
 
 /// A place in a view whose items are laid out in sections of equally wide rows.
@@ -144,7 +147,7 @@ extension BrowserModel {
         if let start {
             target = GridNavigation.target(from: start, move, counts: counts, columns: viewMode == .icons ? columns : 1)
         } else {
-            target = GridNavigation.target(from: GridPosition(section: 0, index: 0), move.isBackward && move != .first ? .last : .first,
+            target = GridNavigation.target(from: GridPosition(section: 0, index: 0), move.startsAtEnd ? .last : .first,
                                            counts: counts, columns: columns)
         }
         let url = sections[target.section][target.index].url
@@ -250,7 +253,7 @@ final class ColumnChain: ObservableObject {
     func move(_ move: KeyMove, extend: Bool, in browser: BrowserModel) -> Bool {
         guard let (column, index) = position(in: browser, backward: move.isBackward) else {
             let items = browser.items
-            guard let item = move.isBackward && move != .first ? items.last : items.first else { return false }
+            guard let item = move.startsAtEnd ? items.last : items.first else { return false }
             show(item, atColumn: 0, in: browser)
             return true
         }

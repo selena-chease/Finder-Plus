@@ -436,6 +436,13 @@ No case here sends anything to the Trash.
 | TV-04 | The Quick Look menu command after leaving the tag page | Off | ✓ |
 | TV-05 | Down and Space while the table of the detailed list has the keyboard | The next item is previewed | ✓ |
 | TG-05 | …a file that is no database, and none | Empty; nothing created | ✓ |
+| CP-01…03 | Drives of every kind, grouped by kind and by size, sorted by kind | Sections in a fixed order; Network last | ✓ |
+| CP-04 | The view, order and grouping of the computer page | Its own, apart from the folder behind it; back in icons it is grouped by kind again; a copied pane takes them over | ✓ |
+| CP-05 | File commands with a drive selected, a folder inside it, and both | They never act on a drive, only on what is inside | ✓ |
+| CP-06 | Open Network | The window for connecting to a server | ✓ |
+| CP-07 | End and Home on the computer page, in each of its five views | The last and the first entry; Quick Look follows | ✓ |
+| CP-08 | Rename with a drive, a folder inside it, both, and Network selected; empty names and names with / or : | Offered for one drive that allows it or for one item inside; bad names are refused | ✓ |
+| CP-09 | A drive gets another path while a folder on it is open | The tab, its history, the selection, Undo, favorites and saved tabs follow; a drive with a similar name is left alone | ✓ |
 | GV-01…04 | Height of the gallery's preview: at first, dragged past both ends, dragged to 300, in a pane too short to divide | 70%; both parts stay visible; 300; not divided | ✓ |
 | UT-01…04 | `Shell.run`: arguments, missing tool, failing tool, one that hangs, 300 KB of output | Passed on as is; `nil`; `nil` or its output; stopped; complete | ✓ |
 | UT-05 | `DiskSpace` of a folder and a missing one | Free is at most the total; `nil` | ✓ |

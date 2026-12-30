@@ -13,13 +13,17 @@ struct PreviewPane: View {
     var body: some View {
         Group {
             if let item {
-                if item.isBrowsable {
+                if item.isBrowsable, item.drive == nil {
                     FolderGlanceView(folder: item)
                         .id(item.url)
                 } else {
                     PreviewContent(item: item)
                         .id(item.url)
                 }
+            } else if browser.listsDrives {
+                Image(systemName: ComputerInfo.symbol)
+                    .font(.system(size: 34))
+                    .foregroundStyle(Theme.tertiary)
             } else {
                 CurrentFolderInspector(browser: browser)
                     .id(browser.directory)
@@ -63,7 +67,10 @@ struct PreviewContent: View {
     private var scrolling: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                CommonFilePreview(url: item.url, payload: payload, compact: true)
+                Group {
+                    if item.drive != nil { ItemIconPreview(item: item) }
+                    else { CommonFilePreview(url: item.url, payload: payload, compact: true) }
+                }
                     .frame(height: 232)
                     .clipped()
                 details
@@ -74,7 +81,10 @@ struct PreviewContent: View {
 
     private func divided(previewHeight: CGFloat, total: CGFloat) -> some View {
         VStack(spacing: 0) {
-            CommonFilePreview(url: item.url, payload: payload)
+            Group {
+                if ItemIconPreview.suits(item) { ItemIconPreview(item: item) }
+                else { CommonFilePreview(url: item.url, payload: payload) }
+            }
                 .frame(height: previewHeight)
                 .clipped()
             GalleryPreviewDivider(share: $share, total: total)
@@ -100,7 +110,15 @@ struct PreviewContent: View {
             }
 
             HStack(spacing: 6) {
-                if ProtectedArchive.isProtected(item.url) {
+                if let drive = item.drive {
+                    FileOSPillButton(title: drive.category == .network ? "Connect to Server…" : "Open",
+                                     symbol: drive.category == .network ? "network" : "arrow.up.forward.app", prominent: true, iconOnly: true) {
+                        window.open([item.url], in: window.shownBrowser)
+                    }
+                    if drive.canEject {
+                        FileOSPillButton(title: "Eject", symbol: "eject", iconOnly: true) { window.eject(drive) }
+                    }
+                } else if ProtectedArchive.isProtected(item.url) {
                     FileOSPillButton(title: "Unlock", symbol: "lock.open", prominent: true, iconOnly: true) { window.unlock([item.url]) }
                 } else {
                     FileOSPillButton(title: "Open", symbol: "arrow.up.forward.app", prominent: true, iconOnly: true) { window.open([item.url], in: window.focusedBrowser) }
@@ -111,19 +129,53 @@ struct PreviewContent: View {
 
             Divider().overlay(Theme.stroke)
 
-            // The Photos library's tags are never read, so they can't be edited here.
-            if item.ext != "photoslibrary" { InspectorTagsSection(item: item) }
-            InspectorInfoSection(item: item, payload: payload)
+            if let drive = item.drive {
+                if drive.category != .network { InspectorDriveSection(item: item, drive: drive) }
+            } else {
+                // The Photos library's tags are never read, so they can't be edited here.
+                if item.ext != "photoslibrary" { InspectorTagsSection(item: item) }
+                InspectorInfoSection(item: item, payload: payload)
+            }
         }
     }
 
     private func load() async {
         payload = nil
+        guard item.drive == nil else { return }
         let loaded = await FilePreviewPayload.load(item.url)
         guard !Task.isCancelled else { return }
         payload = loaded
     }
 
+}
+
+/// A folder, an app or a drive as one icon that fills the panel, as in Finder's gallery.
+private struct ItemIconPreview: View {
+    let item: FileItem
+
+    /// Everything else has contents to show.
+    static func suits(_ item: FileItem) -> Bool {
+        item.drive != nil || item.isBrowsable
+            || !ProtectedArchive.isProtected(item.url) && FileThumbnailStyle.forURL(item.url) == .nativeIcon
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let width = max(0, geo.size.width - 24), height = max(0, geo.size.height - 24)
+            Group {
+                if item.drive != nil {
+                    DriveIcon(item: item, size: min(width, height))
+                } else if item.isBrowsable {
+                    // Finder's folder picture is square; the app's own is wider than high.
+                    FolderIcon(url: item.url, width: FolderIconSettings.shared.style == .finder ? min(width, height) : min(width, height / 0.72))
+                } else {
+                    FileThumbnail(url: item.url, size: min(width, height))
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .accessibilityHidden(true)
+    }
 }
 
 /// How the gallery divides its height between the preview and the details under it.

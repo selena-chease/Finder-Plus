@@ -231,13 +231,11 @@ struct DetailView: View {
                     .transition(.opacity)
             } else {
                 switch window.selection ?? .home {
-                // One case for both, so that the panes stay when the active one changes.
-                case _ where window.isBrowsingFolder || window.selection == .computer && window.paneLayout != .single:
+                // Folders and the computer page, so that the panes stay when the active one changes.
+                case _ where window.showsPanes:
                     BrowserContainerView()
                 case .home:
                     HomeView()
-                case .computer:
-                    ComputerDrivesView()
                 case .smartDownloads:
                     SmartDownloadsView(targetFolder: window.tidyTargetURL ?? store.downloadsURL)
                         .id((window.tidyTargetURL ?? store.downloadsURL).path)
@@ -275,7 +273,7 @@ struct DetailView: View {
                 case .markdown(let url):
                     MarkdownPageView(url: url, onBack: { window.closeMarkdown() })
                         .id(url)
-                case .folder, .location, .trash, .network:
+                case .folder, .location, .trash, .network, .computer:
                     EmptyView() // Shown by the first case.
                 }
             }
@@ -619,21 +617,21 @@ struct FilesCommands: Commands {
                 }
             }
             Divider()
-            Button("as Icons") { window?.focusedBrowser.viewMode = .icons }
+            Button("as Icons") { window?.shownBrowser.viewMode = .icons }
                 .keyboardShortcut("1")
-                .disabled(!can.changeFolder)
-            Button("as List") { window?.focusedBrowser.viewMode = .list }
+                .disabled(!can.changeView)
+            Button("as List") { window?.shownBrowser.viewMode = .list }
                 .keyboardShortcut("2")
-                .disabled(!can.changeFolder)
-            Button("as Tree") { window?.focusedBrowser.viewMode = .tree }
+                .disabled(!can.changeView)
+            Button("as Tree") { window?.shownBrowser.viewMode = .tree }
                 .keyboardShortcut("5")
-                .disabled(!can.changeFolder)
-            Button("as Columns") { window?.focusedBrowser.viewMode = .columns }
+                .disabled(!can.changeView)
+            Button("as Columns") { window?.shownBrowser.viewMode = .columns }
                 .keyboardShortcut("4")
-                .disabled(!can.changeFolder)
-            Button("as Gallery") { window?.focusedBrowser.viewMode = .gallery }
+                .disabled(!can.changeView)
+            Button("as Gallery") { window?.shownBrowser.viewMode = .gallery }
                 .keyboardShortcut("3")
-                .disabled(!can.changeFolder)
+                .disabled(!can.changeView)
             Button("Toggle Hidden Files") {
                 if let window { window.focusedBrowser.showHidden.toggle() }
             }
@@ -647,7 +645,7 @@ struct FilesCommands: Commands {
             Divider()
             Button("Open") {
                 if let drive = window?.selectedDrive { window?.openFolder(drive) }
-                else if let window { window.open(window.selectedFiles, in: window.focusedBrowser) }
+                else if let window { window.open(window.selectedFiles, in: window.shownBrowser) }
             }
             .keyboardShortcut("o")
             .disabled(!can.open)
@@ -684,11 +682,9 @@ struct FilesCommands: Commands {
             .keyboardShortcut("t", modifiers: [.command, .option])
             .disabled(window?.canUseFolderBehind == false)
             Button("Rename…") {
-                if let window, !window.selectedFiles.isEmpty, let item = window.focusedBrowser.selectedItems.first {
-                    window.sheet = .rename(item)
-                }
+                if let window, let item = window.itemToRename { window.sheet = .rename(item) }
             }
-            .disabled(can.files.count != 1)
+            .disabled(!can.rename)
             if let window, let store {
                 FileToolMenuItems(urls: can.files, window: window, store: store)
             }

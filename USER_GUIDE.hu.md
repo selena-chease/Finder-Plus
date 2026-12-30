@@ -57,10 +57,13 @@ Az oldalsáv csoportjai: Kezdőlap, Helyek, Meghajtók, Munkaterületek, Gyűjte
 
 A **⇧⌘C** vagy az oldalsávon a Mac neve egy oldalon mutatja az indítólemezt, a cserélhető és a távoli köteteket, mindegyiket a szabad helyével. Ide jut akkor is, ha egy meghajtó legfelső mappájából a **⌘↑** billentyűvel feljebb lép.
 
+- A meghajtók is megjeleníthetők mind az öt [nézetben](#nézetek), rendezhetők név, típus, dátum és méret szerint, ikonnézetben pedig csoportosíthatók is. Az oldal a saját nézetét használja, nem a mappákét. A panelek és az előnézeti panel is ugyanúgy működnek, mint a mappáknál.
+- Fa- és oszlopnézetben a meghajtók tartalma helyben is bejárható, és a benne lévő fájlokkal a szokásos műveletek végezhetők el.
 - A nyilak, a gépelés, a **Szóköz**, a **⌘Y**, a **⌘↓** és a **⌘I** a kijelölt meghajtóra hatnak. A meghajtó infóablaka a kapacitást és a szabad helyet mutatja, a fájlokat nem számolja össze.
 - A helyi menüből új lapon, a Terminalban vagy a szerkesztőben is megnyithatja a meghajtót, és a **Kiadás** paranccsal leválaszthatja.
+- A kijelölt meghajtót a **Return** billentyűvel vagy a helyi menü **Átnevezés…** parancsával nevezheti át. A rajta megnyitott lapok és a kedvencek követik az új nevet. Távoli és csak olvasható kötet nem nevezhető át, és az átnevezés nem vonható vissza a ⌘Z-vel.
 - A **Hálózat** ikon a szerverhez csatlakozás ablakát nyitja meg.
-- Az oldal egy lapon vagy panelen belül nyílik meg, mint egy mappa, és a program a lappal együtt visszaállítja. Fájlt másolni vagy áthelyezni nem lehet rá.
+- Az oldal egy lapon vagy panelen belül nyílik meg, mint egy mappa, és a program a lappal együtt visszaállítja. Fájlt másolni vagy áthelyezni nem lehet rá, ezért a címkék, a megosztás és a törlés gombja itt nem látszik.
 
 ### Lapok
 
@@ -74,7 +77,7 @@ Az új lap alapesetben az aktív panel másolata: ugyanaz a mappa, ugyanazzal a 
 | --- | --- | --- |
 | Ikonok | ⌘1 | Áttekintés előnézeti képekkel; csak itt lehet csoportosítani |
 | Lista | ⌘2 | Sok fájl, oszlopokkal |
-| Galéria | ⌘3 | Képek és dokumentumok nagy előnézettel; az előnézet magassága az alatta lévő sávval húzható, és a program megjegyzi |
+| Galéria | ⌘3 | Képek és dokumentumok nagy előnézettel, a mappák és az alkalmazások egyetlen nagy ikonnal; az előnézet kitölti a helyét, magassága az alatta lévő sávval húzható, és a program megjegyzi |
 | Oszlopok | ⌘4 | Mélyen egymásba ágyazott mappák |
 | Fa | ⌘5 | A mappák helyben nyílnak ki a → és ← billentyűvel; a program megjegyzi, melyik volt nyitva |
 

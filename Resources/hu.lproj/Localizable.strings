@@ -1076,3 +1076,12 @@
 "New tabs show" = "Az új lapok tartalma";
 "What a tab opened with ⌘T or the + button starts with" = "Mivel nyíljon meg a ⌘T-vel vagy a + gombbal nyitott lap";
 "Show details in Finder Plus or in Finder’s own window. More than 10 items always open in Finder Plus." = "Az adatok a Finder Plusban vagy a Finder saját ablakában jelenjenek meg. 10-nél több elem mindig a Finder Plusban nyílik meg.";
+"Removable Volume" = "Cserélhető kötet";
+"Remote Volume" = "Távoli kötet";
+"Over 1 TB" = "1 TB felett";
+"100 GB – 1 TB" = "100 GB – 1 TB";
+"10 – 100 GB" = "10 – 100 GB";
+"Under 10 GB" = "10 GB alatt";
+"Unknown size" = "Ismeretlen méret";
+"Network" = "Hálózat";
+"The drive couldn’t be renamed to “%@”. The name may be too long or have characters this drive doesn’t allow." = "A meghajtó nem nevezhető át erre: „%@”. A név túl hosszú lehet, vagy olyan karakter van benne, amelyet ez a meghajtó nem enged meg.";

@@ -97,11 +97,7 @@ struct InspectorInfoSection: View {
     @State private var packageSize: Int64?
     @State private var opensWith: String?
 
-    private struct Row: Identifiable {
-        let label: String
-        let value: String
-        var id: String { label }
-    }
+    private typealias Row = InspectorRow
 
     private var rows: [Row] {
         var rows: [Row] = []
@@ -140,7 +136,38 @@ struct InspectorInfoSection: View {
     }
 
     var body: some View {
-        let rows = rows
+        InspectorRows(rows: rows)
+            .task(id: item) { await load() }
+    }
+
+    private func load() async {
+        let url = item.url
+        let read = await Task.detached(priority: .userInitiated) { InspectorDetails.read(url) }.value
+        guard !Task.isCancelled else { return }
+        details = read
+        guard !item.isBrowsable else { return }
+        if !item.isPackage {
+            opensWith = NSWorkspace.shared.urlForApplication(toOpen: url)?.displayName
+        } else if item.ext != "photoslibrary" {
+            // Reading inside the Photos library would ask for permission.
+            let work = Task.detached(priority: .utility) { FileInfo.measure([url])?.size }
+            let size = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
+            if !Task.isCancelled { packageSize = size }
+        }
+    }
+}
+
+/// One fact, with its label in English.
+struct InspectorRow: Identifiable {
+    let label: String
+    let value: String
+    var id: String { label }
+}
+
+struct InspectorRows: View {
+    let rows: [InspectorRow]
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             InspectorSectionTitle("Information").padding(.bottom, 3)
             ForEach(rows) { row in
@@ -161,22 +188,28 @@ struct InspectorInfoSection: View {
             }
         }
         .font(.system(size: 11))
-        .task(id: item) { await load() }
     }
+}
 
-    private func load() async {
-        let url = item.url
-        let read = await Task.detached(priority: .userInitiated) { InspectorDetails.read(url) }.value
-        guard !Task.isCancelled else { return }
-        details = read
-        guard !item.isBrowsable else { return }
-        if !item.isPackage {
-            opensWith = NSWorkspace.shared.urlForApplication(toOpen: url)?.displayName
-        } else if item.ext != "photoslibrary" {
-            // Reading inside the Photos library would ask for permission.
-            let work = Task.detached(priority: .utility) { FileInfo.measure([url])?.size }
-            let size = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
-            if !Task.isCancelled { packageSize = size }
+/// How full a drive is.
+struct InspectorDriveSection: View {
+    let item: FileItem
+    let drive: ComputerVolumeItem
+
+    var body: some View {
+        let used = max(0, drive.total - drive.free)
+        VStack(alignment: .leading, spacing: 12) {
+            if drive.total > 0 {
+                SegmentedStorageBar(segments: [StorageSegment(label: "Used", value: Double(used), color: Theme.accent)],
+                                    total: Double(drive.total), height: 8, showLegend: false)
+                    .accessibilityHidden(true)
+            }
+            InspectorRows(rows: [
+                InspectorRow(label: "Capacity", value: drive.total > 0 ? Formatters.amount(drive.total) : ""),
+                InspectorRow(label: "Used", value: drive.total > 0 ? Formatters.amount(used) : ""),
+                InspectorRow(label: "Free", value: drive.total > 0 ? Formatters.amount(drive.free) : ""),
+                InspectorRow(label: "Created", value: item.created.map(Formatters.date) ?? ""),
+            ].filter { !$0.value.isEmpty })
         }
     }
 }

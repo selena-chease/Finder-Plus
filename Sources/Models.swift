@@ -16,14 +16,18 @@ struct FileItem: Identifiable, Hashable {
     /// When the item was put into its folder.
     var added: Date? = nil
     var isAlias: Bool = false
+    /// Set for a drive on the Computer page, and for Network there.
+    var drive: ComputerVolumeItem? = nil
 
     var id: URL { url }
 
     func with(tags: [String], colors: [String: Int]) -> FileItem {
         FileItem(url: url, name: name, isDirectory: isDirectory, isPackage: isPackage, isHidden: isHidden,
                  size: size, modified: modified, created: created, kind: kind, tags: tags, tagColorIndices: colors,
-                 added: added, isAlias: isAlias)
+                 added: added, isAlias: isAlias, drive: drive)
     }
+    /// Network on the Computer page: not something on a disk, but a way to connect to a server.
+    var isNetwork: Bool { drive?.category == .network }
     var isBrowsable: Bool { isDirectory && !isPackage }
     var ext: String { url.pathExtension.lowercased() }
     var group: FileKindGroup { FileKindGroup.of(self) }
@@ -68,6 +72,15 @@ enum SortKey: String, CaseIterable, Identifiable {
         case .tags: return "Tags"
         }
     }
+}
+
+extension SortKey {
+    /// The Computer page: drives have no extension, tags or date they were added.
+    static let forDrives: [SortKey] = [.name, .kind, .date, .created, .size]
+}
+
+extension Grouping {
+    static let forDrives: [Grouping] = [.none, .name, .kind, .modified, .date, .size]
 }
 
 enum Grouping: String, CaseIterable, Identifiable {
@@ -242,7 +255,10 @@ enum DirectoryLoader {
             var result = ComparisonResult.orderedSame
             switch key {
             case .name: break
-            case .kind: result = a.kind.localizedStandardCompare(b.kind)
+            case .kind:
+                if let first = a.drive?.category.rawValue, let second = b.drive?.category.rawValue {
+                    if first != second { result = first < second ? .orderedAscending : .orderedDescending }
+                } else { result = a.kind.localizedStandardCompare(b.kind) }
             case .date: result = (a.modified ?? .distantPast).compare(b.modified ?? .distantPast)
             case .created: result = (a.created ?? .distantPast).compare(b.created ?? .distantPast)
             case .added: result = (a.added ?? .distantPast).compare(b.added ?? .distantPast)

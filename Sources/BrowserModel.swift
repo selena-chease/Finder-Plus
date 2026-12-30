@@ -19,6 +19,19 @@ final class BrowserModel: ObservableObject {
     var onDirectoryChanged: ((BrowserModel) -> Void)?
     /// Whether the pane is at the computer page, above the folder it showed last.
     @Published var showsComputer = false
+    /// Whether this lists the Mac's drives rather than a folder.
+    let listsDrives: Bool
+    private var drivesModel: BrowserModel?
+    /// The Computer page of this pane, with a view, order and selection of its own.
+    var drives: BrowserModel {
+        if let drivesModel { return drivesModel }
+        let model = BrowserModel(directory: URL(fileURLWithPath: "/Volumes", isDirectory: true), autoLoad: false, listsDrives: true)
+        model.store = store
+        drivesModel = model
+        return model
+    }
+    /// Goes up after every reload in column view, whose deeper columns are read apart from the listing.
+    @Published private(set) var columnReloads = 0
     @Published private var listing = Listing()
     var items: [FileItem] { listing.items }
     var alternateRows: Set<URL> { listing.alternateRows }
@@ -38,6 +51,8 @@ final class BrowserModel: ObservableObject {
         didSet {
             if viewMode != .icons && grouping != .none {
                 grouping = .none
+            } else if listsDrives, viewMode == .icons, oldValue != .icons {
+                grouping = .kind
             }
             if viewMode == .tree {
                 if oldValue != .tree { Task { await loadTree() } }
@@ -73,10 +88,12 @@ final class BrowserModel: ObservableObject {
     private var watchSource: DispatchSourceFileSystemObject?
     private var refreshTask: Task<Void, Never>?
     private var hasLoadedOnce = false
-    weak var store: AppStore?
+    weak var store: AppStore? { didSet { drivesModel?.store = store } }
 
-    init(directory: URL, autoLoad: Bool = true) {
+    init(directory: URL, autoLoad: Bool = true, listsDrives: Bool = false) {
         self.directory = directory
+        self.listsDrives = listsDrives
+        if listsDrives { grouping = .kind }
         if autoLoad {
             hasLoadedOnce = true
             Task { await reload() }
@@ -102,10 +119,11 @@ final class BrowserModel: ObservableObject {
         sortAscending = other.sortAscending
         // Setting this rereads the folder, so leave it alone when it is the same.
         if showHidden != other.showHidden { showHidden = other.showHidden }
+        if let model = other.drivesModel { drives.copyViewOptions(from: model) }
     }
 
     var title: String {
-        if showsComputer { return store?.sidebarLabel("drives", "computer", default: ComputerInfo.displayName) ?? ComputerInfo.displayName }
+        if showsComputer || listsDrives { return store?.sidebarLabel("drives", "computer", default: ComputerInfo.displayName) ?? ComputerInfo.displayName }
         return directory.locationName ?? directory.lastPathComponent
     }
 
@@ -184,6 +202,9 @@ final class BrowserModel: ObservableObject {
     }
     private var shareCache: [URL]?
 
+    /// What Peek and Quick Look can step through.
+    static func previewable(_ items: [FileItem]) -> [URL] { items.filter { !$0.isNetwork }.map(\.url) }
+
     var folders: [FileItem] { listing.folders }
     var files: [FileItem] { listing.files }
     var dateGroups: [(label: String, items: [FileItem])] { listing.dateGroups }
@@ -206,6 +227,7 @@ final class BrowserModel: ObservableObject {
 
     /// Labels are English keys, translated where they are shown.
     nonisolated static func sections(_ items: [FileItem], by grouping: Grouping) -> [(label: String, items: [FileItem])] {
+        if items.contains(where: { $0.drive != nil }), let sections = driveSections(items, by: grouping) { return sections }
         switch grouping {
         case .none, .date, .tags: return []
         case .folders:
@@ -240,6 +262,33 @@ final class BrowserModel: ObservableObject {
                 .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
                 .map { (label: $0.key, items: $0.value) }
             return folderSection(items) + named + (groups[""].map { [("No extension", $0)] } ?? [])
+        }
+    }
+
+    /// Drives have kinds and sizes of their own; `nil` for a grouping that needs neither.
+    nonisolated private static func driveSections(_ items: [FileItem], by grouping: Grouping) -> [(label: String, items: [FileItem])]? {
+        func group(_ labels: [String], _ label: (ComputerVolumeItem) -> String) -> [(label: String, items: [FileItem])] {
+            let groups = Dictionary(grouping: items) { $0.drive.map(label) ?? "" }
+            return labels.compactMap { name in groups[name].map { (name, $0) } }
+        }
+        switch grouping {
+        case .kind:
+            return group(["Startup Disk", "Removable Volumes", "Remote Volumes"]) { drive in
+                switch drive.category {
+                case .startup: return "Startup Disk"
+                case .removable: return "Removable Volumes"
+                case .remote, .network: return "Remote Volumes"
+                }
+            }
+        case .size:
+            let steps: [(label: String, least: Int64)] = [
+                ("Over 1 TB", 1_000_000_000_000), ("100 GB – 1 TB", 100_000_000_000),
+                ("10 – 100 GB", 10_000_000_000), ("Under 10 GB", 1),
+            ]
+            return group(steps.map(\.label) + ["Unknown size"]) { drive in
+                steps.first { drive.total >= $0.least }?.label ?? "Unknown size"
+            }
+        default: return nil
         }
     }
 
@@ -327,6 +376,22 @@ final class BrowserModel: ObservableObject {
         Task { await reload() }
     }
 
+    /// The drive this folder is on got another path.
+    func followDrive(from old: String, to new: String) {
+        func moved(_ url: URL) -> URL { url.moved(from: old, to: new) }
+        backStack = backStack.map(moved)
+        forwardStack = forwardStack.map(moved)
+        expandedFolders = Set(expandedFolders.map(moved))
+        let picked = Set(selection.map(moved))
+        if picked != selection { selection = picked }
+        drivesModel?.followDrive(from: old, to: new)
+        guard moved(directory) != directory else { return }
+        directory = moved(directory)
+        guard hasLoadedOnce else { return }
+        startWatching()
+        Task { await reload() }
+    }
+
     func goBack() {
         guard let url = backStack.popLast() else { return }
         forwardStack.append(directory)
@@ -361,8 +426,10 @@ final class BrowserModel: ObservableObject {
         scan?.cancel()
         // A sort already under way is left alone: `resort` replaces it if the
         // listing turns out to have changed.
+        let volumes = listsDrives ? store?.volumes ?? [] : nil, network = store?.showNetwork ?? true
         let task = Task.detached(priority: .userInitiated) {
-            DirectoryLoader.load(url, showHidden: hidden)
+            volumes.map { ComputerVolumeItem.listing(volumes: $0, network: network) }
+                ?? DirectoryLoader.load(url, showHidden: hidden)
         }
         scan = task
         var fresh = await task.value
@@ -414,6 +481,8 @@ final class BrowserModel: ObservableObject {
             if kept.count != selection.count { selection = kept }
         }
         if isLoading { isLoading = false }
+        if viewMode == .columns { columnReloads += 1 }
+        guard !listsDrives else { return }
         if !unchanged {
             await FinderTagCatalog.shared.register(loaded) { self.loadToken == token }
         }
@@ -567,5 +636,14 @@ final class BrowserModel: ObservableObject {
                 self.watchSource = source
             }
         }
+    }
+}
+
+extension URL {
+    /// The same item after the folder at `old`, which it is or lies in, went to `new`.
+    func moved(from old: String, to new: String) -> URL {
+        let path = standardizedFileURL.path
+        guard path == old || path.hasPrefix(old + "/") else { return self }
+        return URL(fileURLWithPath: new + path.dropFirst(old.count), isDirectory: hasDirectoryPath)
     }
 }
