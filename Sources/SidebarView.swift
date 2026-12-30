@@ -52,14 +52,14 @@ struct SidebarView: View {
                 }
 
                 Section {
-                    nav(.home) { SidebarLabel(store.t("sidebar.home"), symbol: "house") }
+                    nav(.home) { SidebarLabel(store.t("Home"), symbol: "house") }
                 }
 
                 Section {
                     let order = locationIDs
                     ForEach(order, id: \.self) { id in locationRow(id, in: "locations", order: order) }
                 } header: {
-                    sectionHeader(store.t("sidebar.locations"), help: store.t("sidebar.addLocation"), action: chooseLocations)
+                    sectionHeader(store.t("sidebar.locations"), help: store.t("Add Location"), action: chooseLocations)
                         .modifier(leadingDrop(group: "locations", order: locationIDs))
                         .contextMenu { restoreMenu("locations") }
                 }
@@ -86,14 +86,14 @@ struct SidebarView: View {
                                         for url in urls { _ = store.addWorkspaceURL(url, to: ws.id) }
                                     })
                                     .contextMenu {
-                                        Button(store.t("sidebar.open")) { window.selection = .workspace(ws.id) }
+                                        Button(store.t("Open")) { window.selection = .workspace(ws.id) }
                                         Button("Rename…") { beginRename("workspaces", id, ws.name) }
-                                        Button(store.t("sidebar.deleteWorkspace"), role: .destructive) { window.deleteWorkspace(ws) }
+                                        Button(store.t("Delete Workspace"), role: .destructive) { window.deleteWorkspace(ws) }
                                     }
                             }
                         }
                     } header: {
-                        sectionHeader(store.t("sidebar.workspaces"), help: store.t("sidebar.newWorkspace")) { window.showNewWorkspace = true }
+                        sectionHeader(store.t("Workspaces"), help: store.t("New Workspace…")) { window.showNewWorkspace = true }
                             .modifier(leadingDrop(group: "workspaces", order: workspaceIDs))
                     }
                 }
@@ -114,7 +114,7 @@ struct SidebarView: View {
                                     window.statusMessage = added > 0 ? L("Added \(added) to “\(item.name)”") : L("Already in “\(item.name)”")
                                 } : nil))
                                 .contextMenu {
-                                    Button(store.t("sidebar.open")) { window.selection = .vault(item.id) }
+                                    Button(store.t("Open")) { window.selection = .vault(item.id) }
                                     Button("Rename…") { renamingCollection = item }
                                     Button(item.isMemories ? "Remove Collection…" : "Delete Collection…", role: .destructive) { removingCollection = item }
                                 }
@@ -136,7 +136,7 @@ struct SidebarView: View {
                         }
                         ForEach(order, id: \.self) { id in favoriteRow(id, order: order) }
                     } header: {
-                        sectionHeader(store.t("sidebar.favorites"), help: store.t("sidebar.addBookmark"), action: chooseBookmarks)
+                        sectionHeader(store.t("Favorites"), help: store.t("Add Favorite"), action: chooseBookmarks)
                             .modifier(leadingDrop(group: "favorites", order: favoriteIDs) { urls, place in addFavorites(urls, at: place) })
                     }
                 }
@@ -156,7 +156,7 @@ struct SidebarView: View {
                             }
                             .modifier(tagDrop(id, order: order))
                             .contextMenu {
-                                Button(store.t("sidebar.open")) { window.selection = .tag(tag.name) }
+                                Button(store.t("Open")) { window.selection = .tag(tag.name) }
                                 Divider()
                                 TagMenuItems(name: tag.name, request: $tagRequest)
                                 Button("Hide") { store.hideSidebarItem("tags", id) }
@@ -168,7 +168,7 @@ struct SidebarView: View {
                     }
                     nav(.allTags) { SidebarLabel("All Tags", symbol: "tag") }
                 } header: {
-                    sectionHeader(store.t("sidebar.tags"), help: store.t("sidebar.addTag")) { showAddTag = true }
+                    sectionHeader(store.t("Tags"), help: store.t("sidebar.addTag")) { showAddTag = true }
                         .modifier(leadingDrop(group: "tags", order: tagIDs))
                         .contextMenu { restoreMenu("tags") }
                 }
@@ -178,7 +178,7 @@ struct SidebarView: View {
                         let order = networkIDs
                         ForEach(order, id: \.self) { id in networkRow(id, order: order) }
                     } header: {
-                        sectionHeader(store.t("sidebar.network"), help: store.t("sidebar.addNetworkServer")) {
+                        sectionHeader(store.t("Network"), help: store.t("sidebar.addNetworkServer")) {
                             connectTarget = NetworkServer(name: "", address: "smb://")
                         }
                         .modifier(leadingDrop(group: "network", order: networkIDs))
@@ -395,8 +395,8 @@ struct SidebarView: View {
         case "clean": return store.t("sidebar.freeUpSpace")
         case "packages": return store.t("sidebar.installed")
         case "spacelens": return store.t("sidebar.spaceLens")
-        case "sync": return store.t("sidebar.sync")
-        case "agents": return store.t("sidebar.aiAgents")
+        case "sync": return store.t("Synchronization")
+        case "agents": return store.t("AI Agents")
         default: return store.t("sidebar.aboutMac")
         }
     }
@@ -480,7 +480,7 @@ struct SidebarView: View {
         switch id {
         case "computer": return ComputerInfo.displayName
         case "icloud": return store.t("sidebar.iCloudDrive")
-        case "iphone": return iphone.deviceName ?? store.t("sidebar.yourIPhone")
+        case "iphone": return iphone.deviceName ?? store.t("Your iPhone")
         case "applications": return URL(fileURLWithPath: "/Applications").displayName
         case "trash": return store.t("sidebar.trash")
         default:
@@ -521,7 +521,7 @@ struct SidebarView: View {
             if store.showFavorites {
                 Button(store.isBookmarked(url) ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) { store.toggleBookmark(url) }
             }
-            Button(store.isPinned(url) ? store.t("sidebar.unpinFromHome") : store.t("sidebar.pinToHome")) { store.togglePin(url) }
+            Button(store.isPinned(url) ? store.t("Unpin from Home") : store.t("Pin to Home")) { store.togglePin(url) }
             Divider()
         }
         if id == "trash" {
@@ -589,14 +589,14 @@ struct SidebarView: View {
                                     label: SidebarLabel(mark.displayName, symbol: isFolder ? symbol(for: url) : "doc"))
                 .modifier(reorderRow(group: "favorites", id: id, order: order, inserts: { urls, place in addFavorites(urls, at: place) }))
                 .contextMenu {
-                    Button(store.t("sidebar.open")) { openFavorite(url, folder: isFolder) }
+                    Button(store.t("Open")) { openFavorite(url, folder: isFolder) }
                     Button("Show in Enclosing Folder") {
                         window.openFolder(url.deletingLastPathComponent())
                         window.focusedBrowser.selection = [url]
                     }
                     FileShareMenuItem(urls: [url], title: store.t("browser.share"))
                     if isFolder {
-                        Button(store.isPinned(url) ? store.t("sidebar.unpinFromHome") : store.t("sidebar.pinToHome")) { store.togglePin(url) }
+                        Button(store.isPinned(url) ? store.t("Unpin from Home") : store.t("Pin to Home")) { store.togglePin(url) }
                     }
                     Divider()
                     Button("Rename…") { beginRename("favorites", id, mark.displayName) }
@@ -622,9 +622,9 @@ struct SidebarView: View {
             NetworkServerRow(server: server, onConnect: { connectTarget = server })
                 .modifier(reorderRow(group: "network", id: id, order: order))
                 .contextMenu {
-                    Button(store.t("sidebar.connect")) { connectTarget = server }
+                    Button(store.t("Connect")) { connectTarget = server }
                     Button("Rename…") { beginRename("network", id, server.name) }
-                    Button(store.t("sidebar.remove"), role: .destructive) {
+                    Button(store.t("Remove"), role: .destructive) {
                         store.networkServers.removeAll { $0.id == server.id }
                     }
                 }
@@ -664,8 +664,8 @@ struct SidebarView: View {
                 }
             }
         case "spacelens": nav(.spaceLens) { SidebarLabel(label("tools", "spacelens", store.t("sidebar.spaceLens")), symbol: "circle.hexagongrid") }
-        case "sync": nav(.sync) { SidebarLabel(label("tools", "sync", store.t("sidebar.sync")), symbol: "arrow.triangle.2.circlepath") }
-        case "agents": nav(.aiAgents) { SidebarLabel(label("tools", "agents", store.t("sidebar.aiAgents")), symbol: "cpu") }
+        case "sync": nav(.sync) { SidebarLabel(label("tools", "sync", store.t("Synchronization")), symbol: "arrow.triangle.2.circlepath") }
+        case "agents": nav(.aiAgents) { SidebarLabel(label("tools", "agents", store.t("AI Agents")), symbol: "cpu") }
         default: nav(.aboutMac) { SidebarLabel(label("tools", "about", store.t("sidebar.aboutMac")), symbol: "desktopcomputer") }
         }
     }

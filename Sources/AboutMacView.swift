@@ -14,7 +14,6 @@ struct MacInfo {
     var diskFree: Int64 = 0
     var diskTotal: Int64 = 0
     var fileSystem = "APFS"
-    var battery = "No battery"
     var batteryPercent = "—"
     var batteryMaxCapacity = "—"
     var batteryCycles = "—"

@@ -12,7 +12,6 @@
 "%@ | %lld items" = "%@ | %lld elementi";
 "%@ · %lld items" = "%@ · %lld elementi";
 "%@ · %lld new in Downloads" = "%@ · %lld nuovi in Download";
-"%@ · %lld of %lld" = "%@ · %lld di %lld";
 "%@ · changed %@" = "%@ · modificato %@";
 "%@%lld photos and videos on the phone" = "%@%lld foto e video sul telefono";
 "%lld changed or unsafe duplicates skipped" = "%lld duplicati modificati o non sicuri ignorati";
@@ -83,12 +82,11 @@
 "Apps" = "App";
 "Apps not opened in over 6 months." = "App non aperte da oltre 6 mesi.";
 "Architecture" = "Architettura";
-"AUD" = "AUD";
 "Add" = "Aggiungi";
 "Add Favorite" = "Aggiungi Preferito";
 "Add Files…" = "Aggiungi file…";
 "Add Folders…" = "Aggiungi cartelle…";
-"Add Location" = "Aggiungi località";
+"Add Location" = "Aggiungi posizione";
 "Add Note" = "Aggiungi nota";
 "Add Note…" = "Aggiungi nota…";
 "Add Photos, Videos or Folders…" = "Aggiungi foto, video o cartelle…";
@@ -156,7 +154,6 @@
 "Empty Trash" = "Svuota Cestino";
 "Empty Trash…" = "Svuota Cestino…";
 "Emptying the Trash…" = "Svuotamento del Cestino…";
-"FILES" = "FILE";
 "Filter" = "Filtra";
 "First %lld items" = "Primi %lld elementi";
 "Flat Copy (Files Only)" = "Copia piatta (solo file)";
@@ -222,7 +219,6 @@
 "Choose an encrypted backup made with this master key." = "Scegli un backup crittografato creato con questa chiave principale.";
 "Choose an unencrypted .fpcollection backup." = "Scegli un backup .fpcollection non crittografato.";
 "Choose dark, light, or follow macOS" = "Scegli scuro, chiaro o segui macOS";
-"Choose folder…" = "Scegli cartella…";
 "Choose or drop a folder" = "Scegli o trascina una cartella";
 "Choose regular files only." = "Scegli solo file normali.";
 "Choose…" = "Scegli…";
@@ -292,8 +288,6 @@
 "Developer caches" = "Cache di sviluppo";
 "Dimensions" = "Dimensioni";
 "Disk Space" = "Spazio su disco";
-"DMG" = "DMG";
-"DOC" = "DOC";
 "Date" = "Data";
 "Delete" = "Elimina";
 "Delete Collection…" = "Elimina raccolta…";
@@ -330,7 +324,6 @@
 "Dropbox" = "Dropbox";
 "Dual Pane" = "Doppio riquadro";
 "Duplicates" = "Duplicati";
-"EEE" = "EEE";
 "Each collection supports up to 64 MiB total, including metadata." = "Ogni raccolta supporta fino a 64 MiB in totale, metadati inclusi.";
 "Edit" = "Modifica";
 "Edit Description" = "Modifica descrizione";
@@ -367,7 +360,6 @@
 "Extracted %@" = "Estratto %@";
 "Extracted %lld archive%@" = "%lld archivi estratti%@";
 "Favorite" = "Preferito";
-"FILE" = "FILE";
 "File system" = "File system";
 "Files larger than 500 MB in Downloads & Desktop." = "File superiori a 500 MB in Download e Scrivania.";
 "Files untouched in Downloads for over 90 days." = "File in Download non toccati da oltre 90 giorni.";
@@ -419,7 +411,6 @@
 "Home" = "Home";
 "Hungary" = "Ungheria";
 "ID card" = "Carta d’identità";
-"IMG" = "IMG";
 "Icons" = "Icone";
 "Idle lock" = "Blocco per inattività";
 "Images" = "Immagini";
@@ -521,7 +512,6 @@
 "New name" = "Nuovo nome";
 "New password" = "Nuova password";
 "Next Tab" = "Pannello successivo";
-"No battery" = "Nessuna batteria";
 "No Finder tags found" = "Nessun tag del Finder trovato";
 "No Homebrew, npm, pip, Cargo or Go packages detected." = "Nessun pacchetto Homebrew, npm, pip, Cargo o Go rilevato.";
 "No Items Selected" = "Nessun elemento selezionato";
@@ -550,7 +540,6 @@
 "OK" = "OK";
 "Old downloads" = "Download vecchi";
 "On battery" = "A batteria";
-"ON THIS PAGE" = "IN QUESTA PAGINA";
 "ON YOUR NETWORK" = "SULLA TUA RETE";
 "OPTIONS" = "OPZIONI";
 "Off" = "No";
@@ -586,7 +575,6 @@
 "Passport" = "Passaporto";
 "Password Protected Item" = "Elemento protetto da password";
 "Payment card" = "Carta di pagamento";
-"PDF" = "PDF";
 "PDFs" = "PDF";
 "Pane layout" = "Layout riquadri";
 "Partly Cloudy" = "Parzialmente nuvoloso";
@@ -674,14 +662,12 @@
 "Restore to" = "Ripristina in";
 "Restore your recovery record in Settings → Protection before unlocking this item. Creating a different master password will not unlock existing protected files." = "Ripristina il record di recupero in Impostazioni → Protezione prima di sbloccare questo elemento. Creare una password principale diversa non sbloccherà i file protetti esistenti.";
 "Reveal" = "Mostra";
-"Reveal in Finder" = "Mostra nel Finder";
 "Reveal values" = "Mostra valori";
 "Revert" = "Ripristina";
 "Review" = "Controlla";
 "Review and Remove" = "Controlla e rimuovi";
 "rsync stopped with code %d." = "rsync si è interrotto con codice %d.";
 "Rust binary" = "Binario Rust";
-"Saved webpages" = "Pagine web salvate";
 "Secret" = "Segreto";
 "Security code" = "Codice di sicurezza";
 "Server" = "Server";
@@ -797,7 +783,6 @@
 "Synchronization" = "Sincronizzazione";
 "Syncing…" = "Sincronizzazione…";
 "System Information" = "Informazioni di sistema";
-"TABS" = "PANNELLI";
 "TARGET" = "DESTINAZIONE";
 "Temporary app files regenerated automatically." = "File temporanei delle app rigenerati automaticamente.";
 "THEME" = "TEMA";
@@ -842,7 +827,6 @@
 "Title" = "Titolo";
 "Today" = "Oggi";
 "Today, %@" = "Oggi, %@";
-"Toggle Hidden Files" = "Mostra/nascondi file nascosti";
 "Toggle Inspector" = "Mostra/nascondi ispettore";
 "Track expiration" = "Monitora scadenza";
 "Transfer cancelled" = "Trasferimento annullato";
@@ -889,12 +873,10 @@
 "Used by Open in Terminal (⌥⇧⌘T)" = "Usato da Apri nel Terminale (⌥⇧⌘T)";
 "User" = "Utente";
 "Username" = "Nome utente";
-"VID" = "VID";
 "Videos" = "Video";
 "View" = "Vista";
 "Weather" = "Meteo";
 "Webpage" = "Pagina web";
-"Webpages imported from your previous bookmarks." = "Pagine web importate dai tuoi segnalibri precedenti.";
 "Website" = "Sito web";
 "WHAT TAKES THE SPACE" = "COSA OCCUPA SPAZIO";
 "Webpages" = "Pagine web";
@@ -917,7 +899,6 @@
 "Your Mac looks tidy" = "Il tuo Mac sembra in ordine";
 "Your call" = "Decidi tu";
 "Your iPhone" = "Il tuo iPhone";
-"ZIP" = "ZIP";
 "and %lld more" = "e altri %lld";
 "as Columns" = "a colonne";
 "as Gallery" = "come galleria";
@@ -973,7 +954,6 @@
 "Run in Terminal" = "Esegui nel Terminale";
 "Edit Script" = "Modifica script";
 "Run" = "Esegui";
-"FILES & FOLDERS" = "FILE E CARTELLE";
 "Item backgrounds" = "Sfondi degli elementi";
 "Draw a card with a border behind each file and folder in icon view" = "Disegna una scheda con bordo dietro ogni file e cartella nella vista a icone";
 "Info button and type labels" = "Pulsante info ed etichette del tipo";
@@ -999,7 +979,6 @@
 "AI Usage" = "Utilizzo IA";
 "Click to write a note…" = "Fai clic per scrivere una nota…";
 "Memory %@ / %@" = "Memoria: %@ / %@";
-"SIDEBAR" = "BARRA LATERALE";
 "Drop Shelf in sidebar" = "Ripiano file nella barra laterale";
 "Show an area at the top of the sidebar that holds files you drop on it" = "Mostra in cima alla barra laterale un’area che conserva i file rilasciati";
 "Calendar" = "Calendario";
@@ -1075,8 +1054,6 @@
 "Dark" = "Scuro";
 "Light" = "Chiaro";
 "Window background" = "Sfondo delle finestre";
-"Background color for dark mode windows" = "Colore di sfondo delle finestre in modalità scura";
-"Background color for light mode windows" = "Colore di sfondo delle finestre in modalità chiara";
 "Dark background" = "Sfondo scuro";
 "Light background" = "Sfondo chiaro";
 "Window background color in dark mode" = "Colore di sfondo delle finestre in modalità scura";

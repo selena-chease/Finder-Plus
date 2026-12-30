@@ -43,7 +43,6 @@ enum AccessClass: Int, CaseIterable, Identifiable {
 
 struct FileInfo {
     var size: Int64 = 0
-    var itemCount = 0
     var kinds: Set<String> = []
     var created: Date?
     var modified: Date?

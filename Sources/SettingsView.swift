@@ -228,7 +228,7 @@ struct SettingsView: View {
 
             SettingsCard(title: "FOLDERS & PERMISSIONS") {
                 settingsRow(store.t("settings.downloadsFolder"), subtitle: store.downloadsURL.shortPath) {
-                    settingsButton(store.t("settings.choose")) {
+                    settingsButton(store.t("Choose…")) {
                         let panel = NSOpenPanel()
                         panel.canChooseDirectories = true
                         panel.canChooseFiles = false
@@ -256,7 +256,7 @@ struct SettingsView: View {
                 Divider().overlay(Theme.hairline)
 
                 settingsRow(store.t("settings.stateFile"), subtitle: "~/Library/Application Support/Finder Plus/store.json") {
-                    settingsButton(store.t("settings.reveal")) {
+                    settingsButton(store.t("Show in Finder")) {
                         let url = store.supportDir.appendingPathComponent("store.json")
                         NSWorkspace.shared.activateFileViewerSelecting([url])
                     }
@@ -300,11 +300,11 @@ struct SettingsView: View {
                 Divider().overlay(Theme.hairline)
 
                 if store.appearance == "dark" {
-                    settingsRow(L("Window background"), subtitle: L("Background color for dark mode windows")) {
+                    settingsRow(L("Window background"), subtitle: L("Window background color in dark mode")) {
                         darkBackgroundPicker
                     }
                 } else if store.appearance == "light" {
-                    settingsRow(L("Window background"), subtitle: L("Background color for light mode windows")) {
+                    settingsRow(L("Window background"), subtitle: L("Window background color in light mode")) {
                         lightBackgroundPicker
                     }
                 } else {
@@ -343,7 +343,7 @@ struct SettingsView: View {
 
             }
 
-            SettingsCard(title: L("FILES & FOLDERS")) {
+            SettingsCard(title: L("Files & Folders").uppercased()) {
                 settingsRow(L("Folder icons"), subtitle: L("How folders look throughout the app")) {
                     Picker("", selection: $store.folderIconStyle) {
                         Text(L("Liquid Glass")).tag(FolderIconStyle.glass)
@@ -456,8 +456,8 @@ struct SettingsView: View {
                 Divider().overlay(Theme.hairline)
                 settingsRow(store.t("settings.quickPreview"), subtitle: store.t("settings.quickPreviewSub")) {
                     Picker("", selection: $store.nativeQuickPreview) {
-                        Text(store.t("settings.quickPreviewPeek")).tag(false)
-                        Text(store.t("settings.quickPreviewNative")).tag(true)
+                        Text(store.t("Peek")).tag(false)
+                        Text(store.t("Quick Look")).tag(true)
                     }
                     .labelsHidden()
                     .pickerStyle(.segmented)
@@ -476,11 +476,11 @@ struct SettingsView: View {
                 }
             }
 
-            SettingsCard(title: "SIDEBAR") {
+            SettingsCard(title: store.t("settings.inSidebar").uppercased()) {
                 settingsToggle("Drop Shelf in sidebar", subtitle: L("Show an area at the top of the sidebar that holds files you drop on it"), isOn: $store.showSidebarShelf)
             }
 
-            SettingsCard(title: "TABS") {
+            SettingsCard(title: L("Tabs").uppercased()) {
                 settingsRow(store.t("settings.tabBarPosition"), subtitle: "Show open tabs in the top bar or inside the sidebar") {
                     Picker("", selection: $store.tabBarPosition) {
                         Text(store.t("settings.topTabBar")).tag("top")
@@ -539,13 +539,13 @@ struct SettingsView: View {
     private var featuresPane: some View {
         VStack(alignment: .leading, spacing: 16) {
             SettingsCard(title: "SIDEBAR & MENUS") {
-                settingsToggle(store.t("sidebar.workspaces"), subtitle: "Show Workspaces in the sidebar, Home, and menus", isOn: $store.showWorkspaces)
+                settingsToggle(store.t("Workspaces"), subtitle: "Show Workspaces in the sidebar, Home, and menus", isOn: $store.showWorkspaces)
                 Divider().overlay(Theme.hairline)
                 settingsToggle("Collections", subtitle: "Show Collections in the sidebar and menus", isOn: $store.showCollections)
                 Divider().overlay(Theme.hairline)
-                settingsToggle(store.t("sidebar.favorites"), subtitle: "Show Favorites in the sidebar, toolbar, and menus", isOn: $store.showFavorites)
+                settingsToggle(store.t("Favorites"), subtitle: "Show Favorites in the sidebar, toolbar, and menus", isOn: $store.showFavorites)
                 Divider().overlay(Theme.hairline)
-                settingsToggle(store.t("sidebar.network"), subtitle: "Show Network in the sidebar and menus", isOn: $store.showNetwork)
+                settingsToggle(store.t("Network"), subtitle: "Show Network in the sidebar and menus", isOn: $store.showNetwork)
             }
 
             Text(L("Hiding a feature removes it from the sidebar and menus without deleting your saved items. Turn it back on anytime."))
@@ -567,7 +567,7 @@ struct SettingsView: View {
                 shortcutRow("⌃Tab / ⌃⇧Tab", store.t("settings.sc.nextPrevTab"))
             }
 
-            SettingsCard(title: "FILES") {
+            SettingsCard(title: L("Files").uppercased()) {
                 shortcutRow("← → ↑ ↓", store.t("Select the next item; with ⇧, extend the selection"))
                 shortcutRow("Home / End", store.t("First / last item"))
                 shortcutRow("A–Z", store.t("Select an item by typing its name"))
@@ -610,11 +610,11 @@ struct SettingsView: View {
 
     private func linkRow(_ title: String, subtitle: String, url: String) -> some View {
         settingsRow(title, subtitle: subtitle) {
-            settingsButton(store.t("sidebar.open")) {
+            settingsButton(store.t("Open")) {
                 if let url = URL(string: url) { NSWorkspace.shared.openInBackground(url) }
             }
             .help(url)
-            .accessibilityLabel("\(store.t("sidebar.open")): \(title)")
+            .accessibilityLabel("\(store.t("Open")): \(title)")
         }
     }
 

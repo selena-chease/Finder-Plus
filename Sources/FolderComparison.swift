@@ -111,14 +111,12 @@ enum FolderComparison {
     private struct Run {
         let options: Options
         let known: KnownContents
-        let cancelFlag: CancellationFlag
         let progress: FolderSets.Progress
         var result = Result()
 
         init(options: Options, known: KnownContents, cancelFlag: CancellationFlag) {
             self.options = options
             self.known = known
-            self.cancelFlag = cancelFlag
             progress = FolderSets.Progress(cancelFlag: cancelFlag)
         }
 

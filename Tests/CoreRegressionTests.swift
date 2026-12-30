@@ -51,7 +51,6 @@ struct FinderPlusRegressions {
         workspace.content.append(WorkspaceResource(kind: .webpage, title: "Example", value: "https://example.com"))
         var state = PersistedState()
         state.workspaces = [workspace]
-        state.recentsCollapsed = true
         state.themeAccent = 0x22BB77
         state.folderIconStyle = FolderIconStyle.finder.rawValue
         state.customLocationPaths = ["/tmp/example"]
@@ -60,15 +59,12 @@ struct FinderPlusRegressions {
         state.recentPaths = ["/tmp/example"]
         state.folderBookmarks = [FolderBookmark(name: "Bookmarked file", path: "/tmp/example")]
         let roundTrip = try JSONDecoder().decode(PersistedState.self, from: JSONEncoder().encode(state))
-        precondition(roundTrip.workspaces.first?.content.count == 2 && roundTrip.recentsCollapsed == true)
+        precondition(roundTrip.workspaces.first?.content.count == 2)
         precondition(roundTrip.folderBookmarks == state.folderBookmarks && roundTrip.recentPaths == state.recentPaths)
         precondition(roundTrip.folderIconStyle == "finder" && PersistedState().folderIconStyle == nil)
         precondition(roundTrip.themeAccent == state.themeAccent && roundTrip.customLocationPaths == state.customLocationPaths)
         precondition(roundTrip.tagSeedPaths == state.tagSeedPaths && roundTrip.sidebarGroupOrders == state.sidebarGroupOrders)
         precondition(SidebarOrdering.apply(saved: ["B", "removed", "A", "B"], current: ["A", "B", "C"]) == ["B", "A", "C"])
-        precondition(SidebarOrdering.move(["A", "B", "C"], source: "A", target: "C") == ["B", "C", "A"])
-        precondition(SidebarOrdering.move(["A", "B", "C"], source: "C", target: "A") == ["C", "A", "B"])
-        precondition(SidebarOrdering.move(["A", "B"], source: "other-group", target: "A") == ["A", "B"])
         // The visual insertion gap and the persisted order must agree for
         // every source row, hit-row and half of a row (including boundaries).
         let rowIDs = ["A", "B", "C", "D"]
@@ -259,7 +255,7 @@ struct FinderPlusRegressions {
         precondition(window.paneLayout == .four && window.focusedPaneIndex == 3)
         precondition(window.browser(at: 1) === secondaryPane)
         precondition(window.browser(at: 3).directory.standardizedFileURL == thirdFolder.standardizedFileURL)
-        window.moveTab(dragged: independentTab, before: layoutTab)
+        window.moveTab(dragged: independentTab, target: layoutTab, edge: .before)
         precondition(window.activeTabID == layoutTab && window.paneLayout == .four)
         let encodedTab = try JSONEncoder().encode(window.activeTab!.persisted)
         let restoredLayoutTab = TabModel(persisted: try JSONDecoder().decode(PersistedTab.self, from: encodedTab))
@@ -332,18 +328,7 @@ struct FinderPlusRegressions {
         })
         print("PASS: file sharing uses explicit context targets, active-pane selections, previews and localized labels")
 
-
-        var legacy = PersistedState()
-        legacy.persistedTabs = [PersistedTab(path: dir.path), PersistedTab(path: thirdFolder.path)]
-        legacy.activeTabIndex = 1
-        legacy.paneLayout = "three"
-        legacy.persistedPanePaths = [secondFolder.path, dir.path]
-        legacy.migrateLegacyPaneLayout()
-        precondition(legacy.persistedTabs?[0].paneLayout == nil)
-        precondition(legacy.persistedTabs?[1].paneLayout == "three")
-        precondition(legacy.persistedTabs?[1].panePaths == [secondFolder.path, dir.path])
-        precondition(legacy.paneLayout == nil && legacy.persistedPanePaths == nil)
-        print("PASS: independent pane layouts, folder navigation, focus, tab reorder/close, persisted sessions and legacy migration")
+        print("PASS: independent pane layouts, folder navigation, focus, tab reorder/close and persisted sessions")
 
         window.peek(url: tagged, in: browser)
         precondition(window.peekState?.url?.resolvingSymlinksInPath().path == tagged.resolvingSymlinksInPath().path)

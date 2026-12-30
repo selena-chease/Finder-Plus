@@ -2347,7 +2347,7 @@ import UniformTypeIdentifiers
             Unit.check("TS-03 \(bar.rawValue)", other.0 && w.orderedTabs.map(\.id) == order, other)
             w.draggedTab = first
             let moved = await drag(first.uuidString as NSString, atX: far, drop: true) { w.orderedTabs.map(\.id) == [second, first] }
-            w.moveTab(dragged: first, before: w.orderedTabs[0].id)
+            w.moveTab(dragged: first, target: w.orderedTabs[0].id, edge: .before)
             Unit.check("TS-02 \(bar.rawValue)", opened.0 && moved.0 && w.springTab == nil && fm.fileExists(atPath: dragged.path), [opened, moved, w.springTab as Any] as [Any])
             panel.contentView = nil
             try? await Task.sleep(nanoseconds: 50_000_000)

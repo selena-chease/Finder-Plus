@@ -46,17 +46,6 @@ struct Workspace: Identifiable, Codable, Hashable {
     }
 }
 
-struct WebBookmark: Identifiable, Codable, Hashable {
-    var id = UUID()
-    var title: String
-    var urlString: String
-    var collection: String = "General"
-    var tags: [String] = []
-    var favourite: Bool = false
-    var added: Date = Date()
-    var coverPath: String?
-}
-
 struct NetworkServer: Identifiable, Codable, Hashable {
     var id = UUID()
     var name: String
@@ -127,13 +116,10 @@ struct PersistedState: Codable {
     var folderBookmarks: [FolderBookmark] = []
     var collections: [FileCollection]?
     var workspaces: [Workspace] = []
-    var webBookmarks: [WebBookmark] = []
     var networkServers: [NetworkServer] = []
     var pinnedFolders: [String] = []
     var recentPaths: [String] = []
-    var recentsCollapsed: Bool?
     var collapsedHomeSections: [String]?
-    var legacyWebBookmarksMigrated: Bool?
     var lastFolder: String?
     var openLastFolderOnLaunch: Bool?
     var iconDensity: String?
@@ -180,12 +166,9 @@ struct PersistedState: Codable {
     var convertPhoneHEIC: Bool?
     var clockCities: [String]?
     var savedLayouts: [SavedLayout]?
-    var paneLayout: String?
-    var persistedPanePaths: [String]?
     var homeWallpaperPath: String?
     var photoFrameFolder: String?
     var customAgentProjects: [String]?
-    var sidebarFavoriteOrder: [String]?
     var hiddenSidebarItems: [String]?
     var sidebarLabels: [String: String]?
     var sidebarIcons: [String: String]?
@@ -194,20 +177,6 @@ struct PersistedState: Codable {
     var weatherCity: WeatherCity?
     var syncAutomations: [SyncAutomation]?
     var iCloudSync: Bool?
-
-    // The old layout was shared by all tabs. Assign it only to the previously
-    // active tab (the one it was last displayed in), not to every restored tab.
-    mutating func migrateLegacyPaneLayout() {
-        guard var tabs = persistedTabs, !tabs.isEmpty else { return }
-        let index = min(max(activeTabIndex ?? 0, 0), tabs.count - 1)
-        if tabs[index].paneLayout == nil {
-            tabs[index].paneLayout = paneLayout ?? "single"
-            tabs[index].panePaths = persistedPanePaths
-        }
-        persistedTabs = tabs
-        paneLayout = nil
-        persistedPanePaths = nil
-    }
 }
 
 @MainActor
@@ -215,12 +184,10 @@ final class AppStore: ObservableObject {
     @Published var folderBookmarks: [FolderBookmark] = [] { didSet { save() } }
     @Published var collections: [FileCollection] = [] { didSet { save() } }
     @Published var workspaces: [Workspace] = [] { didSet { save() } }
-    @Published var webBookmarks: [WebBookmark] = [] { didSet { save() } }
     @Published var networkServers: [NetworkServer] = [] { didSet { save() } }
     @Published var pinnedFolders: [String] = [] { didSet { save() } }
     @Published var recentPaths: [String] = [] { didSet { save() } }
     @Published var collapsedHomeSections: Set<String> = [] { didSet { save() } }
-    private var legacyWebBookmarksMigrated = false
     @Published var lastFolder: String? { didSet { save() } }
     @Published var openLastFolderOnLaunch = false { didSet { save() } }
     @Published var iconDensity = "medium" { didSet { save() } }
@@ -303,7 +270,6 @@ final class AppStore: ObservableObject {
     @Published var homeWallpaperPath: String? = "aurora" { didSet { save() } }
     @Published var photoFrameFolder: String? { didSet { save() } }
     @Published var customAgentProjects: [String] = [] { didSet { save() } }
-    @Published var sidebarFavoriteOrder: [String] = [] { didSet { save() } }
     @Published var syncAutomations: [SyncAutomation] = [] { didSet { save() } }
     /// Sidebar rows removed by the user, as "group/id". Restorable per group.
     @Published var hiddenSidebarItems: [String] = [] {
@@ -354,11 +320,6 @@ final class AppStore: ObservableObject {
         let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let base = appSupport.appendingPathComponent("Finder Plus", isDirectory: true)
         try? fm.createDirectory(at: base, withIntermediateDirectories: true)
-        let legacyStore = appSupport.appendingPathComponent("Files/store.json")
-        let newStore = base.appendingPathComponent("store.json")
-        if !fm.fileExists(atPath: newStore.path), fm.fileExists(atPath: legacyStore.path) {
-            try? fm.copyItem(at: legacyStore, to: newStore)
-        }
         return base
     }
 
@@ -380,27 +341,12 @@ final class AppStore: ObservableObject {
             let stamp = Int(Date().timeIntervalSince1970)
             try? data.write(to: supportDir.appendingPathComponent("store.corrupt-\(stamp).json"), options: .atomic)
         }
-        if var state = decoded {
-            state.migrateLegacyPaneLayout()
-            apply(state)
-        }
+        if let decoded { apply(decoded) }
         L10n.setActive(language: language)
-        let shouldMigrate = !legacyWebBookmarksMigrated && !webBookmarks.isEmpty
-        if shouldMigrate {
-            var archive = Workspace(name: L("Saved webpages"), note: L("Webpages imported from your previous bookmarks."), cover: "Blue")
-            archive.content = webBookmarks.map { bookmark in
-                let details = ([bookmark.collection] + bookmark.tags + (bookmark.favourite ? [L("Favorite")] : [])).joined(separator: " · ")
-                return WorkspaceResource(id: bookmark.id, kind: .webpage, title: bookmark.title,
-                                         value: bookmark.urlString, details: details, added: bookmark.added)
-            }
-            workspaces.append(archive)
-            legacyWebBookmarksMigrated = true
-        }
         Theme.setAccent(themeAccent)
         isLoading = false
         syncTags()
         if networkServers.contains(where: \.needsCredentialCleanup) { save(immediately: true) }
-        else if shouldMigrate { save() }
         applyAppIcon()
         refreshSystemLocations()
         cloud.set(on: iCloudSync, atLaunch: true)
@@ -426,13 +372,10 @@ final class AppStore: ObservableObject {
         folderBookmarks = state.folderBookmarks
         collections = state.collections ?? (FileManager.default.fileExists(atPath: VaultDisk.url.path) ? [.original] : [])
         workspaces = state.workspaces
-        webBookmarks = state.webBookmarks
         networkServers = state.networkServers
         pinnedFolders = state.pinnedFolders
         recentPaths = state.recentPaths
-        // Only the recents could be folded before.
-        collapsedHomeSections = Set(state.collapsedHomeSections ?? (state.recentsCollapsed == true ? ["recents"] : []))
-        legacyWebBookmarksMigrated = state.legacyWebBookmarksMigrated ?? false
+        collapsedHomeSections = Set(state.collapsedHomeSections ?? [])
         lastFolder = state.lastFolder
         openLastFolderOnLaunch = state.openLastFolderOnLaunch ?? false
         iconDensity = state.iconDensity ?? "medium"
@@ -482,31 +425,15 @@ final class AppStore: ObservableObject {
         homeWallpaperPath = state.homeWallpaperPath ?? "aurora"
         photoFrameFolder = state.photoFrameFolder
         customAgentProjects = state.customAgentProjects ?? []
-        sidebarFavoriteOrder = state.sidebarFavoriteOrder ?? []
         hiddenSidebarItems = state.hiddenSidebarItems ?? []
         sidebarLabels = state.sidebarLabels ?? [:]
         sidebarIcons = state.sidebarIcons ?? [:]
-        moveDrivesOutOfLocations()
         removeAirDropFromLocations()
         language = state.language ?? "system"
         appIcon = state.appIcon ?? AppIconVariant.finderPlus.rawValue
         weatherCity = state.weatherCity ?? WeatherCity.presets[0]
         syncAutomations = state.syncAutomations ?? []
         iCloudSync = state.iCloudSync ?? false
-    }
-
-    /// Drives used to be listed under Locations. Their order, names and removals
-    /// move to the Drives section; Locations starts over with its new default order.
-    private func moveDrivesOutOfLocations() {
-        func moved(_ key: String) -> String {
-            key.hasPrefix("locations/drive:") ? "drives/" + key.dropFirst("locations/".count) : key
-        }
-        if let locations = sidebarGroupOrders["locations"], locations.contains(where: { $0.hasPrefix("drive:") }) {
-            sidebarGroupOrders["locations"] = nil
-            sidebarGroupOrders["drives"] = locations.filter { $0.hasPrefix("drive:") }
-        }
-        hiddenSidebarItems = hiddenSidebarItems.filter { $0 != "locations/home-directory" }.map(moved)
-        sidebarLabels = Dictionary(sidebarLabels.map { (moved($0.key), $0.value) }, uniquingKeysWith: { first, _ in first })
     }
 
     /// AirDrop used to be a row under Locations; it is in the File menu now. A
@@ -536,8 +463,6 @@ final class AppStore: ObservableObject {
         state.homeNote = current.homeNote
         state.syncAutomations = current.syncAutomations
         // Records rather than settings.
-        state.webBookmarks = current.webBookmarks
-        state.legacyWebBookmarksMigrated = current.legacyWebBookmarksMigrated
         state.phoneCopies = current.phoneCopies
         state.fullDiskAccessDeclined = current.fullDiskAccessDeclined
         state.persistedTabs = current.persistedTabs
@@ -608,13 +533,10 @@ final class AppStore: ObservableObject {
         state.folderBookmarks = folderBookmarks
         state.collections = collections
         state.workspaces = workspaces
-        state.webBookmarks = webBookmarks
         state.networkServers = networkServers
         state.pinnedFolders = pinnedFolders
         state.recentPaths = recentPaths
-        state.recentsCollapsed = collapsedHomeSections.contains("recents")
         state.collapsedHomeSections = collapsedHomeSections.sorted()
-        state.legacyWebBookmarksMigrated = legacyWebBookmarksMigrated
         state.lastFolder = lastFolder
         state.openLastFolderOnLaunch = openLastFolderOnLaunch
         state.iconDensity = iconDensity
@@ -664,7 +586,6 @@ final class AppStore: ObservableObject {
         state.homeWallpaperPath = homeWallpaperPath
         state.photoFrameFolder = photoFrameFolder
         state.customAgentProjects = customAgentProjects
-        state.sidebarFavoriteOrder = sidebarFavoriteOrder
         state.hiddenSidebarItems = hiddenSidebarItems
         state.sidebarLabels = sidebarLabels
         state.sidebarIcons = sidebarIcons
@@ -1173,8 +1094,6 @@ struct FolderNote {
         }
     }
 
-    var doneCount: Int { todos.filter(\.done).count }
-
     /// The text with the to-do at `index` in `todos` ticked or unticked.
     func toggling(_ index: Int) -> String {
         var lines = text.components(separatedBy: "\n")
@@ -1189,20 +1108,6 @@ struct FolderNote {
             todoIndex += 1
         }
         return lines.joined(separator: "\n")
-    }
-
-    var chipText: String {
-        let firstLine = text.components(separatedBy: "\n")
-            .first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? text
-        let title = firstLine
-            .replacingOccurrences(of: "- [ ]", with: "")
-            .replacingOccurrences(of: "- [x]", with: "")
-            .replacingOccurrences(of: "- [X]", with: "")
-            .trimmingCharacters(in: .whitespaces)
-        if !todos.isEmpty {
-            return L("\(String(title.prefix(24))) · \(doneCount) of \(todos.count)")
-        }
-        return String(title.prefix(28))
     }
 }
 
@@ -1271,12 +1176,4 @@ enum SidebarOrdering {
         let available = Set(current)
         var seen = Set<String>()
         return (saved + current).filter { available.contains($0) && seen.insert($0).inserted }
-    }
-    static func move(_ order: [String], source: String, target: String) -> [String] {
-        guard source != target, let from = order.firstIndex(of: source), let to = order.firstIndex(of: target) else { return order }
-        var result = order
-        result.remove(at: from)
-        result.insert(source, at: to)
-        return result
-    }
-}
+    }}

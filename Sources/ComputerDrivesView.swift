@@ -132,7 +132,7 @@ struct ComputerVolumeItem: Identifiable, Hashable {
                             kind: drive.category.kind, tags: [], drive: drive)
         }
         if network {
-            let name = L10n.t("sidebar.network", language: L10n.active)
+            let name = L10n.t("Network", language: L10n.active)
             let entry = ComputerVolumeItem(url: URL(fileURLWithPath: "/Network", isDirectory: true), name: name,
                                            total: 0, free: 0, category: .network, canEject: false)
             items.append(FileItem(url: entry.url, name: name, isDirectory: false, isPackage: false, isHidden: false, size: 0,
@@ -183,7 +183,7 @@ struct DriveMenuItems: View {
     var body: some View {
         let drives = items.filter { !$0.isNetwork }
         if items.count == 1, let item = drives.first {
-            Button(store.t("sidebar.open")) { window.openFolder(item.url) }
+            Button(store.t("Open")) { window.openFolder(item.url) }
             Button("Open in New Tab") { window.openInNewTab(item.url) }
             Divider()
             Button("Quick Look") { window.quickLook(item.url, in: window.focusedBrowser.drives) }

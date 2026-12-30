@@ -189,7 +189,7 @@ struct FileTable<Row: FileRow, Name: View>: View {
     // MARK: Columns
 
     private var nameColumn: some TableColumnContent<Row, Sort> {
-        TableColumn(Text(store.t("browser.name")), sortUsing: Sort(.name)) { row in name(row) }
+        TableColumn(Text(store.t("Name")), sortUsing: Sort(.name)) { row in name(row) }
             .width(min: nameWidth.min, ideal: nameWidth.ideal)
             .customizationID(SortKey.name.rawValue)
             // As in Finder, the name stays first and can't be hidden.
@@ -197,7 +197,7 @@ struct FileTable<Row: FileRow, Name: View>: View {
     }
 
     private var dateColumn: some TableColumnContent<Row, Sort> {
-        textColumn(.date, title: store.t("browser.dateModified"), min: 120, ideal: 150) { RelativeDate.string($0.modified) }
+        textColumn(.date, title: store.t("Date Modified"), min: 120, ideal: 150) { RelativeDate.string($0.modified) }
     }
 
     private var createdColumn: some TableColumnContent<Row, Sort> {
@@ -205,11 +205,11 @@ struct FileTable<Row: FileRow, Name: View>: View {
     }
 
     private var kindColumn: some TableColumnContent<Row, Sort> {
-        textColumn(.kind, title: store.t("browser.kind"), min: 90, ideal: 130) { L10n.ui($0.kind) }
+        textColumn(.kind, title: store.t("Kind"), min: 90, ideal: 130) { L10n.ui($0.kind) }
     }
 
     private var sizeColumn: some TableColumnContent<Row, Sort> {
-        column(.size, title: store.t("browser.size"), min: 70, ideal: 140) { item in
+        column(.size, title: store.t("Size"), min: 70, ideal: 140) { item in
             if let drive = item.drive { DriveSpaceText(drive: drive) }
             else if item.isBrowsable { FolderItemCount(url: item.url) }
             else { detail(Formatters.size(item.size)) }

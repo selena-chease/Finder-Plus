@@ -193,7 +193,7 @@ struct BatchRenameSheet: View {
             .pickerStyle(.segmented)
 
             if rule.mode == .number {
-                TextField(store.t("browser.name"), text: $rule.baseName)
+                TextField(store.t("Name"), text: $rule.baseName)
                     .textFieldStyle(.roundedBorder)
                 HStack(spacing: 16) {
                     HStack(spacing: 6) {
@@ -206,7 +206,7 @@ struct BatchRenameSheet: View {
                     Stepper("\(store.t("Digits")): \(rule.digits)", value: $rule.digits, in: 1...6)
                     Picker(store.t("Order"), selection: $rule.order) {
                         Text(store.t("As shown")).tag(BatchRenameRule.Order.shown)
-                        Text(store.t("browser.name")).tag(BatchRenameRule.Order.name)
+                        Text(store.t("Name")).tag(BatchRenameRule.Order.name)
                         Text(store.t("Date taken")).tag(BatchRenameRule.Order.dateTaken)
                     }
                 }

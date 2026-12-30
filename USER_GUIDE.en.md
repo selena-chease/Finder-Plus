@@ -598,8 +598,6 @@ If some files can't be changed, the tag is kept and the app shows how many items
 
 A workspace collects the materials of a project on one page: folders, files, notes and webpages. It stores only links, so nothing moves on the disk. The page has a cover, and tabs that filter its contents by type.
 
-Webpages you bookmarked in an earlier version are in the workspace called “Saved webpages”.
-
 Create a workspace with **⌥⌘N**. Add items by dragging them in or from the Add menu. **⌃1–⌃9** switch between the first nine workspaces. When you remove an item or delete the workspace, the original files are kept. If you move a file in Finder Plus, the link follows it; if you move it elsewhere, the item disappears from the page.
 
 ## Collections

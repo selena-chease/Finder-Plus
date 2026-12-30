@@ -103,7 +103,6 @@ struct SearchResult: Identifiable, Hashable {
     let title: String
     let subtitle: String
     var modified: Date?
-    var snippet: String?
     var workspaceID: UUID?
     var bookmarkID: UUID?
     var tagName: String?
@@ -668,7 +667,7 @@ struct InlineSearchView: View {
                 Spacer()
                 Picker("Scope", selection: $window.searchScope) {
                     ForEach(SearchScope.allCases, id: \.self) { scope in
-                        Text(scope == .images ? store.t("home.images") : scope == .videos ? store.t("home.videos") : scope == .trashed ? store.t("Trashed") : scope.title(for: window.isBrowsingFolder ? window.focusedBrowser.title : nil)).tag(scope)
+                        Text(scope.title(for: window.isBrowsingFolder ? window.focusedBrowser.title : nil)).tag(scope)
                     }
                 }
                 .labelsHidden()

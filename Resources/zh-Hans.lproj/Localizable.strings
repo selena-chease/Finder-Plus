@@ -12,7 +12,6 @@
 "%@ | %lld items" = "%@ | %lld 个项目";
 "%@ · %lld items" = "%@ · %lld 个项目";
 "%@ · %lld new in Downloads" = "%@ · “下载”中有 %lld 个新项目";
-"%@ · %lld of %lld" = "%@ · %lld/%lld";
 "%@ · changed %@" = "%@ · 更改于 %@";
 "%@%lld photos and videos on the phone" = "%@手机上有 %lld 张照片和视频";
 "%lld changed or unsafe duplicates skipped" = "已跳过 %lld 个已更改或不安全的重复项";
@@ -83,7 +82,6 @@
 "Apps" = "App";
 "Apps not opened in over 6 months." = "超过 6 个月未打开的 App。";
 "Architecture" = "架构";
-"AUD" = "AUD";
 "Add" = "添加";
 "Add Favorite" = "添加个人收藏";
 "Add Files…" = "添加文件…";
@@ -156,7 +154,6 @@
 "Empty Trash" = "清倒废纸篓";
 "Empty Trash…" = "清倒废纸篓…";
 "Emptying the Trash…" = "正在清倒废纸篓…";
-"FILES" = "文件";
 "Filter" = "筛选";
 "First %lld items" = "前 %lld 项";
 "Flat Copy (Files Only)" = "平铺拷贝（仅文件）";
@@ -222,7 +219,6 @@
 "Choose an encrypted backup made with this master key." = "选取用此主密钥制作的加密备份。";
 "Choose an unencrypted .fpcollection backup." = "选取未加密的 .fpcollection 备份。";
 "Choose dark, light, or follow macOS" = "选取深色、浅色或跟随 macOS";
-"Choose folder…" = "选取文件夹…";
 "Choose or drop a folder" = "选取或拖入文件夹";
 "Choose regular files only." = "仅限选取常规文件。";
 "Choose…" = "选取…";
@@ -292,8 +288,6 @@
 "Developer caches" = "开发者缓存";
 "Dimensions" = "尺寸";
 "Disk Space" = "磁盘空间";
-"DMG" = "DMG";
-"DOC" = "DOC";
 "Date" = "日期";
 "Delete" = "删除";
 "Delete Collection…" = "删除收藏集…";
@@ -330,7 +324,6 @@
 "Dropbox" = "Dropbox";
 "Dual Pane" = "双窗格";
 "Duplicates" = "重复项";
-"EEE" = "EEE";
 "Each collection supports up to 64 MiB total, including metadata." = "每个收藏集总共最多支持 64 MiB（含元数据）。";
 "Edit" = "编辑";
 "Edit Description" = "编辑描述";
@@ -367,7 +360,6 @@
 "Extracted %@" = "已解压缩 %@";
 "Extracted %lld archive%@" = "已解压 %lld 个归档%@";
 "Favorite" = "个人收藏";
-"FILE" = "文件";
 "File system" = "文件系统";
 "Files larger than 500 MB in Downloads & Desktop." = "“下载”和“桌面”中大于 500 MB 的文件。";
 "Files untouched in Downloads for over 90 days." = "“下载”中超过 90 天未使用的文件。";
@@ -419,10 +411,9 @@
 "Home" = "主页";
 "Hungary" = "匈牙利";
 "ID card" = "身份证";
-"IMG" = "IMG";
 "Icons" = "图标";
 "Idle lock" = "闲置锁定";
-"Images" = "图像";
+"Images" = "图片";
 "Import Files…" = "导入文件…";
 "Imports keep originals. Exports are unencrypted." = "导入会保留原件。导出的内容未加密。";
 "Import…" = "导入…";
@@ -521,7 +512,6 @@
 "New name" = "新名称";
 "New password" = "新密码";
 "Next Tab" = "下一个标签页";
-"No battery" = "无电池";
 "No Finder tags found" = "未找到 Finder 标签";
 "No Homebrew, npm, pip, Cargo or Go packages detected." = "未检测到 Homebrew、npm、pip、Cargo 或 Go 软件包。";
 "No Items Selected" = "未选择任何项目";
@@ -550,7 +540,6 @@
 "OK" = "好";
 "Old downloads" = "旧下载";
 "On battery" = "使用电池";
-"ON THIS PAGE" = "本页内容";
 "ON YOUR NETWORK" = "您的网络上";
 "OPTIONS" = "选项";
 "Off" = "关";
@@ -586,7 +575,6 @@
 "Passport" = "护照";
 "Password Protected Item" = "受密码保护的项目";
 "Payment card" = "付款卡";
-"PDF" = "PDF";
 "PDFs" = "PDF";
 "Pane layout" = "窗格布局";
 "Partly Cloudy" = "局部多云";
@@ -674,14 +662,12 @@
 "Restore to" = "恢复到";
 "Restore your recovery record in Settings → Protection before unlocking this item. Creating a different master password will not unlock existing protected files." = "解锁此项目前，请在“设置”→“保护”中恢复您的恢复记录。创建其他主密码无法解锁现有的受保护文件。";
 "Reveal" = "显示";
-"Reveal in Finder" = "在 Finder 中显示";
 "Reveal values" = "显示值";
 "Revert" = "复原";
 "Review" = "检查";
 "Review and Remove" = "检查并移除";
 "rsync stopped with code %d." = "rsync 已停止，代码为 %d。";
 "Rust binary" = "Rust 可执行文件";
-"Saved webpages" = "已存储的网页";
 "Secret" = "密钥";
 "Security code" = "安全码";
 "Server" = "服务器";
@@ -734,7 +720,7 @@
 "Show Removed Items (%lld)" = "显示已移除的项目（%lld）";
 "Show Sidebar" = "显示边栏";
 "Show in Enclosing Folder" = "在上层文件夹中显示";
-"Show in Finder" = "在 Finder 中显示";
+"Show in Finder" = "在访达中显示";
 "Show in Finder Plus" = "在 Finder Plus 中显示";
 "Show in Folder" = "在文件夹中显示";
 "Show in Sidebar" = "在边栏中显示";
@@ -797,7 +783,6 @@
 "Synchronization" = "同步";
 "Syncing…" = "正在同步…";
 "System Information" = "系统信息";
-"TABS" = "标签页";
 "TARGET" = "目标";
 "Temporary app files regenerated automatically." = "会自动重新生成的 App 临时文件。";
 "THEME" = "主题";
@@ -842,7 +827,6 @@
 "Title" = "标题";
 "Today" = "今天";
 "Today, %@" = "今天，%@";
-"Toggle Hidden Files" = "显示/隐藏隐藏文件";
 "Toggle Inspector" = "显示/隐藏检查器";
 "Track expiration" = "跟踪到期时间";
 "Transfer cancelled" = "传输已取消";
@@ -889,12 +873,10 @@
 "Used by Open in Terminal (⌥⇧⌘T)" = "用于“在终端中打开”（⌥⇧⌘T）";
 "User" = "用户";
 "Username" = "用户名";
-"VID" = "VID";
 "Videos" = "视频";
 "View" = "显示";
 "Weather" = "天气";
 "Webpage" = "网页";
-"Webpages imported from your previous bookmarks." = "从以前的书签导入的网页。";
 "Website" = "网站";
 "WHAT TAKES THE SPACE" = "空间占用情况";
 "Webpages" = "网页";
@@ -917,7 +899,6 @@
 "Your Mac looks tidy" = "您的 Mac 看起来很整洁";
 "Your call" = "由您决定";
 "Your iPhone" = "您的 iPhone";
-"ZIP" = "ZIP";
 "and %lld more" = "以及另外 %lld 个";
 "as Columns" = "为分栏";
 "as Gallery" = "为画廊";
@@ -973,7 +954,6 @@
 "Run in Terminal" = "在终端中运行";
 "Edit Script" = "编辑脚本";
 "Run" = "运行";
-"FILES & FOLDERS" = "文件与文件夹";
 "Item backgrounds" = "项目背景";
 "Draw a card with a border behind each file and folder in icon view" = "在图标视图中为每个文件和文件夹绘制带边框的卡片";
 "Info button and type labels" = "信息按钮和类型标签";
@@ -999,7 +979,6 @@
 "AI Usage" = "AI 用量";
 "Click to write a note…" = "点按以撰写备忘录…";
 "Memory %@ / %@" = "内存：%@ / %@";
-"SIDEBAR" = "边栏";
 "Drop Shelf in sidebar" = "边栏中的 暂存架";
 "Show an area at the top of the sidebar that holds files you drop on it" = "在边栏顶部显示一个区域，用于暂存拖放到其中的文件";
 "Calendar" = "日历";
@@ -1075,8 +1054,6 @@
 "Dark" = "深色";
 "Light" = "浅色";
 "Window background" = "窗口背景";
-"Background color for dark mode windows" = "深色模式下的窗口背景颜色";
-"Background color for light mode windows" = "浅色模式下的窗口背景颜色";
 "Dark background" = "深色背景";
 "Light background" = "浅色背景";
 "Window background color in dark mode" = "深色模式下的窗口背景颜色";

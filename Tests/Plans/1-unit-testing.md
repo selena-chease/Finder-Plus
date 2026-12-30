@@ -243,10 +243,8 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | AS-13 | Encode a `PersistedState` with **every** field set to a non-default value, load through `AppStore`, flush, decode | All fields equal. Guards against a setting missing from `init` or `save` | ✓ |
 | AS-14 | Decode a store with only the required keys | Loads with documented defaults | ✓ |
 | AS-15 | `resetToDefaults()` on the AS-13 store | Favorites, tags, network, workspaces, collections, notes, syncs and open tabs kept; every other field equals a first start | ✓ |
-| AS-16 | Load a store from before the Drives section | Drive order, names and removals move to `drives`; the old Locations order is dropped once | ✓ |
 | AS-17 | `locationRows` with and without a phone | Applications, (iCloud Drive), Downloads, Desktop, Pictures, Music, Documents, iPhone if connected, Trash, added folders | ✓ |
 | AS-18 | `quickPreview` on the same file three times, then on another twice, with Quick Look chosen | Opens, closes, opens, switches, closes | ✓ |
-| AS-19 | Load a store in which only the recents could be folded | They stay folded | ✓ |
 | AS-20 | `nearestEnd` for a sidebar row dropped over a group below, above, its own, and with no rows | End, start, `nil`, `nil` | ✓ |
 | AS-21 | `reorderSidebar` while some saved rows are away | They keep their place in the saved order | ✓ |
 | AS-22 | Rename a folder in `/tmp` that has a note; macOS reports it as `/private/tmp` | The note follows | ✓ |
@@ -371,7 +369,7 @@ Source: `Sources/SmartCleanView.swift`, `SpaceLensView.swift`, `AIAgentsView.swi
 | FM-06 | `Formatters.exact` of 354,123 and 12 bytes | Rounded size and every byte; 12 only once | ✓ |
 | DS-01 | Free space when macOS gives 0 or nothing for the figure with purgeable space | The plain free space | ✓ |
 | DS-02 | Free space of the home folder; of a missing folder | Above 0, at most the total; `nil` | ✓ |
-| FN-01 | `FolderNote` with one open and two done items | `todos` 3, `doneCount` 2, chip `Trip plan · 2 of 3` | ✓ |
+| FN-01 | `FolderNote` with one open and two done items | `todos` holds the three titles, the last two done | ✓ |
 | FN-02 | `toggling` first, second, out of range | Ticked, unticked, unchanged | ✓ |
 | LO-05 | “%lld items” for 1 and 2 in every language | Singular and plural as the language needs | ✓ |
 | LO-06 | Messages about copied, moved and restored items | Verb and noun agree with the number; no stray “s” | ✓ |

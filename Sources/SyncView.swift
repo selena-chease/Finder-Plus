@@ -14,7 +14,7 @@ struct SyncView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 ToolPageHeader(
-                    title: store.t("sidebar.sync"),
+                    title: store.t("Synchronization"),
                     subtitle: "Copy new and changed files from one folder to another with one click. Changed files replace older copies; nothing is deleted from the target.",
                     trailing: AnyView(
                         HStack(spacing: 8) {

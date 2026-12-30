@@ -195,7 +195,6 @@ final class FinderTagCatalog: NSObject, ObservableObject {
         tagsBySource[url] = names.isEmpty ? nil : names
     }
     private var query: NSMetadataQuery?
-    private var samplingTask: Task<Void, Never>?
     private var progressTask: Task<Void, Never>?
 
     override init() {
@@ -818,7 +817,7 @@ private struct TagPage: View {
 
     private var detailedListView: some View {
         Table(of: FileItem.self, selection: $browser.selection) {
-            TableColumn(store.t("browser.name")) { item in
+            TableColumn(store.t("Name")) { item in
                 NameCell(item: item)
                     .frame(height: 18)
                     .folderDrop(item, in: browser, window)
@@ -832,21 +831,21 @@ private struct TagPage: View {
                     .truncationMode(.middle)
             }
             .width(min: 140, ideal: 220)
-            TableColumn(store.t("browser.kind")) { item in
+            TableColumn(store.t("Kind")) { item in
                 Text(L10n.ui(item.kind))
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.secondary)
                     .lineLimit(1)
             }
             .width(min: 90, ideal: 120)
-            TableColumn(store.t("browser.dateModified")) { item in
+            TableColumn(store.t("Date Modified")) { item in
                 Text(item.modified.map(Formatters.date) ?? "—")
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.secondary)
                     .lineLimit(1)
             }
             .width(min: 110, ideal: 140)
-            TableColumn(store.t("browser.size")) { item in
+            TableColumn(store.t("Size")) { item in
                 Text(item.isBrowsable ? "—" : Formatters.size(item.size))
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.secondary)

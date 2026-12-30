@@ -12,7 +12,6 @@
 "%@ | %lld items" = "%@ | %lld項目";
 "%@ · %lld items" = "%@ · %lld項目";
 "%@ · %lld new in Downloads" = "%@ · ダウンロードに新規%lld項目";
-"%@ · %lld of %lld" = "%@ · %lld/%lld";
 "%@ · changed %@" = "%@・変更日 %@";
 "%@%lld photos and videos on the phone" = "%@電話内の写真とビデオ: %lld件";
 "%lld changed or unsafe duplicates skipped" = "変更済みまたは安全でない重複%lld個をスキップ";
@@ -83,7 +82,6 @@
 "Apps" = "アプリ";
 "Apps not opened in over 6 months." = "6か月以上開いていないアプリ。";
 "Architecture" = "アーキテクチャ";
-"AUD" = "AUD";
 "Add" = "追加";
 "Add Favorite" = "よく使う項目に追加";
 "Add Files…" = "ファイルを追加…";
@@ -156,7 +154,6 @@
 "Empty Trash" = "ゴミ箱を空にする";
 "Empty Trash…" = "ゴミ箱を空にする…";
 "Emptying the Trash…" = "ゴミ箱を空にしています…";
-"FILES" = "ファイル";
 "Filter" = "フィルタ";
 "First %lld items" = "最初の%lld項目";
 "Flat Copy (Files Only)" = "フラットコピー（ファイルのみ）";
@@ -222,7 +219,6 @@
 "Choose an encrypted backup made with this master key." = "このマスターキーで作成した暗号化バックアップを選択してください。";
 "Choose an unencrypted .fpcollection backup." = "暗号化されていない.fpcollectionバックアップを選択してください。";
 "Choose dark, light, or follow macOS" = "ダーク、ライト、またはmacOSに合わせるかを選択";
-"Choose folder…" = "フォルダを選択…";
 "Choose or drop a folder" = "フォルダを選択またはドロップ";
 "Choose regular files only." = "通常のファイルのみを選択してください。";
 "Choose…" = "選択…";
@@ -292,8 +288,6 @@
 "Developer caches" = "開発用キャッシュ";
 "Dimensions" = "大きさ";
 "Disk Space" = "ディスク容量";
-"DMG" = "DMG";
-"DOC" = "DOC";
 "Date" = "日付";
 "Delete" = "削除";
 "Delete Collection…" = "コレクションを削除…";
@@ -330,7 +324,6 @@
 "Dropbox" = "Dropbox";
 "Dual Pane" = "2画面";
 "Duplicates" = "重複";
-"EEE" = "EEE";
 "Each collection supports up to 64 MiB total, including metadata." = "各コレクションはメタデータを含め合計64 MiBまで対応します。";
 "Edit" = "編集";
 "Edit Description" = "説明を編集";
@@ -367,7 +360,6 @@
 "Extracted %@" = "%@を展開しました";
 "Extracted %lld archive%@" = "%lld個のアーカイブ%@を展開しました";
 "Favorite" = "よく使う項目";
-"FILE" = "ファイル";
 "File system" = "ファイルシステム";
 "Files larger than 500 MB in Downloads & Desktop." = "ダウンロードとデスクトップにある500 MBを超えるファイル。";
 "Files untouched in Downloads for over 90 days." = "ダウンロードで90日以上触れていないファイル。";
@@ -419,10 +411,9 @@
 "Home" = "ホーム";
 "Hungary" = "ハンガリー";
 "ID card" = "身分証明書";
-"IMG" = "IMG";
 "Icons" = "アイコン";
 "Idle lock" = "自動ロック";
-"Images" = "イメージ";
+"Images" = "画像";
 "Import Files…" = "ファイルを読み込む…";
 "Imports keep originals. Exports are unencrypted." = "読み込んでもオリジナルは保持されます。書き出しは暗号化されません。";
 "Import…" = "読み込む…";
@@ -521,7 +512,6 @@
 "New name" = "新しい名前";
 "New password" = "新しいパスワード";
 "Next Tab" = "次のタブ";
-"No battery" = "バッテリーなし";
 "No Finder tags found" = "Finderタグが見つかりません";
 "No Homebrew, npm, pip, Cargo or Go packages detected." = "Homebrew、npm、pip、Cargo、Goのパッケージは検出されませんでした。";
 "No Items Selected" = "項目が選択されていません";
@@ -550,7 +540,6 @@
 "OK" = "OK";
 "Old downloads" = "古いダウンロード";
 "On battery" = "バッテリー駆動";
-"ON THIS PAGE" = "このページの内容";
 "ON YOUR NETWORK" = "ネットワーク上";
 "OPTIONS" = "オプション";
 "Off" = "オフ";
@@ -586,7 +575,6 @@
 "Passport" = "パスポート";
 "Password Protected Item" = "パスワード保護された項目";
 "Payment card" = "支払いカード";
-"PDF" = "PDF";
 "PDFs" = "PDF";
 "Pane layout" = "パネルのレイアウト";
 "Partly Cloudy" = "晴れ時々くもり";
@@ -655,14 +643,14 @@
 "Removed from Favorites" = "よく使う項目から削除しました";
 "Removed tags" = "タグを削除しました";
 "Removed “%@” from %@" = "“%@”を%@から削除しました";
-"Rename" = "名称変更";
+"Rename" = "名前を変更";
 "Rename Collection" = "コレクションの名称を変更";
 "Rename Tab" = "タブの名称を変更";
 "Rename Tab…" = "タブの名称を変更…";
 "Rename Workspace" = "ワークスペースの名称を変更";
 "Rename “%@”" = "“%@”の名称を変更";
 "Renamed to “%@”" = "“%@”に名称を変更しました";
-"Rename…" = "名称変更…";
+"Rename…" = "名前を変更…";
 "Replace" = "置き換える";
 "Replace Attachment…" = "添付ファイルを置き換える…";
 "Rescan" = "再スキャン";
@@ -674,14 +662,12 @@
 "Restore to" = "復元先";
 "Restore your recovery record in Settings → Protection before unlocking this item. Creating a different master password will not unlock existing protected files." = "この項目のロックを解除する前に、“設定”→“保護”で復旧レコードを復元してください。別のマスターパスワードを作成しても、保護済みのファイルのロックは解除できません。";
 "Reveal" = "表示";
-"Reveal in Finder" = "Finderに表示";
 "Reveal values" = "値を表示";
 "Revert" = "元に戻す";
 "Review" = "確認";
 "Review and Remove" = "確認して削除";
 "rsync stopped with code %d." = "rsyncがコード%dで停止しました。";
 "Rust binary" = "Rustバイナリ";
-"Saved webpages" = "保存したWebページ";
 "Secret" = "シークレット";
 "Security code" = "セキュリティコード";
 "Server" = "サーバ";
@@ -797,7 +783,6 @@
 "Synchronization" = "同期";
 "Syncing…" = "同期中…";
 "System Information" = "システム情報";
-"TABS" = "タブ";
 "TARGET" = "コピー先";
 "Temporary app files regenerated automatically." = "自動的に再作成されるアプリの一時ファイル。";
 "THEME" = "テーマ";
@@ -842,7 +827,6 @@
 "Title" = "タイトル";
 "Today" = "今日";
 "Today, %@" = "今日 %@";
-"Toggle Hidden Files" = "不可視ファイルの表示を切り替え";
 "Toggle Inspector" = "インスペクタの表示を切り替え";
 "Track expiration" = "有効期限を管理";
 "Transfer cancelled" = "転送をキャンセルしました";
@@ -889,12 +873,10 @@
 "Used by Open in Terminal (⌥⇧⌘T)" = "“ターミナルで開く”（⌥⇧⌘T）で使用";
 "User" = "ユーザ";
 "Username" = "ユーザ名";
-"VID" = "VID";
 "Videos" = "ビデオ";
 "View" = "表示";
 "Weather" = "天気";
 "Webpage" = "Webページ";
-"Webpages imported from your previous bookmarks." = "以前のブックマークから読み込んだWebページです。";
 "Website" = "Webサイト";
 "WHAT TAKES THE SPACE" = "容量を使っている項目";
 "Webpages" = "Webページ";
@@ -917,7 +899,6 @@
 "Your Mac looks tidy" = "Macは整理されています";
 "Your call" = "あなたの判断";
 "Your iPhone" = "あなたのiPhone";
-"ZIP" = "ZIP";
 "and %lld more" = "ほか%lld件";
 "as Columns" = "カラム表示";
 "as Gallery" = "ギャラリー表示";
@@ -973,7 +954,6 @@
 "Run in Terminal" = "ターミナルで実行";
 "Edit Script" = "スクリプトを編集";
 "Run" = "実行";
-"FILES & FOLDERS" = "ファイルとフォルダ";
 "Item backgrounds" = "項目の背景";
 "Draw a card with a border behind each file and folder in icon view" = "アイコン表示で各ファイルとフォルダの背後に枠付きのカードを描画します";
 "Info button and type labels" = "情報ボタンと種類ラベル";
@@ -999,7 +979,6 @@
 "AI Usage" = "AI使用量";
 "Click to write a note…" = "クリックしてメモを書く…";
 "Memory %@ / %@" = "メモリ: %@ / %@";
-"SIDEBAR" = "サイドバー";
 "Drop Shelf in sidebar" = "サイドバーのドロップシェルフ";
 "Show an area at the top of the sidebar that holds files you drop on it" = "ドロップしたファイルを一時的に置いておく領域をサイドバーの上部に表示します";
 "Calendar" = "カレンダー";
@@ -1075,8 +1054,6 @@
 "Dark" = "ダーク";
 "Light" = "ライト";
 "Window background" = "ウインドウの背景";
-"Background color for dark mode windows" = "ダークモードのウインドウの背景色";
-"Background color for light mode windows" = "ライトモードのウインドウの背景色";
 "Dark background" = "ダークの背景";
 "Light background" = "ライトの背景";
 "Window background color in dark mode" = "ダークモードのウインドウの背景色";

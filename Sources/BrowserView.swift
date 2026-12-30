@@ -205,20 +205,20 @@ struct AppHeaderBar: View {
     private var currentLocationTitle: String {
         if window.showSearch { return store.t("sidebar.search") }
         switch window.selection {
-        case .home: return store.t("sidebar.home")
+        case .home: return store.t("Home")
         case .computer: return store.sidebarLabel("drives", "computer", default: ComputerInfo.displayName)
         case .smartDownloads: return L("Tidy \((window.tidyTargetURL ?? store.downloadsURL).displayName)")
         case .smartClean: return store.t("sidebar.freeUpSpace")
         case .packages: return store.t("sidebar.installed")
-        case .aiAgents: return store.t("sidebar.aiAgents")
+        case .aiAgents: return store.t("AI Agents")
         case .spaceLens: return store.t("sidebar.spaceLens")
-        case .sync: return store.t("sidebar.sync")
+        case .sync: return store.t("Synchronization")
         case .aboutMac: return store.t("sidebar.aboutMac")
-        case .iphone: return store.t("sidebar.yourIPhone")
+        case .iphone: return store.t("Your iPhone")
         case .trash: return store.t("sidebar.trash")
         case .vault(let id): return store.collections.first { $0.id == id }.map { L10n.ui($0.name) } ?? L("Collections")
         case .workspace(let id):
-            return store.workspaces.first(where: { $0.id == id })?.name ?? store.t("sidebar.workspaces")
+            return store.workspaces.first(where: { $0.id == id })?.name ?? store.t("Workspaces")
         case .allTags: return L("All Tags")
         case .tag(let name):
             return name
@@ -1652,7 +1652,7 @@ struct BrowserPane: View {
         case .noAccess: return "browser.noAccess"
         case .missing: return "browser.missing"
         case nil where browser.hidesMatches && browser.filter.isEmpty: return "No differences"
-        case nil: return browser.filter.isEmpty ? "browser.emptyFolder" : "browser.noMatches"
+        case nil: return browser.filter.isEmpty ? "Empty folder" : "No matches"
         }
     }
 

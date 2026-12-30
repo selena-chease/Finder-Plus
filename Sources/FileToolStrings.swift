@@ -53,8 +53,6 @@ enum FileToolStrings {
         "Invalid name": ["Érvénytelen név", "Ungültiger Name", "Nombre no válido", "Nom non valide", "Nome non valido", "Nome inválido", "Nieprawidłowa nazwa", "無効な名前", "名称无效"],
         "Duplicate name": ["Ismétlődő név", "Doppelter Name", "Nombre duplicado", "Nom en double", "Nome duplicato", "Nome duplicado", "Powtórzona nazwa", "名前が重複", "名称重复"],
         "Already exists": ["Már létezik", "Bereits vorhanden", "Ya existe", "Existe déjà", "Esiste già", "Já existe", "Już istnieje", "すでに存在します", "已存在"],
-        "Rename": ["Átnevezés", "Umbenennen", "Renombrar", "Renommer", "Rinomina", "Renomear", "Zmień nazwy", "名前を変更", "重命名"],
-        "Cancel": ["Mégsem", "Abbrechen", "Cancelar", "Annuler", "Annulla", "Cancelar", "Anuluj", "キャンセル", "取消"],
         "Renamed items: %d": ["Átnevezett elemek: %d", "Umbenannte Objekte: %d", "Ítems renombrados: %d", "Éléments renommés : %d", "Elementi rinominati: %d", "Itens renomeados: %d", "Zmienione nazwy: %d", "名前を変更した項目：%d", "已重命名项目：%d"],
         "Selected files: %d": ["Kijelölt fájlok: %d", "Ausgewählte Dateien: %d", "Archivos seleccionados: %d", "Fichiers sélectionnés : %d", "File selezionati: %d", "Ficheiros selecionados: %d", "Wybrane pliki: %d", "選択したファイル：%d", "已选文件：%d"],
         "Format": ["Formátum", "Format", "Formato", "Format", "Formato", "Formato", "Format", "フォーマット", "格式"],

@@ -644,14 +644,11 @@ import Foundation
         state.folderBookmarks = [FolderBookmark(name: "B", path: "/b")]
         state.collections = [.original, FileCollection(id: UUID(), name: "M", encrypted: false, kind: "memories", paths: ["/m"], story: "s", place: "p", coverPath: "/c", itemOrder: ["/m/2", "/m/1"])]
         state.workspaces = [Workspace(name: "W", paths: ["/w"], note: "n", cover: "Blue", resources: [WorkspaceResource(kind: .note, title: "t", value: "v")])]
-        state.webBookmarks = [WebBookmark(title: "T", urlString: "https://example.com")]
         state.networkServers = [NetworkServer(name: "S", address: "smb://host/share", username: "u")]
         state.pinnedFolders = ["/p"]
         state.recentPaths = ["/r"]
-        state.recentsCollapsed = true
         state.collapsedHomeSections = ["recents", "tags"]
         state.runScriptsOnOpen = false
-        state.legacyWebBookmarksMigrated = true
         state.lastFolder = "/last"
         state.openLastFolderOnLaunch = true
         state.iconDensity = "large"
@@ -701,7 +698,6 @@ import Foundation
         state.homeWallpaperPath = "/wallpaper"
         state.photoFrameFolder = "/photos"
         state.customAgentProjects = ["/agents"]
-        state.sidebarFavoriteOrder = ["x"]
         state.hiddenSidebarItems = ["tools/clean"]
         state.sidebarLabels = ["tools/clean": "Tidy"]
         state.sidebarIcons = ["locations/trash": "leaf"]
@@ -713,9 +709,6 @@ import Foundation
         return state
     }
 
-    /// Fields only read from older versions; they are never written again.
-    static let legacyFields: Set = ["paneLayout", "persistedPanePaths"]
-
     static func fields(_ state: PersistedState) throws -> [String: String] {
         let object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as? [String: Any] ?? [:]
         return try object.mapValues {
@@ -726,7 +719,7 @@ import Foundation
     /// Fields that did not survive loading and saving, or that this test doesn't fill in.
     @MainActor static func persistence() throws {
         let state = fullState(), saved = try fields(state), defaults = try fields(PersistedState())
-        let all = Set(Mirror(reflecting: state).children.compactMap(\.label)).subtracting(legacyFields)
+        let all = Set(Mirror(reflecting: state).children.compactMap(\.label))
         let unfilled = all.filter { saved[$0] == nil || saved[$0] == defaults[$0] }.sorted()
         Unit.check("AS-13 test covers every setting", unfilled.isEmpty, "add to fullState(): \(unfilled)")
 
@@ -747,17 +740,10 @@ import Foundation
             && old.enabledWidgets == HomeWidgets.defaults && old.collections.isEmpty
             && !fm.enumeratorNames(support).contains { $0.hasPrefix("store.corrupt-") })
 
-        // Drives have a section of their own; Locations starts with the new default order.
         var before = PersistedState()
-        before.sidebarGroupOrders = ["locations": ["drive:/", "home-directory", "iphone", "drive:/Volumes/X", "trash"], "tools": ["sync"]]
-        before.hiddenSidebarItems = ["locations/drive:/", "locations/home-directory", "locations/trash"]
-        before.sidebarLabels = ["locations/drive:/": "Mac", "locations/trash": "Bin"]
         before.customLocationPaths = ["/custom"]
         try JSONEncoder().encode(before).write(to: url)
         let split = AppStore()
-        Unit.check("AS-16", split.sidebarGroupOrders == ["drives": ["drive:/", "drive:/Volumes/X"], "tools": ["sync"]]
-            && split.hiddenSidebarItems == ["drives/drive:/", "locations/trash"]
-            && split.sidebarLabels == ["drives/drive:/": "Mac", "locations/trash": "Bin"], split.sidebarGroupOrders)
         let rows = split.locationRows(phoneConnected: true).filter { $0 != "icloud" }.map { ($0 as NSString).lastPathComponent }
         Unit.check("AS-17", rows == ["applications", "Downloads", "Desktop", "Pictures", "Music", "Documents", "iphone", "trash", "custom"]
             && !split.locationRows(phoneConnected: false).contains("iphone"), rows)
@@ -799,11 +785,6 @@ import Foundation
             && MemoryItem.moving("/m/a", to: SidebarInsertion(row: "/m/d", edge: .before), in: memories, order: []) == nil
             && MemoryItem.arrange(memories + [memory("new", -1)], by: order ?? []).last?.url.lastPathComponent == "new", names)
 
-        var folded = PersistedState()
-        folded.recentsCollapsed = true
-        try JSONEncoder().encode(folded).write(to: url)
-        Unit.check("AS-19", AppStore().collapsedHomeSections == ["recents"])
-
         // Resetting keeps only what the user made or collected, on screen and on disk.
         try JSONEncoder().encode(state).write(to: url)
         AppStore().resetToDefaults()
@@ -812,7 +793,7 @@ import Foundation
         AppStore().flushState()
         let first = try fields(JSONDecoder().decode(PersistedState.self, from: Data(contentsOf: url)))
         let keep: Set = ["folderBookmarks", "tagSeedPaths", "tagColors", "deletedTags", "createdTags", "networkServers", "workspaces", "collections",
-                         "homeNote", "syncAutomations", "webBookmarks", "legacyWebBookmarksMigrated", "phoneCopies",
+                         "homeNote", "syncAutomations", "phoneCopies",
                          "fullDiskAccessDeclined", "persistedTabs", "activeTabIndex"]
         let wrong = all.filter { reset[$0] != (keep.contains($0) ? saved[$0] : first[$0]) }.sorted()
         Unit.check("AS-15", wrong.isEmpty, wrong)

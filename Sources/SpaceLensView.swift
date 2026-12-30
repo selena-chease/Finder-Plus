@@ -590,7 +590,7 @@ struct SpaceEntryMenu: View {
             Button("Open") { NSWorkspace.shared.openInBackground(entry.url) }
         }
         Button("Show in Finder Plus") { showInBrowser() }
-        Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([entry.url]) }
+        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([entry.url]) }
         if isListed {
             Divider()
             Button("Move to Trash…") { onReview([entry]) }
@@ -750,7 +750,7 @@ struct SpaceLensView: View {
         Button(model.selection.contains(entry.id) ? "Deselect" : "Select") { model.toggle(entry) }
             .disabled(entry.skipped)
         if entry.isDirectory { Button("Explore in Space Lens") { model.open(entry.url) } }
-        Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([entry.url]) }
+        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([entry.url]) }
         Divider()
         Button("Move to Trash…") { reviewTargets = [entry] }.disabled(entry.skipped)
     }
@@ -1015,7 +1015,7 @@ struct SpaceListRow: View {
             if !entry.isDirectory && !entry.skipped { NSWorkspace.shared.openInBackground(entry.url) } else { onTap() }
         }
         .onTapGesture(perform: onTap)
-        .help(entry.skipped ? "Skipped to avoid a macOS Photos permission prompt" : entry.url.path)
+        .help(entry.skipped ? L("Skipped to avoid a macOS Photos permission prompt") : entry.url.path)
     }
 
     @ViewBuilder private var icon: some View {

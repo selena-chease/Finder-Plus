@@ -76,11 +76,11 @@ struct HomeView: View {
                                 ScrollView(.horizontal, showsIndicators: false) {
                                     HStack(spacing: 7) {
                                         quickChip(store.t("home.addedThisWeek"), color: Theme.green, symbol: "clock.fill") { openSearch(term: "", scope: .addedThisWeek) }
-                                        quickChip(store.t("home.screenshots"), color: Theme.blue, symbol: "camera.viewfinder") { openSearch(term: "", scope: .screenshots) }
-                                        quickChip(store.t("home.largeFiles"), color: Theme.orange, symbol: "externaldrive.fill") { openSearch(term: "", scope: .largeFiles) }
-                                        quickChip(store.t("home.pdfs"), color: Theme.red, symbol: "doc.richtext.fill") { openSearch(term: "", scope: .pdfs) }
-                                        quickChip(store.t("home.images"), color: Theme.accent, symbol: "photo") { openSearch(term: "", scope: .images) }
-                                        quickChip(store.t("home.videos"), color: Theme.pink, symbol: "film") { openSearch(term: "", scope: .videos) }
+                                        quickChip(store.t("Screenshots"), color: Theme.blue, symbol: "camera.viewfinder") { openSearch(term: "", scope: .screenshots) }
+                                        quickChip(store.t("Large files"), color: Theme.orange, symbol: "externaldrive.fill") { openSearch(term: "", scope: .largeFiles) }
+                                        quickChip(store.t("PDFs"), color: Theme.red, symbol: "doc.richtext.fill") { openSearch(term: "", scope: .pdfs) }
+                                        quickChip(store.t("Images"), color: Theme.accent, symbol: "photo") { openSearch(term: "", scope: .images) }
+                                        quickChip(store.t("Videos"), color: Theme.pink, symbol: "film") { openSearch(term: "", scope: .videos) }
                                         quickChip(store.t("Trashed"), color: hasWallpaper ? .white.opacity(0.92) : Theme.secondary, symbol: "trash.fill") { openSearch(term: "", scope: .trashed) }
                                     }
                                     .padding(.horizontal, 12)
@@ -115,7 +115,7 @@ struct HomeView: View {
                             HomeTagsSection(hasWallpaper: hasWallpaper)
                             let visibleWidgets = store.enabledWidgets.filter { $0 != "favorites" || store.showFavorites }
                             HomeSection(id: "widgets", title: store.t("home.widgets"), count: visibleWidgets.count, hasWallpaper: hasWallpaper) {
-                                Button(editingWidgets ? store.t("home.done") : store.t("home.edit")) {
+                                Button(editingWidgets ? store.t("Done") : store.t("Edit")) {
                                     editingWidgets.toggle()
                                     if editingWidgets { store.collapsedHomeSections.remove("widgets") }
                                 }
@@ -153,7 +153,7 @@ struct HomeView: View {
                                             }
                                         }
                                         Spacer(minLength: 6)
-                                        Button(store.t("home.reset")) {
+                                        Button(store.t("Reset")) {
                                             store.enabledWidgets = HomeWidgets.defaults
                                         }
                                         .buttonStyle(.plain)
@@ -480,7 +480,7 @@ struct HomeView: View {
                 Text(weekday)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.text)
-                Text("\(monthYear) · \(store.t("home.week")) \(week)")
+                Text("\(monthYear) · \(store.t("Week")) \(week)")
                     .font(.system(size: 10.5))
                     .foregroundStyle(Theme.secondary)
             }
@@ -860,7 +860,7 @@ struct HomeView: View {
                         }
                 }
                 if editingWidgets {
-                    Button("Choose folder…") {
+                    Button("Choose Folder…") {
                         let panel = NSOpenPanel()
                         panel.canChooseDirectories = true
                         panel.canChooseFiles = false

@@ -598,8 +598,6 @@ Ha néhány fájlt nem sikerül módosítani, a címke megmarad, és a program k
 
 A munkaterület egy projekt anyagait gyűjti egy oldalra: mappákat, fájlokat, jegyzeteket és weboldalakat. Csak hivatkozásokat tárol, a lemezen semmi nem mozdul el. Az oldalnak borítója van, a tartalma pedig lapokkal szűrhető típus szerint.
 
-A korábbi verzióban könyvjelzőzött weboldalak a „Mentett weboldalak” nevű munkaterületen vannak.
-
 Új munkaterület: **⌥⌘N**. Elemeket húzással vagy a Hozzáadás menüből vehet fel. A **⌃1–⌃9** az első kilenc munkaterület között vált. Eltávolításkor vagy a munkaterület törlésekor az eredeti fájlok megmaradnak. Ha egy fájlt a Finder Plusban helyez át, a hivatkozás követi; ha máshol, az elem eltűnik az oldalról.
 
 ## Gyűjtemények

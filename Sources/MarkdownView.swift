@@ -424,7 +424,7 @@ struct MarkdownPageView: View {
                 if showTOC {
                     Divider().overlay(Theme.stroke)
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("ON THIS PAGE")
+                        Text(L("On This Page").uppercased())
                             .font(.system(size: 9.5, weight: .bold))
                             .foregroundStyle(Theme.tertiary)
                             .padding(.horizontal, 12)

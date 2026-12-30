@@ -160,22 +160,7 @@ enum KeychainHelper {
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: AnyObject?
-        if SecItemCopyMatching(q as CFDictionary, &result) == errSecSuccess, let data = result as? Data {
-            return String(data: data, encoding: .utf8)
-        }
-        // Compatibility with the previous SMB-only keychain entry, but never
-        // use it for another protocol or nonstandard port.
-        guard endpoint.scheme == "smb", endpoint.port == nil || endpoint.port == 445 else { return nil }
-        let legacy: [String: Any] = [
-            kSecClass as String: kSecClassInternetPassword,
-            kSecAttrServer as String: endpoint.host,
-            kSecAttrAccount as String: account,
-            kSecAttrProtocol as String: kSecAttrProtocolSMB,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-        ]
-        guard SecItemCopyMatching(legacy as CFDictionary, &result) == errSecSuccess,
-              let data = result as? Data else { return nil }
+        guard SecItemCopyMatching(q as CFDictionary, &result) == errSecSuccess, let data = result as? Data else { return nil }
         return String(data: data, encoding: .utf8)
     }
 }
