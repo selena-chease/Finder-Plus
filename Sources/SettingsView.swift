@@ -509,6 +509,7 @@ struct SettingsView: View {
                     }
                     .labelsHidden()
                     .pickerStyle(.menu)
+                    .tint(nil)
                     .fixedSize()
                     .accessibilityLabel(L10n.ui("New tabs show"))
                 }
@@ -521,6 +522,7 @@ struct SettingsView: View {
                     }
                     .labelsHidden()
                     .pickerStyle(.menu)
+                    .tint(nil)
                     .fixedSize()
                     .accessibilityLabel(L10n.ui("New panes show"))
                 }

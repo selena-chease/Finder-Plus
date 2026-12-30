@@ -578,7 +578,7 @@ private struct TagPage: View {
         }
         .task(id: tagName) {
             browser.selection = []
-            model.onFound = { [weak browser] tag, urls in browser?.showTagged(tag, urls) }
+            model.onFound = { [weak browser = browser] tag, urls in browser?.showTagged(tag, urls) }
             model.start(tag: tagName)
         }
         .onDisappear {

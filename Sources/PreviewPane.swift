@@ -323,7 +323,7 @@ struct FolderGlanceView: View {
                                 Button {
                                     if !node.children.isEmpty {
                                         withAnimation(Theme.motion(.easeInOut(duration: 0.18))) {
-                                            _ = expanded.formSymmetricDifference([node.id])
+                                            expanded.formSymmetricDifference([node.id])
                                         }
                                     } else {
                                         window.openFolder(node.url)
