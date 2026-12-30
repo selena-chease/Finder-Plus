@@ -1018,7 +1018,8 @@ struct TabChip: View {
                 .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            // On macOS 15 a plain button keeps the mouse, and the tab can't be dragged.
+            .buttonStyle(DraggableButtonStyle())
             .onDrag {
                 window.draggedTab = tab.id
                 return NSItemProvider(object: tab.id.uuidString as NSString)
@@ -1216,7 +1217,8 @@ private struct FinderTab: View {
             }
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        // On macOS 15 a plain button keeps the mouse, and the tab can't be dragged.
+        .buttonStyle(DraggableButtonStyle())
         .onDrag {
             window.draggedTab = tab.id
             return NSItemProvider(object: tab.id.uuidString as NSString)
