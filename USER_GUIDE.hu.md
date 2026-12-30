@@ -55,6 +55,7 @@ Az oldalsáv csoportjai: Kezdőlap, Helyek, Meghajtók, Munkaterületek, Gyűjte
 - A Meghajtók csoport első sora a Mac neve: ez a [számítógép oldalát](#a-számítógép-oldala) nyitja meg.
 - Az iPhone csak akkor látszik a Helyek között, ha csatlakoztatva van.
 - Jobb kattintással átnevezheti vagy eltávolíthatja őket. Az átnevezés csak az oldalsáv feliratát érinti, a mappát nem.
+- A **Helyek** és a **Meghajtók** sorainak más ikont is adhat: kattintson a sorra jobb gombbal, válassza az **Ikon módosítása…** parancsot, majd egy ikont a listából. A sor azonnal változik, így többet is kipróbálhat. Az eredeti ikont a lista tetején az **Alapértelmezett** hozza vissza.
 - Az eltávolított beépített sorokat a csoport fejlécén jobb kattintással, az **Eltávolított elemek megjelenítése** paranccsal hozhatja vissza.
 - A Munkaterületek, a Gyűjtemények, a Kedvencek és a Hálózat csoport teljesen elrejthető a **Beállítások → Funkciók** lapon. A mentett elemek megmaradnak, a csatlakoztatott szerver csatlakoztatva marad.
 
@@ -533,10 +534,12 @@ A program nem indítja el a szinkront, ha a forrás hiányzik, a célmeghajtó n
 A Finder Plus a macOS saját címkéit használja, ezért a Finderben adott címke itt is látszik, és fordítva. Kivétel a szín: azt a Finder Plus külön tárolja, és a Finderben nem változik meg.
 
 - Új címkét az oldalsáv **Címkék** fejlécén vagy az **Összes címke** oldalon hozhat létre, fájl kijelölése nélkül is. A Finderben akkor jelenik meg, ha hozzáadja egy fájlhoz vagy mappához.
-- Címkét a fájl helyi menüjében, a **Címkék** pontban vagy az infópanelen adhat vagy vehet el. Több kijelölt fájlnál a pipa azt jelzi, hogy mindegyiken rajta van a címke, a vonal azt, hogy csak némelyiken.
+- Címkét a fájl helyi menüjében, a **Címkék** pontban vagy az infópanelen adhat vagy vehet el. Több kijelölt fájlnál a pipa azt jelzi, hogy mindegyiken rajta van a címke, a vonal azt, hogy csak némelyiken. A menü az **Összes címke** oldal sorrendjét követi; az oldalsávról elrejtett címkék a végén, az **Összes megjelenítése** almenüben vannak.
 - Az oldalsáv címkéjére kattintva a program minden ilyen fájlt felsorol. A címke a kiválasztott lapon nyílik meg, a **Vissza** a korábbi mappához visz; a Kezdőlapon választott címke saját lapot kap. A kereséshez a program a Spotlight indexét használja. Az elemek mellett minden címkéjük színes köre látszik.
 - A címke oldalán ugyanúgy dolgozhat a fájlokkal, mint egy mappában: a **⌘**, a **⇧** vagy egy húzott téglalap több elemet jelöl ki, az üres területre kattintás megszünteti a kijelölést, és ugyanaz a húzás, a másolás, a kivágás, az átnevezés, a helyi menü és a billentyűk (nyilak, Home, End, **Szóköz**, **⌘A**, **⌘Y**, **⌘↓**) is. A helyi menü végén két további pont van: **Megjelenítés a mappában** és a címke eltávolítása. Beilleszteni csak egy ott felsorolt mappába lehet, mert az oldal maga nem mappa.
+- Húzással is adhat címkét: ejtse a fájlokat az oldalsáv egyik címkéjére vagy a címke oldalára. A fájlok a helyükön maradnak. Ha egy pillanatig a címke fölött tartja őket az oldalsávon, megnyílik az oldala. Az ott felsorolt mappára ejtett fájl abba a mappába kerül, és nem kap címkét.
 - Az **Összes címke** oldalon az oldalsávról elrejtett címkék is megvannak. A címkéket itt és a Kezdőlapon is átrendezheti húzással; a sorrend közös az oldalsávéval.
+- A címke akkor is a listában marad, ha egyetlen fájlon sincs rajta, feltéve, hogy itt hozta létre, színt adott neki, sorba rendezte a címkéket, vagy elrejtette az oldalsávról. A listából a törlésével tűnik el.
 - Az átnevezés és a törlés minden érintett fájlon végigmegy. A törlés csak a címkét veszi le, a fájl megmarad.
 
 Ha néhány fájlt nem sikerül módosítani, a címke megmarad, és a program kiírja, hány elem maradt ki.

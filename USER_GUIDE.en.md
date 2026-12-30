@@ -83,6 +83,7 @@ The sidebar groups are Home, Locations, Drives, Workspaces, Collections, Favorit
 - The first row of the Drives group is the name of your Mac. It opens the [Computer page](#the-computer-page).
 - Your iPhone appears under Locations only while it is connected.
 - Right-click a row to rename or remove it. Renaming changes only the label in the sidebar, not the folder.
+- To give a row of **Locations** or **Drives** another icon, right-click it, choose **Change Icon…** and pick one from the list of more than 250. The row changes at once, so you can try several. **Default** at the top brings the original icon back.
 - To bring back built-in rows you removed, right-click the group header and choose **Show Removed Items**.
 - **Settings → Window & Tabs** can put the [Drop Shelf](#drop-shelf) at the top of the sidebar and move the open tabs into the sidebar.
 - The Workspaces, Collections, Favorites and Network groups can be hidden completely in **Settings → Features**. Saved items are kept, and connected servers stay connected.
@@ -161,6 +162,8 @@ Grouping uses the same properties:
 - **Tags:** a file with several tags appears under each of them.
 
 Size always means the space actually used on the disk, so it can differ from the nominal size of a file. The app watches the open folder continuously, and changes appear after about 0.3 seconds. **⇧⌘.** shows hidden files. As in Finder, the Applications folder shows the apps of macOS together with those you installed, and leaves out apps that are not available on this Mac (for example because of your region or language); **⇧⌘.** shows these as well.
+
+iCloud Drive also works as in Finder: it shows the folders of apps such as Pages, Numbers and Shortcuts, and Desktop and Documents if they are kept in iCloud. The folder of an app can't be renamed, moved or deleted, because the app would no longer find its documents.
 
 ### Several panes in one window
 
@@ -579,10 +582,12 @@ The app does not start a sync if the source is missing, the target drive is not 
 Finder Plus uses the tags of macOS, so a tag you add in Finder also appears here, and the other way round. The color is an exception: Finder Plus stores it separately, and it does not change in Finder.
 
 - Create a new tag from the **Tags** header in the sidebar or on the **All Tags** page, even without selecting a file. It appears in Finder once you add it to a file or folder.
-- Add or remove tags under **Tags** in the context menu of a file or in the inspector. With several files selected, a checkmark means that all of them have the tag, and a dash means that only some do.
+- Add or remove tags under **Tags** in the context menu of a file or in the inspector. With several files selected, a checkmark means that all of them have the tag, and a dash means that only some do. The menu follows the order of the **All Tags** page; tags hidden from the sidebar are under **Show All** at the end.
 - Click a tag in the sidebar to list every file that has it. The tag opens in the selected tab, and **Back** returns to the previous folder; a tag chosen on Home gets its own tab. The app uses the Spotlight index to find the files. The colored circles of all their tags are shown next to the items.
 - On a tag page you can work with files as you do in a folder. **⌘**, **⇧** or a dragged rectangle selects several items, and clicking empty space clears the selection. Dragging, copying, cutting, renaming, the context menu and the keys (arrow keys, Home, End, **Space**, **⌘A**, **⌘Y**, **⌘↓**) also work the same way. The context menu has two more commands at the end: **Show in Folder** and one that removes the tag. You can paste only into a folder listed there, because the page itself is not a folder.
+- To tag files by dragging, drop them on a tag in the sidebar or on its page. They stay where they are. Hold them over the tag in the sidebar for a moment to open its page. Files dropped on a folder listed there go into that folder instead and do not get the tag.
 - The **All Tags** page also has the tags that are hidden from the sidebar. Drag tags to reorder them here or on Home; the order is shared with the sidebar.
+- A tag stays in the list even if no file has it, as long as you created it here, gave it a color, put the tags in order or hid it from the sidebar. To remove it from the list, delete it.
 - Renaming and deleting a tag affects every file that has it. Deleting removes only the tag; the files are kept.
 
 If some files can't be changed, the tag is kept and the app shows how many items were left out.
