@@ -46,6 +46,8 @@ Az ablak négy részből áll: bal oldalon az oldalsáv, felül a lapok és a m�
 Az oldalsáv csoportjai: Kezdőlap, Helyek, Meghajtók, Munkaterületek, Gyűjtemények, Kedvencek, Címkék, Hálózat és Eszközök. A **⌥⌘S** elrejti vagy visszahozza.
 
 - A sorokat egy csoporton belül húzással rendezheti át.
+- A szélességét a szélének húzásával állíthatja be, a program megjegyzi. A szélére duplán kattintva visszaáll az eredeti szélesség.
+- A leválasztható meghajtók sora végén kiadás gomb van.
 - Az AirDrop a fejlécben a **Megosztás** gomb mellett és a **Fájl** menüben van: a kijelölt fájlokat elküldi, kijelölés nélkül a Finder AirDrop-ablakát nyitja meg.
 - A Meghajtók csoport első sora a Mac neve: ez a [számítógép oldalát](#a-számítógép-oldala) nyitja meg.
 - Az iPhone csak akkor látszik a Helyek között, ha csatlakoztatva van.
@@ -67,7 +69,7 @@ A **⇧⌘C** vagy az oldalsávon a Mac neve egy oldalon mutatja az indítóleme
 
 ### Lapok
 
-Minden lap saját mappával, nézettel és panelelrendezéssel rendelkezik. Új lap: **⌘T** vagy a **+** gomb, bezárás: **⌘W**, váltás: **⌃Tab** és **⌃⇧Tab**. Jobb kattintással rögzítheti, megkettőzheti, átnevezheti vagy színezheti a lapot. A rögzített lapot a ⌘W nem zárja be. A program alapesetben a következő indításkor visszaállítja a lapokat.
+Minden lap saját mappával, nézettel és panelelrendezéssel rendelkezik. Új lap: **⌘T** vagy a **+** gomb, bezárás: **⌘W**, váltás: **⌃Tab** és **⌃⇧Tab**. Jobb kattintással rögzítheti, megkettőzheti, átnevezheti vagy színezheti a lapot. Húzással átrendezheti a lapokat: egy vonal mutatja, hová kerül a lap. A rögzített lapot a ⌘W nem zárja be. A program alapesetben a következő indításkor visszaállítja a lapokat.
 
 Az új lap alapesetben az aktív panel másolata: ugyanaz a mappa, ugyanazzal a nézettel. A **Beállítások → Ablak és lapok → Lapok** részben azt is választhatja, hogy a [számítógép oldalával](#a-számítógép-oldala) nyíljon meg.
 
@@ -328,10 +330,10 @@ A program nem engedi, hogy egy mappát önmagába másoljon, vagy hogy a csere f
 
 ### Létrehozás és átnevezés
 
-- **Új mappa:** ⇧⌘N. **Új mappa a kijelölt elemekkel…:** ⌃⌘N; a mappa az első kijelölt elem mellé kerül.
+- **Új mappa:** ⇧⌘N. Ha a szokásos név már foglalt, a program a következő szabad nevet ajánlja fel. **Új mappa a kijelölt elemekkel…:** ⌃⌘N; a mappa az első kijelölt elem mellé kerül.
 - **Új fájl:** üres szövegfájl, a nevét rögtön megadhatja.
 - **Duplikálás:** ⇧⌘D. **Alias létrehozása:** ⌃⌘A; az alias az eredeti áthelyezése után is működik.
-- **Átnevezés:** Return. A név nem tartalmazhat `/` és `:` karaktert.
+- **Átnevezés:** Return. Ikonnézetben a név a helyén írható át, a többi nézetben külön ablakban. A név a kiterjesztés nélkül van kijelölve. A név nem tartalmazhat `/` és `:` karaktert.
 
 ### Csoportos átnevezés
 
