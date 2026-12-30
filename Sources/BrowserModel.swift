@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import Combine
 
 @MainActor
 final class BrowserModel: ObservableObject {
@@ -12,6 +13,9 @@ final class BrowserModel: ObservableObject {
                 listing = Listing()
                 rawItems = []
                 treeChildren = [:]
+                if !marks.isEmpty { marks = [:] }
+                matches = []
+                listingChanges.send()
                 onDirectoryChanged?(self)
             }
         }
@@ -30,6 +34,13 @@ final class BrowserModel: ObservableObject {
         drivesModel = model
         return model
     }
+    /// Tells a comparison that another folder is open or its items changed.
+    let listingChanges = PassthroughSubject<Void, Never>()
+    /// How the items compare with those of another pane; empty without a comparison.
+    @Published private(set) var marks: [URL: FolderComparison.Status] = [:]
+    /// Items left out of the listing because the other pane has the same.
+    private var matches: Set<URL> = []
+    var hidesMatches: Bool { !matches.isEmpty }
     /// Goes up after every reload in column view, whose deeper columns are read apart from the listing.
     @Published private(set) var columnReloads = 0
     @Published private var listing = Listing()
@@ -484,6 +495,7 @@ final class BrowserModel: ObservableObject {
         }
         if !unchanged {
             rawItems = loaded
+            listingChanges.send()
             await resort().value
             guard token == loadToken else { return }
         }
@@ -525,6 +537,31 @@ final class BrowserModel: ObservableObject {
         let byURL = Dictionary(changed.map { ($0.url, $0) }, uniquingKeysWith: { first, _ in first })
         rawItems = rawItems.map { byURL[$0.url] ?? $0 }
         await resort().value
+    }
+
+    // MARK: - Comparison
+
+    func showComparison(_ marks: [URL: FolderComparison.Status], hidingSame: Bool) {
+        if self.marks != marks { self.marks = marks }
+        let same = hidingSame ? Set(marks.filter { $0.value == .same }.keys) : []
+        guard same != matches else { return }
+        matches = same
+        // Nothing may stay selected out of sight.
+        if !selection.isDisjoint(with: same) { selection.subtract(same) }
+        resort()
+    }
+
+    func mark(for url: URL) -> FolderComparison.Status? {
+        guard !marks.isEmpty else { return nil }
+        if let mark = marks[url] { return mark }
+        // The tree and the columns reach deeper: all of a folder only here is only here.
+        let top = directory.path.count
+        var folder = url.deletingLastPathComponent()
+        while folder.path.count > top {
+            if let mark = marks[folder] { return mark == .onlyHere ? mark : nil }
+            folder.deleteLastPathComponent()
+        }
+        return nil
     }
 
     // MARK: - Tree view
@@ -593,7 +630,7 @@ final class BrowserModel: ObservableObject {
         preparation?.cancel()
         let id = UUID()
         revision = id
-        let source = rawItems, key = sortKey, ascending = sortAscending
+        let source = matches.isEmpty ? rawItems : rawItems.filter { !matches.contains($0.url) }, key = sortKey, ascending = sortAscending
         let term = filter.trimmingCharacters(in: .whitespaces)
         let group = grouping, isTree = viewMode == .tree
         let mixed = grouping == .none && viewMode == .icons

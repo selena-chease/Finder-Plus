@@ -27,6 +27,7 @@ Finder Plus keeps the familiarity of Finder and puts the tools you usually need 
 ## Features
 
 - **Tabs and panes:** pin, color and restore tabs, and split any window into two, three or four panes
+- **Compare folders:** see what is missing, newer or different between two panes, then copy only that
 - **Five views:** icons, list, gallery, columns and a tree whose folders expand in place
 - **Home:** search, recent files and 18 widgets you can rearrange
 - **Smart Clean and Space Lens:** find what takes the space and remove it, Trash first
@@ -52,6 +53,10 @@ These images are illustrations with sample data, so details can differ from the 
 ### Multiple panes
 
 ![Two folders side by side](Screenshots/dual-pane.png)
+
+### Compare folders
+
+![Two folders compared side by side, with marks for missing, newer and different items](Screenshots/compare-folders.png)
 
 ### Space Lens
 
@@ -106,6 +111,7 @@ open "Finder Plus.app"
 | `⌘D` | Split into two panes |
 | `F5`, `F6` | Copy or move to the other pane |
 | `⌘U` | Swap panes |
+| `⌃⌘C` | Compare the folders in two panes |
 | `↩` | Rename, or batch rename several items |
 | `⌘Z`, `⇧⌘Z` | Undo, redo |
 | `⇧⌘C` | Computer page |

@@ -129,6 +129,27 @@ Hogy a felosztáskor megjelenő új panelek mit mutassanak, a **Beállítások �
 
 A már látható paneleket a beállítás nem változtatja meg, és a mentett elrendezések a saját mappáikkal nyílnak meg.
 
+### Két mappa összehasonlítása
+
+Nyissa meg a két mappát egymás mellett, majd kattintson a panelek fölötti sávban az **Összehasonlítás** gombra (⌃⌘C). A program az aktív panelt a következővel veti össze, és mindkettőben megjelöli az eltéréseket:
+
+| Jel | Jelentése |
+| --- | --- |
+| Zöld plusz | Csak ebben a mappában van meg |
+| Kék felfelé nyíl | Újabb, mint a másik mappában |
+| Szürke lefelé nyíl | Régebbi, mint a másik mappában |
+| Narancs ≠ | Eltér: más a mérete azonos dátummal, vagy a mappában van eltérés |
+| Szürke kérdőjel | Nem sikerült összehasonlítani, például mert nem olvasható |
+
+Az azonos elemek nem kapnak jelet. A gombok alatti sáv összesíti az eltéréseket; a számok az almappák tartalmát nem számolják külön.
+
+- **Kijelölés:** mindkét panelben kijelöli a másikból hiányzó, a hiányzó vagy újabb, illetve az összes eltérő elemet. Ezután az **F5** az aktív panel kijelölt elemeit átmásolja a másikba. Ha ott már van ilyen nevű elem, a program rákérdez.
+- **Csak az eltérések megjelenítése:** elrejti az azonos elemeket.
+- **Almappákkal együtt:** az almappák tartalmát is összeveti. Kikapcsolva a mindkét helyen meglévő mappák nem kapnak jelet.
+- **Fájlok tartalmának összehasonlítása:** a méret és a dátum helyett a teljes tartalmat nézi. Pontosabb, de nagy fájloknál lassabb. E nélkül két fájl akkor azonos, ha a méretük egyezik, és a dátumuk legfeljebb 2 másodperccel tér el.
+
+A jelölés követi a paneleket: másik mappa megnyitásakor és a fájlok változásakor frissül. Az almappák mélyén történt változásokat a **⌘R** ellenőrzi újra. Rejtett fájlok csak akkor számítanak, ha legalább az egyik panel mutatja őket. Az összehasonlítás magától semmit nem másol és nem töröl.
+
 ### Infópanel
 
 A **⇧⌘P** kapcsolja be. Kijelölt fájlnál előnézetet, kijelölt mappánál kétszintű fát és a mappa fájljait mutatja; egy fájlra kattintva a Bepillantás nyílik meg. Mindkettőnél látszik még:
@@ -664,6 +685,7 @@ A fájlműveletek parancsai a kijelölt elemekre hatnak; szöveg írása közben
 | Hozzáadás a kedvencekhez | ⇧⌘L |
 | Panelek, felcserélés, váltás | ⌘D, ⌘U, Tab |
 | Másolás, áthelyezés a másik panelbe | F5, F6 |
+| Mappák összehasonlítása | ⌃⌘C |
 | Nézetek | ⌘1–⌘5 |
 | Oldalsáv, infópanel | ⌥⌘S, ⇧⌘P |
 | Rejtett fájlok, frissítés | ⇧⌘. , ⌘R |

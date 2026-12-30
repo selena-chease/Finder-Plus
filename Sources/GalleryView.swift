@@ -34,11 +34,14 @@ struct GalleryView: View {
                             } else {
                                 FileThumbnail(url: item.url, size: 54, corner: 7)
                             }
-                            Text(item.name)
-                                .font(.system(size: 10.5, weight: isSelected ? .semibold : .regular))
-                                .foregroundStyle(isSelected ? Theme.text : Theme.secondary)
-                                .lineLimit(1)
-                                .frame(width: 78)
+                            HStack(spacing: 3) {
+                                ComparisonBadge(browser: browser, url: item.url, size: 10)
+                                Text(item.name)
+                                    .font(.system(size: 10.5, weight: isSelected ? .semibold : .regular))
+                                    .foregroundStyle(isSelected ? Theme.text : Theme.secondary)
+                                    .lineLimit(1)
+                            }
+                            .frame(width: 78)
                         }
                         .padding(6)
                         .background(

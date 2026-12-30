@@ -17,6 +17,7 @@ struct ScreenshotRenderer {
             render(WindowFrame(active: "Downloads", appIcon: appIcon, folderSearch: "Downloads") { BrowserMock() }, to: outDir.appendingPathComponent("browser.png"))
             render(WindowFrame(active: "Finder-Plus", appIcon: appIcon, folderSearch: "Finder-Plus") { TreeViewMock() }, to: outDir.appendingPathComponent("tree-view.png"))
             render(WindowFrame(active: "Downloads", appIcon: appIcon, folderSearch: "Downloads") { DualPaneMock() }, to: outDir.appendingPathComponent("dual-pane.png"))
+            render(WindowFrame(active: "Photos 2026", appIcon: appIcon, folderSearch: "Photos 2026") { CompareFoldersMock() }, to: outDir.appendingPathComponent("compare-folders.png"))
             render(WindowFrame(active: "Product Launch", appIcon: appIcon) { WorkspacesMock() }, to: outDir.appendingPathComponent("workspaces.png"))
             render(WindowFrame(active: "Private Vault", appIcon: appIcon) { PrivateVaultMock() }, to: outDir.appendingPathComponent("private-vault.png"))
             render(WindowFrame(active: "Launch-plan.md", appIcon: appIcon) { MarkdownEditorMock() }, to: outDir.appendingPathComponent("markdown-editor.png"))
@@ -33,7 +34,7 @@ struct ScreenshotRenderer {
             render(SettingsMock(appIcon: appIcon), to: outDir.appendingPathComponent("settings.png"), size: CGSize(width: 900, height: 640))
             render(SettingsWindowTabsMock(appIcon: appIcon), to: outDir.appendingPathComponent("settings-window-tabs.png"), size: CGSize(width: 900, height: 640))
 
-            print("Rendered 20 screenshots to \(outDir.path)")
+            print("Rendered 21 screenshots to \(outDir.path)")
         }
     }
 
@@ -802,6 +803,165 @@ struct DualPaneMock: View {
         }
         .padding(.horizontal, 10).padding(.vertical, 7)
         .background(RoundedRectangle(cornerRadius: 7).fill(Color(hex: 0x202026).opacity(0.75)))
+    }
+}
+
+// MARK: - 3b. Compare Folders
+
+struct CompareFoldersMock: View {
+    private struct Row: Identifiable {
+        let id = UUID()
+        let name: String
+        let date: String
+        let size: String
+        var status: FolderComparison.Status = .same
+        var selected = false
+        var isFolder: Bool { !name.contains(".") }
+    }
+
+    private let left = [
+        Row(name: "Kyoto", date: "Today, 10:12", size: "48 items", status: .different),
+        Row(name: "Osaka", date: "14 Oct 2026", size: "31 items"),
+        Row(name: "Budget.numbers", date: "2 Oct 2026", size: "412 KB"),
+        Row(name: "Cover.psd", date: "Today, 09:48", size: "38.2 MB", status: .newer, selected: true),
+        Row(name: "Itinerary.md", date: "3 Oct 2026", size: "9 KB", status: .older),
+        Row(name: "Map.pdf", date: "28 Sep 2026", size: "2.1 MB"),
+        Row(name: "Nara-041.heic", date: "12 Oct 2026", size: "3.4 MB"),
+        Row(name: "Nara-042.heic", date: "12 Oct 2026", size: "3.1 MB", status: .onlyHere, selected: true),
+        Row(name: "Nara-043.heic", date: "12 Oct 2026", size: "3.6 MB", status: .onlyHere, selected: true),
+    ]
+    private let right = [
+        Row(name: "Kyoto", date: "15 Oct 2026", size: "46 items", status: .different),
+        Row(name: "Osaka", date: "14 Oct 2026", size: "31 items"),
+        Row(name: "Budget.numbers", date: "2 Oct 2026", size: "412 KB"),
+        Row(name: "Cover.psd", date: "9 Oct 2026", size: "36.9 MB", status: .older),
+        Row(name: "Itinerary.md", date: "Yesterday", size: "11 KB", status: .newer, selected: true),
+        Row(name: "Map.pdf", date: "28 Sep 2026", size: "2.1 MB"),
+        Row(name: "Nara-041.heic", date: "12 Oct 2026", size: "3.4 MB"),
+        Row(name: "Old-cover.psd", date: "1 Oct 2026", size: "35.0 MB", status: .onlyHere, selected: true),
+    ]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                capsule("Copy to “Photos Backup”")
+                capsule("Move to “Photos Backup”")
+                Spacer()
+                HStack(spacing: 6) {
+                    Image(systemName: "plus.forwardslash.minus")
+                    Text("Compare")
+                }
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(Capsule().fill(Theme.accent))
+            }
+            .padding(.horizontal, 12).padding(.vertical, 7)
+            .background(Color(hex: 0x1C1C21).opacity(0.7))
+
+            Rectangle().fill(Color.white.opacity(0.06)).frame(height: 1)
+            HStack(spacing: 14) {
+                count(.onlyHere, "2 only in “Photos 2026”")
+                count(.onlyHere, "1 only in “Photos Backup”")
+                count(.newer, "1 newer in “Photos 2026”")
+                count(.newer, "1 newer in “Photos Backup”")
+                count(.different, "1 different")
+                count(.same, "4 identical")
+                Spacer()
+                HStack(spacing: 4) {
+                    Text("Select")
+                    Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
+                }
+                Image(systemName: "ellipsis.circle").font(.system(size: 12))
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(Color(hex: 0x9A9AA5))
+            .lineLimit(1)
+            .padding(.horizontal, 12)
+            .frame(height: 28)
+            .background(Color(hex: 0x1C1C21).opacity(0.7))
+            Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1)
+
+            HStack(spacing: 0) {
+                pane("Pictures › Photos 2026", left, focused: true)
+                Rectangle().fill(Color.white.opacity(0.08)).frame(width: 1)
+                pane("Backup Drive › Photos Backup", right, focused: false)
+            }
+
+            Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1)
+            HStack {
+                Text("Macintosh HD › Users › kristof › Pictures › Photos 2026")
+                Spacer()
+                Text("9 items · 3 selected (44.9 MB)")
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(Color(hex: 0x9A9AA5))
+            .padding(.horizontal, 14).padding(.vertical, 6)
+            .background(Color(hex: 0x1C1C21).opacity(0.55))
+        }
+    }
+
+    private func capsule(_ title: String) -> some View {
+        Text(title).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.white)
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .background(Capsule().fill(Color.white.opacity(0.07)))
+    }
+
+    private func count(_ status: FolderComparison.Status, _ text: String) -> some View {
+        HStack(spacing: 4) {
+            ComparisonSymbol(status: status, size: 11)
+            Text(text)
+        }
+        .fixedSize()
+    }
+
+    private func pane(_ path: String, _ rows: [Row], focused: Bool) -> some View {
+        VStack(spacing: 0) {
+            Rectangle().fill(focused ? Theme.accent : Color.clear).frame(height: 2)
+            HStack {
+                Text(path).font(.system(size: 11, weight: .medium)).foregroundStyle(focused ? .white : Color(hex: 0x9A9AA5))
+                Spacer()
+            }
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            Rectangle().fill(Color.white.opacity(0.06)).frame(height: 1)
+            HStack(spacing: 8) {
+                Text("Name").frame(maxWidth: .infinity, alignment: .leading)
+                Text("Date Modified").frame(width: 92, alignment: .leading)
+                Text("Size").frame(width: 62, alignment: .trailing)
+            }
+            .font(.system(size: 10.5, weight: .semibold))
+            .foregroundStyle(Color(hex: 0x9A9AA5))
+            .padding(.horizontal, 16).padding(.vertical, 6)
+            Rectangle().fill(Color.white.opacity(0.06)).frame(height: 1)
+            VStack(spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in line(row, alternate: index % 2 == 1, focused: focused) }
+            }
+            .padding(6)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func line(_ row: Row, alternate: Bool, focused: Bool) -> some View {
+        let fill = row.selected ? (focused ? Theme.accent.opacity(0.85) : Color.white.opacity(0.16)) : Color.white.opacity(alternate ? 0.035 : 0)
+        let detail = row.selected ? Color.white.opacity(0.85) : Color(hex: 0x9A9AA5)
+        return HStack(spacing: 8) {
+            HStack(spacing: 7) {
+                Image(systemName: row.isFolder ? "folder.fill" : "doc.fill").font(.system(size: 13))
+                    .foregroundStyle(row.isFolder ? Theme.accent : row.selected ? .white : Color(hex: 0x9A9AA5))
+                    .frame(width: 18)
+                Text(row.name).font(.system(size: 12)).foregroundStyle(.white)
+                if row.status != .same { ComparisonSymbol(status: row.status) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(row.date).frame(width: 92, alignment: .leading)
+            Text(row.size).frame(width: 62, alignment: .trailing)
+        }
+        .font(.system(size: 11))
+        .foregroundStyle(detail)
+        .lineLimit(1)
+        .padding(.horizontal, 10).padding(.vertical, 7)
+        .background(RoundedRectangle(cornerRadius: 6).fill(fill))
     }
 }
 

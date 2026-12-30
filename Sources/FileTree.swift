@@ -79,6 +79,7 @@ struct FileTreeView: View {
                 Color.clear.frame(width: 16, height: 18)
             }
             NameCell(item: row.item)
+            ComparisonBadge(browser: browser, url: row.item.url)
         }
         .padding(.leading, CGFloat(row.depth) * 16)
         .background {

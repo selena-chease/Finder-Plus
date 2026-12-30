@@ -575,6 +575,7 @@ struct SettingsView: View {
             SettingsCard(title: "PANES & VIEWS") {
                 shortcutRow("⌘D / ⌘U", store.t("settings.sc.dualPane"))
                 shortcutRow("F5 / F6", store.t("settings.sc.copyMove"))
+                shortcutRow("⌃⌘C", store.t("Compare Folders"))
                 shortcutRow("⌘1 / ⌘2 / ⌘4 / ⌘3 / ⌘5", store.t("settings.sc.viewModes"))
                 shortcutRow("⌥⌘S / ⇧⌘P", store.t("settings.sc.sidebarInspector"))
                 shortcutRow("⇧⌘.", store.t("settings.sc.hiddenFiles"))

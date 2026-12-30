@@ -128,6 +128,8 @@ final class TabModel: ObservableObject, Identifiable {
     let extraPanes: [BrowserModel]
     var paneLayout: PaneLayout = .single
     var focusedPaneIndex = 0
+    /// Set while two of the panes are compared.
+    var comparison: PaneComparison?
     @Published var pinned = false
     @Published var customTitle: String?
     @Published var colorName: String?
@@ -431,6 +433,10 @@ final class WindowState: ObservableObject {
         }
         tab.paneLayout = layout
         if tab.focusedPaneIndex >= layout.paneCount { tab.focusedPaneIndex = 0 }
+        let visible = [tab.browser] + tab.extraPanes.prefix(layout.paneCount - 1)
+        if let comparison = tab.comparison, !visible.contains(where: { $0 === comparison.left }) || !visible.contains(where: { $0 === comparison.right }) {
+            endComparison(in: tab)
+        }
         if showsPanes { tab.ensureVisiblePanesLoaded(); syncFocusedLocation() }
         persistTabs()
     }
@@ -1081,6 +1087,8 @@ final class WindowState: ObservableObject {
     func refresh() {
         if selection == .computer { store?.refreshSystemLocations() }
         else { Task { await focusedBrowser.reload() } }
+        // Reloading doesn't notice what changed inside subfolders.
+        comparison?.compare()
     }
 
     /// Opens the native macOS Quick Look panel. With a browser, the panel can
@@ -1504,6 +1512,7 @@ final class WindowState: ObservableObject {
             await browser.reload()
             if browser.showsComputer { await browser.drives.reload() }
         }
+        tab.comparison?.compare()
     }
 
     func moveNotes(_ journal: [FileJournalEntry]) {

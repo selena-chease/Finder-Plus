@@ -65,7 +65,7 @@ enum FolderSets {
         return target != url && FileOps.isPlainFolder(target) ? target : nil
     }
 
-    private static func key(_ name: String) -> String { name.precomposedStringWithCanonicalMapping.lowercased() }
+    static func key(_ name: String) -> String { name.precomposedStringWithCanonicalMapping.lowercased() }
 
     /// Hidden items count too; only Finder's own bookkeeping files don't.
     private static func contents(_ folder: URL) throws -> [URL] {
@@ -189,7 +189,7 @@ enum FolderSets {
 
     // MARK: Comparing files
 
-    private static func same(_ a: URL, _ b: URL, _ progress: Progress) throws -> Bool {
+    static func same(_ a: URL, _ b: URL, _ progress: Progress) throws -> Bool {
         try progress.check()
         var first = stat(), second = stat()
         guard lstat(a.path, &first) == 0, lstat(b.path, &second) == 0 else { throw CocoaError(.fileReadNoSuchFile, userInfo: [NSFilePathErrorKey: a.path]) }

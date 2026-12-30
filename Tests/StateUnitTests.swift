@@ -28,6 +28,8 @@ import Foundation
         try await settings(store, in: folder("settings", in: root))
         try await transfers(store, in: folder("transfers", in: root))
         try await panes(store, in: folder("panes", in: root))
+        try folderComparison(in: folder("compare", in: root))
+        try await paneComparison(store, in: folder("compare-panes", in: root))
         try await history(store, in: folder("history", in: root))
         try await navigation(in: folder("navigation", in: root))
         try await keyboard(in: folder("keyboard", in: root))
@@ -35,6 +37,125 @@ import Foundation
         try shelf(in: folder("shelf", in: root))
         try fm.removeItem(at: root)
         Unit.finish()
+    }
+
+    // MARK: Comparing folders
+
+    static func dated(_ name: String, in parent: URL, _ text: String, _ seconds: TimeInterval) throws {
+        try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_700_000_000 + seconds)],
+                             ofItemAtPath: file(name, in: parent, text).path)
+    }
+
+    static func folderComparison(in root: URL) throws {
+        let a = try folder("A", in: root), b = try folder("B", in: root)
+        func compare(_ options: FolderComparison.Options = .init(), _ x: URL? = nil, _ y: URL? = nil) throws -> FolderComparison.Result {
+            try FolderComparison.compare(x ?? a, y ?? b, options: options)
+        }
+        /// Marks by the path inside the compared folder.
+        func marks(_ found: [URL: FolderComparison.Status], _ top: URL) -> [String: FolderComparison.Status] {
+            Dictionary(uniqueKeysWithValues: found.map { (String(path($0.key).dropFirst(path(top).count + 1)), $0.value) })
+        }
+        for (side, texts) in [(a, ["same", "aaaa", "long"]), (b, ["same", "bbbb", "longer"])] {
+            try dated("same.txt", in: side, texts[0], side == a ? 0 : 1.5)
+            try dated("touched.txt", in: side, "equal", side == a ? 0 : 60)
+            try dated("edited.txt", in: side, texts[1], side == a ? 60 : 0)
+            try dated("quiet.txt", in: side, texts[1], 0)
+            try dated("size.txt", in: side, texts[2], 0)
+            try dated(side == a ? "Case.TXT" : "case.txt", in: side, "x", 0)
+            try file(".DS_Store", in: side, side.path)
+            try dated("deep.txt", in: folder("Sub/Deep", in: side), texts[2], 0)
+            try dated("in.txt", in: folder("Equal/In", in: side), "x", 0)
+            try dated("Info.plist", in: folder("Tool.app/Contents", in: side), texts[2], 0)
+        }
+        try file("a-only", in: a); try file("b-only", in: b); try file("inside", in: folder("New", in: b))
+        try file("mixed", in: a); _ = try folder("mixed", in: b)
+        try file(".hidden", in: a)
+
+        let quick = try compare(), left = marks(quick.left, a), right = marks(quick.right, b)
+        let expected: [String: FolderComparison.Status] = [
+            "same.txt": .same, "touched.txt": .older, "edited.txt": .newer, "quiet.txt": .same, "size.txt": .different, "Case.TXT": .same,
+            "Sub": .different, "Sub/Deep": .different, "Sub/Deep/deep.txt": .different, "Equal": .same, "Tool.app": .different,
+            "a-only": .onlyHere, "mixed": .different]
+        Unit.check("FC-01", left == expected, left)
+        Unit.check("FC-02", right["touched.txt"] == .newer && right["edited.txt"] == .older && right["b-only"] == .onlyHere
+            && right["New"] == .onlyHere && right["New/inside"] == nil && right["case.txt"] == .same && right["a-only"] == nil, right)
+        Unit.check("FC-03", quick.summary == FolderComparison.Summary(onlyLeft: 1, onlyRight: 2, newerLeft: 1, newerRight: 1, different: 4, same: 4),
+                   quick.summary)
+        let exact = marks(try compare(.init(contents: true)).left, a)
+        Unit.check("FC-04", exact["touched.txt"] == .same && exact["quiet.txt"] == .different && exact["edited.txt"] == .newer
+            && exact["Tool.app"] == .different && exact["Equal"] == .same, exact)
+        let flat = marks(try compare(.init(subfolders: false)).left, a)
+        Unit.check("FC-05", flat["Sub"] == nil && flat["Equal"] == nil && flat["Tool.app"] == .different && flat["mixed"] == .different, flat)
+        Unit.check("FC-06", marks(try compare(.init(hidden: true)).left, a)[".hidden"] == .onlyHere)
+
+        // Compared again, only a changed file is read again.
+        let known = FolderComparison.KnownContents()
+        var one = stat(), two = stat(), reads = 0
+        lstat(a.appendingPathComponent("quiet.txt").path, &one); lstat(b.appendingPathComponent("quiet.txt").path, &two)
+        for _ in 0..<2 { _ = known.same(one, two) { reads += 1; return false } }
+        try dated("quiet.txt", in: a, "cccc", 0)
+        lstat(a.appendingPathComponent("quiet.txt").path, &one)
+        _ = known.same(one, two) { reads += 1; return false }
+        Unit.check("FC-07", reads == 2, reads)
+
+        let locked = try folder("Equal/In", in: b)
+        try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+        let unread = try compare(), missing = Unit.error { _ = try compare(.init(), a, root.appendingPathComponent("none")) }
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+        let flag = CancellationFlag()
+        flag.cancel()
+        let stopped = Unit.error { _ = try FolderComparison.compare(a, b, cancelFlag: flag) }
+        Unit.check("FC-08", marks(unread.left, a)["Equal"] == .unknown && unread.summary.unknown == 1 && missing != nil)
+        if case FileOpsError.cancelled? = stopped { Unit.check("FC-09", true) } else { Unit.check("FC-09", false, stopped as Any) }
+    }
+
+    @MainActor static func paneComparison(_ store: AppStore, in root: URL) async throws {
+        let a = try folder("A", in: root), b = try folder("B", in: root)
+        for side in [a, b] { try dated("same", in: side, "x", 0); try dated("shared", in: side, "x", side == a ? 60 : 0) }
+        try file("only-a", in: a); try file("only-b", in: b); try file("in", in: folder("New", in: a))
+        let w = window(store, a)
+        // A window opens with the panes of the one before.
+        w.setPaneLayout(.single)
+        Unit.check("FC-10", !w.canCompareFolders)
+        w.setPaneLayout(.dualHorizontal)
+        let left = w.browser(at: 0), right = w.browser(at: 1)
+        right.navigate(to: a)
+        w.toggleComparison()
+        let one = w.comparison
+        Unit.check("FC-11", one?.problem == .needsTwoFolders, one?.problem as Any)
+        right.navigate(to: b)
+        _ = await Unit.settle { one?.isRunning == false && one?.result.summary.onlyRight == 1 && left.items.count == 4 && right.items.count == 3 }
+        // The panes and the comparison have to use the same URLs, or no item gets its mark.
+        let shown = Dictionary(uniqueKeysWithValues: left.items.map { ($0.name, left.mark(for: $0.url)) })
+        Unit.check("FC-12", shown == ["same": .same, "shared": .newer, "only-a": .onlyHere, "New": .onlyHere], shown)
+        let inside = DirectoryLoader.load(left.items.first { $0.name == "New" }!.url, showHidden: false)
+        Unit.check("FC-13", inside.map { left.mark(for: $0.url) } == [.onlyHere] && left.mark(for: b.appendingPathComponent("same")) == nil)
+
+        func picked(_ pane: BrowserModel) -> [String] { pane.selection.map(\.lastPathComponent).sorted() }
+        one?.select(.missingAndNewer)
+        let newer = [picked(left), picked(right)]
+        one?.select(.differences)
+        Unit.check("FC-14", newer == [["New", "only-a", "shared"], ["only-b"]] && picked(right) == ["only-b", "shared"], newer)
+        right.selection = Set(right.items.map(\.url))
+        one?.onlyDifferences = true
+        _ = await Unit.settle { left.items.count == 3 && right.items.count == 2 }
+        Unit.check("FC-15", left.items.count == 3 && picked(right) == ["only-b", "shared"], picked(right))
+
+        // Copying what is missing brings the panes together.
+        one?.select(.missing)
+        w.copyToOtherPane(move: false)
+        let copied = await Unit.settle { one?.isRunning == false && one?.result.summary.onlyLeft == 0 }
+        Unit.check("FC-16", copied && one?.result.summary.same == 3, one?.result.summary as Any)
+
+        w.toggleComparison()
+        _ = await Unit.settle { left.items.count == 4 }
+        Unit.check("FC-17", w.comparison == nil && left.marks.isEmpty && right.marks.isEmpty && left.items.count == 4, left.items.count)
+        w.setPaneLayout(.three)
+        w.focusedPaneIndex = 2
+        w.toggleComparison()
+        let wrapped = w.comparison
+        w.setPaneLayout(.dualHorizontal)
+        Unit.check("FC-18", wrapped?.left === left && wrapped?.right !== right && w.comparison == nil)
     }
 
     // MARK: Keyboard

@@ -15,6 +15,7 @@ struct BrowserContainerView: View {
             Divider().overlay(Theme.stroke)
             if window.paneLayout != .single {
                 DualPaneActionBar(browser: window.focusedBrowser, otherBrowser: window.otherBrowser)
+                if let comparison = window.comparison { ComparisonBar(comparison: comparison) }
             }
             HStack(spacing: 0) {
                 paneGrid
@@ -1335,10 +1336,28 @@ struct DualPaneActionBar: View {
             transferButton("Move to “\(otherBrowser.title)”", move: true)
 
             Spacer()
+            compareButton
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
         .background(Theme.sidebarBG.opacity(0.7))
+    }
+
+    private var compareButton: some View {
+        let isOn = window.comparison != nil
+        return Button { window.toggleComparison() } label: {
+            Label("Compare", systemImage: "plus.forwardslash.minus")
+                .font(.system(size: 11.5, weight: .semibold))
+                .lineLimit(1)
+                .foregroundStyle(isOn ? Theme.onAccent : Theme.text)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(isOn ? Theme.accent : Theme.subtleFill))
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .help("Marks what is different in the two folders")
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     private func transferButton(_ title: LocalizedStringKey, move: Bool) -> some View {
@@ -1488,6 +1507,7 @@ struct BrowserPane: View {
         switch browser.obstacle {
         case .noAccess: return "browser.noAccess"
         case .missing: return "browser.missing"
+        case nil where browser.hidesMatches && browser.filter.isEmpty: return "No differences"
         case nil: return browser.filter.isEmpty ? "browser.emptyFolder" : "browser.noMatches"
         }
     }
@@ -1733,6 +1753,7 @@ struct ColumnBrowserView: View {
                                                 .foregroundStyle(isSelected ? Theme.onAccent : Theme.text)
                                                 .lineLimit(1)
                                             Spacer()
+                                            ComparisonBadge(browser: browser, url: item.url)
                                             if item.isBrowsable {
                                                 Image(systemName: "chevron.right")
                                                     .font(.system(size: 9, weight: .semibold))
@@ -1875,7 +1896,7 @@ struct CardGridView: View {
     }
 
     private func cell(_ item: FileItem, tall: Bool) -> some View {
-        IconCell(item: item, selected: browser.selection.contains(item.url), renaming: renamingURL == item.url,
+        IconCell(item: item, mark: browser.mark(for: item.url), selected: browser.selection.contains(item.url), renaming: renamingURL == item.url,
                  width: store.iconPx, tall: tall, browser: browser, window: window,
                  renameText: $renameText, commitRename: commitRename,
                  cancelRename: { renamingURL = nil }, select: { select(item) })
@@ -1887,6 +1908,7 @@ struct CardGridView: View {
 /// redraws that card and not every card on screen.
 private struct IconCell: View, Equatable {
     let item: FileItem
+    let mark: FolderComparison.Status?
     let selected: Bool
     let renaming: Bool
     let width: CGFloat
@@ -1900,7 +1922,7 @@ private struct IconCell: View, Equatable {
     let select: () -> Void
 
     nonisolated static func == (a: IconCell, b: IconCell) -> Bool {
-        a.item == b.item && a.selected == b.selected && !a.renaming && !b.renaming
+        a.item == b.item && a.mark == b.mark && a.selected == b.selected && !a.renaming && !b.renaming
             && a.width == b.width && a.tall == b.tall && a.browser === b.browser && a.window === b.window
     }
 
@@ -1930,7 +1952,7 @@ private struct IconCell: View, Equatable {
 
     @ViewBuilder private var card: some View {
         if item.isBrowsable {
-            MeasuredFolderCard(item: item, selected: selected, width: width, tall: tall, renaming: renaming,
+            MeasuredFolderCard(item: item, mark: mark, selected: selected, width: width, tall: tall, renaming: renaming,
                                renameText: $renameText, commitRename: commitRename, cancelRename: cancelRename, showInfo: {
                 if let index = (0..<window.paneLayout.paneCount).first(where: { window.browser(at: $0) === browser }) {
                     window.focusedPaneIndex = index
@@ -1939,7 +1961,7 @@ private struct IconCell: View, Equatable {
                 window.showPreview = true
             })
         } else {
-            FileCard(item: item, selected: selected, width: width, renaming: renaming,
+            FileCard(item: item, mark: mark, selected: selected, width: width, renaming: renaming,
                      renameText: $renameText, commitRename: commitRename, cancelRename: cancelRename)
         }
     }
@@ -1957,6 +1979,7 @@ private struct SelectionContextMenu: View {
 /// cache, so a new result redraws the cards on screen and not the whole grid.
 private struct MeasuredFolderCard: View {
     let item: FileItem
+    let mark: FolderComparison.Status?
     let selected: Bool
     let width: CGFloat
     let tall: Bool
@@ -1968,7 +1991,7 @@ private struct MeasuredFolderCard: View {
     @EnvironmentObject var folderStats: FolderStats
 
     var body: some View {
-        FolderCard(item: item, selected: selected, width: width, tall: tall, stat: folderStats.stats[item.url],
+        FolderCard(item: item, mark: mark, selected: selected, width: width, tall: tall, stat: folderStats.stats[item.url],
                    renaming: renaming, renameText: $renameText, commitRename: commitRename,
                    cancelRename: cancelRename, showInfo: showInfo)
             // Keyed on the item, so a changed modification date measures it again.
@@ -1992,6 +2015,7 @@ struct FolderItemCount: View {
 
 struct FolderCard: View {
     let item: FileItem
+    var mark: FolderComparison.Status?
     let selected: Bool
     let width: CGFloat
     var tall = false
@@ -2024,7 +2048,7 @@ struct FolderCard: View {
                 InlineRenameField(text: $renameText, isFolder: item.isDirectory, commit: commitRename, cancel: cancelRename)
                     .frame(maxWidth: width + 20)
             } else {
-                CardName(item: item, selected: selected)
+                CardName(item: item, mark: mark, selected: selected)
                 if let subtitle {
                     Text(subtitle)
                         .font(.system(size: 10.5))
@@ -2050,10 +2074,14 @@ struct FolderCard: View {
 /// The name under an icon, on up to two lines, after its tag dots as in Finder.
 struct CardName: View {
     let item: FileItem
+    var mark: FolderComparison.Status?
     var selected = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
+            if let mark, mark != .same {
+                ComparisonSymbol(status: mark).help(mark.label).accessibilityLabel(mark.label)
+            }
             if !item.tags.isEmpty { NativeTagDots(item: item, size: 8) }
             Text(item.name)
                 .font(.system(size: 12, weight: .medium))
@@ -2160,6 +2188,7 @@ struct RenameTextField: NSViewRepresentable {
 
 struct FileCard: View {
     let item: FileItem
+    var mark: FolderComparison.Status?
     let selected: Bool
     let width: CGFloat
     var renaming: Bool = false
@@ -2205,7 +2234,7 @@ struct FileCard: View {
                 InlineRenameField(text: $renameText, isFolder: item.isDirectory, commit: commitRename, cancel: cancelRename)
                     .frame(maxWidth: width + 20)
             } else {
-                CardName(item: item, selected: selected)
+                CardName(item: item, mark: mark, selected: selected)
                 // An empty file keeps the line, so the cards of a row stay level.
                 Text(item.size > 0 ? Formatters.size(item.size) : " ")
                     .font(.system(size: 10.5))
@@ -2236,7 +2265,10 @@ struct FileListView: View {
 
     var body: some View {
         FileTable(browser: browser, rows: browser.items, nameWidth: (220, 320)) { item in
-            NameCell(item: item)
+            HStack(spacing: 7) {
+                NameCell(item: item)
+                ComparisonBadge(browser: browser, url: item.url)
+            }
                 // As in the tree. With a cell lower than the row, the table measured
                 // every row again while scrolling, which made it stutter.
                 .frame(height: 18)

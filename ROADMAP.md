@@ -22,7 +22,7 @@ Every item should keep the promises the app already makes:
 | **1.5** | Everyday gaps and power tools | Transfer queue, saved searches, archive browsing, faster selection and navigation |
 | **1.6** | Distribution and polish | Signed releases, updates, full translation, accessibility |
 | **1.7** | Media and documents | PDF tools, richer previews, photo review and metadata, Memories, video and audio |
-| **2.0** | Automation and sync | Folder rules, folder compare, Shortcuts support |
+| **2.0** | Automation and sync | Folder rules, two-way folder sync, Shortcuts support |
 | **2.1** | Storage, security and developer tools | Drive care, app uninstaller, vault upgrades, project tools |
 | **Later** | Exploration | On-device intelligence, remote protocols, extensions |
 
@@ -169,7 +169,7 @@ These extend the existing image conversion, size reduction and Peek tools. Editi
 
 ### Sync and cloud
 
-- [ ] **Folder compare and sync** (L). Show differences between two panes, then copy one way or both ways after a preview. Set Operations can already list what differs and copy it to the clipboard.
+- [ ] **Two-way folder sync** (M). Compare Folders already marks and selects what differs between two panes. Add a preview that copies both ways in one step.
 - [ ] **Cloud file status** (M). Show whether iCloud items are downloaded, with Download Now and Remove Download.
 - [ ] **Sync preview** (S). List what Sync Now will add or replace before it runs.
 - [ ] **Undo for sync** (M). **Gap:** changed files replace older copies with no way back. Keep replaced versions in a dated folder.

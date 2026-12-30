@@ -609,6 +609,9 @@ struct FilesCommands: Commands {
                 Button("Swap Panes") { window?.swapPanes() }
                     .keyboardShortcut("u")
             }
+            Button(window?.comparison == nil ? "Compare Folders" : "Stop Comparing") { window?.toggleComparison() }
+                .keyboardShortcut("c", modifiers: [.command, .control])
+                .disabled(window?.canCompareFolders != true)
             Button(window?.showPreview == true ? "Hide Preview" : "Show Preview") { window?.showPreview.toggle() }
                 .keyboardShortcut("p", modifiers: [.command, .shift])
             Menu("Layout") {
