@@ -80,7 +80,9 @@ struct NetworkEndpoint {
     var keychainService: String { "com.finderplus.network.\(scheme)://\(host.lowercased()):\(port ?? 0)" }
 
     init?(_ raw: String) {
-        guard let parts = URLComponents(string: raw.trimmingCharacters(in: .whitespacesAndNewlines)),
+        // A bare name or address means a Windows share, as in Finder's Connect to Server.
+        let typed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !typed.isEmpty, let parts = URLComponents(string: typed.contains("://") ? typed : "smb://" + typed),
               let scheme = parts.scheme?.lowercased(), ["smb", "afp", "nfs"].contains(scheme),
               let host = parts.host, !host.isEmpty,
               parts.user == nil, parts.password == nil, parts.query == nil, parts.fragment == nil,
@@ -153,6 +155,10 @@ enum KeychainHelper {
             entry[kSecValueData as String] = data
             SecItemAdd(entry as CFDictionary, nil)
         }
+    }
+
+    static func delete(endpoint: NetworkEndpoint, account: String) {
+        SecItemDelete(query(endpoint: endpoint, account: account) as CFDictionary)
     }
 
     static func load(endpoint: NetworkEndpoint, account: String) -> String? {
@@ -294,7 +300,10 @@ struct ConnectServerSheet: View {
 
     private func validatedEndpoint() -> NetworkEndpoint? {
         guard let endpoint = NetworkEndpoint(address) else {
-            error = L("Enter a server address without credentials. Use the User and Password fields.")
+            // The name and password have fields of their own; anything else is a mistyped address.
+            error = address.contains("@")
+                ? L("Enter a server address without credentials. Use the User and Password fields.")
+                : L("Enter a server address like smb://server/share.")
             return nil
         }
         return endpoint
@@ -335,7 +344,9 @@ struct ConnectServerSheet: View {
                 if remember, !pass.isEmpty, !user.isEmpty {
                     KeychainHelper.save(password: pass, endpoint: endpoint, account: user)
                 }
-                if let idx = store.networkServers.firstIndex(where: { $0.id == server.id }) {
+                // Also a server saved under this address: typing it again is not a second one.
+                if let idx = store.networkServers.firstIndex(where: { $0.id == server.id })
+                    ?? store.networkServers.firstIndex(where: { $0.address == addr }) {
                     store.networkServers[idx].name = displayName
                     store.networkServers[idx].address = addr
                     store.networkServers[idx].username = user

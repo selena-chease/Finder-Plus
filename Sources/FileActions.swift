@@ -173,7 +173,16 @@ extension WindowState {
     }
 
     /// Whether anything among these can be put back from the Trash.
-    func canPutBack(_ urls: [URL]) -> Bool { urls.contains { isTrash($0.deletingLastPathComponent()) } }
+    /// Each folder is checked once: the menus ask on every change of the selection,
+    /// and thousands of selected items are nearly always in one folder.
+    func canPutBack(_ urls: [URL]) -> Bool {
+        var checked: Set<String> = []
+        for url in urls {
+            let folder = (url.path as NSString).deletingLastPathComponent
+            if checked.insert(folder).inserted, isTrash(URL(fileURLWithPath: folder, isDirectory: true)) { return true }
+        }
+        return false
+    }
 
     func isTrash(_ folder: URL) -> Bool {
         let path = folder.standardizedFileURL.path
@@ -184,11 +193,24 @@ extension WindowState {
     /// Runs a file operation in the background and adds it to the Undo history,
     /// including the finished part of one that failed. Items named in `select`
     /// are selected afterwards.
-    func performRecorded(select: @escaping ([FileJournalEntry]) -> [URL] = { _ in [] },
+    func performRecorded(working: String? = nil,
+                         select: @escaping ([FileJournalEntry]) -> [URL] = { _ in [] },
                          then: @escaping @MainActor ([URL]) -> Void = { _ in },
+                         failed: @escaping @MainActor (Error) -> Bool = { _ in false },
                          _ operation: @escaping () throws -> ([FileJournalEntry], String)) {
         Task {
+            // Said only of work that takes a while: a large archive runs for
+            // minutes, and the window used to show nothing until it was done.
+            let note = working.map { WorkingNote(text: $0) }
+            let announce = note.map { note in
+                Task {
+                    try? await Task.sleep(nanoseconds: 600_000_000)
+                    if !Task.isCancelled { workingNotes.append(note) }
+                }
+            }
             let result = await Task.detached(priority: .userInitiated) { Result { try operation() } }.value
+            announce?.cancel()
+            if let note { workingNotes.removeAll { $0.id == note.id } }
             switch result {
             case .success(let (journal, message)):
                 moveNotes(journal)
@@ -205,7 +227,7 @@ extension WindowState {
                 let finished = (error as? TransferBatchError)?.journal ?? (error as? TrashBatchError)?.journal ?? []
                 moveNotes(finished)
                 recordUndo(finished)
-                errorMessage = error.localizedDescription
+                if !failed(error) { errorMessage = error.localizedDescription }
                 await reloadAllPanes()
             }
         }
@@ -213,7 +235,7 @@ extension WindowState {
 
     func duplicate(_ urls: [URL]) {
         guard !urls.isEmpty else { return }
-        performRecorded(select: { $0.map(\.to) }) {
+        performRecorded(working: L("Duplicating…"), select: { $0.map(\.to) }) {
             let journal = try FileOps.duplicate(urls)
             return (journal, L("Duplicated \(journal.count) item\(L10n.s(journal.count))"))
         }
@@ -275,7 +297,7 @@ extension WindowState {
     func extract(_ urls: [URL]) {
         let archives = urls.filter(ArchiveFormat.isArchive)
         guard !archives.isEmpty else { return }
-        performRecorded(select: { $0.map(\.to) }) {
+        performRecorded(working: L("Extracting…"), select: { $0.map(\.to) }) {
             var journal: [FileJournalEntry] = []
             for url in archives {
                 do {

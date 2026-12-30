@@ -17,16 +17,36 @@ final class TrashOrigins: @unchecked Sendable {
 
     init(file: URL) { self.file = file }
 
+    private let saving = DispatchQueue(label: "finderplus.trash-origins", qos: .utility)
+    private var saveScheduled = false
+
+    /// Remembers one item. The file is written a moment later, once for a whole
+    /// batch: checking and rewriting every record for each item made moving a few
+    /// thousand files to the Trash take a minute longer.
     func record(original: URL, trashed: URL) {
         guard let inode = Self.inode(trashed) else { return }
         lock.lock()
         defer { lock.unlock() }
+        var records = load()
+        records[trashed.path] = Record(original: original.path, inode: inode)
+        loaded = records
+        guard !saveScheduled else { return }
+        saveScheduled = true
+        saving.asyncAfter(deadline: .now() + 0.5) { [self] in flush() }
+    }
+
+    /// Writes what `record` remembered, without the items that have left the Trash
+    /// since. Also called before the app quits.
+    func flush() {
+        lock.lock()
+        defer { lock.unlock() }
+        guard saveScheduled else { return }
+        saveScheduled = false
         // Items that left the Trash need no record. Ones on an ejected drive are kept.
-        var records = load().filter { path, record in
+        let records = load().filter { path, record in
             let now = Self.inode(URL(fileURLWithPath: path))
             return now == record.inode || (now == nil && !Self.isOnMountedVolume(path))
         }
-        records[trashed.path] = Record(original: original.path, inode: inode)
         loaded = records
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? JSONEncoder().encode(records).write(to: file, options: .atomic)
@@ -180,8 +200,11 @@ extension FileOps {
     static func putBack(_ urls: [URL], records: TrashOrigins = .shared) throws -> [FileJournalEntry] {
         var journal: [FileJournalEntry] = []
         var stores: [URL: [String: FinderPutBack.Origin]] = [:]
-        do {
-            for url in urls {
+        // One item that can't go back, such as one another app put in the Trash,
+        // doesn't keep the others there: the first reason is reported at the end.
+        var firstError: Error?
+        for url in urls {
+            do {
                 let trash = url.deletingLastPathComponent()
                 let finder = stores[trash] ?? FinderPutBack.origins(inStoreAt: trash.appendingPathComponent(".DS_Store"))
                 stores[trash] = finder
@@ -193,10 +216,13 @@ extension FileOps {
                 let dest = uniqueDestination(for: original, in: parent, isFolder: isPlainFolder(url))
                 try FileManager.default.moveItem(at: url, to: dest)
                 journal.append(FileJournalEntry(from: url, to: dest))
+            } catch {
+                if firstError == nil { firstError = error }
             }
-        } catch {
-            if journal.isEmpty { throw error }
-            throw TransferBatchError(journal: journal, cause: error)
+        }
+        if let firstError {
+            if journal.isEmpty { throw firstError }
+            throw TransferBatchError(journal: journal, cause: firstError)
         }
         return journal
     }

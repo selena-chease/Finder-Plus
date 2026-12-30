@@ -268,7 +268,7 @@ enum DirectoryLoader {
     static let keys: Set<URLResourceKey> = [
         .isDirectoryKey, .isPackageKey, .fileSizeKey, .totalFileAllocatedSizeKey,
         .contentModificationDateKey, .creationDateKey, .addedToDirectoryDateKey, .isHiddenKey,
-        .typeIdentifierKey, .isAliasFileKey, .isSymbolicLinkKey,
+        .typeIdentifierKey, .isAliasFileKey, .isSymbolicLinkKey, .isRegularFileKey, .hasHiddenExtensionKey,
     ]
 
     /// Folders macOS guards with a privacy prompt. Reading anything from them,
@@ -372,13 +372,21 @@ enum DirectoryLoader {
         // or the URL tag-name cache may lag behind a Finder tag edit.
         // Skip .photoslibrary packages so macOS never prompts for Photos permission.
         let isPhotosLibrary = u.pathExtension.lowercased() == "photoslibrary" || (isDir && defersTags(u))
-        let nativeTags = isPhotosLibrary ? [] : FinderTag.definitions(on: u)
-        let tagNames = isPhotosLibrary ? [] : (nativeTags.isEmpty
+        // Nil when the tags can't be read; a file without tags reads as none. Only
+        // the first asks the system instead: asking for every untagged file took
+        // about as long as listing the folder.
+        let rawTags: [String]? = isPhotosLibrary ? [] : try? FinderTag.rawTags(on: u)
+        let nativeTags = (rawTags ?? []).map(FinderTag.decode)
+        let tagNames = rawTags == nil
             ? (try? u.resourceValues(forKeys: [.tagNamesKey]))?.tagNames ?? []
-            : nativeTags.map(\.name))
+            : nativeTags.map(\.name)
+        // A plain file whose extension shows is called what it is called on disk.
+        // Asking for the display name of each took over half the time of a first
+        // listing; folders, apps and files with a hidden extension still do.
+        let plainName = rv.isRegularFile == true && rv.hasHiddenExtension == false && rv.isAliasFile != true
         return FileItem(
             url: u,
-            name: u.displayName,
+            name: plainName ? u.locationName ?? u.lastPathComponent.replacingOccurrences(of: ":", with: "/") : u.displayName,
             isDirectory: isDir,
             isPackage: isPkg,
             isHidden: (rv.isHidden ?? false) || UnavailableApps.contains(u),
@@ -491,6 +499,12 @@ enum Formatters {
     /// The size of a file; empty for one without content.
     static func size(_ bytes: Int64) -> String {
         bytes == 0 ? "" : bytes.string
+    }
+
+    /// A size that may be only the counted part of a larger one: "≥ 2.1 GB".
+    static func atLeast(_ bytes: Int64, exact: Bool) -> String {
+        let text = size(bytes)
+        return exact || text.isEmpty ? text : "≥ " + text
     }
 
     /// An amount within a sentence that needs a number, such as "0 bytes of 5 MB".

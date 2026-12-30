@@ -93,19 +93,32 @@ enum L10n {
     }
 
     static func setActive(language: String) {
-        let code = (AppLanguage(rawValue: language) ?? .system).resolvedCode
+        let chosen = AppLanguage(rawValue: language) ?? .system
+        // The menu bar and system panels take their language from the bundle at
+        // launch, so an explicit choice is stored for the next start. It is stored
+        // before the code is resolved: "System Default" reads the Mac's languages,
+        // and those still name the app's own earlier choice until it is removed.
+        if Bundle.main.bundleIdentifier != nil {
+            let defaults = UserDefaults.standard
+            if chosen == .system {
+                // Only the app's own choice is removed, never a language set for
+                // the app in System Settings.
+                if defaults.bool(forKey: ownsLanguageKey) {
+                    defaults.removeObject(forKey: "AppleLanguages")
+                    defaults.removeObject(forKey: ownsLanguageKey)
+                }
+            } else {
+                defaults.set([chosen.localeIdentifier], forKey: "AppleLanguages")
+                defaults.set(true, forKey: ownsLanguageKey)
+            }
+        }
+        let code = chosen.resolvedCode
         bundleLock.lock()
         activeCode = code
         bundleLock.unlock()
-        // The menu bar and system panels take their language from the bundle at
-        // launch, so an explicit choice is stored for the next start.
-        guard Bundle.main.bundleIdentifier != nil else { return }
-        if (AppLanguage(rawValue: language) ?? .system) == .system {
-            UserDefaults.standard.removeObject(forKey: "AppleLanguages")
-        } else {
-            UserDefaults.standard.set([code == "zh" ? "zh-Hans" : code], forKey: "AppleLanguages")
-        }
     }
+
+    private static let ownsLanguageKey = "languageChosenInApp"
 
     /// The plural ending of an English noun. Other languages get none: their
     /// `Localizable.stringsdict` holds the whole sentence for one and for more.

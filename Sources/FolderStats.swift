@@ -9,9 +9,13 @@ final class FolderStats: ObservableObject {
         let symbol: String
         /// False if macOS or the file permissions keep the folder closed.
         var readable = true
+        /// False when the folder holds more than was counted: the size is then
+        /// the least it can be.
+        var complete = true
 
         /// Empty for zero: the folder is empty, or its size is not known.
-        var sizeText: String { Formatters.size(size) }
+        /// "≥" marks a size that is at least this much.
+        var sizeText: String { Formatters.atLeast(size, exact: complete) }
         /// The line under a folder's name: item count and size.
         var summary: String {
             guard readable else { return L("No access") }
@@ -105,7 +109,12 @@ final class FolderStats: ObservableObject {
         } catch CocoaError.fileReadNoPermission {
             return Stat(count: 0, size: 0, dominant: .folders, symbol: "folder.fill", readable: false)
         } catch {}
-        let size = usedSpace(ofVolume: url) ?? sources.reduce(0) { $0 + FileOps.directorySize($1, maxFiles: 4_000) }
+        var complete = true
+        let size = usedSpace(ofVolume: url) ?? sources.reduce(Int64(0)) { sum, source in
+            let measured = FileOps.measure(source, maxFiles: 4_000)
+            if !measured.complete { complete = false }
+            return sum + measured.size
+        }
 
         var counts: [FileKindGroup: Int] = [:]
         for child in children.prefix(200) {
@@ -128,7 +137,7 @@ final class FolderStats: ObservableObject {
         }
         let dominant = counts.max { $0.value < $1.value }?.key ?? .folders
         let symbol = symbolFor(folder: url, dominant: dominant, children: children)
-        return Stat(count: children.count, size: size, dominant: dominant, symbol: symbol)
+        return Stat(count: children.count, size: size, dominant: dominant, symbol: symbol, complete: complete)
     }
 
     /// The space in use on a drive, which macOS knows without a look at its

@@ -111,6 +111,10 @@ final class BrowserModel: ObservableObject {
     private var watchToken = UUID()
     private var watchSource: DispatchSourceFileSystemObject?
     private var refreshTask: Task<Void, Never>?
+    /// The item to select when `folder` has been listed: see `goUp`.
+    private var selectOnceListed: (folder: URL, path: String)?
+    /// The folder is being opened for watching; see `startWatching`.
+    private var watchPending = false
     private var hasLoadedOnce = false
     /// The latest saved layout to choose this pane's folder: see `applySavedLayout`.
     var placement: UUID?
@@ -440,7 +444,19 @@ final class BrowserModel: ObservableObject {
 
     func goUp() {
         guard canGoUp else { return }
-        navigate(to: directory.enclosingFolder)
+        // As in Finder, the folder just left is selected in its parent, so ⌘↓
+        // goes back in and the arrow keys continue from it.
+        let parent = directory.enclosingFolder
+        selectOnceListed = (parent.standardizedFileURL, directory.standardizedFileURL.path)
+        navigate(to: parent)
+    }
+
+    /// Selects an item of this folder and scrolls to it: now, or once the folder
+    /// has been listed.
+    func selectWhenListed(_ url: URL) {
+        if item(for: url) != nil { selectFromKeyboard(url); return }
+        selection = [url]
+        selectOnceListed = (directory.standardizedFileURL, url.standardizedFileURL.path)
     }
 
     /// Lists what was found for a tag; more can be added for the same one later.
@@ -462,13 +478,28 @@ final class BrowserModel: ObservableObject {
     /// Files that were just made or moved can have the tag too; the search takes a while to find them.
     func noteTagged(_ journal: [FileJournalEntry]) {
         guard tagName != nil else { return }
+        // Where each moved or copied item went. Looked up once per known file
+        // below: searching all of them for every entry took seconds on the main
+        // thread after a few thousand files were copied.
+        var moves: [String: URL] = [:]
+        let known = tagCandidates
         for entry in journal {
             tagCandidates.insert(entry.from)
             guard entry.kind != .trashed, entry.kind != .staged else { continue }
             tagCandidates.insert(entry.to)
-            // What is inside a folder goes with it.
-            let inside = entry.from.path + "/"
-            tagCandidates.formUnion(tagCandidates.filter { $0.path.hasPrefix(inside) }.map { entry.to.appendingPathComponent(String($0.path.dropFirst(inside.count))) })
+            moves[entry.from.path] = entry.to
+        }
+        guard !moves.isEmpty else { return }
+        // What is inside a folder goes with it.
+        for url in known {
+            var folder = (url.path as NSString).deletingLastPathComponent
+            while folder.count > 1 {
+                if let to = moves[folder] {
+                    tagCandidates.insert(to.appendingPathComponent(String(url.path.dropFirst(folder.count + 1))))
+                    break
+                }
+                folder = (folder as NSString).deletingLastPathComponent
+            }
         }
     }
 
@@ -544,6 +575,9 @@ final class BrowserModel: ObservableObject {
         let found = loaded.isEmpty && !listsTagged ? await Task.detached(priority: .userInitiated) { DirectoryLoader.obstacle(url) }.value : nil
         guard token == loadToken else { return }
         if obstacle != found { obstacle = found }
+        // The folder was made anew, its drive came back, or it could not be opened
+        // before: without this, later changes in it would never show.
+        if found == nil, hasLoadedOnce, watchSource == nil, !watchPending, !listsDrives, !listsTagged { startWatching() }
         // Coming back to the app and most folder events change nothing here.
         // Publishing an identical listing would still redraw every item.
         // With a filter or sort still under way, `resort` finishes the job.
@@ -562,6 +596,13 @@ final class BrowserModel: ObservableObject {
         if viewMode == .tree {
             await loadTree()
             guard token == loadToken else { return }
+        }
+        if let wanted = selectOnceListed {
+            selectOnceListed = nil
+            if wanted.folder == url.standardizedFileURL, selection.allSatisfy({ $0.standardizedFileURL.path == wanted.path }),
+               let item = loaded.first(where: { $0.url.standardizedFileURL.path == wanted.path }) {
+                selectFromKeyboard(item.url)
+            }
         }
         // Items that left the folder (trashed, moved, renamed) must not stay
         // selected, or the next action would target paths that no longer exist.
@@ -739,26 +780,40 @@ final class BrowserModel: ObservableObject {
         watchSource = nil
         let token = UUID()
         watchToken = token
+        watchPending = true
         let path = directory.path
 
         Task.detached(priority: .utility) { [weak self] in
             let fd = open(path, O_EVTONLY)
-            guard fd >= 0 else { return }
             await MainActor.run { [weak self] in
                 guard let self, self.watchToken == token else {
-                    close(fd)
+                    if fd >= 0 { close(fd) }
                     return
                 }
+                self.watchPending = false
+                // Not reachable now, such as a drive that isn't connected: the next
+                // listing that succeeds starts watching.
+                guard fd >= 0 else { return }
                 let source = DispatchSource.makeFileSystemObjectSource(
                     fileDescriptor: fd,
                     eventMask: [.write, .attrib, .delete, .rename, .revoke],
                     queue: .main
                 )
-                source.setEventHandler { [weak self] in
+                source.setEventHandler { [weak self, weak source] in
                     guard let self else { return }
-                    self.refreshTask?.cancel()
+                    // The folder itself was removed, renamed or its drive taken away:
+                    // this descriptor will never report anything again, also when a
+                    // folder of the same name is made anew. `reload` watches again.
+                    if let source, self.watchSource === source, !source.data.intersection([.delete, .rename, .revoke]).isEmpty {
+                        source.cancel()
+                        self.watchSource = nil
+                    }
+                    // Changes that keep coming, such as files being copied in by
+                    // another app, show every 0.3 s rather than once they stop.
+                    guard self.refreshTask == nil else { return }
                     self.refreshTask = Task {
                         try? await Task.sleep(nanoseconds: 300_000_000)
+                        self.refreshTask = nil
                         guard !Task.isCancelled else { return }
                         await self.reload()
                     }

@@ -1123,7 +1123,8 @@ extension WindowState {
             openFolder(url)
         } else {
             openFolder(url.deletingLastPathComponent())
-            focusedBrowser.selection = [url]
+            // Selected and scrolled to, also when the folder is still being listed.
+            focusedBrowser.selectWhenListed(url)
         }
     }
 }

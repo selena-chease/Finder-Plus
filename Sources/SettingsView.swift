@@ -195,7 +195,7 @@ struct SettingsView: View {
 
                 settingsRow(store.t("settings.terminal"), subtitle: "Used by Open in Terminal (⌥⇧⌘T)") {
                     Picker("", selection: Binding(
-                        get: { store.terminalApp ?? installedTerminals.first ?? "Terminal" },
+                        get: { store.preferredTerminal },
                         set: { store.terminalApp = $0 }
                     )) {
                         ForEach(installedTerminals, id: \.self) { Text($0).tag($0) }
@@ -214,7 +214,7 @@ struct SettingsView: View {
 
                 settingsRow(store.t("settings.editor"), subtitle: "Used by Open in Editor (⌥⇧⌘E)") {
                     Picker("", selection: Binding(
-                        get: { store.editorApp ?? installedEditors.first ?? "Xcode" },
+                        get: { store.preferredEditor ?? "Xcode" },
                         set: { store.editorApp = $0 }
                     )) {
                         ForEach(installedEditors, id: \.self) { Text($0).tag($0) }

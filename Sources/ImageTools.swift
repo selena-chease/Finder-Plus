@@ -54,9 +54,21 @@ enum ImageTools {
         isImage(url) || (url.isFileURL && url.pathExtension.lowercased() == "pdf")
     }
 
+    /// Asked for every file listed, and looking a type up by its extension is
+    /// slow, so the answer is kept per extension.
     private static func isRaw(_ url: URL) -> Bool {
-        UTType(filenameExtension: url.pathExtension)?.conforms(to: .rawImage) == true
+        let ext = url.pathExtension.lowercased()
+        guard !ext.isEmpty else { return false }
+        rawLock.lock()
+        defer { rawLock.unlock() }
+        if let known = rawExtensions[ext] { return known }
+        let raw = UTType(filenameExtension: ext)?.conforms(to: .rawImage) == true
+        rawExtensions[ext] = raw
+        return raw
     }
+
+    private static let rawLock = NSLock()
+    nonisolated(unsafe) private static var rawExtensions: [String: Bool] = [:]
 
     static func dateTaken(_ url: URL) -> Date? {
         guard isImage(url), let source = CGImageSourceCreateWithURL(url as CFURL, nil),

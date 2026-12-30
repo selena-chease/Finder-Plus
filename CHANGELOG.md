@@ -1,0 +1,127 @@
+# Changes
+
+## Review of 30 December 2026
+
+The whole app was read for bugs, missing basic functions, usage problems and slow spots, on top of commit `0e6684c`. This lists what was found and changed, what was found and left, and how the result was checked. Nothing here adds a feature of its own: every entry is a fault that was there before.
+
+Entries marked **data** could lose or damage files or settings.
+
+### Files and folders
+
+- **data** Trashing on a drive without a Trash did nothing but show an error, so nothing could be removed from most file servers. As in Finder, the app now asks whether to delete the items at once, and says that this cannot be undone.
+- **data** Dropping items onto a folder that was itself among the dragged items moved part of them and then failed. Such a drop is now ignored.
+- Put Back stopped at the first item whose original place was unknown. It now puts back the rest and reports the first problem at the end.
+- Move to Trash wrote its list of original places once per item, each time in full. Trashing some thousands of items took noticeably longer for it. The list is now written once per batch, and on quitting.
+- Undo, Redo, Batch Rename, Smart Clean and the tag commands ran on the main thread and froze the window while they worked. They now run in the background, like copying always did.
+- Compress, Extract, Duplicate and Move to Trash showed nothing until they were done. After half a second they now say what is running.
+- **data** A downloaded archive that holds read-only items (every copy of a git repository does) could not be unpacked, and the hidden working folder with everything unpacked so far stayed beside the archive. Both are fixed.
+- `.tar.zst` archives were offered for Extract and always failed. They are unpacked when the `zstd` tool is installed (for example with Homebrew), which the system's `tar` needs for them.
+- New Folder with Selection accepted names with `/` or `:` and empty names. The name is now checked like any other new folder's.
+- File › New File made the file inside the selected folder instead of the folder shown.
+- A folder renamed or moved inside the app left the other panes and tabs that showed it, or something in it, pointing at a place that no longer existed. They now follow it.
+- Folder sizes that were not counted to the end (the counting stops at a number of files) were shown as if exact. They are now shown as "≥ 12 GB", in the folder inspector, the size column and "What takes the space".
+- The inspector kept measuring a folder after another one was selected, so quick browsing piled up scans. A scan now ends when its folder is no longer shown.
+- "What takes the space" put a folder and a kind of file with the same name into one row.
+- Web links dragged from a browser were taken for files and failed with an error.
+
+### Browsing
+
+- The folder watcher stopped for good when a folder was deleted and made again (as build folders are), or when the folder could not be read at first. The pane then never updated by itself. The watcher is now started again.
+- Many changes in a row (a download, a build) kept putting the refresh off until they ended. The listing now refreshes once per interval while they go on.
+- Listing a folder asked for the tags of every untagged file a second time, and built each file's name the slow way. Large folders open faster: plain files take their name from the path, and tags are read once.
+- The File menu looked up the type of every selected file on each change of the selection. The answers are kept per extension.
+- Back and Forward, after switching panes or tabs, loaded the other pane's folder into the current one. They now go to the pane or tab that shows that folder.
+- A click on a sidebar item that opens a folder recorded two steps in the history.
+- ⌘↑ left nothing selected. The folder just left is now selected, as in Finder.
+- Space and ⌘↓ with several items selected took an arbitrary one. They now take the first in the order shown.
+- ⌘W did nothing when no tab was open. It now closes the window.
+- Go to Folder completed names by reading the folder on the main thread, which froze typing on slow drives.
+- Column view: ⌘-click and ⇧-click did not select several items, deeper columns ignored the sort order, and after switching tabs a selection in a column that was no longer shown stayed in effect for commands.
+- Gallery view ignored ⌘-click and ⇧-click as well.
+- Renaming an icon that was scrolled out of view showed no name field. The icon is now scrolled into view. Starting a second rename while one was open dropped the first name typed; it is now saved first.
+- The free space in the status bar did not change after copying or trashing in the folder.
+- Search in a folder was sensitive to accents while the Spotlight half was not, so "resume" found "Résumé.pdf" only sometimes. Both now ignore accents and case.
+
+### Previews
+
+- Thumbnails asked for while scrolling were never withdrawn, so after a quick scroll through a large folder the visible files waited behind thousands of others. A request is now cancelled when no view waits for it, and a file without a thumbnail is not asked for again each time it scrolls into view.
+- The preview and the thumbnail of a file that was written over while shown did not change. They now follow the file's size and date.
+- Text files in an encoding other than UTF-8 were shown as garbage. The encoding is now detected.
+- Peek: Open opened a folder in Finder instead of in the app, and Show in Folder opened the folder without selecting the file.
+- Show in Folder on a tag page did not select the file when its folder was not loaded yet.
+
+### Markdown editor
+
+- **data** Saving replaced the file with a new one: its Finder tags and other attributes, its creation date and, for a link, the link itself were lost. The file now keeps all of them, and its permissions.
+- **data** Saving wrote over changes another app had made to the file meanwhile. The editor now asks which version to keep; when the page is left or the app quits, the edits go into a copy beside the file instead.
+- **data** Unsaved edits were lost on Quit. They are now saved.
+- A file changed by another app while it is open without edits is loaded again when the app comes forward.
+
+### Home, About and Settings
+
+- Choosing System Default as the language kept the previous language until the app was started twice. The app also no longer removes a language override it did not set itself.
+- Weather: a failed request showed a spinner for ever, a refresh blanked a good value, and there was no retry. It now keeps the last value, retries with growing pauses, refreshes every 15 minutes and says "Weather unavailable" when it has none. Temperatures are in Fahrenheit where the region uses it.
+- A recent file that no longer exists only beeped and moved to the front of the list. The app now says so and removes it, unless its drive is merely not connected.
+- A widget dragged and released outside the grid stayed dimmed.
+- Widgets this version does not know (from a newer version, through iCloud sync) left blank cells.
+- The Pinned Folder widget did not follow changes of the pin.
+- The world clock ignored the 24-hour setting of the chosen language and redrew every second.
+- The uptime did not count time asleep. It is now measured from the start of the Mac.
+- A MacBook was shown with the icon of a desktop Mac when its model name does not contain "Book".
+- About This Mac: a plugged-in battery that is not charging was shown as charging, and FileVault as off while its state was not known yet.
+- The Workspaces menu ignored the setting that hides workspaces, and the order of the sidebar.
+- A saved choice of editor or terminal that is no longer installed left the picker blank and the command failing. The first installed one is used.
+- Dragging rows in the sidebar could send the Computer row to the end.
+- Restart after granting Full Disk Access sometimes only brought the running app forward. It now waits until the app has quit.
+
+### Smart Clean, Space Lens and the other tools
+
+- **data** Smart Clean stopped at the first item it could not remove and reported the whole run as done. It now goes on, and reports how many items could not be removed.
+- Smart Clean said "Freed about …" for items that were only moved to the Trash. It now tells apart what was freed and what was moved. Caches the app cannot delete are no longer listed.
+- Smart Clean: a rescan selected again the categories you had deselected, scans started on top of each other and could not be stopped, and the size of unused apps counted only the first twenty of those it removed.
+- **data** Old Downloads and Installers went by the date a file was last changed. A file copied from a drive or taken out of an archive today, with an old date of its own, was offered for removal at once. They now go by the later of that date and the date the file arrived in the folder.
+- AI usage counted about three times too many tokens: the same reply is logged by subagents and by resumed sessions, and each copy was counted. Replies now count once, on the day they were given. Logs in subfolders and logs larger than 25 MB are included, and the month ends with today.
+- Space Lens: leaving the page threw away a scan that takes minutes; the result is now kept while the window is open. A file with several names (hard links) was counted once per name. An item trashed while the scan was still running came back in the list.
+- Compare Folders counted the hidden `._name` files that macOS writes on drives without extended attributes, so every folder copied to such a drive looked different.
+- Opening Packages on a Mac without the developer tools made macOS ask to install them.
+- iPhone: the page grouped the whole library again on every redraw, and days of different years with the same weekday and date were shown as one. Earlier years now show the year.
+
+### Sync, servers and protected items
+
+- **data** Folder sync deleted a file in the target when the source had a folder of the same name, although a sync is to delete nothing there. Such a sync now stops before copying and names the item.
+- Folder sync replaced a folder in the target that is a link to another place with a real folder. It now fills the folder the link leads to (`rsync -K`).
+- Folder sync to FAT and exFAT drives copied nearly every file again on each run, because those keep times to two seconds.
+- "Files go to" showed the wrong folder when the source is a link.
+- **data** iCloud sync: a Mac that joined before iCloud Drive had brought the shared settings file replaced the settings of all other Macs with its own. Its own settings are now given the earliest possible time, so anything already shared wins when it arrives.
+- **data** A protected folder with a rule against deleting it (Desktop, Documents, Downloads and the other folders macOS makes in a home folder have one) or without write permission could be protected and then never unlocked. Unlocking now works and puts the permissions back.
+- **data** Quitting during Protect or Unlock left a hidden working file beside the item, after an unlock with the decrypted contents in it. Working files of Protect, Unlock, Compress and Extract are now removed on quitting, and those of a run that ended in a crash at the next start.
+- A saved server whose share was disconnected elsewhere was shown as connected when a drive with the same name was plugged in, and its Disconnect button ejected that drive.
+- A server address typed without `smb://` was refused with a message about credentials. A bare address is now taken as an SMB share, as in Finder.
+- Connecting to an address that was already saved added a second row for it.
+- Removing a saved server left its password in the Keychain.
+
+### Found and left
+
+| What | Why it was left |
+| --- | --- |
+| ⌘N opens a window with all saved tabs | With one shared list of tabs, a second window that opened with a single tab would overwrite the saved session on quitting. This belongs to "Restore every window" in the roadmap. |
+| Drive names in the sidebar are read on the main thread | The cheaper name can differ from the one the drive shows, and the read happens once per drive. |
+| Settings say the language "updates interface text immediately", while the menu bar follows at the next start | The windows do change at once. |
+| npm packages are not found when Node is installed with nvm or fnm | Those are set up in the interactive shell only; running one prints what the user's profile prints and is slow. |
+| The package list shows at most 200 rows, and "Not run lately" goes by the date of installation | A limit of the page, not a fault in what is shown. |
+| Batch Rename reads the date taken of every photo before it shows the preview | Reading it later could number files by the wrong date if Rename is pressed early. |
+| Compressing several items copies them first on drives that are not APFS | Only the system's `ditto` is used, which takes one source. |
+| Files can't be dragged to the Trash in the Dock | Needs a different kind of drag than the app offers. |
+| A tag page lists at most 5,000 items | Deliberate limit. |
+| Renaming or deleting a tag misses files Spotlight has not indexed | The files can't be found without it; only the wording could change. |
+
+### How it was checked
+
+- `./build.sh` compiles without warnings, and the built app starts.
+- `./Scripts/test_all.sh` passes: all six suites, 605 checks (591 before the review).
+- Every new text has a translation in all nine other languages, which the browsing suite checks.
+- New checks cover the fixes that can be checked without a window: the sync clash (SY-04, SY-05), archives with read-only items (FO-17), working folders (FO-18), drives without a Trash (FO-19), sizes not counted to the end (FO-16), saving a text (MD-01), cut-off text (PV-01), token counting (AG-06), server addresses (NE-03), Smart Clean dates (CL-02), hard links and trashing during a scan in Space Lens (SM-09, SM-10), `._` files in Compare Folders (FC-03) and unlocking folders with special permissions (protection suite).
+- Three faults were reproduced outside the app before they were fixed: the sync deleting a file, the protected folder that could not be unlocked, and `.tar.zst`.
+- Not checked by a test, and not tried by hand in the running app, because they need a window, a server, another Mac or a drive of another format: the dialogs, the weather, thumbnails while scrolling, deleting on a drive without a Trash, iCloud sync between two Macs and sync to a FAT drive.
+
+The helpers for working files moved to `Sources/WorkingFiles.swift`, which `Scripts/test_protection.sh` now compiles as well.

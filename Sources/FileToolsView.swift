@@ -37,10 +37,10 @@ extension WindowState {
             }
             do {
                 let journal = try BatchRename.apply(entries)
-                record(journal, message)
+                await record(journal, message)
                 return message
             } catch let partial as TransferBatchError {
-                record(partial.journal, nil)
+                await record(partial.journal, nil)
                 throw partial
             }
         }

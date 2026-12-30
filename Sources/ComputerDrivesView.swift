@@ -11,7 +11,10 @@ enum ComputerInfo {
         var buffer = [CChar](repeating: 0, count: size)
         guard sysctlbyname("hw.model", &buffer, &size, nil, 0) == 0 else { return "desktopcomputer" }
         let model = String(cString: buffer)
-        return model.localizedCaseInsensitiveContains("Book") ? "laptopcomputer" : "desktopcomputer"
+        // Only Intel portables are called "MacBook…" here; newer ones are "Mac14,9"
+        // like the desktops, so a built-in battery tells them apart.
+        let portable = model.localizedCaseInsensitiveContains("Book") || MacStatus.read().battery != nil
+        return portable ? "laptopcomputer" : "desktopcomputer"
     }()
 
     static let networkGlobeIcon: NSImage? = NSImage(

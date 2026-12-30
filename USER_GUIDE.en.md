@@ -135,9 +135,10 @@ You can also move the selection with the keyboard, and the view follows it:
 
 - **Arrow keys:** move to the neighboring item. Use ↑ and ↓ in List and Tree, and ← and → in Gallery. In Columns, ← and → go to the parent folder and into the subfolder.
 - **⇧ + arrow key:** extends or shrinks the selection.
+- **⌘-click and ⇧-click:** add an item or a range to the selection, in every view.
 - **Home, End:** the first and the last item.
 - **Typing:** selects the item whose name starts with the letters you type; accents and capitalization don't matter.
-- **⌘↓** opens the selected item, and **⌘↑** goes to the enclosing folder. From the top folder of a drive it opens the [Computer page](#the-computer-page); the command is not available there or on Home.
+- **⌘↓** opens the selected item, and **⌘↑** goes to the enclosing folder, where the folder you came from is selected. From the top folder of a drive it opens the [Computer page](#the-computer-page); the command is not available there or on Home.
 
 ### Sorting and grouping
 
@@ -209,7 +210,7 @@ The marks follow the panes: they are updated when you open another folder and wh
 
 With nothing selected, it analyzes the current folder:
 
-- **What takes the space:** the five largest among the subfolders and file types. It measures at most 4,000 files in a subfolder, so for very large folders the number is a lower estimate.
+- **What takes the space:** the five largest among the subfolders and file types. It measures at most 4,000 files in a subfolder, so for very large folders the number is a lower estimate. A size that was not counted to the end is marked with “≥”, here and wherever folder sizes are shown.
 - **Suggestions, installers:** every DMG, PKG and MPKG file in the folder. Here the app does not check whether the application is installed.
 - **Suggestions, old files:** files modified more than 90 days ago. The button only selects them; it does not delete them.
 - **Tidy Folder…** (**Tidy Downloads…** in Downloads): opens [tidying](#tidying-folders) for this folder.
@@ -229,7 +230,7 @@ Many widgets can be clicked: Today opens Calendar, Weather opens Weather, World 
 | Widget | Where does the data come from? |
 | --- | --- |
 | Downloads Inbox | Files created or modified in the Downloads folder in the last 7 days |
-| Weather | Open-Meteo, for the city you chose; Budapest by default |
+| Weather | Open-Meteo, for the city you chose; Budapest by default. Refreshed every 15 minutes; in Fahrenheit where your region uses it |
 | Photo Frame | The pictures at the top level of the folder you chose, one a day, rotating by the number of the day |
 | Disk Space | The free space on the startup disk and the result of the last Free Up Space scan |
 | Pinned Folder | The first four items of the first pinned folder |
@@ -417,11 +418,12 @@ PDFs have no target size: the app compresses only the embedded pictures, so the 
 
 ### Compressing and extracting
 
-**Compress** creates a ZIP that also keeps the metadata of macOS; several items go into one archive. **Extract** handles ZIP, TAR (gz, bz2, xz, zst), 7z, GZ and BZ2, but not RAR. The contents are placed in a new location next to the archive, and existing files are never overwritten. The files from an archive downloaded from the internet get the macOS security mark (quarantine) of the archive. If that fails, nothing is extracted. Symbolic links are not followed. **Show Archive Contents…** lists the files without extracting them.
+**Compress** creates a ZIP that also keeps the metadata of macOS; several items go into one archive. **Extract** handles ZIP, TAR (gz, bz2, xz, zst), 7z, GZ and BZ2, but not RAR. For `.tar.zst` the `zstd` tool has to be installed, for example with Homebrew. The contents are placed in a new location next to the archive, and existing files are never overwritten. The files from an archive downloaded from the internet get the macOS security mark (quarantine) of the archive. If that fails, nothing is extracted. Symbolic links are not followed. **Show Archive Contents…** lists the files without extracting them.
 
 ### Trash
 
 - **⌘⌫** moves items to the Trash and, in the Trash, puts them back.
+- Most file servers, and some drives, have no Trash. There the app asks whether to delete the items immediately, which can't be undone.
 - Put Back finds the original location from the app's own records or from Finder's data, so it also works for files you deleted in Finder. If the original folder no longer exists, it shows an error.
 - **⇧⌘⌫** empties the Trash permanently, including the Trash of connected drives. It asks for confirmation, and there is no undo afterwards.
 
@@ -486,10 +488,12 @@ These are selected by default, because their contents can be created or download
 | Category | What exactly does it include? |
 | --- | --- |
 | Developer caches | The contents of the caches of Xcode (DerivedData, iOS DeviceSupport, simulator caches), npm, Homebrew, pip, Yarn and CocoaPods |
-| Installers | DMG, PKG and MPKG files at the top level of Downloads if their name starts with the name of an installed application **or** they were modified more than 30 days ago |
+| Installers | DMG, PKG and MPKG files at the top level of Downloads if their name starts with the name of an installed application **or** they are more than 30 days old |
 | App caches | The first 80 items of `~/Library/Caches`, without the developer folders listed above |
 
 For installers, the second condition is enough by itself: an installer older than 30 days is included even if the application is not on your Mac. If you need it, move it to another folder first.
+
+The age of a download is counted from the day it arrived in the folder or the day it was last modified, whichever is later. A file you copied there today from a drive or took out of an archive is new, even if its own date is years old.
 
 After the caches are cleared, the first launch of the affected apps or your first build can be slower.
 
@@ -504,7 +508,7 @@ These are not selected in advance, because they can include your own files.
 | Mail attachments | Local copies of attachments you opened in Mail; the attachments stay in the messages |
 | Big files | Files over 500 MB at the top level of Downloads and Desktop |
 | Unused apps | Apps in the Applications folder that, according to macOS, have not been opened for more than 180 days. An app without this information is not listed. |
-| Old downloads | Files at the top level of Downloads modified more than 90 days ago, without installers |
+| Old downloads | Files at the top level of Downloads that are more than 90 days old, without installers |
 
 ### How does it find duplicates?
 
@@ -525,12 +529,13 @@ If moving to the Trash stops partway, you can still undo the items that were mov
 ### How accurate are the numbers?
 
 - The sizes of the categories are estimates, because the app measures only a limited number of files in each folder.
+- When it is done, the app says how much was freed (the Trash category) and how much was moved to the Trash, and how many items it could not remove.
 - The storage bar shows three parts: what the selected categories could free, the rest of the used space, and the free space. The first is based on the estimates above.
 - The size of the Trash includes both folders and individual files, but only those in your own Trash, not in the Trash of external drives.
 
 ## Space Lens: what takes the space?
 
-Space Lens draws the actual disk usage of a folder, and you can move anything in it to the Trash. It starts from your home folder by default, but you can choose a drive or another folder. The checkbox list next to the drawing is sorted by size, and you can go back, forward and up as in a folder.
+Space Lens draws the actual disk usage of a folder, and you can move anything in it to the Trash. It starts from your home folder by default, but you can choose a drive or another folder. The checkbox list next to the drawing is sorted by size, and you can go back, forward and up as in a folder. What was measured is kept while the window is open, so you can leave the page and come back; the **Refresh** button measures again. A file that has several names (hard links) counts once.
 
 - **Bubbles:** the area of a circle is proportional to the size. The 14 largest items are shown separately, and the rest are in the “Other items” bubble.
 - **Sunburst chart:** shows several folder levels at once, with up to 16 items per folder.
@@ -565,7 +570,9 @@ Synchronization is one-way: it copies new and changed files from the source fold
 2. Give it a name, then choose the source and the target.
 3. Save it and click **Sync Now**. You can also start it from the widget on Home.
 
-In the background it runs `rsync -a`, which is built into macOS. A file is copied again if its size or modification time differs from the one in the target.
+In the background it runs `rsync -a`, which is built into macOS. A file is copied again if its size or modification time differs from the one in the target. On FAT and exFAT drives, which keep times less exactly, a difference of one second does not count.
+
+If the source has a folder where the target has a file of the same name, the sync stops before it copies anything and names the item: making the folder would delete the file. Rename or move one of the two. A folder in the target that is a link to another place is filled there.
 
 | Option | Effect |
 | --- | --- |
@@ -671,7 +678,7 @@ Connect the phone with a USB cable and unlock it. The app reads the contents of 
 
 ### Network servers
 
-**⇧⌘K** connects to an SMB, AFP or NFS server, with an address such as `smb://server.local/share`. **Discover Nearby Servers** looks for SMB servers advertised on the local network. The password is stored in the macOS Keychain if you ask for it. Don't put a name and password in the address: the app rejects such addresses. If an earlier version saved one, the app removes the password from it, but older backups can still contain it, so it is best to change that password on the server. Disconnect a server with the **⏏** button in its row. The feature is in beta and can be hidden in **Settings → Features**.
+**⇧⌘K** connects to an SMB, AFP or NFS server, with an address such as `smb://server.local/share`. An address without `smb://` in front is taken as an SMB share. **Discover Nearby Servers** looks for SMB servers advertised on the local network. The password is stored in the macOS Keychain if you ask for it. Don't put a name and password in the address: the app rejects such addresses. If an earlier version saved one, the app removes the password from it, but older backups can still contain it, so it is best to change that password on the server. Removing a saved server also removes its password from the Keychain. Disconnect a server with the **⏏** button in its row. The feature is in beta and can be hidden in **Settings → Features**.
 
 ### Drop Shelf
 
@@ -687,7 +694,7 @@ Peek also shows the details of the file. From there you can share it, open it wi
 
 Only the first 512 KB of a text file is shown. The app displays pictures, PDFs, audio, video and text itself and uses the macOS viewer for everything else.
 
-`.md` files open in a built-in editor with Preview, Edit and Split modes. The editor opens files of up to 8 MB. A checkbox you tick in the preview is saved immediately. **Save** writes edited text to the file, but the app also saves by itself when you leave the page. If you don't want to keep the changes, choose **Revert** before leaving. **On This Page** lists the headings; click one to jump to it. Pictures from the internet are blocked until you load them one by one.
+`.md` files open in a built-in editor with Preview, Edit and Split modes. The editor opens files of up to 8 MB. A checkbox you tick in the preview is saved immediately. **Save** writes edited text to the file, but the app also saves by itself when you leave the page or quit. Saving keeps the file's tags, creation date and permissions. If another app changed the file while you were editing it, Save asks which version to keep; when you leave the page or quit, your edits go into a copy beside the file instead, and nothing is written over. If you don't want to keep the changes, choose **Revert** before leaving. **On This Page** lists the headings; click one to jump to it. Pictures from the internet are blocked until you load them one by one.
 
 **Share** is the standard macOS share menu and passes on the whole selection together. It is in the header, the **File** menu, Peek and the context menus, and it is not available when nothing is selected or open in a preview. The **AirDrop** button next to it sends the same files directly with AirDrop.
 
@@ -713,7 +720,7 @@ Opening a `.sh`, `.bash`, `.zsh` or `.command` file **runs** the script in its o
 
 This page calculates token usage from the local logs of Claude Code and Codex, and lists the local servers running on your Mac and the projects set up for agents.
 
-- The number of tokens is for information only: all the usage of a session is assigned to the day its log was last modified, and very large log files are left out.
+- The number of tokens is for information only. Each reply counts once, on the day it was given, even when it is in several logs, as with subagents and resumed sessions.
 - The cost is a rough estimate: a flat $4.20 per million tokens, regardless of the model.
 - A folder counts as a project if it contains `CLAUDE.md`, `AGENTS.md`, `.mcp.json` or a similar configuration file. The app looks two levels deep in your home folder; you can add others manually.
 - Stopping a server asks for confirmation. Before stopping it, the app checks that the same process is still listening on the port.

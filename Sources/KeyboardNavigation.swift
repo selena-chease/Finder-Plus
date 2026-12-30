@@ -251,18 +251,55 @@ final class ColumnChain: ObservableObject {
 
     func close(after column: Int) { folders = Array(folders.prefix(column + 1)) }
 
-    func reloadDeeper(showHidden: Bool) {
+    /// A deeper column in the order chosen for the pane, like its first column.
+    nonisolated private static func column(_ url: URL, hidden: Bool, by key: SortKey, ascending: Bool) -> [FileItem] {
+        let details = DirectoryLoader.details.contains(key) ? Set([key]) : []
+        return DirectoryLoader.sort(DirectoryLoader.load(url, showHidden: hidden, details: details), by: key, ascending: ascending)
+    }
+
+    func reloadDeeper(of browser: BrowserModel) {
+        let showHidden = browser.showHidden, key = browser.sortKey, ascending = browser.sortAscending
         for url in folders.dropFirst() {
             Task {
                 let loaded = await Task.detached(priority: .userInitiated) { () -> [FileItem]? in
                     guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-                    return DirectoryLoader.sort(DirectoryLoader.load(url, showHidden: showHidden), by: .name, ascending: true)
+                    return Self.column(url, hidden: showHidden, by: key, ascending: ascending)
                 }.value
                 guard let position = folders.firstIndex(of: url) else { return }
                 // A folder that no longer exists ends the chain there.
                 if let loaded { contents[url] = loaded } else { folders = Array(folders.prefix(position)) }
             }
         }
+    }
+
+    /// A click with ⌘ or ⇧ adds to what is selected in the same column, as in
+    /// the other views. Several selected items open no further column.
+    func select(_ item: FileItem, atColumn column: Int, in browser: BrowserModel, flags: NSEvent.ModifierFlags) {
+        let listed = items(column, of: browser)
+        var picked = browser.selection
+        guard flags.contains(.command) || flags.contains(.shift), !picked.isEmpty,
+              picked.isSubset(of: Set(listed.map(\.url))) else {
+            select(item, atColumn: column, in: browser)
+            return
+        }
+        if flags.contains(.command) {
+            if picked.contains(item.url) { picked.remove(item.url) } else { picked.insert(item.url) }
+            browser.anchor = item.url
+        } else if let from = listed.firstIndex(where: { $0.url == browser.anchor }), let to = listed.firstIndex(of: item) {
+            picked.formUnion(listed[min(from, to)...max(from, to)].map(\.url))
+        } else {
+            picked.insert(item.url)
+        }
+        // One item left is selected the usual way, which opens its column again.
+        if picked.count == 1, let only = listed.first(where: { picked.contains($0.url) }) {
+            select(only, atColumn: column, in: browser)
+            return
+        }
+        browser.cursor = (item.url, 0)
+        browser.columnFolder = nil
+        browser.deeperSelection = column > 0 ? listed.filter { picked.contains($0.url) } : []
+        browser.selection = picked
+        close(after: column)
     }
 
     func select(_ item: FileItem, atColumn column: Int, in browser: BrowserModel) {
@@ -273,11 +310,11 @@ final class ColumnChain: ObservableObject {
         browser.selection = [item.url]
         close(after: column)
         guard item.isBrowsable else { return }
-        let url = item.url, hidden = browser.showHidden
+        let url = item.url, hidden = browser.showHidden, key = browser.sortKey, ascending = browser.sortAscending
         folders.append(url)
         Task {
             let loaded = await Task.detached(priority: .userInitiated) {
-                DirectoryLoader.sort(DirectoryLoader.load(url, showHidden: hidden), by: .name, ascending: true)
+                Self.column(url, hidden: hidden, by: key, ascending: ascending)
             }.value
             contents[url] = loaded
         }

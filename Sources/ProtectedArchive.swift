@@ -285,14 +285,20 @@ enum ProtectedArchive {
         let parent = source.deletingLastPathComponent()
         let temp = parent.appendingPathComponent(".finderplus-encrypt-\(UUID().uuidString)")
         let output = try exclusiveWriter(temp)
-        defer { try? output.close(); try? fm.removeItem(at: temp) }
+        Unfinished.began(temp)
+        defer { try? output.close(); Unfinished.discard(temp) }
         let header = magic + (try ProtectionCrypto.random(32))
         let archiveKey = key(for: header, master: master)
         try output.write(contentsOf: header)
         let pipe = Pipe()
         let process = try tar(["-c", "--acls", "--xattrs", "--mac-metadata", "-f", "-", "-C", parent.path, "--", "./" + source.lastPathComponent], output: pipe)
         try? pipe.fileHandleForWriting.close()
-        defer { try? pipe.fileHandleForReading.close(); if process.isRunning { process.terminate(); process.waitUntilExit() } }
+        Unfinished.running(process)
+        defer {
+            try? pipe.fileHandleForReading.close()
+            if process.isRunning { process.terminate(); process.waitUntilExit() }
+            Unfinished.finished(process)
+        }
         var index: UInt64 = 0
         var digest = SHA256()
         var containsEntry = false
@@ -332,13 +338,19 @@ enum ProtectedArchive {
         let expected = try decrypt(archive, master: master) { _ in }
         let temp = destination.appendingPathComponent(".finderplus-unlock-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: temp, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
-        defer { try? fm.removeItem(at: temp) }
+        Unfinished.began(temp)
+        defer { Unfinished.discard(temp) }
         let pipe = Pipe()
         // Prevent a broken extraction pipe from generating a process-killing SIGPIPE.
         _ = fcntl(pipe.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
         let process = try tar(["-x", "--no-same-owner", "--acls", "--xattrs", "--mac-metadata", "-f", "-", "-C", temp.path], input: pipe)
         try? pipe.fileHandleForReading.close()
-        defer { try? pipe.fileHandleForWriting.close(); if process.isRunning { process.terminate(); process.waitUntilExit() } }
+        Unfinished.running(process)
+        defer {
+            try? pipe.fileHandleForWriting.close()
+            if process.isRunning { process.terminate(); process.waitUntilExit() }
+            Unfinished.finished(process)
+        }
         let actual = try decrypt(archive, master: master) { try pipe.fileHandleForWriting.write(contentsOf: $0) }
         try pipe.fileHandleForWriting.close()
         process.waitUntilExit()
@@ -355,8 +367,32 @@ enum ProtectedArchive {
               (try root.resourceValues(forKeys: [.isSymbolicLinkKey])).isSymbolicLink != true else { throw ProtectionError.unsafeOutput }
         let output = availableURL(parent: destination, name: root.lastPathComponent)
         // Never overwrite an existing original or another decrypted copy.
-        try fm.moveItem(at: root, to: output)
+        try place(root, at: output)
         return output
+    }
+
+    /// Moves the unlocked item out of its working folder. A folder comes back
+    /// with the permissions it was protected with, and two kinds can't be moved
+    /// as they are: a read-only folder, and one with an access rule against
+    /// deleting it, which Desktop, Documents, Downloads and the other folders
+    /// macOS makes in a home folder all have. Those could be protected and then
+    /// never unlocked again. Their permissions are taken off for the move and
+    /// put back in the new place.
+    private static func place(_ root: URL, at output: URL) throws {
+        let fm = FileManager.default
+        do {
+            try fm.moveItem(at: root, to: output)
+        } catch {
+            guard fm.fileExists(atPath: root.path), !fm.fileExists(atPath: output.path),
+                  let kept = Permissions.open(root, isFolder: (try? root.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true) else { throw error }
+            do {
+                try fm.moveItem(at: root, to: output)
+            } catch {
+                kept.restore(on: root)
+                throw error
+            }
+            kept.restore(on: output)
+        }
     }
 
     private static func availableURL(parent: URL, name: String) -> URL {

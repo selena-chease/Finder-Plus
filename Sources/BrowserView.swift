@@ -1369,7 +1369,9 @@ struct StatusBar: View {
         .padding(.trailing, 8)
         .padding(.vertical, 3)
         .background(Theme.sidebarBG.opacity(0.5))
-        .task(id: browser.directory) {
+        // Read again when the folder's contents change: copying or trashing in it
+        // is what changes the space left.
+        .task(id: browser.directory.path + "|\(browser.items.count)") {
             let dir = browser.directory
             freeSpace = await DiskSpace.read(dir).map { Formatters.amount($0.free) }
         }
@@ -1717,9 +1719,13 @@ struct BrowserPane: View {
             guard let request else { return }
             browser.renameRequest = nil
             window.focusedPaneIndex = paneIndex
+            // A name still being typed for another item is kept, not dropped.
+            if renamingURL != nil, renamingURL != request { commitRename() }
             browser.selection = [request]
             renameText = request.lastPathComponent
             renamingURL = request
+            // The name field only exists for an icon on screen.
+            browser.reveal = RevealRequest(url: request)
         }
         .onKeyPress(phases: [.down, .repeat], action: navigate)
         .onKeyPress(.space) {
@@ -1729,7 +1735,8 @@ struct BrowserPane: View {
                 type(" ")
                 return .handled
             }
-            guard let url = browser.selection.first else { return .ignored }
+            // The first one as listed: a set has no order of its own.
+            guard let url = browser.selectedItems.first?.url ?? browser.selection.first else { return .ignored }
             window.quickPreview(url: url, in: browser)
             return .handled
         }
@@ -1745,6 +1752,8 @@ struct BrowserPane: View {
             if browser.viewMode == .icons {
                 renameText = url.lastPathComponent
                 renamingURL = url
+                // The name field only exists for an icon on screen.
+                browser.reveal = RevealRequest(url: url)
             } else {
                 window.sheet = .rename(item)
             }
@@ -1789,7 +1798,7 @@ struct BrowserPane: View {
         guard isFocused, renamingURL == nil, window.peekState == nil, !window.showSearch, !Keyboard.isTyping else { return .ignored }
         let modifiers = press.modifiers.intersection([.command, .option, .control])
         if press.key == .downArrow, modifiers == .command, !browser.selection.isEmpty {
-            window.open(Array(browser.selection), in: browser)
+            window.open(browser.inOrder(browser.selection), in: browser)
             return .handled
         }
         guard modifiers.isEmpty else { return .ignored }
@@ -1947,11 +1956,30 @@ struct ColumnBrowserView: View {
                 if let last = chain.folders.last { proxy.scrollTo(last.path, anchor: .trailing) }
             }
         }
-        .onAppear { chain.reset(to: browser.directory) }
+        .onAppear {
+            chain.reset(to: browser.directory)
+            // Coming back from another tab, Home or Search, the columns start again
+            // at the first one. What was selected in a deeper one is no longer on
+            // screen and must not stay the target of ⌘⌫ and the File menu.
+            let folder = Self.plainPath(browser.directory)
+            let shown = browser.selection.filter { Self.plainPath($0.deletingLastPathComponent()) == folder }
+            if shown != browser.selection { browser.selection = shown }
+            browser.deeperSelection = []
+            browser.columnFolder = nil
+        }
         .onChange(of: browser.directory) { _, folder in chain.reset(to: folder) }
         // The first column follows the browser's own listing. Reload the deeper
         // ones with it, so trashed, renamed or moved items don't linger.
-        .onChange(of: browser.columnReloads) { _, _ in chain.reloadDeeper(showHidden: browser.showHidden) }
+        .onChange(of: browser.columnReloads) { _, _ in chain.reloadDeeper(of: browser) }
+        // The deeper columns are sorted like the first one.
+        .onChange(of: browser.sortKey) { _, _ in chain.reloadDeeper(of: browser) }
+        .onChange(of: browser.sortAscending) { _, _ in chain.reloadDeeper(of: browser) }
+    }
+
+    /// A folder's path without the `/private` a listing puts before /tmp, /var and /etc.
+    private static func plainPath(_ url: URL) -> String {
+        let path = url.standardizedFileURL.path
+        return ["/private/tmp", "/private/var", "/private/etc"].contains { path == $0 || path.hasPrefix($0 + "/") } ? String(path.dropFirst(8)) : path
     }
 
     /// Files held over a folder open its column, unless it is already there.
@@ -1969,7 +1997,9 @@ struct ColumnBrowserView: View {
 
     private func select(_ item: FileItem, atColumn idx: Int) {
         window.focusedPaneIndex = paneIndex
-        chain.select(item, atColumn: idx, in: browser)
+        // Only a click brings ⌘ or ⇧ with it; files held over a folder open it plainly.
+        let click = NSApp.currentEvent.flatMap { [.leftMouseDown, .leftMouseUp].contains($0.type) ? $0.modifierFlags : nil } ?? []
+        chain.select(item, atColumn: idx, in: browser, flags: click)
     }
 }
 
@@ -2063,8 +2093,10 @@ struct CardGridView: View {
     private func cell(_ item: FileItem, tall: Bool) -> some View {
         IconCell(item: item, mark: browser.mark(for: item.url), selected: browser.selection.contains(item.url), renaming: renamingURL == item.url,
                  width: store.iconPx, tall: tall, browser: browser, window: window,
-                 renameText: $renameText, commitRename: commitRename,
-                 cancelRename: { renamingURL = nil }, select: { select(item) })
+                 // Only for the name this cell edits: the field of an earlier rename
+                 // ends its editing after the next one has begun, and would end that.
+                 renameText: $renameText, commitRename: { if renamingURL == item.url { commitRename() } },
+                 cancelRename: { if renamingURL == item.url { renamingURL = nil } }, select: { select(item) })
             .equatable()
     }
 }
@@ -2366,7 +2398,7 @@ struct FileCard: View {
     var body: some View {
         VStack(spacing: 8) {
             ZStack(alignment: .topLeading) {
-                FileThumbnail(url: item.url, size: width, corner: 8, previews: store.filePreviewStyle)
+                FileThumbnail(url: item.url, size: width, corner: 8, previews: store.filePreviewStyle, modified: item.modified)
                 if store.showFolderInfoButton && !(item.isAlias && item.ext.isEmpty) {
                     Text(badge)
                         .font(.system(size: 9, weight: .bold))
@@ -2802,7 +2834,9 @@ struct NewFolderSheet: View {
     }
 
     private func create() {
-        let folderName = name
+        // Return reaches here even while the Create button is dimmed.
+        let folderName = name.trimmingCharacters(in: .whitespaces)
+        guard !folderName.isEmpty else { return }
         window.newFolder(in: parent, named: folderName, containing: items)
         dismiss()
     }

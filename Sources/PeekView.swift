@@ -83,7 +83,9 @@ struct PeekView: View {
             Button(ProtectedArchive.isProtected(url) ? "Unlock" : "Open") {
                 if ProtectedArchive.isProtected(url) { window.peekState = nil; window.unlock([url]) }
                 else if isDrive { window.peekState = nil; window.openFolder(url) }
-                else { NSWorkspace.shared.openInBackground(url); store.addRecent(url) }
+                // The app's own way of opening: a folder opens here and not in Finder,
+                // a Markdown file on its page, and an alias leads to its folder.
+                else { window.peekState = nil; window.open([url], in: state.browser) }
             }
             .buttonStyle(.plain)
             .font(.system(size: 11.5, weight: .semibold))
@@ -131,8 +133,7 @@ struct PeekView: View {
             if !isDrive {
                 Button("Show in Folder") {
                     window.peekState = nil
-                    window.openFolder(url.deletingLastPathComponent())
-                    window.focusedBrowser.selection = [url]
+                    window.showInFolder(url, isFolder: false)
                 }
                 .buttonStyle(.plain)
                 .font(.system(size: 11.5))

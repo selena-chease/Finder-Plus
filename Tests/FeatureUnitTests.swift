@@ -1155,6 +1155,19 @@ import UniformTypeIdentifiers
         model.rescan()
         let again = await ready()
         Unit.check("SM-07", again && model.entries.count == 6, model.entries.count)
+
+        // A file with two names takes its space once.
+        let twice = try folder("twice", in: b)
+        try Data(count: 200_000).write(to: twice.appendingPathComponent("one"))
+        try fm.linkItem(at: twice.appendingPathComponent("one"), to: twice.appendingPathComponent("two"))
+        let measured = SpaceScanner.measure(twice)
+        Unit.check("SM-09", measured.size >= 200_000 && measured.size < 300_000 && measured.count == 2, [measured.size, measured.count])
+
+        // Trashed while the folder is still being measured: the unfinished scan must not bring it back.
+        model.rescan()
+        model.removeEntries([root.appendingPathComponent("late")])
+        let after = await ready()
+        Unit.check("SM-10", after && !names(model.entries.map(\.url)).contains("late") && model.entries.count == 5, names(model.entries.map(\.url)))
     }
 
     // MARK: Search inside a folder

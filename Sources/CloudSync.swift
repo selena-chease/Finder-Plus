@@ -17,6 +17,10 @@ struct CloudDocument: Codable, Equatable {
         }
     }
 
+    /// The time of a setting no Mac has changed since sync was turned on:
+    /// earlier than any change, so every real one wins over it.
+    static let unshared: Double = 1
+
     var version = 1
     /// Entries this version doesn't know are kept for the Macs that do.
     var entries: [String: Entry] = [:]
@@ -544,7 +548,7 @@ final class CloudSync: ObservableObject {
         for key in memory.seen.keys where before[key] == nil && CloudFields.isItem(key) { memory.seen[key] = nil }
         // An item deleted on the other Macs but still here is kept.
         let theirs = shared.entries.filter { CloudFields.sharedWins($0.key) && $0.value.value != nil }
-        noteChanges { !CloudFields.settingKeys.contains($0) && theirs[$0] == nil }
+        noteChanges(where: { !CloudFields.settingKeys.contains($0) && theirs[$0] == nil })
         var taken = memory.document.merge(shared)
         for (key, entry) in theirs {
             if memory.seen[key] != before[key] || memory.document.entries[key] != entry { taken.insert(key) }
@@ -557,16 +561,24 @@ final class CloudSync: ObservableObject {
         if !wasShared, !mine.isEmpty, !sharedNote.contains(mine) {
             store.homeNote = sharedNote.isEmpty || mine.contains(sharedNote) ? mine : sharedNote + "\n\n" + mine
         }
-        noteChanges()
+        noteChanges(joining: true)
     }
 
     /// Writes down what changed on this Mac since the last time.
-    private func noteChanges(where included: (String) -> Bool = { _ in true }) {
+    private func noteChanges(joining: Bool = false, where included: (String) -> Bool = { _ in true }) {
         guard let store else { return }
         let now = CloudFields.read(store, paths)
         func note(_ key: String, _ value: String?) {
-            // Later than anything seen here, even if the other Mac's clock is ahead.
-            let changed = max(Date().timeIntervalSince1970, (memory.document.entries[key]?.changed ?? 0) + 0.001)
+            let shared = memory.document.entries[key]?.changed
+            // A setting this Mac has when it joins, and nobody is seen to have
+            // shared yet, is given the earliest time there is. The shared file may
+            // only not have arrived: iCloud Drive brings it minutes after it is
+            // turned on on a new Mac. Dated now, this Mac's settings would then
+            // replace those of all the others, where a Mac that joins is meant to
+            // take theirs over. A copy of this Mac's own was saved before joining.
+            // Otherwise later than anything seen here, even if the other Mac's clock is ahead.
+            let changed = joining && shared == nil && CloudFields.settingKeys.contains(key)
+                ? CloudDocument.unshared : max(Date().timeIntervalSince1970, (shared ?? 0) + 0.001)
             memory.document.entries[key] = .init(value: value, changed: changed)
             memory.seen[key] = value
         }

@@ -142,8 +142,12 @@ enum PackageScanner {
             }
         }
 
-        // pip3
-        if let pipJSON = Shell.run("/bin/zsh", ["-lc", "pip3 list --format=json"]),
+        // pip3. Without the developer tools, /usr/bin/pip3 is only a stand-in
+        // that makes macOS ask to install them: opening this page must not.
+        let pip = Shell.run("/bin/zsh", ["-lc", "command -v pip3"])?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let standIn = pip == "/usr/bin/pip3" && Shell.run("/usr/bin/xcode-select", ["-p"]) == nil
+        if pip?.isEmpty == false, !standIn,
+           let pipJSON = Shell.run("/bin/zsh", ["-lc", "pip3 list --format=json"]),
            let data = pipJSON.data(using: .utf8),
            let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
             for item in arr {

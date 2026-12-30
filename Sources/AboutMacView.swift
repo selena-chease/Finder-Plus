@@ -53,7 +53,10 @@ struct AboutMacView: View {
                     HStack(spacing: 8) {
                         StatusPill(text: L("Uptime \(info.uptime)"), color: Theme.blue, symbol: "clock")
                         StatusPill(text: L("\(info.cores) cores"), color: Theme.accent, symbol: "cpu")
-                        StatusPill(text: info.fileVault == "On" ? "Encrypted" : "FileVault Off", color: info.fileVault == "On" ? Theme.green : Theme.orange, symbol: "lock.shield.fill")
+                        // Not while it is still being read, or when it can't be told.
+                        if info.fileVault == "On" || info.fileVault == "Off" {
+                            StatusPill(text: info.fileVault == "On" ? "Encrypted" : "FileVault Off", color: info.fileVault == "On" ? Theme.green : Theme.orange, symbol: "lock.shield.fill")
+                        }
                         if loading { ProgressView().controlSize(.small) }
                     }
                 }
@@ -67,7 +70,10 @@ struct AboutMacView: View {
                                 .font(.system(size: 13.5, weight: .bold))
                                 .foregroundStyle(Theme.text)
                             Spacer()
-                            StatusPill(text: info.batteryHealth, color: info.batteryHealth == "Normal" ? Theme.green : Theme.orange)
+                            // A Mac without a battery has no condition to warn about.
+                            if info.batteryHealth != "—" {
+                                StatusPill(text: info.batteryHealth, color: info.batteryHealth == "Normal" ? Theme.green : Theme.orange)
+                            }
                         }
                         HStack(spacing: 18) {
                             metric("Condition", info.batteryHealth)
@@ -156,6 +162,15 @@ struct AboutMacView: View {
     }
 
     /// The tools report in English sentences; the page shows a short state.
+    /// What `pmset -g batt` says about the charger. "AC attached; not charging" is
+    /// a battery held at its limit, not one that is charging.
+    nonisolated static func powerState(_ pmset: String) -> String {
+        let text = pmset.lowercased()
+        if text.contains("discharging") { return "On battery" }
+        if text.contains("not charging") { return "Plugged in" }
+        return text.contains("charging") ? "Charging" : "Plugged in"
+    }
+
     nonisolated private static func state(_ output: String?, on: String, off: String) -> String {
         guard let text = output?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return "Unknown" }
         let lowered = text.lowercased()
@@ -211,9 +226,7 @@ struct AboutMacView: View {
                 if let batt = Shell.run("/usr/bin/pmset", ["-g", "batt"]),
                    let range = batt.range(of: #"\d+%"#, options: .regularExpression) {
                     m.batteryPercent = String(batt[range])
-                    if batt.contains("discharging") { m.batteryState = "On battery" }
-                    else if batt.contains("charging") { m.batteryState = "Charging" }
-                    else { m.batteryState = "Plugged in" }
+                    m.batteryState = Self.powerState(batt)
                 }
                 if let power = Shell.run("/usr/sbin/system_profiler", ["SPPowerDataType"]) {
                     for line in power.split(separator: "\n") {
@@ -231,7 +244,7 @@ struct AboutMacView: View {
                 m.fileVault = Self.state(Shell.run("/usr/bin/fdesetup", ["status"]), on: "is on", off: "is off")
                 m.firewall = Self.state(Shell.run("/usr/libexec/ApplicationFirewall/socketfilterfw", ["--getglobalstate"]), on: "is enabled", off: "is disabled")
                 m.sip = Self.state(Shell.run("/usr/bin/csrutil", ["status"]), on: "status: enabled", off: "status: disabled")
-                let up = ProcessInfo.processInfo.systemUptime
+                let up = MacStatus.sinceStartup()
                 m.uptime = L("\(Int(up / 86400)) d \(Int(up.truncatingRemainder(dividingBy: 86400) / 3600)) h")
                 return m
             }.value

@@ -29,7 +29,8 @@ struct SyncAutomation: Identifiable, Codable, Hashable {
     var targetURL: URL { URL(fileURLWithPath: target, isDirectory: true) }
     /// The folder that receives the files.
     var destinationURL: URL {
-        contentsOnly ? targetURL : targetURL.appendingPathComponent(sourceURL.lastPathComponent, isDirectory: true)
+        // Under the name rsync is given: that of the folder a link leads to.
+        contentsOnly ? targetURL : targetURL.appendingPathComponent(sourceURL.resolvingSymlinksInPath().lastPathComponent, isDirectory: true)
     }
 
     static func parseExcludes(_ text: String) -> [String] {
@@ -83,16 +84,70 @@ final class SyncJob: @unchecked Sendable {
     }
 
     static func arguments(for automation: SyncAutomation) -> [String] {
-        var args = ["-a", "-i"]
+        // `-K`: a folder that is a link to another place in the target is filled
+        // there. Without it rsync puts a real folder where the link was.
+        var args = ["-a", "-K", "-i"]
         // Twice: also lists what is already up to date, whose tags may have changed.
         if automation.copyTags { args.append("-i") }
         if automation.keepNewer { args.append("--update") }
+        // FAT drives keep times to two seconds, so nearly every file looked
+        // changed there and was copied again on each run.
+        if keepsCoarseTimes(automation.targetURL) || keepsCoarseTimes(automation.sourceURL) { args.append("--modify-window=1") }
         args += automation.excludes.map { "--exclude=\($0)" }
         // Without the trailing slash rsync creates the source folder inside the target.
         let source = automation.sourceURL.resolvingSymlinksInPath().path
         args.append(automation.contentsOnly ? source + "/" : source)
         args.append(automation.targetURL.resolvingSymlinksInPath().path + "/")
         return args
+    }
+
+    private static func keepsCoarseTimes(_ url: URL) -> Bool {
+        var info = statfs()
+        guard statfs(url.resolvingSymlinksInPath().path, &info) == 0 else { return false }
+        let type = withUnsafeBytes(of: info.f_fstypename) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        return ["msdos", "exfat"].contains(type)
+    }
+
+    /// A folder of the source whose place in the target is taken by a file.
+    /// rsync deletes that file to make the folder, and a sync is not to delete
+    /// anything from the target. Only folders that both sides have are looked
+    /// into, so this costs little next to the copying.
+    static func clash(in automation: SyncAutomation) -> String? {
+        let fm = FileManager.default
+        let source = automation.sourceURL.resolvingSymlinksInPath()
+        let target = automation.contentsOnly ? automation.targetURL.resolvingSymlinksInPath()
+            : automation.targetURL.resolvingSymlinksInPath().appendingPathComponent(source.lastPathComponent, isDirectory: true)
+        func excluded(_ name: String, _ path: String) -> Bool {
+            automation.excludes.contains { pattern in
+                let plain = pattern.hasSuffix("/") ? String(pattern.dropLast()) : pattern
+                return plain.contains("/")
+                    ? fnmatch(plain.hasPrefix("/") ? String(plain.dropFirst()) : plain, path, 0) == 0
+                    : fnmatch(plain, name, 0) == 0
+            }
+        }
+        var info = stat()
+        // The folder itself, when it is copied into the target under its name.
+        if !automation.contentsOnly, lstat(target.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG { return target.lastPathComponent }
+        var open: [(URL, URL, String)] = [(source, target, "")]
+        while let (from, to, path) = open.popLast() {
+            guard let children = try? fm.contentsOfDirectory(at: from, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey]) else { continue }
+            for child in children {
+                let values = try? child.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+                guard values?.isDirectory == true, values?.isSymbolicLink != true else { continue }
+                let name = child.lastPathComponent, inside = path.isEmpty ? name : path + "/" + name
+                if excluded(name, inside) { continue }
+                let place = to.appendingPathComponent(name)
+                // Not there yet: nothing below it can be in the way.
+                guard lstat(place.path, &info) == 0 else { continue }
+                switch info.st_mode & S_IFMT {
+                case S_IFDIR: open.append((child, place, inside))
+                case S_IFLNK:
+                    if isDirectory(place.resolvingSymlinksInPath()) { open.append((child, place, inside)) } else { return inside }
+                default: return inside
+                }
+            }
+        }
+        return nil
     }
 
     /// Explains why an automation can't run, or returns nil if it can.
@@ -127,6 +182,9 @@ final class SyncJob: @unchecked Sendable {
     /// Blocks until rsync exits and returns the number of files copied.
     func run(_ automation: SyncAutomation) throws -> Int {
         if let problem = Self.problem(with: automation) { throw SyncError(message: problem) }
+        if let name = Self.clash(in: automation) {
+            throw SyncError(message: L("“\(name)” is a folder in the source and a file in the target. A sync deletes nothing from the target: rename or move one of the two."))
+        }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/rsync")
         process.arguments = Self.arguments(for: automation)

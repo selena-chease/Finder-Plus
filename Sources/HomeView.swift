@@ -13,6 +13,8 @@ struct HomeView: View {
     @State private var showClockEditor = false
     @State private var showWeatherEditor = false
     @State private var weather: WeatherSnapshot?
+    /// The last request failed and there is no earlier forecast to show.
+    @State private var weatherFailed = false
     @State private var weatherQuery = ""
     @State private var weatherResults: [WeatherCity] = []
     @State private var draggedWidgetID: String?
@@ -113,7 +115,7 @@ struct HomeView: View {
                             HomeDrivesSection(hasWallpaper: hasWallpaper)
                             if store.showWorkspaces { HomeWorkspacesSection(hasWallpaper: hasWallpaper) }
                             HomeTagsSection(hasWallpaper: hasWallpaper)
-                            let visibleWidgets = store.enabledWidgets.filter { $0 != "favorites" || store.showFavorites }
+                            let visibleWidgets = HomeWidgets.known(store.enabledWidgets).filter { $0 != "favorites" || store.showFavorites }
                             HomeSection(id: "widgets", title: store.t("home.widgets"), count: visibleWidgets.count, hasWallpaper: hasWallpaper) {
                                 Button(editingWidgets ? store.t("Done") : store.t("Edit")) {
                                     editingWidgets.toggle()
@@ -129,6 +131,9 @@ struct HomeView: View {
                                             .opacity(draggedWidgetID == id ? 0.45 : 1)
                                             .onDrag {
                                                 draggedWidgetID = id
+                                                // Let go where nothing takes it, the widget would stay dimmed.
+                                                let dragged = $draggedWidgetID
+                                                SidebarRowDrag.afterDrag { dragged.wrappedValue = nil }
                                                 return NSItemProvider(object: id as NSString)
                                             }
                                             .onDrop(of: fileDrop(id) != nil ? [.plainText, .fileURL] : [.plainText], delegate: WidgetReorderDropDelegate(
@@ -205,7 +210,7 @@ struct HomeView: View {
             if let disk = await DiskSpace.read() { diskTotal = disk.total; diskFree = disk.free }
         }
         // Disabled widgets must not access their folders or trigger privacy prompts.
-        .task(id: store.enabledWidgets) {
+        .task(id: HomeWidgetSources(widgets: store.enabledWidgets, downloads: store.downloadsURL)) {
             if store.enabledWidgets.contains("downloads") {
                 let url = store.downloadsURL
                 let loaded = await Task.detached(priority: .userInitiated) {
@@ -215,12 +220,17 @@ struct HomeView: View {
                 downloads = loaded
             } else { downloads = [] }
             if store.enabledWidgets.contains("photo") { await loadPhotoFrame() }
-            if store.enabledWidgets.contains("pinned"), let first = store.pinnedFolders.first {
-                let folder = URL(fileURLWithPath: first)
-                pinnedChildren = await Task.detached(priority: .utility) {
-                    Array(DirectoryLoader.load(folder, showHidden: false).prefix(4))
-                }.value
-            }
+        }
+        // Its own task: the folder shown changes when another one is pinned first,
+        // not only when widgets are added or removed.
+        .task(id: store.enabledWidgets.contains("pinned") ? store.pinnedFolders.first : nil) {
+            guard store.enabledWidgets.contains("pinned"), let first = store.pinnedFolders.first else { pinnedChildren = []; return }
+            let folder = URL(fileURLWithPath: first)
+            let children = await Task.detached(priority: .utility) {
+                Array(DirectoryLoader.load(folder, showHidden: false).prefix(4))
+            }.value
+            guard !Task.isCancelled else { return }
+            pinnedChildren = children
         }
     }
 
@@ -269,6 +279,23 @@ struct HomeView: View {
         .buttonStyle(.plain)
     }
 
+    /// A recent item deleted or moved since says so and leaves the list, rather
+    /// than only beeping. One on a drive that isn't connected stays listed.
+    private func openRecent(_ url: URL) {
+        Task {
+            let found = await Task.detached { () -> (exists: Bool, driveAway: Bool) in
+                let fm = FileManager.default
+                if fm.fileExists(atPath: url.path) { return (true, false) }
+                let parts = url.pathComponents
+                let away = parts.count > 2 && parts[1] == "Volumes" && !fm.fileExists(atPath: "/Volumes/" + parts[2])
+                return (false, away)
+            }.value
+            guard !found.exists else { window.open([url], inNewTab: true); return }
+            window.errorMessage = L("“\(url.labelName)” is no longer available.")
+            if !found.driveAway { store.recentPaths.removeAll { $0 == url.path } }
+        }
+    }
+
     private var recentsSection: some View {
         HomeSection(id: "recents", title: store.t("home.recent"), count: store.recentPaths.count, hasWallpaper: hasWallpaper) {
             if !store.recentPaths.isEmpty {
@@ -288,7 +315,7 @@ struct HomeView: View {
                     LazyHStack(spacing: 9) {
                         ForEach(store.recentPaths, id: \.self) { path in
                             let url = URL(fileURLWithPath: path)
-                            Button { window.open([url], inNewTab: true) } label: {
+                            Button { openRecent(url) } label: {
                                 HStack(spacing: 10) {
                                     AsyncFileIcon(url: url)
                                         .aspectRatio(contentMode: .fit)
@@ -506,7 +533,13 @@ struct HomeView: View {
                         Text("—°")
                             .font(.system(size: 34, weight: .bold, design: .rounded))
                             .foregroundStyle(Theme.secondary)
-                        ProgressView().controlSize(.small)
+                        if weatherFailed {
+                            Image(systemName: "wifi.exclamationmark")
+                                .font(.system(size: 18))
+                                .foregroundStyle(Theme.tertiary)
+                        } else {
+                            ProgressView().controlSize(.small)
+                        }
                     }
                     Spacer()
                 }
@@ -523,7 +556,7 @@ struct HomeView: View {
                         .foregroundStyle(Theme.secondary)
                         .lineLimit(1)
                 } else {
-                    Text(store.t("home.loadingForecast"))
+                    Text(weatherFailed ? L10n.ui("Weather unavailable", store.locale) : store.t("home.loadingForecast"))
                         .font(.system(size: 10.5))
                         .foregroundStyle(Theme.tertiary)
                 }
@@ -541,19 +574,41 @@ struct HomeView: View {
         .contextMenu {
             Button(store.t("home.changeCity")) { showWeatherEditor = true }
             Button(store.t("home.refreshWeather")) {
-                let city = store.weatherCity
-                Task {
-                    let fresh = await WeatherService.fetch(for: city)
-                    if store.weatherCity == city { weather = fresh }
-                }
+                Task { await refreshWeather() }
             }
             Button(store.t("home.openWeatherApp")) {
                 openSystemApp(["/System/Applications/Weather.app", "/Applications/Weather.app"])
             }
         }
         .task(id: store.weatherCity) {
-            weather = await WeatherService.fetch(for: store.weatherCity)
+            // The forecast read earlier shows at once; another city's never does.
+            let known = WeatherService.cached(for: store.weatherCity)
+            weather = known?.snapshot
+            weatherFailed = false
+            var wait: TimeInterval = known?.isFresh == true ? WeatherService.freshFor : 0
+            // Home left open keeps the forecast current, and a failed request is
+            // tried again: soon at first, then less and less often.
+            var retry: TimeInterval = 15
+            while !Task.isCancelled {
+                if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+                guard !Task.isCancelled else { return }
+                if await refreshWeather() {
+                    wait = WeatherService.freshFor; retry = 15
+                } else {
+                    wait = retry; retry = min(retry * 2, WeatherService.freshFor)
+                }
+            }
         }
+    }
+
+    /// Asks for the forecast again. A failure keeps what is shown.
+    @discardableResult private func refreshWeather() async -> Bool {
+        let city = store.weatherCity
+        let fresh = await WeatherService.fetch(for: city)
+        guard store.weatherCity == city else { return fresh != nil }
+        if let fresh { weather = fresh }
+        weatherFailed = fresh == nil && weather == nil
+        return fresh != nil
     }
 
     private var weatherCityPopover: some View {
@@ -677,7 +732,8 @@ struct HomeView: View {
         } : {
             openSystemApp(["/System/Applications/Clock.app", "/Applications/Clock.app"])
         }) {
-            TimelineView(.periodic(from: .now, by: 1)) { context in
+            // Minutes are shown, so the clocks are drawn again once a minute.
+            TimelineView(.everyMinute) { context in
                 VStack(alignment: .leading, spacing: 5) {
                     ForEach(store.clockCities, id: \.self) { zoneID in
                         if let zone = TimeZone(identifier: zoneID) {
@@ -826,15 +882,19 @@ struct HomeView: View {
         .frame(width: 248)
     }
 
-    // One formatter per time zone, reused every second instead of rebuilt.
+    // One formatter per time zone and language, reused instead of rebuilt.
     private static var clockFormatters: [String: DateFormatter] = [:]
 
     private func clockText(_ date: Date, zone: TimeZone) -> String {
-        if let cached = Self.clockFormatters[zone.identifier] { return cached.string(from: date) }
+        let locale = store.locale
+        let key = zone.identifier + "|" + locale.identifier
+        if let cached = Self.clockFormatters[key] { return cached.string(from: date) }
         let f = DateFormatter()
-        f.dateFormat = "h:mm a"
+        f.locale = locale
         f.timeZone = zone
-        Self.clockFormatters[zone.identifier] = f
+        // "j" is the hour as the Mac shows it: 24-hour, or 12-hour with AM and PM.
+        f.setLocalizedDateFormatFromTemplate("jmm")
+        Self.clockFormatters[key] = f
         return f.string(from: date)
     }
 
@@ -1239,4 +1299,10 @@ private struct HomeWorkspacesSection: View {
             }
         }
     }
+}
+
+/// What the Home widgets that read folders depend on.
+private struct HomeWidgetSources: Equatable {
+    let widgets: [String]
+    let downloads: URL
 }

@@ -95,20 +95,49 @@ enum WeatherService {
         let results: [Item]?
     }
 
+    /// The last forecast of each city while the app runs, so Home shows it at once
+    /// on every visit and asks again only when it is older than `freshFor`.
+    private static var cache: [String: (snapshot: WeatherSnapshot, read: Date)] = [:]
+    private static let cacheLock = NSLock()
+    static let freshFor: TimeInterval = 15 * 60
+
+    static func cached(for city: WeatherCity) -> (snapshot: WeatherSnapshot, isFresh: Bool)? {
+        cacheLock.lock()
+        defer { cacheLock.unlock() }
+        return cache[city.id].map { ($0.snapshot, Date().timeIntervalSince($0.read) < freshFor) }
+    }
+
+    /// The Mac's own unit: the service answers in Celsius unless asked otherwise.
+    static var usesFahrenheit: Bool { UnitTemperature(forLocale: .current) == .fahrenheit }
+
+    static func forecastURL(for city: WeatherCity, fahrenheit: Bool = usesFahrenheit) -> URL? {
+        URL(string: "https://api.open-meteo.com/v1/forecast?latitude=\(city.latitude)&longitude=\(city.longitude)&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1"
+            + (fahrenheit ? "&temperature_unit=fahrenheit" : ""))
+    }
+
+    /// Nil when the forecast can't be read; what `cached` holds is kept then.
     static func fetch(for city: WeatherCity) async -> WeatherSnapshot? {
-        let urlString = "https://api.open-meteo.com/v1/forecast?latitude=\(city.latitude)&longitude=\(city.longitude)&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1"
-        guard let url = URL(string: urlString),
-              let (data, _) = try? await URLSession.shared.data(from: url),
+        guard let url = forecastURL(for: city),
+              let (data, response) = try? await URLSession.shared.data(from: url),
+              (response as? HTTPURLResponse)?.statusCode ?? 200 < 400,
               let decoded = try? JSONDecoder().decode(ForecastResponse.self, from: data) else {
             return nil
         }
-        return WeatherSnapshot(
+        let snapshot = WeatherSnapshot(
             temperature: decoded.current.temperature_2m,
             high: decoded.daily?.temperature_2m_max?.first,
             low: decoded.daily?.temperature_2m_min?.first,
             code: decoded.current.weather_code,
             isDay: decoded.current.is_day == 1
         )
+        remember(snapshot, for: city)
+        return snapshot
+    }
+
+    private static func remember(_ snapshot: WeatherSnapshot, for city: WeatherCity) {
+        cacheLock.lock()
+        defer { cacheLock.unlock() }
+        cache[city.id] = (snapshot, Date())
     }
 
     static func searchCities(_ query: String) async -> [WeatherCity] {

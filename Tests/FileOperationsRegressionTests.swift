@@ -372,6 +372,8 @@ struct FinderPlusFileOperationsRegressions {
         let trashedA = try toss(a), trashedB = try toss(b)
         try file("b.txt", home, "newer")
         // Records survive a restart, and the item keeps its number if its name was taken.
+        // They are written a moment after a batch, or when the app quits.
+        records.flush()
         let journal = try FileOps.putBack([trashedA, trashedB], records: TrashOrigins(file: store))
         precondition(text(a) == "a" && text(b) == "newer" && text(home.appendingPathComponent("b 2.txt")) == "b")
         try FileOps.undo(journal)

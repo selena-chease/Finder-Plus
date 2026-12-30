@@ -18,6 +18,15 @@ import Foundation
         return url
     }
 
+    /// Sets the date an item was added to its folder, which only the system writes otherwise.
+    static func arrived(_ url: URL, daysAgo: Double) {
+        var attributes = attrlist()
+        attributes.bitmapcount = UInt16(ATTR_BIT_MAP_COUNT)
+        attributes.commonattr = attrgroup_t(ATTR_CMN_ADDEDTIME)
+        var time = timespec(tv_sec: Int(Date().timeIntervalSince1970 - daysAgo * 86_400), tv_nsec: 0)
+        setattrlist(url.path, &attributes, &time, MemoryLayout<timespec>.size, 0)
+    }
+
     static func main() throws {
         L10n.setActive(language: "en")
         let root = try Unit.scratch("tools")
@@ -43,10 +52,17 @@ import Foundation
         let spares = CleanScanner.findDuplicates(in: [downloads])
         Unit.check("CL-01", spares.count == 1 && spares.first?.key.lastPathComponent == "2.bin" && spares.first?.value.lastPathComponent == "1.bin", spares)
 
-        try file("qa-old.dmg", in: downloads, daysOld: 31)
-        try file("qa-recent.dmg", in: downloads, daysOld: 29)
-        try file("qa-stale.txt", in: downloads, daysOld: 91)
-        try file("qa-fresh.txt", in: downloads, daysOld: 89)
+        // Old is what arrived long ago. A file's own date says little: one copied
+        // from a drive or taken out of an archive today keeps its old date.
+        for (name, days) in [("qa-old.dmg", 31.0), ("qa-recent.dmg", 29), ("qa-stale.txt", 91), ("qa-fresh.txt", 89)] {
+            arrived(try file(name, in: downloads, daysOld: days), daysAgo: days)
+        }
+        try file("qa-copied.dmg", in: downloads, daysOld: 400)
+        try file("qa-copied.txt", in: downloads, daysOld: 400)
+        let early = Date(timeIntervalSince1970: 1_000), late = Date(timeIntervalSince1970: 2_000)
+        Unit.check("CL-02 the later of the two dates", CleanScanner.lastTouched(added: late, modified: early) == late
+            && CleanScanner.lastTouched(added: early, modified: late) == late
+            && CleanScanner.lastTouched(added: nil, modified: early) == early && CleanScanner.lastTouched(added: late, modified: nil) == late)
         try file("loose", in: folder(".Trash", in: home))
         try file("cache", in: folder("Library/Caches/qa.app", in: home))
         let found = Dictionary(uniqueKeysWithValues: CleanScanner.scan().map { ($0.id, $0) })
@@ -102,6 +118,19 @@ import Foundation
         Unit.check("AG-03", week.count == 7 && claude == 115 && codex == 0 && week.last?.claude == 115, [claude, codex])
         Unit.check("AG-04", AgentScanner.usageBuckets(days: 1).0.count == 1 && AgentScanner.usageBuckets(days: 30).0.count == 10)
 
+        // The same reply in two files, as a subagent's log and a resumed session have it, counts once,
+        // and on the day it was given.
+        var counted: Set<String> = [], days: [Date: Int64] = [:]
+        let first = #"{"timestamp":"2026-03-05T10:00:00.000Z","requestId":"r1","message":{"id":"m1","usage":{"input_tokens":10,"output_tokens":5}}}"#
+        let second = #"{"timestamp":"2026-03-06T23:30:00.000Z","requestId":"r2","message":{"id":"m2","usage":{"input_tokens":1,"output_tokens":1}}}"#
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        for text in [first + "\n" + second + "\n", first + "\n"] {
+            AgentScanner.addClaudeUsage(in: Data(text.utf8), fallback: Date(timeIntervalSince1970: 0), calendar: utc, counted: &counted, to: &days)
+        }
+        let perDay = days.sorted { $0.key < $1.key }.map { "\(utc.component(.day, from: $0.key)): \($0.value)" }
+        Unit.check("AG-06", perDay == ["5: 15", "6: 2"], perDay)
+
         let project = try folder("qa-project", in: home)
         for name in ["CLAUDE.md", "AGENTS.md", ".mcp.json"] { try file(name, in: project, "{}") }
         let found = AgentScanner.projects(customPaths: [], servers: []).filter { $0.name == "qa-project" }
@@ -114,6 +143,9 @@ import Foundation
         Unit.check("NE-01", NetworkEndpoint("smb://u:p@h/s") == nil && NetworkEndpoint("http://h") == nil && NetworkEndpoint(" SMB://H/s ")?.scheme == "smb")
         let clean = NetworkEndpoint.sanitizedAddress("smb://u:p@h/s?x=1#y")
         Unit.check("NE-02", clean == "smb://h/s", clean)
+        // A bare address is a Windows share, as in Finder; a name in it is still refused.
+        let bare = NetworkEndpoint(" nas.local/share ")?.address
+        Unit.check("NE-03", bare == "smb://nas.local/share" && NetworkEndpoint("user@nas.local/share") == nil && NetworkEndpoint("") == nil, bare as Any)
     }
 
     static func scripts(in root: URL) throws {

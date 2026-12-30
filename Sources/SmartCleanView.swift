@@ -56,6 +56,9 @@ enum CleanScanner {
             ))
         }
 
+        // A newer scan, or leaving the page, ends this one before its slow parts.
+        if Task.isCancelled { return [] }
+
         // 2. Duplicates (size bucket + SHA256 hash on Downloads/Desktop/Documents, >= 1 MB)
         let matches = findDuplicates(in: [
             home.appendingPathComponent("Downloads"),
@@ -74,6 +77,8 @@ enum CleanScanner {
                 size: dupSize, urls: dupURLs, mode: .trash, safe: false, duplicateKeepers: matches
             ))
         }
+
+        if Task.isCancelled { return [] }
 
         // 3. Old Installers
         let downloads = home.appendingPathComponent("Downloads")
@@ -94,7 +99,7 @@ enum CleanScanner {
                 return next.map { !$0.isLetter } ?? true
             }
             // An unknown date is not evidence that the file is old.
-            return alreadyInstalled || (item.modified.map { $0 < monthAgo } ?? false)
+            return alreadyInstalled || (lastTouched(added: item.added, modified: item.modified).map { $0 < monthAgo } ?? false)
         }
         if !installers.isEmpty {
             categories.append(CleanCategory(
@@ -108,9 +113,13 @@ enum CleanScanner {
 
         // 4. App Caches
         let caches = home.appendingPathComponent("Library/Caches")
+        // Folders macOS keeps to itself (Safari's, HomeKit's and others without Full
+        // Disk Access) can't be measured or moved, so they are not offered.
         let cacheItems = topLevel(of: caches).filter {
             !["Homebrew", "pip", "Yarn", "CocoaPods"].contains($0.lastPathComponent)
+                && fm.isReadableFile(atPath: $0.path) && fm.isDeletableFile(atPath: $0.path)
         }
+        if Task.isCancelled { return [] }
         let cacheSize = cacheItems.prefix(80).reduce(Int64(0)) { $0 + FileOps.directorySize($1, maxFiles: 3_000) }
         if cacheSize > 0 {
             categories.append(CleanCategory(
@@ -166,6 +175,8 @@ enum CleanScanner {
             ))
         }
 
+        if Task.isCancelled { return [] }
+
         // 8. Unused apps (> 180 days)
         let sixMonthsAgo = Date().addingTimeInterval(-180 * 86400)
         let appsURL = URL(fileURLWithPath: "/Applications")
@@ -176,7 +187,8 @@ enum CleanScanner {
             return lastUsed < sixMonthsAgo
         }
         if !unusedApps.isEmpty {
-            let size = unusedApps.prefix(20).reduce(Int64(0)) { $0 + FileOps.directorySize($1.url, maxFiles: 2_000) }
+            // All of them are measured: all of them would be moved to the Trash.
+            let size = unusedApps.reduce(Int64(0)) { $0 + FileOps.directorySize($1.url, maxFiles: 2_000) }
             categories.append(CleanCategory(
                 id: "unused_apps", name: "Unused apps",
                 note: "Apps not opened in over 6 months.",
@@ -188,7 +200,7 @@ enum CleanScanner {
         // 9. Old downloads & screen recordings (> 90 days)
         let ninetyDaysAgo = Date().addingTimeInterval(-90 * 86400)
         let oldDownloads = downloadItems.filter {
-            !$0.isBrowsable && ($0.modified ?? .now) < ninetyDaysAgo && !["dmg", "pkg", "mpkg"].contains($0.ext)
+            !$0.isBrowsable && (lastTouched(added: $0.added, modified: $0.modified) ?? .now) < ninetyDaysAgo && !["dmg", "pkg", "mpkg"].contains($0.ext)
         }
         if !oldDownloads.isEmpty {
             categories.append(CleanCategory(
@@ -201,6 +213,14 @@ enum CleanScanner {
         }
 
         return categories
+    }
+
+    /// When a download was last changed or arrived in its folder, whichever is
+    /// later. A file copied from a drive, sent by AirDrop or taken out of an
+    /// archive keeps its old date of change, and is still new here.
+    static func lastTouched(added: Date?, modified: Date?) -> Date? {
+        guard let added else { return modified }
+        return modified.map { max($0, added) } ?? added
     }
 
     static func findDuplicates(in roots: [URL]) -> [URL: URL] {
@@ -304,6 +324,11 @@ struct SmartCleanView: View {
     @State private var scanning = false
     // Only the newest scan may publish; cleaning invalidates scans in flight.
     @State private var scanGeneration = 0
+    @State private var scanTask: Task<[CleanCategory], Never>?
+    /// Safe categories the user unticked, and others they ticked: a new scan
+    /// (Look Again, Undo) keeps these choices instead of ticking everything safe again.
+    @State private var declined: Set<String> = []
+    @State private var chosen: Set<String> = []
     @State private var showConfirm = false
     @State private var diskTotal: Int64 = 0
     @State private var diskFree: Int64 = 0
@@ -457,6 +482,12 @@ struct SmartCleanView: View {
             Text(hasPermanent ? "Emptying the Trash cannot be undone. Other items go to the Trash and can be restored." : "Items are moved to the Trash. You can undo afterwards.")
         }
         .onChange(of: window.replays) { scan() }
+        .onDisappear {
+            scanTask?.cancel()
+            // Its result is not shown any more.
+            scanGeneration += 1
+            scanning = false
+        }
         .task {
             scan()
             if let disk = await DiskSpace.read() { diskTotal = disk.total; diskFree = disk.free }
@@ -509,8 +540,13 @@ struct SmartCleanView: View {
         .fileOSCard(selected: isSelected)
         .contentShape(RoundedRectangle(cornerRadius: Theme.cardRadius))
         .onTapGesture {
-            if isSelected { selected.remove(cat.id) }
-            else { selected.insert(cat.id) }
+            if isSelected {
+                selected.remove(cat.id); chosen.remove(cat.id)
+                if cat.safe { declined.insert(cat.id) }
+            } else {
+                selected.insert(cat.id); declined.remove(cat.id)
+                if !cat.safe { chosen.insert(cat.id) }
+            }
         }
     }
 
@@ -518,11 +554,16 @@ struct SmartCleanView: View {
         scanning = true
         scanGeneration += 1
         let generation = scanGeneration
+        // The scan before this one reads whole files to find duplicates; it stops
+        // rather than running on beside the new one.
+        scanTask?.cancel()
+        let work = Task.detached(priority: .userInitiated) { CleanScanner.scan() }
+        scanTask = work
         Task {
-            let found = await Task.detached(priority: .userInitiated) { CleanScanner.scan() }.value
+            let found = await work.value
             guard generation == scanGeneration else { return }
             categories = found
-            selected = Set(found.filter(\.safe).map(\.id))
+            selected = Set(found.filter { $0.safe ? !declined.contains($0.id) : chosen.contains($0.id) }.map(\.id))
             store.freeableHint = found.filter(\.safe).reduce(Int64(0)) { $0 + $1.size }
             scanning = false
         }
@@ -538,60 +579,51 @@ struct SmartCleanView: View {
             // An item can sit in two categories (an old installer that is also a
             // big file): handle it once, or the second attempt fails the batch.
             var handled = Set<URL>()
-            var freed: Int64 = 0
+            var trashed: Int64 = 0, emptied: Int64 = 0
             var skippedDuplicates = 0
+            // One item that can't be moved (in use, or owned by the system) is
+            // counted and left; the rest still goes.
+            var failed = 0
             let deleting = Set(targets.flatMap(\.urls))
-            do {
-                for category in targets {
-                    switch category.mode {
-                    case .trash:
+            for category in targets {
+                let failedBefore = failed
+                switch category.mode {
+                case .trash:
+                    for url in category.urls where handled.insert(url).inserted {
                         if category.id == "duplicates" {
                             // Check each pair immediately before its move, so a
                             // long batch does not use earlier hash results.
-                            for url in category.urls where handled.insert(url).inserted {
-                                guard let keeper = category.duplicateKeepers[url],
-                                      CleanScanner.revalidatedDuplicates([url: keeper], excluding: deleting) == [url] else {
-                                    skippedDuplicates += 1
-                                    continue
-                                }
-                                done.append(contentsOf: try FileOps.trash([url]))
+                            guard let keeper = category.duplicateKeepers[url],
+                                  CleanScanner.revalidatedDuplicates([url: keeper], excluding: deleting) == [url] else {
+                                skippedDuplicates += 1
+                                continue
                             }
-                            if skippedDuplicates == 0 { freed += category.size }
-                        } else {
-                            done.append(contentsOf: try FileOps.trash(category.urls.filter { handled.insert($0).inserted }))
-                            freed += category.size
                         }
-                    case .empty:
-                        for url in category.urls where handled.insert(url).inserted {
-                            try FileManager.default.removeItem(at: url)
-                        }
-                        freed += category.size
+                        do { done.append(contentsOf: try FileOps.trash([url])) } catch { failed += 1 }
                     }
+                    // The size is of the whole category: it is only named when all of it went.
+                    if failed == failedBefore, category.id != "duplicates" || skippedDuplicates == 0 { trashed += category.size }
+                case .empty:
+                    for url in category.urls where handled.insert(url).inserted {
+                        do { try FileManager.default.removeItem(at: url) } catch { failed += 1 }
+                    }
+                    if failed == failedBefore { emptied += category.size }
                 }
-            } catch {
-                let underlying: Error
-                if let partial = error as? TrashBatchError {
-                    done.append(contentsOf: partial.journal)
-                    underlying = partial.cause
-                } else {
-                    underlying = error
-                }
-                let recoveredJournal = done
-                await MainActor.run {
-                    window.recordUndo(recoveredJournal)
-                    showWhatIsLeft()
-                }
-                throw TrashBatchError(journal: recoveredJournal, cause: underlying)
             }
             let completedJournal = done
             if targets.contains(where: { $0.mode == .empty }) { await window.forgetMissingUndoSteps() }
+            // What was chosen by hand is done; a new scan starts from the usual picks.
             await MainActor.run {
+                chosen = []
                 window.recordUndo(completedJournal)
                 showWhatIsLeft()
             }
+            // Space comes back only once the Trash is emptied, so only that is called freed.
             let results = [
-                freed > 0 ? L("Freed about \(Formatters.amount(freed))") : nil,
+                emptied > 0 ? L("Freed about \(Formatters.amount(emptied))") : nil,
+                trashed > 0 ? L("Moved about \(Formatters.amount(trashed)) to the Trash") : nil,
                 skippedDuplicates > 0 ? L("\(skippedDuplicates) changed or unsafe duplicates skipped") : nil,
+                failed > 0 ? L("\(failed) items could not be removed") : nil,
             ].compactMap { $0 }
             return results.isEmpty ? L("Done") : results.joined(separator: " · ")
         }

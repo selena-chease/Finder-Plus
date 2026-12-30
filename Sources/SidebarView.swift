@@ -626,6 +626,11 @@ struct SidebarView: View {
                     Button("Rename…") { beginRename("network", id, server.name) }
                     Button(store.t("Remove"), role: .destructive) {
                         store.networkServers.removeAll { $0.id == server.id }
+                        // Its saved password goes with it, unless another saved server uses the same one.
+                        if let endpoint = NetworkEndpoint(server.address), !server.username.isEmpty,
+                           !store.networkServers.contains(where: { $0.username == server.username && NetworkEndpoint($0.address)?.keychainService == endpoint.keychainService }) {
+                            KeychainHelper.delete(endpoint: endpoint, account: server.username)
+                        }
                     }
                 }
         } else if let found = unlistedDiscoveredServers.first(where: { "discovered:" + $0.id == id }) {
@@ -694,7 +699,7 @@ struct SidebarView: View {
             window.selection = .trash
         case .network(let id):
             guard let server = store.networkServers.first(where: { $0.id == id }) else { return }
-            if let mount = server.mountPath, store.isMounted(mount) {
+            if let mount = server.mountPath, store.isConnected(server) {
                 window.openFolder(URL(fileURLWithPath: mount))
                 window.selection = .network(id)
             } else { connectTarget = server }
@@ -922,7 +927,7 @@ struct NetworkServerRow: View {
     @State private var shares: [URL] = []
 
     private var mounted: Bool {
-        server.mountPath.map(store.isMounted) ?? false
+        store.isConnected(server)
     }
 
     var body: some View {

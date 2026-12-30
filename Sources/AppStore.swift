@@ -301,6 +301,8 @@ final class AppStore: ObservableObject {
     @Published var freeableHint: Int64?
     @Published var packageCountHint: Int?
     @Published private(set) var cachedVolumes: [URL] = []
+    /// Those of them that are drives of this Mac, and not a server's.
+    private(set) var localVolumes: Set<String> = []
     /// The paths of the drives that can be ejected.
     @Published private(set) var ejectableVolumes: Set<String> = []
     /// Goes up whenever the drives were looked up, also when they are still the same.
@@ -508,8 +510,10 @@ final class AppStore: ObservableObject {
             let cloud = FileManager.default.fileExists(atPath: cloudURL.path) ? cloudURL : nil
             let folders = Self.standardFolders.filter { FileManager.default.fileExists(atPath: $0.path) }
             let ejectable = Set(vols.filter { (try? $0.resourceValues(forKeys: URLResourceValues.ejectKeys))?.canEject == true }.map(\.path))
+            let local = Set(vols.filter { (try? $0.resourceValues(forKeys: [.volumeIsLocalKey]))?.volumeIsLocal != false }.map(\.path))
             await MainActor.run {
                 self.cachedVolumes = vols
+                if self.localVolumes != local { self.localVolumes = local }
                 if self.ejectableVolumes != ejectable { self.ejectableVolumes = ejectable }
                 self.volumeScans += 1
                 if self.userFolders != folders { self.userFolders = folders }
@@ -802,6 +806,15 @@ final class AppStore: ObservableObject {
         cachedVolumes.contains { $0.path != "/" && (path == $0.path || path.hasPrefix($0.path + "/")) }
     }
 
+    /// Whether a saved server is connected at the place it was last seen at.
+    /// That place is a path in /Volumes, which a drive plugged in later can get
+    /// when it has the name of the server's share: the row then showed the
+    /// drive as the server, and its Disconnect button ejected the drive.
+    func isConnected(_ server: NetworkServer) -> Bool {
+        guard let mount = server.mountPath, isMounted(mount) else { return false }
+        return !cachedVolumes.contains { $0.path != "/" && (mount == $0.path || mount.hasPrefix($0.path + "/")) && localVolumes.contains($0.path) }
+    }
+
     /// Whether a folder is the top folder of a mounted drive.
     func isDriveRoot(_ url: URL) -> Bool {
         let path = url.standardizedFileURL.path
@@ -932,7 +945,10 @@ final class AppStore: ObservableObject {
     }
 
     func reorderSidebar(_ group: String, ids: [String], source: String, target: SidebarInsertion) {
-        let current = sidebarOrder(group, ids: ids)
+        // `ids` is the order on screen, which a group may seed itself: Drives puts
+        // the Computer first until it has a saved place. Ordering it again from the
+        // saved list alone would move such a row to the end.
+        let current = ids
         let next = SidebarOrdering.insert(current, source: source, at: target)
         // Rows that are away, such as an ejected drive, keep their place.
         if next != current { sidebarGroupOrders[group] = SidebarOrdering.keepingAbsent(from: sidebarGroupOrders[group] ?? [], in: next) }
@@ -1061,8 +1077,19 @@ final class AppStore: ObservableObject {
 
     /// The editor chosen in Settings, or the first one installed.
     private var scriptEditor: URL? {
-        (editorApp ?? installedApps(named: Self.editorCandidates).first).flatMap(appURL)
+        preferredEditor.flatMap(appURL)
     }
+
+    /// The saved choice while that app is still installed, otherwise the first one
+    /// found: an editor removed since must not leave the others unused.
+    private func preferredApp(_ saved: String?, among candidates: [String]) -> String? {
+        let installed = installedApps(named: candidates)
+        if let saved, installed.contains(saved) { return saved }
+        return installed.first
+    }
+
+    var preferredEditor: String? { preferredApp(editorApp, among: Self.editorCandidates) }
+    var preferredTerminal: String { preferredApp(terminalApp, among: Self.terminalCandidates) ?? "Terminal" }
 
     func appURL(named name: String) -> URL? {
         for id in bundleIDs(for: name) {

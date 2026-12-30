@@ -153,6 +153,7 @@ The interface is available in 10 languages.
 - [User guide](USER_GUIDE.en.md): every feature in detail, how to use the app and how it makes its decisions
 - [Felhasználói útmutató](USER_GUIDE.hu.md): the full user guide in Hungarian
 - [Roadmap](ROADMAP.md): what comes next
+- [Changes](CHANGELOG.md): what the latest review found and fixed
 
 ## Pricing and support
 

@@ -260,6 +260,12 @@ final class ProgressThrottle: @unchecked Sendable {
     }
 }
 
+/// One running operation, as the window names it while it runs.
+struct WorkingNote: Identifiable, Equatable {
+    let id = UUID()
+    let text: String
+}
+
 struct TransferProgress: Identifiable {
     let id = UUID()
     var label: String
@@ -326,6 +332,9 @@ final class WindowState: ObservableObject {
     @Published var tagSelection: PeekState?
     /// The items on the tag page, with a view, order and selection like a folder's.
     let tagged = BrowserModel(directory: URL(fileURLWithPath: "/", isDirectory: true), autoLoad: false, listsTagged: true)
+    /// What Space Lens measured, kept while the window is open. Made when the
+    /// page is first opened, since making it starts the measuring.
+    private(set) lazy var spaceLens = SpaceLensModel(start: FileManager.default.homeDirectoryForCurrentUser)
     /// The same for the drives on the computer page.
     @Published var driveSelection: PeekState?
     /// Whether a table, and not the pane around it, had the keyboard when Peek opened.
@@ -346,6 +355,8 @@ final class WindowState: ObservableObject {
     var canUndo: Bool { !undoSteps.isEmpty }
     var canRedo: Bool { !redoSteps.isEmpty }
     @Published var statusMessage: String?
+    /// What is being done at the moment, by operations that say so and take a while.
+    @Published var workingNotes: [WorkingNote] = []
     /// The status message whose operation `undoLast` can undo; the toast
     /// offers Undo only for that message.
     @Published var undoableMessage: String?
@@ -856,6 +867,14 @@ final class WindowState: ObservableObject {
 
     private func recordNavigation(_ item: SidebarItem) {
         if navIndex < navHistory.count, navHistory[navIndex] == item { return }
+        // The same folder under another name, such as a server and the drive it is
+        // mounted as, or a favorite that is also a location: one step, or the first
+        // Back would only move the highlight in the sidebar.
+        if navIndex < navHistory.count, let folder = folderURL(for: item)?.standardizedFileURL,
+           folderURL(for: navHistory[navIndex])?.standardizedFileURL == folder {
+            navHistory[navIndex] = item
+            return
+        }
         if navIndex < navHistory.count - 1 {
             navHistory = Array(navHistory.prefix(navIndex + 1))
         }
@@ -928,13 +947,30 @@ final class WindowState: ObservableObject {
                     focusedBrowser.goBack()
                 } else if !goingBack, focusedBrowser.forwardStack.last?.standardizedFileURL == url.standardizedFileURL {
                     focusedBrowser.goForward()
-                } else {
+                } else if !showHistoryFolder(url) {
                     focusedBrowser.navigate(to: url, recordHistory: false)
                 }
             }
             activeTab?.ensureVisiblePanesLoaded()
         }
         selection = target
+    }
+
+    /// A step that was a click on another pane or tab is taken back by going to
+    /// that pane or tab again. Loading its folder into the pane in front would
+    /// show the folder twice and lose the one this pane was at.
+    private func showHistoryFolder(_ url: URL) -> Bool {
+        let wanted = url.standardizedFileURL
+        if let tab = activeTab, tab.paneLayout.paneCount > 1,
+           let pane = (0..<tab.paneLayout.paneCount).first(where: { browser(at: $0).directory.standardizedFileURL == wanted }) {
+            focusedPaneIndex = pane
+            return true
+        }
+        if let tab = tabs.first(where: { $0.id != activeTabID && $0.tagName == nil && !$0.showsComputer && $0.focusedPane.directory.standardizedFileURL == wanted }) {
+            activeTabID = tab.id
+            return true
+        }
+        return false
     }
 
     var canGoBack: Bool {
@@ -1295,7 +1331,7 @@ final class WindowState: ObservableObject {
     func openInTerminal(directory: URL? = nil) {
         guard directory != nil || canOpenInTools else { return }
         let dir = directory ?? currentToolFolder
-        let name = store?.terminalApp ?? "Terminal"
+        let name = store?.preferredTerminal ?? "Terminal"
         let app = store?.appURL(named: name) ?? URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app")
         openFolder(dir, with: app, named: name)
     }
@@ -1303,8 +1339,7 @@ final class WindowState: ObservableObject {
     func openInEditor(directory: URL? = nil) {
         guard directory != nil || canOpenInTools else { return }
         let dir = directory ?? currentToolFolder
-        let installed = store?.installedApps(named: AppStore.editorCandidates) ?? []
-        let name = store?.editorApp ?? installed.first ?? "Xcode"
+        let name = store?.preferredEditor ?? "Xcode"
         guard let app = store?.appURL(named: name) else {
             statusMessage = L("No editor found. Pick one in Settings › General.")
             return
@@ -1342,10 +1377,38 @@ final class WindowState: ObservableObject {
     func trash(urls: [URL]) {
         let urls = FileOps.withoutNested(urls)
         guard !urls.isEmpty else { return }
-        performRecorded {
+        performRecorded(working: L("Moving to Trash…"), failed: { [weak self] error in
+            self?.offerDeleting(urls, after: error) ?? false
+        }) {
             let journal = try FileOps.trash(urls)
             return (journal, L("Moved \(journal.count) item\(L10n.s(journal.count)) to Trash"))
         }
+    }
+
+    /// Most file servers, and some drives, have no Trash. Moving there fails,
+    /// and without this nothing on such a drive could be removed at all. As in
+    /// Finder, the items are deleted at once after the user agrees to it.
+    /// Returns whether the failure was one of this kind.
+    private func offerDeleting(_ urls: [URL], after error: Error) -> Bool {
+        guard FileOps.hasNoTrash(error) else { return false }
+        let left = urls.filter(FileOps.itemExists)
+        guard let first = left.first else { return true }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = left.count == 1
+            ? L("This drive has no Trash. “\(first.lastPathComponent)” will be deleted immediately.")
+            : L("This drive has no Trash. \(left.count) items will be deleted immediately.")
+        alert.informativeText = L("This can’t be undone.")
+        alert.addButton(withTitle: L("Cancel"))
+        alert.addButton(withTitle: L("Delete"))
+        guard alert.runModal() == .alertSecondButtonReturn else { return true }
+        perform {
+            for url in left {
+                try FileOps.explainingLock(of: url) { try FileManager.default.removeItem(at: url) }
+            }
+            return L("Deleted \(left.count) item\(L10n.s(left.count))")
+        }
+        return true
     }
 
     // MARK: Undo and Redo
@@ -1439,7 +1502,7 @@ final class WindowState: ObservableObject {
     func compress(urls: [URL]) {
         let urls = FileOps.withoutNested(urls)
         guard !urls.isEmpty else { return }
-        performRecorded {
+        performRecorded(working: L("Compressing…")) {
             let archives = try FileOps.compress(urls)
             return (archives.map { FileJournalEntry(from: $0, to: $0, kind: .created) },
                     L("Created \(archives.count) archive\(L10n.s(archives.count))"))
@@ -1473,7 +1536,12 @@ final class WindowState: ObservableObject {
             let (dir, sources, copies) = await Task.detached(priority: .userInitiated) { () -> (URL, [URL], Bool) in
                 let dir = destination.isBrowsableDirectory ? destination : destination.deletingLastPathComponent()
                 let target = dir.standardizedFileURL
-                let sources = FileOps.withoutNested(urls).filter { !SystemApplications.isListed($0, in: target) }
+                var sources = FileOps.withoutNested(urls).filter { !SystemApplications.isListed($0, in: target) }
+                // Let go over one of the dragged folders, or inside one: nothing
+                // happens, as in Finder. Moving the others in and then reporting
+                // that a folder can't go into itself would do half the job.
+                let into = target.path
+                if sources.contains(where: { let from = $0.standardizedFileURL.path; return into == from || into.hasPrefix(from + "/") }) { sources = [] }
                 return (dir, sources, FileOps.dropCopies(sources, to: dir, option: copy, command: forceMove))
             }.value
             guard !sources.isEmpty else { return }
@@ -1612,6 +1680,7 @@ final class WindowState: ObservableObject {
         for entry in journal where entry.kind != .copied && entry.kind != .created {
             store.moveNote(from: entry.from.path, to: entry.to.path)
         }
+        panesFollow(journal.filter { $0.kind == .moved || $0.kind == .staged }.map { ($0.from, $0.to) })
     }
 
     /// Newest first, so a moved folder's note leaves before the replaced one returns.
@@ -1620,9 +1689,33 @@ final class WindowState: ObservableObject {
         for entry in journal.reversed() where entry.kind != .copied && entry.kind != .created {
             store.moveNote(from: entry.to.path, to: entry.from.path)
         }
+        panesFollow(journal.reversed().filter { $0.kind == .moved || $0.kind == .staged }.map { ($0.to, $0.from) })
     }
 
-    func perform(_ operation: @escaping () async throws -> String) {
+    /// Another pane or tab that is at or inside a folder renamed or moved here goes
+    /// with it, with its history, instead of showing "no longer available".
+    private func panesFollow(_ moves: [(from: URL, to: URL)]) {
+        let panes = tabs.flatMap { [$0.browser] + $0.extraPanes }
+        func places() -> [String] { panes.map { $0.directory.standardizedFileURL.path } }
+        var shown = places()
+        var followed = false
+        // A journal can name thousands of files; only what a pane is in matters.
+        for move in moves {
+            let old = move.from.standardizedFileURL.path, inside = old + "/"
+            guard shown.contains(where: { $0 == old || $0.hasPrefix(inside) }) else { continue }
+            let new = move.to.standardizedFileURL.path
+            for pane in panes { pane.followDrive(from: old, to: new) }
+            shown = places()
+            followed = true
+        }
+        if followed { syncFocusedLocation(); persistTabs() }
+    }
+
+    /// Runs disk work in the background, then shows its message or its error.
+    /// `@Sendable` is what takes it off the main thread: without it a closure
+    /// written in a view or in this class is tied to the main actor, and the
+    /// detached task would come straight back to it and freeze the window.
+    func perform(_ operation: @escaping @Sendable () async throws -> String) {
         Task {
             do {
                 let message = try await Task.detached(priority: .userInitiated) { try await operation() }.value

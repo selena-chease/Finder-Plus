@@ -43,6 +43,8 @@ struct PreviewContent: View {
     var resizable = false
     @EnvironmentObject var window: WindowState
     @State private var payload: FilePreviewPayload?
+    /// The file `payload` was made from.
+    @State private var shown: URL?
     @AppStorage(GalleryPreviewSize.key) private var share = GalleryPreviewSize.defaultShare
 
     var body: some View {
@@ -59,7 +61,9 @@ struct PreviewContent: View {
                 scrolling
             }
         }
-        .task(id: item.url) {
+        // Also when the file is written over while it is shown: its size or date
+        // changes with it.
+        .task(id: PreviewVersion(url: item.url, size: item.size, modified: item.modified)) {
             await load()
         }
     }
@@ -140,7 +144,9 @@ struct PreviewContent: View {
     }
 
     private func load() async {
-        payload = nil
+        // The same file read again after a change keeps its preview meanwhile.
+        if shown != item.url { payload = nil }
+        shown = item.url
         guard item.drive == nil else { return }
         let loaded = await FilePreviewPayload.load(item.url)
         guard !Task.isCancelled else { return }
@@ -169,7 +175,7 @@ private struct ItemIconPreview: View {
                     // Finder's folder picture is square; the app's own is wider than high.
                     FolderIcon(url: item.url, width: FolderIconSettings.shared.style == .finder ? min(width, height) : min(width, height / 0.72))
                 } else {
-                    FileThumbnail(url: item.url, size: min(width, height))
+                    FileThumbnail(url: item.url, size: min(width, height), modified: item.modified)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
@@ -429,11 +435,13 @@ struct FolderGlanceView: View {
         loaded = false
         folderStats.request(folder.url)
         let url = folder.url
-        let result = await Task.detached(priority: .userInitiated) { () -> ([FolderTreeNode], [FileItem]) in
+        let work = Task.detached(priority: .userInitiated) { () -> ([FolderTreeNode], [FileItem]) in
             let children = DirectoryLoader.sort(DirectoryLoader.load(url, showHidden: false), by: .name, ascending: true)
             let folders = children.filter(\.isBrowsable).prefix(18)
             var out: [FolderTreeNode] = []
             for f in folders {
+                // Another folder was selected meanwhile: this one is not looked into further.
+                if Task.isCancelled { break }
                 let sub = DirectoryLoader.load(f.url, showHidden: false)
                 let subFolders = sub.filter(\.isBrowsable).prefix(12).map { sf in
                     let cnt = (try? SystemApplications.contents(listedIn: sf.url, options: .skipsHiddenFiles))?.count ?? 0
@@ -442,7 +450,8 @@ struct FolderGlanceView: View {
                 out.append(FolderTreeNode(url: f.url, name: f.name, count: sub.count, children: Array(subFolders)))
             }
             return (out, children.filter { !$0.isBrowsable })
-        }.value
+        }
+        let result = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
         guard !Task.isCancelled else { return }
         nodes = result.0
         files = result.1
@@ -458,7 +467,9 @@ struct CurrentFolderInspector: View {
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
     @State private var totalSize: Int64 = 0
-    @State private var breakdown: [(label: String, size: Int64, color: Color)] = []
+    @State private var breakdown: [SpaceShare] = []
+    /// False when a folder here holds more than was counted.
+    @State private var totalComplete = true
     @State private var installedInstallers: [FileItem] = []
     @State private var staleFiles: [FileItem] = []
 
@@ -475,7 +486,7 @@ struct CurrentFolderInspector: View {
                         .foregroundStyle(Theme.text)
                     if totalSize > 0 {
                         HStack(alignment: .firstTextBaseline, spacing: 5) {
-                            Text(Formatters.amount(totalSize))
+                            Text((totalComplete ? "" : "≥ ") + Formatters.amount(totalSize))
                                 .font(.system(size: 24, weight: .bold, design: .rounded))
                                 .foregroundStyle(Theme.text)
                             Text("in all")
@@ -494,18 +505,19 @@ struct CurrentFolderInspector: View {
                             .font(.system(size: 9.5, weight: .bold))
                             .foregroundStyle(Theme.tertiary)
                         let maxVal = max(breakdown.first?.size ?? 1, 1)
-                        ForEach(breakdown.prefix(5), id: \.label) { entry in
+                        ForEach(breakdown.prefix(5)) { entry in
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack {
                                     Circle()
                                         .fill(entry.color)
                                         .frame(width: 7, height: 7)
-                                    Text(L10n.ui(entry.label))
+                                    // A kind of file is translated; a folder keeps its name.
+                                    Text(entry.isFolder ? entry.label : L10n.ui(entry.label))
                                         .font(.system(size: 11.5, weight: .medium))
                                         .foregroundStyle(Theme.text)
                                         .lineLimit(1)
                                     Spacer()
-                                    Text(Formatters.size(entry.size))
+                                    Text(Formatters.atLeast(entry.size, exact: entry.complete))
                                         .font(.system(size: 11).monospacedDigit())
                                         .foregroundStyle(Theme.secondary)
                                 }
@@ -608,35 +620,65 @@ struct CurrentFolderInspector: View {
             .padding(14)
         }
         .task(id: browser.items.count) {
+            // A folder that is filling up or being filtered changes its count many
+            // times a second; one measurement after it settles is enough.
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            guard !Task.isCancelled else { return }
             let items = browser.items
-            let computed = await Task.detached(priority: .utility) { () -> (Int64, [(String, Int64, Color)], [FileItem], [FileItem]) in
-                var buckets: [String: (Int64, Color)] = [:]
+            let work = Task.detached(priority: .utility) { () -> (Int64, Bool, [SpaceShare], [FileItem], [FileItem]) in
+                var folders: [SpaceShare] = []
+                var kinds: [String: (Int64, Color)] = [:]
                 var total: Int64 = 0
+                var complete = true
                 for item in items {
+                    if Task.isCancelled { break }
                     if item.isBrowsable {
-                        let sz = FileOps.directorySize(item.url, maxFiles: 4000)
-                        total += sz
-                        buckets[item.name] = (sz, Theme.accent)
+                        let measured = FileOps.measure(item.url, maxFiles: 4000)
+                        total += measured.size
+                        if !measured.complete { complete = false }
+                        // By its place, not its name: a folder called "Documents"
+                        // is not the documents lying loose beside it.
+                        folders.append(SpaceShare(id: "folder:" + item.url.path, label: item.name, size: measured.size,
+                                                  color: Theme.accent, isFolder: true, complete: measured.complete))
                     } else {
                         total += item.size
                         let key = item.group.rawValue
-                        let prev = buckets[key]?.0 ?? 0
-                        buckets[key] = (prev + item.size, item.group.color)
+                        kinds[key] = ((kinds[key]?.0 ?? 0) + item.size, item.group.color)
                     }
                 }
-                let sorted = buckets.map { (label: $0.key, size: $0.value.0, color: $0.value.1) }
-                    .filter { $0.size > 0 }
-                    .largestFirst { ($0.size, $0.label) }
+                let shares = folders + kinds.map { SpaceShare(id: "kind:" + $0.key, label: $0.key, size: $0.value.0, color: $0.value.1, isFolder: false, complete: true) }
+                let sorted = shares.filter { $0.size > 0 }.largestFirst { ($0.size, $0.label) }
                 let cutoff = Date().addingTimeInterval(-90 * 86400)
                 let installers = items.filter { ["dmg", "pkg", "mpkg"].contains($0.ext) }
                 let stale = items.filter { !$0.isBrowsable && ($0.modified ?? .now) < cutoff }
-                return (total, sorted, installers, stale)
-            }.value
+                return (total, complete, sorted, installers, stale)
+            }
+            // Measuring stops with the view, or when the folder changes again.
+            let computed = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
             guard !Task.isCancelled else { return }
             totalSize = computed.0
-            breakdown = computed.1
-            installedInstallers = computed.2
-            staleFiles = computed.3
+            totalComplete = computed.1
+            breakdown = computed.2
+            installedInstallers = computed.3
+            staleFiles = computed.4
         }
     }
+}
+
+/// One line of "What takes the space": a folder, or all loose files of a kind.
+struct SpaceShare: Identifiable {
+    let id: String
+    let label: String
+    let size: Int64
+    let color: Color
+    let isFolder: Bool
+    /// False for a folder with more in it than was counted.
+    let complete: Bool
+}
+
+/// What a preview was made from: the file, and the state it was in.
+private struct PreviewVersion: Equatable {
+    let url: URL
+    let size: Int64
+    let modified: Date?
 }

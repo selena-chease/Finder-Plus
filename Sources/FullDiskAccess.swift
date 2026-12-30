@@ -35,7 +35,10 @@ enum FullDiskAccess {
     @MainActor static func relaunch() {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
-        process.arguments = ["-c", "sleep 0.7; /usr/bin/open \"$0\"", Bundle.main.bundlePath]
+        // Opened once this run has ended, however long its quitting takes: opening
+        // an app that is still running only brings it forward, and nothing restarted.
+        process.arguments = ["-c", "n=0; while kill -0 \"$1\" 2>/dev/null && [ $n -lt 150 ]; do sleep 0.1; n=$((n+1)); done; /usr/bin/open \"$0\"",
+                             Bundle.main.bundlePath, String(ProcessInfo.processInfo.processIdentifier)]
         try? process.run()
         NSApp.terminate(nil)
     }

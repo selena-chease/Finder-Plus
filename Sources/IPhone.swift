@@ -333,18 +333,27 @@ struct IPhoneView: View {
 
     private var groupedByDay: [(label: String, items: [PhoneMediaItem])] {
         let cal = Calendar.current
-        let day = Date.FormatStyle(locale: L10n.locale).weekday(.wide).day().month(.wide)
-        var buckets: [String: [PhoneMediaItem]] = [:]
-        var order: [String] = []
+        // Grouped by the day itself and named once per day: naming every one of
+        // some ten thousand photos on each redraw made the page slow to scroll.
+        var buckets: [Date: [PhoneMediaItem]] = [:]
+        var order: [Date] = []
         for item in filteredItems {
-            let label: String
-            if cal.isDateInToday(item.date) { label = "Today" }
-            else if cal.isDateInYesterday(item.date) { label = "Yesterday" }
-            else { label = item.date.formatted(day) }
-            if buckets[label] == nil { order.append(label) }
-            buckets[label, default: []].append(item)
+            let day = cal.startOfDay(for: item.date)
+            if buckets[day] == nil { order.append(day) }
+            buckets[day, default: []].append(item)
         }
-        return order.map { ($0, buckets[$0] ?? []) }
+        let thisYear = cal.component(.year, from: Date())
+        let recent = Date.FormatStyle(locale: L10n.locale).weekday(.wide).day().month(.wide)
+        // With the year for earlier ones: the same weekday falls on the same date
+        // every few years, and those days were shown as one.
+        let earlier = recent.year()
+        return order.map { day in
+            let label: String
+            if cal.isDateInToday(day) { label = "Today" }
+            else if cal.isDateInYesterday(day) { label = "Yesterday" }
+            else { label = day.formatted(cal.component(.year, from: day) == thisYear ? recent : earlier) }
+            return (label, buckets[day] ?? [])
+        }
     }
 
     private var defaultDestination: URL {

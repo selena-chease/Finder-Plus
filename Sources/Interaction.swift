@@ -54,7 +54,12 @@ private struct FileDropTarget<S: InsettableShape>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay { if targeted { SpringHighlight(shape: shape, filled: filled, target: opens) } }
-            .dropDestination(for: URL.self) { urls, _ in action(urls) } isTargeted: { targeted = $0 }
+            // Files only: a link dragged from a browser is a URL too, and its path
+            // would be taken for one on this Mac.
+            .dropDestination(for: URL.self) { urls, _ in
+                let files = urls.filter(\.isFileURL)
+                return !files.isEmpty && action(files)
+            } isTargeted: { targeted = $0 }
     }
 }
 

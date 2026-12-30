@@ -302,6 +302,11 @@ struct MarkdownPageView: View {
     @State private var loadFailed = false
     @State private var encoding = String.Encoding.utf8
     @State private var modifiedText = ""
+    /// The file's date when it was read or saved here; another one on disk means
+    /// that another app has changed the file since.
+    @State private var diskModified: Date?
+    @State private var showConflict = false
+    @EnvironmentObject private var window: WindowState
 
     @State private var tooLarge = false
     @State private var headings: [(id: Int, level: Int, title: String)] = []
@@ -319,8 +324,19 @@ struct MarkdownPageView: View {
         if !Task.isCancelled { headings = found }
     }
 
+    /// Asked fresh each time: a URL remembers the values it was asked for before.
+    private var modifiedOnDisk: Date? {
+        (try? FileManager.default.attributesOfItem(atPath: url.resolvingSymlinksInPath().path))?[.modificationDate] as? Date
+    }
+
+    private var changedOnDisk: Bool {
+        guard loaded, !loadFailed, let diskModified, let now = modifiedOnDisk else { return false }
+        return abs(now.timeIntervalSince(diskModified)) > 0.001
+    }
+
     private func refreshModified() {
-        modifiedText = RelativeDate.string((try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate)
+        diskModified = modifiedOnDisk
+        modifiedText = RelativeDate.string(diskModified)
     }
 
     var body: some View {
@@ -470,35 +486,74 @@ struct MarkdownPageView: View {
         .task {
             // Load once: a re-appear must not discard unsaved edits.
             guard !loaded else { return }
-            let url = url
-            let limit = Self.maximumBytes
-            let result = await Task.detached(priority: .userInitiated) { () -> (text: String?, encoding: String.Encoding, tooLarge: Bool, modified: Date?) in
-                let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
-                if (values?.fileSize ?? 0) > limit { return (nil, .utf8, true, values?.contentModificationDate) }
-                var used = String.Encoding.utf8
-                let content = (try? String(contentsOf: url, encoding: .utf8)) ?? (try? String(contentsOf: url, usedEncoding: &used))
-                return (content, used, false, values?.contentModificationDate)
-            }.value
-            guard !Task.isCancelled else { return }
-            if let content = result.text {
-                encoding = result.encoding
-                originalText = content
-                text = content
-            } else {
-                // Never present an unreadable file as empty: saving would wipe it.
-                tooLarge = result.tooLarge
-                loadFailed = true
-            }
-            dirty = false
-            loaded = true
-            modifiedText = RelativeDate.string(result.modified)
+            await load()
         }
         // Leaving the page (Back, another sidebar item, another file) keeps edits.
-        .onDisappear { if dirty { save() } }
+        .onDisappear { saveOnLeaving() }
+        // Quitting doesn't make the page disappear first.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in saveOnLeaving() }
+        // Edited in another app meanwhile: show that text, unless there are edits here.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            if !dirty, changedOnDisk { Task { await load() } }
+        }
+        .confirmationDialog(Text("“\(url.lastPathComponent)” was changed by another app."), isPresented: $showConflict, titleVisibility: .visible) {
+            Button("Keep My Version") { save(overwriting: true) }
+            Button("Load the Changed File", role: .destructive) { Task { await load() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Keeping your version replaces the other app’s changes. Loading the changed file discards your edits.")
+        }
+    }
+
+    private func load() async {
+        let url = url
+        let limit = Self.maximumBytes
+        let result = await Task.detached(priority: .userInitiated) { () -> (text: String?, encoding: String.Encoding, tooLarge: Bool, modified: Date?) in
+            let real = url.resolvingSymlinksInPath()
+            let attributes = try? FileManager.default.attributesOfItem(atPath: real.path)
+            let modified = attributes?[.modificationDate] as? Date
+            if ((attributes?[.size] as? NSNumber)?.intValue ?? 0) > limit { return (nil, .utf8, true, modified) }
+            var used = String.Encoding.utf8
+            let content = (try? String(contentsOf: url, encoding: .utf8)) ?? (try? String(contentsOf: url, usedEncoding: &used))
+            return (content, used, false, modified)
+        }.value
+        guard !Task.isCancelled else { return }
+        if let content = result.text {
+            encoding = result.encoding
+            originalText = content
+            text = content
+            loadFailed = false
+        } else {
+            // Never present an unreadable file as empty: saving would wipe it.
+            tooLarge = result.tooLarge
+            loadFailed = true
+        }
+        dirty = false
+        loaded = true
+        diskModified = result.modified
+        modifiedText = RelativeDate.string(result.modified)
+    }
+
+    /// Edits are kept when the page goes away. If another app changed the file
+    /// meanwhile, neither version is thrown away: the edits go into a file beside it.
+    private func saveOnLeaving() {
+        guard dirty, loaded, !loadFailed else { return }
+        guard changedOnDisk else { save(); return }
+        let real = url.resolvingSymlinksInPath()
+        let copy = FileOps.uniqueDestination(for: real, in: real.deletingLastPathComponent())
+        do {
+            try Self.write(text, to: copy, encoding: text.canBeConverted(to: encoding) ? encoding : .utf8)
+            dirty = false
+            window.errorMessage = L("Another app changed “\(url.lastPathComponent)”, so your edits were saved as “\(copy.lastPathComponent)”.")
+        } catch {
+            window.errorMessage = L("Your edits to “\(url.lastPathComponent)” could not be saved: \(error.localizedDescription)")
+        }
     }
 
     private func toggleCheckbox(atLine idx: Int) {
         guard !loadFailed else { return }
+        // The lines on screen are no longer the file's: show those first.
+        if !dirty, changedOnDisk { Task { await load() }; return }
         var lines = text.components(separatedBy: "\n")
         guard lines.indices.contains(idx) else { return }
         if lines[idx].contains("- [ ] ") {
@@ -512,19 +567,47 @@ struct MarkdownPageView: View {
         save()
     }
 
-    private func save() {
+    private func save(overwriting: Bool = false) {
         guard loaded, !loadFailed else { return }
+        // Saving would silently replace what another app wrote since.
+        if !overwriting, changedOnDisk { showConflict = true; return }
         do {
             // Keep the file's own encoding unless the text no longer fits it.
             let target = text.canBeConverted(to: encoding) ? encoding : .utf8
-            try text.write(to: url, atomically: true, encoding: target)
+            try Self.write(text, to: url, encoding: target)
             encoding = target
             originalText = text
             dirty = false
             refreshModified()
         } catch {
-            NSSound.beep()
+            window.errorMessage = L("Your edits to “\(url.lastPathComponent)” could not be saved: \(error.localizedDescription)")
         }
+    }
+
+    /// Replaces the file's text and nothing else. `String.write(atomically:)` puts
+    /// a new file in its place, which loses the Finder tags, the comment and the
+    /// date created, and turns a link into a copy of what it pointed to.
+    static func write(_ text: String, to url: URL, encoding: String.Encoding) throws {
+        guard let data = text.data(using: encoding) else { throw CocoaError(.fileWriteInapplicableStringEncoding) }
+        let fm = FileManager.default
+        let real = url.resolvingSymlinksInPath()
+        if fm.fileExists(atPath: real.path),
+           let stage = try? fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: real, create: true) {
+            defer { try? fm.removeItem(at: stage) }
+            let draft = stage.appendingPathComponent(real.lastPathComponent)
+            do {
+                try data.write(to: draft)
+                // The replacement keeps the tags and dates of the file, but not who may read it.
+                if let mode = (try? fm.attributesOfItem(atPath: real.path))?[.posixPermissions] {
+                    try? fm.setAttributes([.posixPermissions: mode], ofItemAtPath: draft.path)
+                }
+                _ = try fm.replaceItemAt(real, withItemAt: draft)
+                return
+            } catch {
+                // Such as a folder that takes no new files: write into the file itself.
+            }
+        }
+        try data.write(to: real, options: [])
     }
 }
 

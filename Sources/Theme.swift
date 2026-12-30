@@ -624,6 +624,12 @@ final class ThumbnailCache {
     private let icons = NSCache<NSURL, CachedIcon>()
     private var pending: [NSString: Task<NSImage?, Never>] = [:]
     private var durations: [String: String] = [:]
+    /// The request behind each pending thumbnail, and how many views wait for it.
+    private var requests: [NSString: (id: UUID, request: QLThumbnailGenerator.Request, waiting: Int)] = [:]
+    private var abandoned: Set<UUID> = []
+    /// Files that have no thumbnail, by path and date of change, so they are
+    /// not asked for again each time they scroll into view.
+    private let without = NSCache<NSString, NSNumber>()
 
     /// The last thumbnail shown for a file, without asking the disk whether it
     /// is still current; `load` finds that out.
@@ -687,7 +693,12 @@ final class ThumbnailCache {
         let k = await Task.detached(priority: .userInitiated) { Self.key(url, size, style) }.value as NSString
         let shown = Self.shownKey(url, size, style)
         if let hit = cache.object(forKey: k) { latest.setObject(hit, forKey: shown); return hit }
-        if let existing = pending[k] { return await existing.value }
+        // Tried again after a while: a failure can also be the system's, under load.
+        if let failed = without.object(forKey: k), Date().timeIntervalSinceReferenceDate - failed.doubleValue < 120 { return nil }
+        if let existing = pending[k], let id = requests[k]?.id {
+            requests[k]?.waiting += 1
+            return await withTaskCancellationHandler { await existing.value } onCancel: { Task { @MainActor in self.leave(k, id) } }
+        }
         let scale = NSScreen.main?.backingScaleFactor ?? 2
         let request = QLThumbnailGenerator.Request(
             fileAt: url,
@@ -704,11 +715,28 @@ final class ThumbnailCache {
                 }
             }
         }
+        let id = UUID()
         pending[k] = task
-        let image = await task.value
-        pending.removeValue(forKey: k)
+        requests[k] = (id, request, 1)
+        let image = await withTaskCancellationHandler { await task.value } onCancel: { Task { @MainActor in self.leave(k, id) } }
+        if requests[k]?.id == id { requests[k] = nil; pending[k] = nil }
+        let given = abandoned.remove(id) == nil
         if let image { cache.setObject(image, forKey: k); latest.setObject(image, forKey: shown) }
+        else if given { without.setObject(NSNumber(value: Date().timeIntervalSinceReferenceDate), forKey: k) }
         return image
+    }
+
+    /// A view stopped waiting, usually because it scrolled out of sight. Once
+    /// nobody waits, the request is withdrawn: after a quick scroll through a
+    /// large folder the visible files would otherwise wait behind thousands.
+    private func leave(_ key: NSString, _ id: UUID) {
+        guard var entry = requests[key], entry.id == id else { return }
+        entry.waiting -= 1
+        guard entry.waiting <= 0 else { requests[key] = entry; return }
+        requests[key] = nil
+        pending[key] = nil
+        abandoned.insert(id)
+        QLThumbnailGenerator.shared.cancel(entry.request)
     }
 
     func duration(for url: URL) async -> String? {
@@ -852,6 +880,9 @@ struct FileThumbnail: View {
     var previews = FilePreviewStyle.filled
     /// For a picture made at once, which can't wait for the thumbnail to load.
     var still = false
+    /// The file's date of change where the caller knows it: a file written over
+    /// in place then gets a new thumbnail without first scrolling out of view.
+    var modified: Date? = nil
     @State private var image: NSImage?
     @State private var loadedRequest: Request?
     @State private var aliasInfo: ThumbnailCache.AliasInfo?
@@ -860,9 +891,10 @@ struct FileThumbnail: View {
         let url: URL
         let size: CGFloat
         let previews: FilePreviewStyle
+        var modified: Date? = nil
     }
 
-    private var request: Request { Request(url: url, size: size, previews: previews) }
+    private var request: Request { Request(url: url, size: size, previews: previews, modified: modified) }
     private var resolvedAlias: ThumbnailCache.AliasInfo? { aliasInfo ?? ThumbnailCache.shared.cachedAliasInfo(for: url) }
     private var effectiveURL: URL { resolvedAlias?.target ?? url }
     private var isAlias: Bool { resolvedAlias?.isAlias == true }

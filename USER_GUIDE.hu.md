@@ -135,9 +135,10 @@ A kijelölés billentyűzettel is mozgatható, és a nézet követi:
 
 - **Nyilak:** a szomszédos elemre lépnek. Listában és fában a ↑ és ↓, galériában a ← és →, oszlopokban a ← és → a szülő-, illetve az almappába visz.
 - **⇧ + nyíl:** bővíti vagy szűkíti a kijelölést.
+- **⌘-kattintás és ⇧-kattintás:** egy elemet vagy egy tartományt ad a kijelöléshez, minden nézetben.
 - **Home, End:** az első, illetve az utolsó elem.
 - **Gépelés:** a beírt betűkkel kezdődő nevű elemet jelöli ki; az ékezet és a kis- vagy nagybetű nem számít.
-- **⌘↓:** megnyitja a kijelölt elemet, a **⌘↑** a szülőmappába visz. Egy meghajtó legfelső mappájából a [számítógép oldala](#a-számítógép-oldala) nyílik meg; ott és a Kezdőlapon a parancs nem elérhető.
+- **⌘↓:** megnyitja a kijelölt elemet, a **⌘↑** a szülőmappába visz, ahol az a mappa lesz kijelölve, amelyből jött. Egy meghajtó legfelső mappájából a [számítógép oldala](#a-számítógép-oldala) nyílik meg; ott és a Kezdőlapon a parancs nem elérhető.
 
 ### Rendezés és csoportosítás
 
@@ -209,7 +210,7 @@ A **⇧⌘P** kapcsolja be. Kijelölt fájlnál előnézetet, kijelölt mappán�
 
 Kijelölés nélkül az aktuális mappát elemzi:
 
-- **Mi foglalja a helyet:** az almappák és fájltípusok közül az öt legnagyobb. Egy almappában legfeljebb 4000 fájlt mér, ezért nagyon nagy mappánál a szám alsó becslés.
+- **Mi foglalja a helyet:** az almappák és fájltípusok közül az öt legnagyobb. Egy almappában legfeljebb 4000 fájlt mér, ezért nagyon nagy mappánál a szám alsó becslés. A végig nem számolt méretet „≥” jelöli, itt és mindenhol, ahol mappaméret látszik.
 - **Javaslatok, telepítők:** a mappa összes DMG-, PKG- és MPKG-fájlja. Itt a program nem ellenőrzi, hogy az alkalmazás telepítve van-e.
 - **Javaslatok, régi fájlok:** a 90 napnál régebben módosított fájlok. A gomb csak kijelöli őket, nem töröl.
 - **Mappa rendbetétele…** (a Letöltésekben **Letöltések rendbetétele…**): megnyitja a mappa [rendbetételét](#mappák-rendbetétele).
@@ -229,7 +230,7 @@ Sok widgetre rá is kattinthat: a Ma a Naptárat, az Időjárás az Időjárás 
 | Widget | Honnan veszi az adatot? |
 | --- | --- |
 | Letöltések | A Letöltések mappában az elmúlt 7 napban létrehozott vagy módosított fájlok |
-| Időjárás | Open-Meteo, a választott városra; alapértéke Budapest |
+| Időjárás | Open-Meteo, a választott városra; alapértéke Budapest. 15 percenként frissül; Fahrenheitben ott, ahol a régió azt használja |
 | Képkeret | A kiválasztott mappa felső szintjének képei; naponta egy, a nap sorszáma alapján körbejárva |
 | Tárhely | A rendszerlemez szabad helye és a legutóbbi tárhelytisztító vizsgálat eredménye |
 | Rögzített mappa | Az első rögzített mappa első négy eleme |
@@ -417,11 +418,12 @@ PDF-nél nincs célméret: a program csak a beágyazott képeket tömöríti, ez
 
 ### Tömörítés és kicsomagolás
 
-A **Tömörítés** ZIP-et készít, amely a macOS metaadatait is megőrzi; több elem egy közös archívumba kerül. A **Kicsomagolás** a ZIP, TAR (gz, bz2, xz, zst), 7z, GZ és BZ2 formátumot ismeri, a RAR-t nem. A tartalom az archívum melletti új helyre kerül, meglévő fájlt nem ír felül. Az internetről letöltött archívumból kicsomagolt fájlok megkapják az archívum macOS biztonsági jelölését (karantén). Ha ez nem sikerül, a program semmit nem csomagol ki. A szimbolikus hivatkozásokat nem követi. Az **Archívum tartalma…** kicsomagolás nélkül is felsorolja a fájlokat.
+A **Tömörítés** ZIP-et készít, amely a macOS metaadatait is megőrzi; több elem egy közös archívumba kerül. A **Kicsomagolás** a ZIP, TAR (gz, bz2, xz, zst), 7z, GZ és BZ2 formátumot ismeri, a RAR-t nem. A `.tar.zst` fájlokhoz telepíteni kell a `zstd` programot, például a Homebrew-val. A tartalom az archívum melletti új helyre kerül, meglévő fájlt nem ír felül. Az internetről letöltött archívumból kicsomagolt fájlok megkapják az archívum macOS biztonsági jelölését (karantén). Ha ez nem sikerül, a program semmit nem csomagol ki. A szimbolikus hivatkozásokat nem követi. Az **Archívum tartalma…** kicsomagolás nélkül is felsorolja a fájlokat.
 
 ### Kuka
 
 - **⌘⌫** a Kukába helyez, a Kukában pedig visszahelyez.
+- A legtöbb fájlszerveren és néhány meghajtón nincs Kuka. Ott a program megkérdezi, hogy azonnal törölje-e az elemeket; ez nem vonható vissza.
 - A visszahelyezés a program saját feljegyzéséből vagy a Finder adataiból tudja az eredeti helyet, ezért a Finderben törölt fájloknál is működik. Ha az eredeti mappa már nincs meg, hibát jelez.
 - **⇧⌘⌫** véglegesen üríti a Kukát, a csatlakoztatott meghajtókét is. Megerősítést kér, és utána nincs visszavonás.
 
@@ -486,10 +488,12 @@ Ezek alapból ki vannak jelölve, mert a tartalmuk újra előállítható vagy �
 | Kategória | Pontosan mi kerül bele? |
 | --- | --- |
 | Fejlesztői gyorsítótárak | Az Xcode (DerivedData, iOS DeviceSupport, szimulátor-gyorsítótár), az npm, a Homebrew, a pip, a Yarn és a CocoaPods gyorsítótárának tartalma |
-| Telepítők | A Letöltések felső szintjén lévő DMG-, PKG- és MPKG-fájlok, ha a nevük egy telepített alkalmazás nevével kezdődik, **vagy** 30 napnál régebben módosultak |
+| Telepítők | A Letöltések felső szintjén lévő DMG-, PKG- és MPKG-fájlok, ha a nevük egy telepített alkalmazás nevével kezdődik, **vagy** 30 napnál régebbiek |
 | Alkalmazás-gyorsítótárak | A `~/Library/Caches` első 80 eleme, a fent említett fejlesztői mappák nélkül |
 
 A telepítőknél a második feltétel önmagában is elég: egy 30 napnál régebbi telepítő akkor is bekerül, ha az alkalmazás nincs a gépen. Ha szüksége van rá, előbb tegye másik mappába.
+
+Egy letöltés korát a program attól a naptól számítja, amikor a fájl a mappába került, vagy amikor utoljára módosult, a kettő közül a későbbitől. Az a fájl, amelyet ma másolt oda egy meghajtóról, vagy ma csomagolt ki egy archívumból, új, még ha a saját dátuma évekkel korábbi is.
 
 A gyorsítótárak törlése után az érintett alkalmazások első indítása vagy az első fordítás lassabb lehet.
 
@@ -504,7 +508,7 @@ Ezek nincsenek előre kijelölve, mert saját fájlokat is tartalmazhatnak.
 | Mail-mellékletek | A Mailben megnyitott mellékletek helyi másolatai; a levelekben a melléklet megmarad |
 | Nagy fájlok | A Letöltések és az Íróasztal felső szintjén lévő, 500 MB-nál nagyobb fájlok |
 | Nem használt alkalmazások | Az Alkalmazások mappa programjai, amelyeket a macOS adatai szerint több mint 180 napja nem nyitottak meg. Ha nincs ilyen adat, a program nem kerül a listára. |
-| Régi letöltések | A Letöltések felső szintjén lévő, 90 napnál régebben módosított fájlok, a telepítők nélkül |
+| Régi letöltések | A Letöltések felső szintjén lévő, 90 napnál régebbi fájlok, a telepítők nélkül |
 
 ### Hogyan találja meg az ismétlődéseket?
 
@@ -525,12 +529,13 @@ Ha a Kukába helyezés félbeszakad, a már áthelyezett elemeket akkor is vissz
 ### Mennyire pontosak a számok?
 
 - A kategóriák mérete becslés, mert a program mappánként csak korlátozott számú fájlt mér meg.
+- A végén a program megmondja, mennyi hely szabadult fel (a Kuka kategória), mennyi került a Kukába, és hány elemet nem tudott eltávolítani.
 - A tárhelysáv három részt mutat: a kijelölt kategóriákkal felszabadítható helyet, a többi foglalt helyet és a szabad helyet. Az első a fenti becsléseken alapul.
 - A Kuka mérete a benne lévő mappákat és különálló fájlokat is tartalmazza, de csak a saját Kukáét, a külső meghajtókét nem.
 
 ## Tárhelylencse: mi foglalja a helyet?
 
-A Tárhelylencse egy mappa tényleges lemezfoglalását rajzolja ki, és bármit a Kukába helyezhet belőle. Alapból a saját mappából indul, de meghajtót vagy más mappát is választhat. A rajz melletti jelölőnégyzetes lista méret szerint rendezett, és ugyanúgy léphet vissza, előre és feljebb, mint egy mappában.
+A Tárhelylencse egy mappa tényleges lemezfoglalását rajzolja ki, és bármit a Kukába helyezhet belőle. Alapból a saját mappából indul, de meghajtót vagy más mappát is választhat. A rajz melletti jelölőnégyzetes lista méret szerint rendezett, és ugyanúgy léphet vissza, előre és feljebb, mint egy mappában. A mérés eredménye megmarad, amíg az ablak nyitva van, így elhagyhatja a lapot és visszatérhet; a **Frissítés** gomb újra mér. A több névvel rendelkező fájl (hard link) egyszer számít.
 
 - **Buborékok:** a kör területe arányos a mérettel. A 14 legnagyobb elem külön látszik, a többi az „Egyéb elemek” buborékban.
 - **Napsugár-diagram:** egyszerre több mappaszintet mutat, mappánként legfeljebb 16 elemmel.
@@ -565,7 +570,9 @@ A szinkronizálás egyirányú: a forrásmappa új és megváltozott fájljait �
 2. Adjon nevet, majd válassza ki a forrást és a célt.
 3. Mentse, és kattintson a **Szinkronizálás most** gombra. A Kezdőlap widgetjéből is indítható.
 
-A háttérben a macOS beépített `rsync` programja fut, `rsync -a` formában. Egy fájlt akkor másol át újra, ha a mérete vagy a módosítási ideje eltér a célban lévőtől.
+A háttérben a macOS beépített `rsync` programja fut, `rsync -a` formában. Egy fájlt akkor másol át újra, ha a mérete vagy a módosítási ideje eltér a célban lévőtől. A FAT és exFAT meghajtókon, amelyek az időt kevésbé pontosan tárolják, egy másodperc eltérés nem számít.
+
+Ha a forrásban mappa van ott, ahol a célban egy ugyanilyen nevű fájl, a szinkron még a másolás előtt megáll, és megnevezi az elemet: a mappa létrehozása törölné a fájlt. Nevezze át vagy helyezze át az egyiket. Ha a célban egy mappa valójában másik helyre mutató hivatkozás, a fájlok oda kerülnek.
 
 | Beállítás | Hatása |
 | --- | --- |
@@ -671,7 +678,7 @@ Csatlakoztassa a telefont USB-kábellel, és oldja fel. A program csak akkor olv
 
 ### Hálózati szerverek
 
-A **⇧⌘K** SMB-, AFP- vagy NFS-szerverhez csatlakozik, például `smb://szerver.local/megosztás` címmel. A **Közeli szerverek felderítése** a helyi hálózaton hirdetett SMB-szervereket keresi meg. A jelszót a macOS Kulcskarika tárolja, ha ezt kéri. Nevet és jelszót a címbe ne írjon: a program az ilyen címet elutasítja. Ha egy korábbi verzió mentett ilyet, a program törli belőle a jelszót, de a régi mentésekben még benne lehet, ezért érdemes a szerveren megváltoztatni. A szervert a sorában lévő **⏏** gombbal választhatja le. A funkció béta állapotú, és a **Beállítások → Funkciók** lapon elrejthető.
+A **⇧⌘K** SMB-, AFP- vagy NFS-szerverhez csatlakozik, például `smb://szerver.local/megosztás` címmel. Az `smb://` előtag nélkül írt címet a program SMB-megosztásnak veszi. A **Közeli szerverek felderítése** a helyi hálózaton hirdetett SMB-szervereket keresi meg. A jelszót a macOS Kulcskarika tárolja, ha ezt kéri. Nevet és jelszót a címbe ne írjon: a program az ilyen címet elutasítja. Ha egy korábbi verzió mentett ilyet, a program törli belőle a jelszót, de a régi mentésekben még benne lehet, ezért érdemes a szerveren megváltoztatni. Egy mentett szerver eltávolítása a jelszavát is törli a Kulcskarikáról. A szervert a sorában lévő **⏏** gombbal választhatja le. A funkció béta állapotú, és a **Beállítások → Funkciók** lapon elrejthető.
 
 ### Ejtőpolc
 
@@ -687,7 +694,7 @@ A Bepillantás a fájl adatait is mutatja. Innen megoszthatja, másik alkalmazá
 
 A szövegfájlokból az első 512 KB látszik. A program a képeket, PDF-eket, hangokat, videókat és szövegeket maga jeleníti meg, a többit a macOS megjelenítőjével.
 
-A `.md` fájlok beépített szerkesztőben nyílnak meg, Előnézet, Szerkesztés és Osztott móddal. A szerkesztő 8 MB-ig nyit meg fájlt. Az előnézetben kipipált jelölőnégyzet azonnal mentődik. A szerkesztett szöveget a **Mentés** írja a fájlba, de a lap elhagyásakor a program magától is ment. Ha nem kéri a módosítást, távozás előtt válassza a **Visszaállás** gombot. Az **Ezen az oldalon** a címsorokat sorolja fel; egyre kattintva odaugrik. Az internetes képeket a program letiltja, amíg egyenként be nem tölti őket.
+A `.md` fájlok beépített szerkesztőben nyílnak meg, Előnézet, Szerkesztés és Osztott móddal. A szerkesztő 8 MB-ig nyit meg fájlt. Az előnézetben kipipált jelölőnégyzet azonnal mentődik. A szerkesztett szöveget a **Mentés** írja a fájlba, de a lap elhagyásakor és kilépéskor a program magától is ment. A mentés megőrzi a fájl címkéit, létrehozási dátumát és jogosultságait. Ha szerkesztés közben egy másik alkalmazás módosította a fájlt, a Mentés megkérdezi, melyik változat maradjon; a lap elhagyásakor vagy kilépéskor a szerkesztései ehelyett egy másolatba kerülnek a fájl mellé, és a program semmit nem ír felül. Ha nem kéri a módosítást, távozás előtt válassza a **Visszaállás** gombot. Az **Ezen az oldalon** a címsorokat sorolja fel; egyre kattintva odaugrik. Az internetes képeket a program letiltja, amíg egyenként be nem tölti őket.
 
 A **Megosztás** a macOS saját megosztási menüje, és a teljes kijelölést egyben adja át. A fejlécben, a **Fájl** menüben, a Bepillantásban és a helyi menükben található, és nem érhető el, ha nincs kijelölt vagy előnézetben megnyitott fájl. A mellette lévő **AirDrop** gomb ugyanezeket a fájlokat közvetlenül AirDroppal küldi el.
 
@@ -713,7 +720,7 @@ Egy listában mutatja a Homebrew, npm, pip, Cargo és Go csomagjait. A törlési
 
 A lap a Claude Code és a Codex helyi naplóiból számolja a tokenhasználatot, felsorolja a gépen futó helyi szervereket és az ügynökökhöz beállított projekteket.
 
-- A token-szám tájékoztató: egy munkamenet teljes használata a napló utolsó módosításának napjára kerül, és a nagyon nagy naplófájlok kimaradnak.
+- A token-szám tájékoztató. Minden válasz egyszer számít, azon a napon, amikor született, akkor is, ha több naplóban szerepel, mint az alügynököknél és a folytatott munkameneteknél.
 - A költség durva becslés: egységesen 4,2 dollár millió tokenenként, modelltől függetlenül.
 - Projektnek az a mappa számít, amelyben van `CLAUDE.md`, `AGENTS.md`, `.mcp.json` vagy hasonló beállításfájl. A program a saját mappában két szint mélyen keres; mást kézzel vehet fel.
 - A szerver leállítása megerősítést kér. A program leállás előtt ellenőrzi, hogy ugyanaz a folyamat figyel-e még a porton.

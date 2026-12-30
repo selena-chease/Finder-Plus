@@ -123,9 +123,17 @@ enum FolderComparison {
         /// The same items, under the same URLs, as the panes list. Items are matched by
         /// their names on disk, so the folders of apps in iCloud Drive are left unmarked.
         private func entries(_ folder: URL) throws -> [Entry] {
-            try SystemApplications.contents(listedIn: folder, keys: Array(DirectoryLoader.keys), options: [], appFolders: false)
+            let found = try SystemApplications.contents(listedIn: folder, keys: Array(DirectoryLoader.keys), options: [], appFolders: false)
+            let names = Set(found.map(\.lastPathComponent))
+            return try found
                 .compactMap { url in
-                    guard ![".DS_Store", ".localized"].contains(url.lastPathComponent) else { return nil }
+                    let name = url.lastPathComponent
+                    guard ![".DS_Store", ".localized"].contains(name) else { return nil }
+                    // On drives that can't hold them (exFAT, FAT, most servers) macOS
+                    // keeps a file's tags and other attributes in a hidden "._name"
+                    // beside it. That is not an item of its own: counting it made
+                    // every folder copied to such a drive look different.
+                    if name.hasPrefix("._"), names.contains(String(name.dropFirst(2))) { return nil }
                     try progress.check()
                     var info = stat()
                     // Gone since the folder was read.

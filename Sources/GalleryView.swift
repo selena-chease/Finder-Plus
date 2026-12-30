@@ -13,7 +13,8 @@ struct GalleryView: View {
 
     /// The item can be selected already, while the keyboard is somewhere else.
     private func select(_ item: FileItem) {
-        browser.selection = [item.url]
+        // ⌘ and ⇧ add to the selection, as in the icon and list views.
+        browser.click(item, flags: NSApp.currentEvent?.modifierFlags ?? [])
         takeKeyboard()
     }
 

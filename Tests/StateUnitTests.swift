@@ -385,6 +385,8 @@ import Foundation
         try file("a-only", in: a); try file("b-only", in: b); try file("inside", in: folder("New", in: b))
         try file("mixed", in: a); _ = try folder("mixed", in: b)
         try file(".hidden", in: a)
+        // What macOS writes beside a file on a drive that can't hold its tags: not an item of its own.
+        try file("._same.txt", in: b)
 
         let quick = try compare(), left = marks(quick.left, a), right = marks(quick.right, b)
         let expected: [String: FolderComparison.Status] = [

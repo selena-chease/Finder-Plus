@@ -97,11 +97,14 @@ enum SpaceScanner {
     /// Recursive allocated size. Honours task cancellation and never opens Photos libraries.
     static func measure(_ dir: URL) -> (size: Int64, count: Int, children: [SpaceEntry]) {
         let keys: [URLResourceKey] = [
-            .totalFileAllocatedSizeKey, .fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey,
+            .totalFileAllocatedSizeKey, .fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey, .linkCountKey,
         ]
         guard let enumerator = FileManager.default.enumerator(
             at: dir, includingPropertiesForKeys: keys, options: [], errorHandler: { _, _ in true }
         ) else { return (0, 0, []) }
+        // A file with several names (hard links, as package stores and local git
+        // clones use them) takes its space once, whatever the number of names.
+        var linked: Set<String> = []
         // The folders the enumerator is currently inside, outermost first.
         var open = [Detail(url: dir, isFolder: true)]
         var total: Int64 = 0
@@ -119,7 +122,11 @@ enum SpaceScanner {
             let level = enumerator.level
             if open.count > level { open.removeLast(open.count - level) }
             if rv.isRegularFile == true {
-                let size = Int64(rv.totalFileAllocatedSize ?? rv.fileSize ?? 0)
+                var size = Int64(rv.totalFileAllocatedSize ?? rv.fileSize ?? 0)
+                if (rv.linkCount ?? 1) > 1 {
+                    var info = stat()
+                    if lstat(next.path, &info) == 0, !linked.insert("\(info.st_dev):\(info.st_ino)").inserted { size = 0 }
+                }
                 total += size
                 count += 1
                 for folder in open { folder.size += size }
@@ -155,6 +162,9 @@ final class SpaceLensModel: ObservableObject {
 
     private var cache: [String: [SpaceEntry]] = [:]
     private var task: Task<Void, Never>?
+    /// Moved to the Trash while the folder was still being measured. The scan
+    /// holds a list of its own, which would bring them back with its next update.
+    private var removed: Set<String> = []
 
     init(start: URL) {
         current = start
@@ -222,7 +232,13 @@ final class SpaceLensModel: ObservableObject {
         let paths = Set(urls.map { $0.standardizedFileURL.path })
         entries.removeAll { paths.contains($0.url.standardizedFileURL.path) }
         selection.formIntersection(entries.map(\.id))
-        cache = [current.path: entries]
+        if isScanning {
+            // What is listed so far is not the whole folder, and must not be kept as if it were.
+            removed.formUnion(paths)
+            cache = [:]
+        } else {
+            cache = [current.path: entries]
+        }
         refreshVolume()
     }
 
@@ -246,6 +262,7 @@ final class SpaceLensModel: ObservableObject {
             return
         }
         entries = []
+        removed = []
         scanned = 0
         totalChildren = 0
         isScanning = true
@@ -283,7 +300,8 @@ final class SpaceLensModel: ObservableObject {
 
     private func publish(_ list: [SpaceEntry], done: Bool, dir: URL, count: Int) {
         guard dir == current else { return }
-        let sorted = list.sorted { a, b in
+        let left = removed.isEmpty ? list : list.filter { !removed.contains($0.url.standardizedFileURL.path) }
+        let sorted = left.sorted { a, b in
             if a.size != b.size { return a.size > b.size }
             return a.name.localizedStandardCompare(b.name) == .orderedAscending
         }
@@ -612,7 +630,9 @@ struct SpaceEntryMenu: View {
 struct SpaceLensView: View {
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
-    @StateObject private var model = SpaceLensModel(start: FileManager.default.homeDirectoryForCurrentUser)
+    /// Kept by the window: measuring the home folder takes minutes, and leaving
+    /// the page for a moment used to throw the result away.
+    @ObservedObject var model: SpaceLensModel
     @State private var reviewTargets: [SpaceEntry]?
     @State private var removedItems = false
     @AppStorage("spaceLensSunburst") private var sunburst = false

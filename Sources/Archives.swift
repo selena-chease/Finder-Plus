@@ -9,11 +9,17 @@ enum ArchiveFormat {
 
     private static let tarSuffixes = [".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst", ".tar", ".tgz", ".tbz", ".tbz2", ".txz", ".7z"]
 
+    /// The last part of every ending above: what any archive's name ends with.
+    private static let endings = [".zip", ".gz", ".bz2", ".xz", ".zst", ".tar", ".tgz", ".tbz", ".tbz2", ".txz", ".7z"]
+
     /// The format and the name without its archive ending, or nil for other files.
     static func detect(_ url: URL) -> (format: ArchiveFormat, base: String)? {
         let name = url.lastPathComponent
+        // Asked for every file listed, so the name is lowered once and not per ending.
+        let lowered = name.lowercased()
+        guard endings.contains(where: lowered.hasSuffix) else { return nil }
         func base(_ suffix: String) -> String? {
-            guard name.count > suffix.count, name.lowercased().hasSuffix(suffix) else { return nil }
+            guard name.count > suffix.count, lowered.hasSuffix(suffix) else { return nil }
             return String(name.dropLast(suffix.count))
         }
         if let base = base(".zip") { return (.zip, base) }
@@ -28,14 +34,18 @@ enum ArchiveFormat {
 }
 
 private enum ArchiveTool {
-    /// Without a UTF-8 locale `tar` refuses or garbles names with accents.
-    private static let environment = ["LC_ALL": "en_US.UTF-8", "PATH": "/usr/bin:/bin"]
+    /// Without a UTF-8 locale `tar` refuses or garbles names with accents. The
+    /// system's `tar` has no zstd of its own and runs the `zstd` program for
+    /// `.tar.zst`, which is only there once installed, as with Homebrew.
+    private static let environment = ["LC_ALL": "en_US.UTF-8", "PATH": "/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin"]
 
     /// Large archives take long, so there is no time limit.
     static func run(_ path: String, _ arguments: [String], output: FileHandle? = nil) -> Bool {
         let process = make(path, arguments)
         process.standardOutput = output ?? FileHandle.nullDevice
         do { try process.run() } catch { return false }
+        Unfinished.running(process)
+        defer { Unfinished.finished(process) }
         process.waitUntilExit()
         return process.terminationStatus == 0
     }
@@ -84,7 +94,7 @@ extension FileOps {
         let dest = uniqueDestination(for: parent.appendingPathComponent(name + ".zip"), in: parent, isFolder: false)
         var arguments = ["-c", "-k", "--sequesterRsrc"]
         var stage: URL?
-        defer { if let stage { try? FileManager.default.removeItem(at: stage) } }
+        defer { if let stage { Unfinished.discard(stage) } }
         if single {
             arguments += ["--keepParent", first.path]
         } else {
@@ -114,7 +124,7 @@ extension FileOps {
         // Do not publish the extracted tree until quarantine propagation has
         // succeeded. The private stage is removed on success or failure.
         let stage = try makeStage("extract", in: parent)
-        defer { try? fm.removeItem(at: stage) }
+        defer { Unfinished.discard(stage) }
         let output = stage.appendingPathComponent("contents")
         let done: Bool
         switch format {
@@ -154,6 +164,7 @@ extension FileOps {
     private static func makeStage(_ purpose: String, in parent: URL) throws -> URL {
         let stage = parent.appendingPathComponent(".finderplus-\(purpose)-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: stage, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        Unfinished.began(stage)
         return stage
     }
 }

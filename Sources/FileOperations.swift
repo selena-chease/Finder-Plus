@@ -153,10 +153,28 @@ enum ArchiveQuarantine {
     }
 
     static func apply(_ data: Data, to url: URL) throws {
-        let result = data.withUnsafeBytes {
-            setxattr(url.path, attribute, $0.baseAddress, $0.count, 0, XATTR_NOFOLLOW)
+        func set() -> Int32 {
+            data.withUnsafeBytes { setxattr(url.path, attribute, $0.baseAddress, $0.count, 0, XATTR_NOFOLLOW) }
         }
-        guard result == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        if set() == 0 { return }
+        var code = errno
+        // A read-only item can't be marked as it is. Archives of source trees
+        // are full of them (every object of a git repository), and a downloaded
+        // one could not be unpacked at all. Its permissions are opened for the
+        // mark and set back.
+        if code == EACCES || code == EPERM {
+            var info = stat()
+            if lstat(url.path, &info) == 0, info.st_mode & S_IFMT != S_IFLNK {
+                let mode = info.st_mode & 0o7777
+                if chmod(url.path, mode | S_IWUSR) == 0 {
+                    let done = set() == 0
+                    code = errno
+                    chmod(url.path, mode)
+                    if done { return }
+                }
+            }
+        }
+        throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
     }
 
     static func propagate(_ data: Data, to root: URL) throws {
@@ -408,6 +426,13 @@ enum FileOps {
         (try? FileManager.default.attributesOfItem(atPath: url.path)) != nil
     }
 
+    /// Whether moving to the Trash failed because the drive has none.
+    static func hasNoTrash(_ error: Error) -> Bool {
+        let cause = (error as? TrashBatchError)?.cause ?? error
+        let ns = cause as NSError
+        return ns.domain == NSCocoaErrorDomain && ns.code == NSFeatureUnsupportedError
+    }
+
     @discardableResult
     static func trash(_ urls: [URL], moveToTrash: (URL) throws -> URL = trashOne) throws -> [FileJournalEntry] {
         var trashed: [FileJournalEntry] = []
@@ -553,6 +578,10 @@ enum FileOps {
     /// Puts the items into a new folder beside the first one.
     static func newFolder(containing urls: [URL], named name: String) throws -> [FileJournalEntry] {
         guard let first = urls.first else { return [] }
+        // The same rules as for New Folder: an empty name would name the folder
+        // after the one it is in, and a "/" would cut the name short.
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, !name.contains("/"), !name.contains(":") else { throw FileOpsError.invalidName }
         let parent = first.deletingLastPathComponent()
         let folder = uniqueDestination(for: parent.appendingPathComponent(name, isDirectory: true), in: parent, isFolder: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
@@ -627,12 +656,20 @@ enum FileOps {
 
     /// Space a folder's contents take up, or the file itself when `url` is one.
     static func directorySize(_ url: URL, maxFiles: Int = 50_000) -> Int64 {
+        measure(url, maxFiles: maxFiles).size
+    }
+
+    /// The same, saying whether everything was counted. A folder with more than
+    /// `maxFiles` items is measured only that far, so its size is a lower bound
+    /// and must not be shown as if it were exact.
+    static func measure(_ url: URL, maxFiles: Int = 50_000) -> (size: Int64, complete: Bool) {
         var total: Int64 = 0
         var count = 0
+        var complete = true
         let keys: [URLResourceKey] = [.totalFileAllocatedSizeKey, .fileSizeKey, .isRegularFileKey]
         // The enumerator below finds nothing in a file.
         if let rv = try? url.resourceValues(forKeys: Set(keys)), rv.isRegularFile == true {
-            return Int64(rv.totalFileAllocatedSize ?? rv.fileSize ?? 0)
+            return (Int64(rv.totalFileAllocatedSize ?? rv.fileSize ?? 0), true)
         }
         if let en = FileManager.default.enumerator(
             at: url,
@@ -642,11 +679,12 @@ enum FileOps {
         ) {
             for case let fileURL as URL in en {
                 count += 1
-                if count > maxFiles { break }
+                // Also when the view that asked has gone: nobody waits for the rest.
+                if count > maxFiles || (count % 256 == 0 && Task.isCancelled) { complete = false; break }
                 guard let rv = try? fileURL.resourceValues(forKeys: Set(keys)), rv.isRegularFile == true else { continue }
                 total += Int64(rv.totalFileAllocatedSize ?? rv.fileSize ?? 0)
             }
         }
-        return total
+        return (total, complete)
     }
 }

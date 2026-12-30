@@ -85,11 +85,28 @@ struct FilePreviewPayload {
             guard let decoded = String(data: Data(data.prefix(data.count - data.count % 2)), encoding: .utf16) else { return nil }
             text = decoded
         } else {
-            // A capped read can end in the middle of a Unicode scalar.
             guard !data.contains(0) else { return nil }
-            text = String(decoding: data, as: UTF8.self)
+            text = decoded(data, cutShort: truncated)
         }
         return text + (truncated ? "\n\n" + L("… Preview limited to the first 512 KB.") : "")
+    }
+
+    /// Text that isn't UTF-8, such as a CSV exported in Windows-1250, in the
+    /// encoding it seems to be written in instead of with "�" for every accent.
+    static func decoded(_ data: Data, cutShort: Bool = false) -> String {
+        // A capped read can end in the middle of a Unicode scalar.
+        for dropped in 0...(cutShort ? 3 : 0) {
+            if let text = String(data: data.dropLast(dropped), encoding: .utf8) { return text }
+        }
+        let lenient = String(decoding: data, as: UTF8.self)
+        // A few damaged bytes in an otherwise UTF-8 text don't make it another encoding.
+        let damaged = lenient.unicodeScalars.reduce(0) { $0 + ($1 == "\u{FFFD}" ? 1 : 0) }
+        let accented = data.reduce(0) { $0 + ($1 >= 0x80 ? 1 : 0) }
+        guard damaged * 20 > accented else { return lenient }
+        var converted: NSString?
+        let found = NSString.stringEncoding(for: data, encodingOptions: [.allowLossyKey: false],
+                                            convertedString: &converted, usedLossyConversion: nil)
+        return found != 0 ? (converted as String?) ?? lenient : lenient
     }
 }
 

@@ -128,10 +128,49 @@ import Foundation
         let bad = try file("bad.zip", in: root, "not a zip"), before = names(root)
         Unit.check("FO-15", Unit.error { _ = try FileOps.extract(bad) } != nil && names(root) == before, names(root))
 
+        // A downloaded archive with read-only items in it, as every git repository has:
+        // each item gets the archive's mark, which a read-only one doesn't take as it is.
+        let locked = try folder("Locked", in: root), inner = try folder("objects", in: locked)
+        let object = try file("pack", in: inner, "p")
+        try fm.setAttributes([.posixPermissions: 0o444], ofItemAtPath: object.path)
+        try fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: inner.path)
+        let lockedZip = try FileOps.compress([locked])[0]
+        let mark = Data("0083;00000000;Safari;".utf8)
+        try ArchiveQuarantine.apply(mark, to: lockedZip)
+        let extractError = Unit.error { _ = try FileOps.extract(lockedZip) }
+        let copy = root.appendingPathComponent("Locked 2/Locked/objects/pack")
+        let mode = (try? fm.attributesOfItem(atPath: copy.path))?[.posixPermissions] as? Int
+        Unit.check("FO-17", extractError == nil && (try? ArchiveQuarantine.read(from: copy)) == mark && mode == 0o444
+            && !names(root).contains { $0.hasPrefix(".finderplus-") }, [extractError as Any, mode as Any, names(root)])
+        for url in [inner, copy.deletingLastPathComponent()] { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path) }
+
+        let stage = root.appendingPathComponent(".finderplus-extract-" + UUID().uuidString)
+        Unit.check("FO-18 only working folders are swept", Unfinished.isStage(stage)
+            && !Unfinished.isStage(root.appendingPathComponent(".finderplus-rename-" + UUID().uuidString))
+            && !Unfinished.isStage(root.appendingPathComponent(".finderplus-extract-notes")) && !Unfinished.isStage(root))
+        let noTrash = TrashBatchError(journal: [], cause: CocoaError(.featureUnsupported))
+        Unit.check("FO-19", FileOps.hasNoTrash(noTrash) && !FileOps.hasNoTrash(CocoaError(.fileNoSuchFile)))
+
         let sized = try folder("size", in: root)
         try Data(count: 10_000).write(to: sized.appendingPathComponent("f"))
         Unit.check("FO-16", FileOps.directorySize(root.appendingPathComponent("missing")) == 0
             && FileOps.directorySize(sized) >= 10_000, FileOps.directorySize(sized))
+        for name in ["g", "h", "i"] { try Data(count: 10_000).write(to: sized.appendingPathComponent(name)) }
+        let part = FileOps.measure(sized, maxFiles: 2), whole = FileOps.measure(sized)
+        Unit.check("FO-16 a size that was not counted to the end says so", !part.complete && whole.complete && part.size < whole.size
+            && Formatters.atLeast(whole.size, exact: false) == "≥ " + Formatters.atLeast(whole.size, exact: true), [part.size, whole.size])
+
+        // Saving a text keeps the file's permissions, and what it holds is replaced whole.
+        let note = try file("note.md", in: root, "old")
+        try fm.setAttributes([.posixPermissions: 0o640], ofItemAtPath: note.path)
+        try MarkdownPageView.write("new ő", to: note, encoding: .utf8)
+        let kept = (try? fm.attributesOfItem(atPath: note.path))?[.posixPermissions] as? Int
+        Unit.check("MD-01", text(note) == "new ő" && kept == 0o640 && !names(root).contains { $0.contains("note") && $0 != "note.md" },
+                   [kept as Any, names(root)])
+        // A text cut off in the middle of a letter still reads as UTF-8.
+        let cut = Data("abc é".utf8).dropLast(1)
+        Unit.check("PV-01", FilePreviewPayload.decoded(Data(cut), cutShort: true) == "abc " && FilePreviewPayload.decoded(Data("ő".utf8)) == "ő",
+                   FilePreviewPayload.decoded(Data(cut), cutShort: true))
 
         let found = ["a.tar.gz", "A.ZIP", "a.gz", "a.v1.7z", ".zip", "a.rar", "a.tar.bz2"].map { name in
             ArchiveFormat.detect(root.appendingPathComponent(name)).map { "\($0.format) \($0.base)" } ?? "none"
@@ -446,9 +485,9 @@ import Foundation
         let source = try folder("source", in: root), target = try folder("target", in: root)
         let from = source.resolvingSymlinksInPath().path, to = target.resolvingSymlinksInPath().path
         var job = SyncAutomation(name: "n", source: source.path, target: target.path)
-        Unit.check("SY-01", SyncJob.arguments(for: job) == ["-a", "-i", "--exclude=.git", from, to + "/"], SyncJob.arguments(for: job))
+        Unit.check("SY-01", SyncJob.arguments(for: job) == ["-a", "-K", "-i", "--exclude=.git", from, to + "/"], SyncJob.arguments(for: job))
         job.contentsOnly = true; job.keepNewer = true; job.excludes = []
-        Unit.check("SY-02", SyncJob.arguments(for: job) == ["-a", "-i", "--update", from + "/", to + "/"], SyncJob.arguments(for: job))
+        Unit.check("SY-02", SyncJob.arguments(for: job) == ["-a", "-K", "-i", "--update", from + "/", to + "/"], SyncJob.arguments(for: job))
 
         let secret = try file("secret", in: source), plain = try file("plain", in: source, "p")
         try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: secret.path)
@@ -456,5 +495,15 @@ import Foundation
         let error = Unit.error { _ = try SyncJob().run(job) } as? SyncError
         Unit.check("SY-03", error?.message.hasPrefix("Some files were not copied: ") == true
             && names(target) == ["plain"] && text(plain) == "p", error as Any)
+
+        // A file in the target where the source has a folder: rsync would delete the file.
+        let sub = try folder("sub", in: source)
+        _ = try file("inner", in: sub)
+        let mine = try file("sub", in: target, "mine")
+        let clash = Unit.error { _ = try SyncJob().run(job) } as? SyncError
+        Unit.check("SY-04", SyncJob.clash(in: job) == "sub" && clash?.message.contains("“sub”") == true && text(mine) == "mine",
+                   [SyncJob.clash(in: job) as Any, clash as Any])
+        job.excludes = ["sub"]
+        Unit.check("SY-05", SyncJob.clash(in: job) == nil, SyncJob.clash(in: job) as Any)
     }
 }

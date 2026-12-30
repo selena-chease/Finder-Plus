@@ -360,15 +360,17 @@ final class SearchModel: NSObject, ObservableObject {
                 }
                 let std = url.standardizedFileURL
                 let rv = try? std.resourceValues(forKeys: Set(keys))
-                let nameMatched = std.displayName.localizedCaseInsensitiveContains(needle)
-                    || std.lastPathComponent.localizedCaseInsensitiveContains(needle)
+                // Without regard to case or accents, as the Spotlight half of the
+                // search matches: "resume" finds "Résumé.pdf" in both.
+                let nameMatched = std.displayName.localizedStandardContains(needle)
+                    || std.lastPathComponent.localizedStandardContains(needle)
                 var contentMatched = false
                 if !nameMatched && contents && rv?.isDirectory != true && textExts.contains(std.pathExtension.lowercased()) {
                     if let handle = try? FileHandle(forReadingFrom: std) {
                         defer { try? handle.close() }
                         if let data = try? handle.read(upToCount: 100_000),
                            let text = String(data: data, encoding: .utf8),
-                           text.localizedCaseInsensitiveContains(needle) {
+                           text.localizedStandardContains(needle) {
                             contentMatched = true
                         }
                     }

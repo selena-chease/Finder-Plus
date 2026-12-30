@@ -61,26 +61,15 @@ enum AgentScanner {
         var dayClaude: [Date: Int64] = [:]
         var dayCodex: [Date: Int64] = [:]
 
-        // Claude Code JSONL logs
+        // Claude Code JSONL logs, with those of subagents in the folders below.
         let claudeRoot = home.appendingPathComponent(".claude/projects")
-        if let dirs = try? fm.contentsOfDirectory(at: claudeRoot, includingPropertiesForKeys: nil) {
-            for dir in dirs {
-                guard let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey]) else { continue }
-                for file in files where file.pathExtension == "jsonl" {
-                    let rv = try? file.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
-                    let mod = rv?.contentModificationDate ?? .distantPast
-                    guard mod >= cutoff, (rv?.fileSize ?? 0) < 25_000_000,
-                          let text = try? String(contentsOf: file, encoding: .utf8) else { continue }
-                    let day = cal.startOfDay(for: mod)
-                    for line in text.split(separator: "\n") where line.contains("\"usage\"") {
-                        guard let data = line.data(using: .utf8),
-                              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                              let msg = obj["message"] as? [String: Any],
-                              let u = msg["usage"] as? [String: Any] else { continue }
-                        let tok = Int64(u["input_tokens"] as? Int ?? 0) + Int64(u["output_tokens"] as? Int ?? 0) + Int64(u["cache_read_input_tokens"] as? Int ?? 0)
-                        dayClaude[day, default: 0] += tok
-                    }
-                }
+        var counted: Set<String> = []
+        if let files = fm.enumerator(at: claudeRoot, includingPropertiesForKeys: [.contentModificationDateKey]) {
+            for case let file as URL in files where file.pathExtension == "jsonl" {
+                let mod = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+                // Mapped, not read: a long session's log can be hundreds of megabytes.
+                guard mod >= cutoff, let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { continue }
+                addClaudeUsage(in: data, fallback: mod, calendar: cal, counted: &counted, to: &dayClaude)
             }
         }
 
@@ -114,18 +103,66 @@ enum AgentScanner {
         var codexSum: Int64 = 0
         let count = days == 1 ? 1 : (days <= 7 ? 7 : 10)
         let step = days <= 7 ? 1 : 3
+        let today = cal.startOfDay(for: Date())
         for i in stride(from: count - 1, through: 0, by: -1) {
-            let start = cal.startOfDay(for: Date().addingTimeInterval(-Double(i * step) * 86400))
-            let end = start.addingTimeInterval(Double(step) * 86400)
+            // The last bar ends with today, so ten bars of three days are the 30 days named.
+            let start = cal.date(byAdding: .day, value: -(i * step + step - 1), to: today) ?? today
+            let end = cal.date(byAdding: .day, value: step, to: start) ?? start
             var c: Int64 = 0
             var x: Int64 = 0
             for (d, v) in dayClaude where d >= start && d < end { c += v }
             for (d, v) in dayCodex where d >= start && d < end { x += v }
             claudeSum += c
             codexSum += x
-            buckets.append(UsageBucket(label: i == 0 ? "Today" : df.string(from: start), claude: c, codex: x))
+            buckets.append(UsageBucket(label: i == 0 && step == 1 ? "Today" : df.string(from: start), claude: c, codex: x))
         }
         return (buckets, claudeSum, codexSum)
+    }
+
+    /// Adds the tokens of one Claude Code log to the days they were used on.
+    ///
+    /// A reply is written once per block of its content, each line repeating the
+    /// same usage, and a resumed session copies earlier lines: each reply counts
+    /// once, by its message and request. The day is the line's own, since a
+    /// session can run over several; `fallback` is for lines without a time.
+    static func addClaudeUsage(in data: Data, fallback: Date, calendar: Calendar,
+                               counted: inout Set<String>, to days: inout [Date: Int64]) {
+        let marker = Array("\"usage\"".utf8)
+        let stamps = ISO8601DateFormatter()
+        stamps.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let plain = ISO8601DateFormatter()
+        // Parsing a date is slow next to reading a line; lines of the same hour share one.
+        var hours: [Substring: Date] = [:]
+        data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+            guard let base = bytes.baseAddress else { return }
+            var offset = 0
+            while offset < bytes.count {
+                let start = base + offset
+                let rest = bytes.count - offset
+                let length = memchr(start, 0x0A, rest).map { start.distance(to: UnsafeRawPointer($0)) } ?? rest
+                offset += length + 1
+                // Most lines hold no usage, and are passed over without being parsed.
+                guard length > 0, memmem(start, length, marker, marker.count) != nil else { continue }
+                let line = Data(bytesNoCopy: UnsafeMutableRawPointer(mutating: start), count: length, deallocator: .none)
+                guard let obj = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
+                      let msg = obj["message"] as? [String: Any],
+                      let u = msg["usage"] as? [String: Any] else { continue }
+                if let id = msg["id"] as? String {
+                    guard counted.insert(id + "|" + (obj["requestId"] as? String ?? "")).inserted else { continue }
+                }
+                var day = calendar.startOfDay(for: fallback)
+                if let stamp = obj["timestamp"] as? String, stamp.count >= 13 {
+                    let hour = stamp.prefix(13)
+                    if let known = hours[hour] { day = known }
+                    else if let date = stamps.date(from: stamp) ?? plain.date(from: stamp) {
+                        day = calendar.startOfDay(for: date)
+                        hours[hour] = day
+                    }
+                }
+                let tok = Int64(u["input_tokens"] as? Int ?? 0) + Int64(u["output_tokens"] as? Int ?? 0) + Int64(u["cache_read_input_tokens"] as? Int ?? 0)
+                days[day, default: 0] += tok
+            }
+        }
     }
 
     /// Reads lsof's field output: a "p<pid>" line, then "n<path>" for its folder.

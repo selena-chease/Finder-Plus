@@ -48,6 +48,42 @@ import CryptoKit
         let restoredSpecial = try ProtectedArchive.restore(specialArchive, into: tmp, master: key)
         let specialBytes = try Data(contentsOf: restoredSpecial.appendingPathComponent("-C"))
         precondition(specialBytes == bytes)
+        // A folder nobody may delete, as Documents and Desktop are, and a read-only
+        // one: both can be protected, and both must come back, as they were.
+        func tool(_ path: String, _ arguments: [String]) throws -> String {
+            let process = Process(), pipe = Pipe()
+            process.executableURL = URL(fileURLWithPath: path)
+            process.arguments = arguments
+            process.standardOutput = pipe
+            try process.run()
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            return String(decoding: data, as: UTF8.self)
+        }
+        let unlocked = tmp.appendingPathComponent("unlocked")
+        try fm.createDirectory(at: unlocked, withIntermediateDirectories: false)
+        let guarded = tmp.appendingPathComponent("Guarded"), readOnly = tmp.appendingPathComponent("ReadOnly")
+        for item in [guarded, readOnly] {
+            try fm.createDirectory(at: item.appendingPathComponent("sub"), withIntermediateDirectories: true)
+            try Data("kept".utf8).write(to: item.appendingPathComponent("sub/file"))
+        }
+        _ = try tool("/bin/chmod", ["+a", "group:everyone deny delete", guarded.path])
+        _ = try tool("/bin/chmod", ["555", readOnly.appendingPathComponent("sub").path, readOnly.path])
+        let backGuarded = try ProtectedArchive.restore(ProtectedArchive.protect(guarded, master: key).archive, into: unlocked, master: key)
+        let backReadOnly = try ProtectedArchive.restore(ProtectedArchive.protect(readOnly, master: key).archive, into: unlocked, master: key)
+        let rules = try tool("/bin/ls", ["-led", backGuarded.path])
+        let mode = try fm.attributesOfItem(atPath: backReadOnly.path)[.posixPermissions] as? Int
+        let guardedFile = try Data(contentsOf: backGuarded.appendingPathComponent("sub/file"))
+        let readOnlyFile = try Data(contentsOf: backReadOnly.appendingPathComponent("sub/file"))
+        precondition(guardedFile == Data("kept".utf8) && readOnlyFile == Data("kept".utf8))
+        precondition(rules.contains("deny delete"), "the access rule was lost: \(rules)")
+        precondition(mode == 0o555, "the permissions were lost: \(String(describing: mode))")
+        let left = try fm.contentsOfDirectory(atPath: unlocked.path).sorted()
+        precondition(left == ["Guarded", "ReadOnly"], "something was left behind: \(left)")
+        // So that the test's folder can be removed.
+        for item in [guarded, backGuarded] { _ = try tool("/bin/chmod", ["-N", item.path]) }
+        for item in [readOnly, backReadOnly] { _ = try tool("/bin/chmod", ["755", item.path, item.appendingPathComponent("sub").path]) }
+        print("PASS: Folders that can't be moved as they are, are unlocked with their permissions")
         try keyStore.change(current: old, new: new)
         do { _ = try keyStore.unlock(password: old); fatalError("Old password still works") } catch ProtectionError.wrongPassword {}
         let newKey = try keyStore.unlock(password: new)

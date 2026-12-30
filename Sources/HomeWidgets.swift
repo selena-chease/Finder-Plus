@@ -13,6 +13,14 @@ enum HomeWidgets {
         ("favorites", "Favorites"), ("servers", "Local Servers"),
     ]
 
+    /// The saved widgets this version can draw, each once. Another Mac on a newer
+    /// version may have synced one this build doesn't have; it stays saved.
+    static func known(_ ids: [String]) -> [String] {
+        let drawn = Set(all.map(\.id))
+        var seen: Set<String> = []
+        return ids.filter { drawn.contains($0) && seen.insert($0).inserted }
+    }
+
     /// Added by the user: AI Usage reads the agents' logs, Local Servers lists
     /// processes, and the others would crowd a new Home.
     private static let optional: Set = ["usage", "calendar", "countdown", "todo", "favorites", "servers"]
@@ -79,9 +87,20 @@ struct MacStatus: Equatable {
     var pluggedIn = true
     var memoryUsed: Int64 = 0
     var memoryTotal = Int64(ProcessInfo.processInfo.physicalMemory)
-    var uptime = ProcessInfo.processInfo.systemUptime
+    var uptime = MacStatus.sinceStartup()
 
     var memoryFraction: Double { memoryTotal > 0 ? Double(memoryUsed) / Double(memoryTotal) : 0 }
+
+    /// The time since the Mac was started. `systemUptime` leaves out the time
+    /// asleep, so a laptop would seem to have been restarted days later than it was.
+    static func sinceStartup() -> TimeInterval {
+        var started = timeval()
+        var size = MemoryLayout<timeval>.stride
+        guard sysctlbyname("kern.boottime", &started, &size, nil, 0) == 0, started.tv_sec > 0 else {
+            return ProcessInfo.processInfo.systemUptime
+        }
+        return max(0, Date().timeIntervalSince1970 - TimeInterval(started.tv_sec))
+    }
 
     static func read() -> MacStatus {
         var status = MacStatus()

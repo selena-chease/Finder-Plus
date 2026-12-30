@@ -142,6 +142,7 @@ struct RootView: View {
             store.applyAppIcon()
             window.attach(store: store)
             ShelfController.shared.attach(store: store)
+            Task.detached(priority: .utility) { Unfinished.sweep() }
             if store.openLastFolderOnLaunch, window.selection == .home, let last = store.lastFolder {
                 Task {
                     guard await Task.detached(operation: { FileManager.default.fileExists(atPath: last) }).value,
@@ -154,6 +155,8 @@ struct RootView: View {
         .onOpenURL { url in if ProtectedArchive.isProtected(url) { window.unlock([url]) } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
             SyncRunner.shared.cancelAll()
+            Unfinished.finishBeforeQuit()
+            TrashOrigins.shared.flush()
             store.flushState()
             store.cloud.finishBeforeQuit()
         }
@@ -172,10 +175,14 @@ struct RootView: View {
                 if let progress = window.transferProgress {
                     TransferProgressBanner(progress: progress).transition(.fromBelow)
                 }
+                if let note = window.workingNotes.last {
+                    WorkingToast(text: note.text).transition(.fromBelow)
+                }
                 if let message = window.statusMessage {
                     StatusToast(message: message, window: window).transition(.fromBelow)
                 }
             }
+            .animation(Theme.motion(.easeOut(duration: 0.2), reduce: reduceMotion), value: window.workingNotes.last)
             // Only coming and going moves; the text and the bar inside change at once.
             .animation(Theme.motion(.easeOut(duration: 0.2), reduce: reduceMotion), value: window.transferProgress?.id)
             .animation(Theme.motion(.easeOut(duration: 0.2), reduce: reduceMotion), value: window.statusMessage == nil)
@@ -248,6 +255,26 @@ private extension AnyTransition {
 
 /// What just happened, for four seconds, with Undo when it can be undone. It
 /// stays while the pointer is over it, so Undo doesn't go away under the click.
+/// Names an operation that is still running.
+private struct WorkingToast: View {
+    let text: String
+    @EnvironmentObject var store: AppStore
+
+    var body: some View {
+        HStack(spacing: 9) {
+            ProgressView().controlSize(.small)
+            Text(L10n.ui(text, store.locale)).font(.system(size: 12, weight: .medium))
+        }
+        .foregroundStyle(Theme.text)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 9)
+        .background(Capsule().fill(Theme.elevated))
+        .overlay(Capsule().strokeBorder(Theme.stroke))
+        .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct StatusToast: View {
     let message: String
     // Given by the root view, which has it outside of the environment.
@@ -306,7 +333,7 @@ struct DetailView: View {
                 case .aiAgents:
                     AIAgentsView()
                 case .spaceLens:
-                    SpaceLensView()
+                    SpaceLensView(model: window.spaceLens)
                 case .sync:
                     SyncView()
                 case .aboutMac:
@@ -498,7 +525,9 @@ struct GoToFolderSheet: View {
 
     private func autocomplete() {
         let input = path.trimmingCharacters(in: .whitespaces)
-        if let first = Self.pathCompletions(for: input).first {
+        // Those listed while typing, in the background: listing the folder here
+        // would hold up the window on a drive that is slow to answer.
+        if (input.hasPrefix("/") || input.hasPrefix("~")), let first = completions.first {
             path = first
         } else if let first = nameMatches.first {
             path = first.path
@@ -624,7 +653,9 @@ struct FilesCommands: Commands {
                 .keyboardShortcut("n", modifiers: [.command, .control])
                 .disabled(!can.actOnFiles)
             Button("New File") {
-                if let window, window.folderOnScreen != nil { window.newFile(in: window.currentToolFolder) }
+                // In the folder shown, like New Folder: inside a selected folder the
+                // new file would not appear, and could not be named.
+                if let window, window.folderOnScreen != nil { window.newFile(in: window.focusedBrowser.directory) }
             }
             .disabled(!can.changeFolder)
             if store?.showWorkspaces != false {
@@ -633,11 +664,12 @@ struct FilesCommands: Commands {
             }
             Divider()
             // Settings has no tabs: there `⌘W` closes the window.
+            // With no tab left, `⌘W` closes the window as it does everywhere else.
             Button("Close Tab") {
-                if let window { window.closeActiveTab() } else { NSApp.keyWindow?.performClose(nil) }
+                if let window, window.activeTab != nil { window.closeActiveTab() } else { NSApp.keyWindow?.performClose(nil) }
             }
             .keyboardShortcut("w")
-            .disabled(window.map { $0.activeTab == nil || $0.activeTab?.pinned == true } ?? false)
+            .disabled(window?.activeTab?.pinned == true)
             Button("Next Tab") { window?.cycleTab(by: 1) }
                 .keyboardShortcut(.tab, modifiers: [.control])
             Button("Previous Tab") { window?.cycleTab(by: -1) }
@@ -838,8 +870,14 @@ struct FilesCommands: Commands {
                 .keyboardShortcut("e", modifiers: [.command, .option, .shift])
                 .disabled(window?.canOpenInTools == false)
         }
+        // Not when Workspaces is switched off in Settings › Features, which hides
+        // them "in the sidebar, Home, and menus".
+        if store?.showWorkspaces != false {
         CommandMenu("Workspaces") {
-            let workspaces = Array((store?.workspaces ?? []).prefix(9))
+            // In the order of the sidebar, so ⌃1 is the first one shown there.
+            let saved = store?.workspaces ?? []
+            let order = store?.sidebarOrder("workspaces", ids: saved.map { $0.id.uuidString }) ?? []
+            let workspaces = Array(order.compactMap { id in saved.first { $0.id.uuidString == id } }.prefix(9))
             ForEach(Array(workspaces.enumerated()), id: \.element.id) { index, ws in
                 Button(ws.name) { window?.selection = .workspace(ws.id) }
                     .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .control)
@@ -847,6 +885,7 @@ struct FilesCommands: Commands {
             if workspaces.isEmpty {
                 Text("No workspaces yet")
             }
+        }
         }
     }
 
