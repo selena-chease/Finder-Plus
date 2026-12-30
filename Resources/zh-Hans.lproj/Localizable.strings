@@ -1116,9 +1116,9 @@
 "The drive couldn’t be renamed to “%@”. The name may be too long or have characters this drive doesn’t allow." = "无法将驱动器重命名为“%@”。名称可能过长，或包含此驱动器不允许的字符。";
 "ICLOUD" = "ICLOUD";
 "Sync through iCloud Drive" = "通过 iCloud 云盘同步";
-"Keeps favorites, workspaces, saved layouts, the appearance and the Home page the same on your Macs" = "让个人收藏、工作区、已存储的布局、外观和主页在你的各台 Mac 上保持一致";
+"Keeps favorites, tags, workspaces, saved layouts, the appearance and the Home page the same on your Macs" = "让个人收藏、标签、工作区、已存储的布局、外观和主页在你的各台 Mac 上保持一致";
 "Use the settings already in iCloud Drive?" = "要使用 iCloud 云盘中已有的设置吗？";
-"The appearance and the Home page of this Mac change to the ones saved there. The favorites, workspaces and saved layouts of both are kept." = "这台 Mac 的外观和主页将更改为其中存储的内容。双方的个人收藏、工作区和已存储的布局都会保留。";
+"The appearance and the Home page of this Mac change to the ones saved there. The favorites, tags, workspaces and saved layouts of both are kept." = "这台 Mac 的外观和主页将更改为其中存储的内容。双方的个人收藏、标签、工作区和已存储的布局都会保留。";
 "Turn On" = "打开";
 "Up to date. Last checked at %@." = "已是最新。上次检查时间：%@。";
 "iCloud Drive isn’t available on this Mac. Turn it on in System Settings." = "iCloud 云盘在这台 Mac 上不可用。请在“系统设置”中将其打开。";

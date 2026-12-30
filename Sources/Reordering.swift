@@ -101,7 +101,14 @@ extension View {
 /// A plain button inside a larger item that can be dragged. With the styles of the
 /// system the button keeps the mouse, and the item only moves from the area around it.
 struct DraggableButtonStyle: PrimitiveButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.onTapGesture { configuration.trigger() }
+    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+        let button = configuration.label.onTapGesture { configuration.trigger() }
+        // With Keyboard Navigation on, Tab reaches it and Space presses it, as other buttons.
+        if NSApp?.isFullKeyboardAccessEnabled == true {
+            button.focusable(interactions: .activate)
+                .onKeyPress(.space) { configuration.trigger(); return .handled }
+        } else {
+            button
+        }
     }
 }

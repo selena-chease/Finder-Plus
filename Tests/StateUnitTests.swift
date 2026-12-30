@@ -34,6 +34,7 @@ import Foundation
         try await navigation(in: folder("navigation", in: root))
         try await keyboard(in: folder("keyboard", in: root))
         try await cloudSync(in: folder("cloud", in: root))
+        try await cloudTags(in: folder("cloud-tags", in: root))
         try await vault()
         try shelf(in: folder("shelf", in: root))
         try fm.removeItem(at: root)
@@ -193,6 +194,97 @@ import Foundation
         var left = one, right = two
         left.merge(two); right.merge(one)
         Unit.check("CS-16", left == right && left.entries["x"]?.value == "2" && left.entries["y"]?.value == "1" && left.entries["z"]?.value == nil && left.merge(right).isEmpty)
+    }
+
+    /// Colours, hidden rows, order, and tags made or deleted in the app.
+    @MainActor static func cloudTags(in root: URL) async throws {
+        let drive = try folder("Drive", in: root)
+        func mac(_ name: String) throws -> AppStore {
+            AppStore(support: try folder("\(name)-support", in: root), cloudDrive: drive, home: "/Users/\(name)")
+        }
+        let a = try mac("anna"), b = try mac("bela"), url = a.cloud.file.url
+        func shared() -> CloudDocument? { (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(CloudDocument.self, from: $0) } }
+        func state(_ store: AppStore) -> [Any] {
+            [store.tagColors, store.hiddenSidebarItems, store.createdTags, store.deletedTags, store.sidebarGroupOrders["tags"] ?? []]
+        }
+        func same(_ done: () -> Bool) async -> Bool { await Unit.settle(12, done) }
+
+        a.createTag("Work/Now", color: 0x112233)
+        a.setTagColor("Both", 0xAA0000)
+        a.hideSidebarItem("tags", "Quiet")
+        a.hideSidebarItem("tools", "clean")
+        a.deletedTags = ["Gone"]
+        a.sidebarGroupOrders["tags"] = ["Both", "Work/Now", "Quiet"]
+        a.iCloudSync = true
+        var ok = await same { shared()?.entries["tagColors/Both"] != nil }
+        Unit.check("CS-17 sent", ok && shared()?.entries["tagsHidden/Quiet"]?.value == "true" && shared()?.entries["tagsListed/Work/Now"]?.value == "true"
+            && shared()?.entries["tagsListed/Gone"]?.value == "false" && shared()?.entries.keys.contains { $0.contains("clean") } == false, shared()?.entries.keys.sorted() as Any)
+
+        // The second Mac takes over what both have; its own tags are kept and sent.
+        b.setTagColor("Both", 0x00BB00)
+        b.setTagColor("Mine", 0x0000CC)
+        b.createTag("Mine", color: 0x0000CC)
+        b.hideSidebarItem("tags", "Mine")
+        b.hideSidebarItem("tools", "sync")
+        b.sidebarGroupOrders["tags"] = ["Both", "Mine"]
+        b.iCloudSync = true
+        ok = await same { a.tagColors.count == 3 && a.isSidebarHidden("tags", "Mine") && a.createdTags.contains("Mine") }
+        let colors = ["Work/Now": 0x112233, "Both": 0xAA0000, "Mine": 0x0000CC]
+        Unit.check("CS-17 colors", ok && a.tagColors == colors && b.tagColors == colors, [a.tagColors, b.tagColors])
+        Unit.check("CS-17 hidden", Set(b.hiddenSidebarItems) == ["tags/Mine", "tools/sync", "tags/Quiet"] && Set(a.hiddenSidebarItems) == ["tags/Quiet", "tools/clean", "tags/Mine"],
+                   [a.hiddenSidebarItems, b.hiddenSidebarItems])
+        Unit.check("CS-17 listed", Set(b.createdTags) == ["Mine", "Work/Now"] && b.deletedTags == ["Gone"] && a.deletedTags == ["Gone"], state(b))
+        Unit.check("CS-17 order", b.sidebarGroupOrders["tags"] == ["Both", "Mine", "Work/Now", "Quiet"], state(b))
+
+        // Different things changed on both at once, then a new order.
+        a.setTagColor("Mine", 0x777777)
+        a.showSidebarItem("tags", "Quiet")
+        b.setTagColor("Both", nil)
+        b.hideSidebarItem("tags", "Work/Now")
+        ok = await same { b.tagColors["Mine"] == 0x777777 && a.tagColors["Both"] == nil && !b.isSidebarHidden("tags", "Quiet") && a.isSidebarHidden("tags", "Work/Now") }
+        Unit.check("CS-18 both at once", ok && b.tagColors["Both"] == nil && a.tagColors["Mine"] == 0x777777, [state(a), state(b)])
+        b.sidebarGroupOrders["tags"] = ["Quiet", "Mine", "Both", "Work/Now"]
+        ok = await same { a.sidebarGroupOrders["tags"] == ["Quiet", "Mine", "Both", "Work/Now"] }
+        Unit.check("CS-18 order", ok, state(a))
+
+        // Renamed, deleted, and in use again.
+        a.tagRenamed("Mine", to: "Ours")
+        ok = await same { b.createdTags.contains("Ours") && b.deletedTags.contains("Mine") && b.tagColors["Ours"] == 0x777777 && b.sidebarGroupOrders["tags"] == ["Quiet", "Ours", "Both", "Work/Now"] }
+        Unit.check("CS-19 renamed", ok && b.tagColors["Mine"] == nil && !b.createdTags.contains("Mine") && b.isSidebarHidden("tags", "Ours") && !b.isSidebarHidden("tags", "Mine"), state(b))
+        a.tagRenamed("Work/Now", to: nil)
+        ok = await same { b.deletedTags.contains("Work/Now") && b.tagColors["Work/Now"] == nil && b.sidebarGroupOrders["tags"] == ["Quiet", "Ours", "Both"] }
+        Unit.check("CS-19 deleted", ok && b.createdTags == ["Ours"] && !b.isSidebarHidden("tags", "Work/Now"), state(b))
+        b.restoreTag("Work/Now")
+        ok = await same { !a.deletedTags.contains("Work/Now") }
+        Unit.check("CS-19 in use again", ok && !b.deletedTags.contains("Work/Now"), [state(a), state(b)])
+        try await Task.sleep(nanoseconds: 2_500_000_000)
+        let quiet = try Data(contentsOf: url)
+        try await Task.sleep(nanoseconds: 2_500_000_000)
+        Unit.check("CS-19 no echo", try Data(contentsOf: url) == quiet)
+
+        // A Mac that synced with a version without tags: the shared ones win there too.
+        b.iCloudSync = false
+        b.setTagColor("Ours", 0x010101)
+        b.setTagColor("Late", 0x020202)
+        b.iCloudSync = true
+        b.flushState()
+        b.cloud.set(on: false)
+        let notes = b.supportDir.appendingPathComponent("cloud-sync.json")
+        var memory = try JSONSerialization.jsonObject(with: Data(contentsOf: notes)) as! [String: Any]
+        func withoutTags(_ entries: Any?) -> [String: Any] {
+            (entries as? [String: Any] ?? [:]).filter { !$0.key.hasPrefix("tag") && $0.key != "order.tags" }
+        }
+        var document = memory["document"] as! [String: Any]
+        document["entries"] = withoutTags(document["entries"])
+        memory["document"] = document
+        memory["seen"] = withoutTags(memory["seen"])
+        memory["fields"] = nil
+        try JSONSerialization.data(withJSONObject: memory).write(to: notes)
+        let updated = try mac("bela")
+        ok = await same { updated.tagColors["Ours"] == 0x777777 && a.tagColors["Late"] == 0x020202 }
+        Unit.check("CS-20", ok && updated.iCloudSync && a.tagColors["Ours"] == 0x777777, [state(a), state(updated)])
+        updated.iCloudSync = false
+        a.iCloudSync = false
     }
 
     // MARK: Comparing folders

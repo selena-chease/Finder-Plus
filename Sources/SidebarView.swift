@@ -599,7 +599,8 @@ struct SidebarView: View {
         } else if let found = unlistedDiscoveredServers.first(where: { "discovered:" + $0.id == id }) {
             Button { connectTarget = NetworkServer(name: found.name, address: found.address) } label: {
                 SidebarLabel(label("network", id, found.name), symbol: "externaldrive.connected.to.line.below")
-            }.buttonStyle(.plain)
+                    .contentShape(Rectangle())
+            }.buttonStyle(DraggableButtonStyle())
                 .modifier(reorderRow(group: "network", id: id, order: order))
                 .contextMenu { rowMenu("network", id, name: found.name) }
         }
@@ -764,7 +765,8 @@ private struct SidebarNavigationButton<Label: View>: View {
                 .padding(.horizontal, -3)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        // On macOS 15 a plain button keeps the mouse, and the row can't be dragged.
+        .buttonStyle(DraggableButtonStyle())
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -834,7 +836,7 @@ struct SidebarTabRow: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(DraggableButtonStyle())
             if tab.pinned {
                 Image(systemName: "pin.fill")
                     .font(.system(size: 8))

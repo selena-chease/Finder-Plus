@@ -1116,9 +1116,9 @@
 "The drive couldn’t be renamed to “%@”. The name may be too long or have characters this drive doesn’t allow." = "ドライブの名前を“%@”に変更できませんでした。名前が長すぎるか、このドライブで使えない文字が含まれている可能性があります。";
 "ICLOUD" = "ICLOUD";
 "Sync through iCloud Drive" = "iCloud Driveで同期";
-"Keeps favorites, workspaces, saved layouts, the appearance and the Home page the same on your Macs" = "よく使う項目、ワークスペース、保存したレイアウト、外観、ホームページをお使いのMacで同じに保ちます";
+"Keeps favorites, tags, workspaces, saved layouts, the appearance and the Home page the same on your Macs" = "よく使う項目、タグ、ワークスペース、保存したレイアウト、外観、ホームページをお使いのMacで同じに保ちます";
 "Use the settings already in iCloud Drive?" = "iCloud Driveにある設定を使用しますか？";
-"The appearance and the Home page of this Mac change to the ones saved there. The favorites, workspaces and saved layouts of both are kept." = "このMacの外観とホームページは、そこに保存されているものに変わります。よく使う項目、ワークスペース、保存したレイアウトは両方とも残ります。";
+"The appearance and the Home page of this Mac change to the ones saved there. The favorites, tags, workspaces and saved layouts of both are kept." = "このMacの外観とホームページは、そこに保存されているものに変わります。よく使う項目、タグ、ワークスペース、保存したレイアウトは両方とも残ります。";
 "Turn On" = "オンにする";
 "Up to date. Last checked at %@." = "最新の状態です。最終確認：%@";
 "iCloud Drive isn’t available on this Mac. Turn it on in System Settings." = "このMacではiCloud Driveを利用できません。システム設定でオンにしてください。";

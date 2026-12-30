@@ -1116,9 +1116,9 @@
 "The drive couldn’t be renamed to “%@”. The name may be too long or have characters this drive doesn’t allow." = "Das Laufwerk konnte nicht in „%@“ umbenannt werden. Der Name ist möglicherweise zu lang oder enthält Zeichen, die dieses Laufwerk nicht zulässt.";
 "ICLOUD" = "ICLOUD";
 "Sync through iCloud Drive" = "Über iCloud Drive synchronisieren";
-"Keeps favorites, workspaces, saved layouts, the appearance and the Home page the same on your Macs" = "Hält Favoriten, Arbeitsbereiche, gesicherte Layouts, das Erscheinungsbild und die Startseite auf deinen Macs gleich";
+"Keeps favorites, tags, workspaces, saved layouts, the appearance and the Home page the same on your Macs" = "Hält Favoriten, Tags, Arbeitsbereiche, gesicherte Layouts, das Erscheinungsbild und die Startseite auf deinen Macs gleich";
 "Use the settings already in iCloud Drive?" = "Die Einstellungen aus iCloud Drive verwenden?";
-"The appearance and the Home page of this Mac change to the ones saved there. The favorites, workspaces and saved layouts of both are kept." = "Erscheinungsbild und Startseite dieses Mac werden durch die dort gesicherten ersetzt. Favoriten, Arbeitsbereiche und gesicherte Layouts von beiden bleiben erhalten.";
+"The appearance and the Home page of this Mac change to the ones saved there. The favorites, tags, workspaces and saved layouts of both are kept." = "Erscheinungsbild und Startseite dieses Mac werden durch die dort gesicherten ersetzt. Favoriten, Tags, Arbeitsbereiche und gesicherte Layouts von beiden bleiben erhalten.";
 "Turn On" = "Aktivieren";
 "Up to date. Last checked at %@." = "Aktuell. Zuletzt geprüft um %@.";
 "iCloud Drive isn’t available on this Mac. Turn it on in System Settings." = "iCloud Drive ist auf diesem Mac nicht verfügbar. Aktiviere es in den Systemeinstellungen.";

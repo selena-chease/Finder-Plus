@@ -265,7 +265,7 @@ struct SettingsView: View {
 
             SettingsCard(title: "ICLOUD") {
                 CloudSyncRow(sync: store.cloud, isOn: $store.iCloudSync) { isOn in
-                    settingsToggle("Sync through iCloud Drive", subtitle: "Keeps favorites, workspaces, saved layouts, the appearance and the Home page the same on your Macs", isOn: isOn)
+                    settingsToggle("Sync through iCloud Drive", subtitle: "Keeps favorites, tags, workspaces, saved layouts, the appearance and the Home page the same on your Macs", isOn: isOn)
                 }
             }
 

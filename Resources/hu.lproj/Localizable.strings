@@ -1116,9 +1116,9 @@
 "The drive couldn’t be renamed to “%@”. The name may be too long or have characters this drive doesn’t allow." = "A meghajtó nem nevezhető át erre: „%@”. A név túl hosszú lehet, vagy olyan karakter van benne, amelyet ez a meghajtó nem enged meg.";
 "ICLOUD" = "ICLOUD";
 "Sync through iCloud Drive" = "Szinkronizálás az iCloud Drive-on át";
-"Keeps favorites, workspaces, saved layouts, the appearance and the Home page the same on your Macs" = "A kedvencek, a munkaterületek, a mentett elrendezések, a megjelenés és a Kezdőlap azonos marad a Mac gépein";
+"Keeps favorites, tags, workspaces, saved layouts, the appearance and the Home page the same on your Macs" = "A kedvencek, a címkék, a munkaterületek, a mentett elrendezések, a megjelenés és a Kezdőlap azonos marad a Mac gépein";
 "Use the settings already in iCloud Drive?" = "Az iCloud Drive-ban már meglévő beállításokat használja?";
-"The appearance and the Home page of this Mac change to the ones saved there. The favorites, workspaces and saved layouts of both are kept." = "Ennek a Macnek a megjelenése és Kezdőlapja az ott mentettre változik. A kedvencek, a munkaterületek és a mentett elrendezések mindkét helyről megmaradnak.";
+"The appearance and the Home page of this Mac change to the ones saved there. The favorites, tags, workspaces and saved layouts of both are kept." = "Ennek a Macnek a megjelenése és Kezdőlapja az ott mentettre változik. A kedvencek, a címkék, a munkaterületek és a mentett elrendezések mindkét helyről megmaradnak.";
 "Turn On" = "Bekapcsolás";
 "Up to date. Last checked at %@." = "Naprakész. Utolsó ellenőrzés: %@.";
 "iCloud Drive isn’t available on this Mac. Turn it on in System Settings." = "Az iCloud Drive nem érhető el ezen a Macen. Kapcsolja be a Rendszerbeállításokban.";

@@ -47,6 +47,8 @@ The window has four parts: the sidebar on the left, the tabs and actions at the 
 The sidebar groups are Home, Locations, Drives, Workspaces, Collections, Favorites, Tags, Network and Tools. **⌥⌘S** hides the sidebar or brings it back.
 
 - Drag rows to reorder them within a group.
+- A file dropped on a row of **Locations** goes into that folder, and a file dropped on the Trash goes to the Trash.
+- A file or folder dropped anywhere in **Favorites** always becomes a new favorite where the line shows. The original stays where it is and does not go into the folder under the pointer.
 - Drag the edge of the sidebar to set its width, which the app remembers. Double-click the edge to return to the original width.
 - Drives that can be ejected have an eject button at the end of their row.
 - AirDrop is next to the **Share** button in the header and in the **File** menu. It sends the selected files; with nothing selected, it opens Finder's AirDrop window.
@@ -322,7 +324,7 @@ Most file operations can be undone: the app uses the Trash instead of deleting, 
 | While holding ⌥ | Always copy |
 | While holding ⌘ | Always move |
 
-**Opening a folder while dragging:** hold the files over a folder or drive for a moment. It blinks twice and opens, so you can go on into its subfolders and drop the files there. This works in every view, on the Computer page, on tag pages and in the sidebar. In Columns the next column opens, and in Tree the folder expands in place.
+**Opening a folder while dragging:** hold the files over a folder or drive for a moment. It blinks twice and opens, so you can go on into its subfolders and drop the files there. This works in every view, on the Computer page, on tag pages and in the sidebar, except in Favorites. In Columns the next column opens, and in Tree the folder expands in place.
 
 - If there is a folder under the pointer in the folder that has just opened, it opens only once you move the pointer.
 - You can set the delay, or turn the feature off, in **System Settings → Accessibility → Pointer Control**.
@@ -685,12 +687,13 @@ The switch **Settings → General → Sync through iCloud Drive** keeps your Mac
 
 | Shared | Kept separately on each Mac |
 | --- | --- |
-| Favorites and their order, workspaces with their notes and webpages, saved layouts, pinned folders | Open tabs, recent items, collections, protected items and passwords, tags |
+| Favorites and their order, tag settings (colors, hidden tags, order, tags created or deleted in the app), workspaces with their notes and webpages, saved layouts, pinned folders | Open tabs, recent items, collections, protected items and passwords, the tags on your files |
 | Every setting on the Appearance page | Network servers, folder syncs, chosen applications, language, window settings |
 | Home: widgets, Quick Note, countdown, clocks, weather city, built-in backdrop | Your own backdrop picture |
 
-- **Turning it on on the second Mac:** if there are already settings in iCloud, the app asks first. The appearance and Home are taken from there, and the favorites, workspaces and layouts of both Macs are kept. Two different Quick Notes are joined together.
+- **Turning it on on the second Mac:** if there are already settings in iCloud, the app asks first. The appearance and Home are taken from there, and the favorites, tags, workspaces and layouts of both Macs are kept. If a tag has a color in both places, the one in iCloud stays. Two different Quick Notes are joined together.
 - **Conflicts:** if you change the same setting or workspace on two Macs, the later change is kept. An item deleted on one Mac also disappears from the others.
+- **Tags:** renaming or deleting a tag changes only the files of that Mac. On the other Macs the tag leaves the lists, and it appears again once you open a folder there with a file that still has it.
 - **Folders:** only the link is shared, not the files. Locations inside your home folder also work with a different user name; others work where the folder exists in the same place.
 - **The file:** `Finder Plus Sync.json` in the `Finder Plus` folder of iCloud Drive. It is readable text, so don't write passwords in workspace notes or in the Quick Note.
 

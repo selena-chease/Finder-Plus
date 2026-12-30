@@ -61,6 +61,9 @@ enum CloudFields {
         let read: (AppStore, CloudPaths) -> [String: String]
         /// Nil removes the item.
         let write: (AppStore, CloudPaths, [String: String?]) -> Void
+        /// Items with the same key made on two Macs are one and the same, so like a
+        /// setting the shared one is taken over when a Mac joins.
+        var sharedWins = false
     }
 
     static func encode<T: Encodable>(_ value: T) -> String? {
@@ -122,6 +125,16 @@ enum CloudFields {
         })
     }
 
+    /// What is kept per tag, by its name. The files that carry a tag aren't touched.
+    private static func tags<T: Codable>(_ key: String, read: @escaping (AppStore) -> [String: T], write: @escaping (AppStore, String, T?) -> Void) -> List {
+        List(key: key, read: { store, _ in read(store).compactMapValues { encode($0) } }, write: { store, _, changes in
+            for (name, text) in changes.sorted(by: { $0.key < $1.key }) {
+                guard let text else { write(store, name, nil); continue }
+                if let value = decode(T.self, text) { write(store, name, value) }
+            }
+        }, sharedWins: true)
+    }
+
     static let note = "home.note"
 
     static let settings: [Setting] = [
@@ -145,7 +158,15 @@ enum CloudFields {
         order("order.workspaces", group: "workspaces") { store, _ in store.workspaces.map { ($0.id.uuidString, $0.id.uuidString) } },
         order("order.favorites", group: "favorites") { store, paths in
             store.folderBookmarks.map { ("bookmark:" + $0.id.uuidString, paths.shared($0.path)) }
-        }
+        },
+        // The order as it was saved, not as it is listed: each Mac finds tags of its
+        // own, and only some time after the start.
+        Setting(key: "order.tags", read: { store, _ in store.sidebarGroupOrders["tags"].flatMap { encode($0) } }, write: { store, _, text in
+            guard let names = decode([String].self, text) else { return }
+            let current = store.sidebarGroupOrders["tags"]
+            let next = SidebarOrdering.keepingAbsent(from: (current ?? []).filter { !store.deletedTags.contains($0) }, in: names)
+            if next != current { store.sidebarGroupOrders["tags"] = next }
+        })
     ]
 
     static let lists: [List] = [
@@ -160,13 +181,34 @@ enum CloudFields {
              { item, paths in FolderBookmark(id: pathID, name: item.name, path: paths.shared(item.path)) },
              { item, paths in FolderBookmark(name: item.name, path: paths.local(item.path)) },
              keeping: { old, new in FolderBookmark(id: old.id, name: new.name, path: new.path) }),
-        list("pins", \.pinnedFolders, id: { $0 }, { $1.shared($0) }, { $1.local($0) })
+        list("pins", \.pinnedFolders, id: { $0 }, { $1.shared($0) }, { $1.local($0) }),
+        tags("tagColors", read: { $0.tagColors }, write: { $0.setTagColor($1, $2) }),
+        tags("tagsHidden", read: { store in
+            let hidden = store.hiddenSidebarItems.filter { $0.hasPrefix("tags/") }.map { (String($0.dropFirst(5)), true) }
+            return Dictionary(hidden, uniquingKeysWith: { first, _ in first })
+        }, write: { store, name, hidden in
+            if hidden == true { store.hideSidebarItem("tags", name) } else if store.isSidebarHidden("tags", name) { store.showSidebarItem("tags", name) }
+        }),
+        // True for a tag made in the app, false for a deleted one.
+        tags("tagsListed", read: { store in
+            Dictionary(store.deletedTags.map { ($0, false) } + store.createdTags.map { ($0, true) }, uniquingKeysWith: { first, _ in first })
+        }, write: { store, name, listed in
+            if listed != true, store.createdTags.contains(name) { store.createdTags.removeAll { $0 == name } }
+            if listed != false { store.restoreTag(name) }
+            if listed == true, !store.createdTags.contains(name) { store.createdTags.append(name) }
+            if listed == false, !store.deletedTags.contains(name) { store.deletedTags.append(name) }
+        })
     ]
     /// Each Mac has its own ids for favorites, so the file holds none.
     private static let pathID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
 
     static let settingKeys = Set(settings.map(\.key))
+    static let names = (settings.map(\.key) + lists.map(\.key)).sorted()
     static func isItem(_ key: String) -> Bool { lists.contains { key.hasPrefix($0.key + "/") } }
+    /// Whether a Mac that joins takes over the shared value instead of sending its own.
+    static func sharedWins(_ key: String) -> Bool {
+        settingKeys.contains(key) || lists.contains { $0.sharedWins && key.hasPrefix($0.key + "/") }
+    }
 
     static func read(_ store: AppStore, _ paths: CloudPaths) -> [String: String] {
         var found: [String: String] = [:]
@@ -291,6 +333,8 @@ final class CloudSync: ObservableObject {
         /// The values as this Mac had them then. They can differ from the shared
         /// ones, for example a choice only a newer version knows.
         var seen: [String: String] = [:]
+        /// What the version that saved this could share; nil before that was noted.
+        var fields: [String]?
     }
 
     @Published private(set) var status = Status.off
@@ -304,6 +348,9 @@ final class CloudSync: ObservableObject {
     private var remembered: Memory?
     /// Turned on just now: the shared settings win over the ones of this Mac.
     private var joining = false
+    /// This version shares more than the one that last synced here. What another Mac
+    /// shared of it wins, so none of it is sent before the file was read.
+    private var updated: Bool { memory.fields != CloudFields.names }
     private var running = false, runAgain = false
     private var session = 0
     private var noticeWork: DispatchWorkItem?, localWork: DispatchWorkItem?
@@ -420,6 +467,7 @@ final class CloudSync: ObservableObject {
             finish(error as? CloudFile.Problem ?? .unreadable)
         case .success(let contents):
             if joining { join(contents.merged, store) } else { noteChanges(); accept(memory.document.merge(contents.merged), store) }
+            if updated { memory.fields = CloudFields.names; noteChanges() }
             remember()
             guard memory.document != contents.main || contents.hasConflicts else { return finish(nil) }
             let file = file, presenter = presenter, document = memory.document
@@ -458,23 +506,25 @@ final class CloudSync: ObservableObject {
     /// the shared settings are taken over.
     private func join(_ shared: CloudDocument, _ store: AppStore) {
         joining = false
+        memory.fields = CloudFields.names
         backUpStore(store)
         let before = CloudFields.read(store, paths)
         // An item missing here comes back rather than being deleted on every Mac.
         for key in memory.seen.keys where before[key] == nil && CloudFields.isItem(key) { memory.seen[key] = nil }
-        noteChanges { !CloudFields.settingKeys.contains($0) }
+        // An item deleted on the other Macs but still here is kept.
+        let theirs = shared.entries.filter { CloudFields.sharedWins($0.key) && $0.value.value != nil }
+        noteChanges { !CloudFields.settingKeys.contains($0) && theirs[$0] == nil }
         var taken = memory.document.merge(shared)
-        for key in CloudFields.settingKeys {
-            guard let entry = shared.entries[key] else { continue }
+        for (key, entry) in theirs {
             if memory.seen[key] != before[key] || memory.document.entries[key] != entry { taken.insert(key) }
             memory.document.entries[key] = entry
         }
         // Two notes written separately are put together instead of losing one.
         let mine = store.homeNote, wasShared = memory.seen[CloudFields.note] == CloudFields.encode(mine)
         accept(taken, store)
-        let theirs = store.homeNote
-        if !wasShared, !mine.isEmpty, !theirs.contains(mine) {
-            store.homeNote = theirs.isEmpty || mine.contains(theirs) ? mine : theirs + "\n\n" + mine
+        let sharedNote = store.homeNote
+        if !wasShared, !mine.isEmpty, !sharedNote.contains(mine) {
+            store.homeNote = sharedNote.isEmpty || mine.contains(sharedNote) ? mine : sharedNote + "\n\n" + mine
         }
         noteChanges()
     }
@@ -491,7 +541,7 @@ final class CloudSync: ObservableObject {
         }
         for (key, value) in now where memory.seen[key] != value && included(key) {
             // Shared before this version knew it: that value is taken over, not replaced.
-            if memory.seen[key] == nil, CloudFields.settingKeys.contains(key), memory.document.entries[key]?.value != nil { continue }
+            if memory.seen[key] == nil, CloudFields.sharedWins(key), updated || memory.document.entries[key]?.value != nil { continue }
             note(key, value)
         }
         for key in memory.seen.keys where now[key] == nil && CloudFields.isItem(key) && included(key) { note(key, nil) }
@@ -571,7 +621,7 @@ struct CloudSyncRow<Row: View>: View {
             Button(L("Turn On")) { isOn = true }
             Button(L("Cancel"), role: .cancel) {}
         } message: {
-            Text(L("The appearance and the Home page of this Mac change to the ones saved there. The favorites, workspaces and saved layouts of both are kept."))
+            Text(L("The appearance and the Home page of this Mac change to the ones saved there. The favorites, tags, workspaces and saved layouts of both are kept."))
         }
         if let message {
             Text(message)

@@ -100,10 +100,11 @@ State persists to `~/Library/Application Support/Finder Plus/store.json` (automa
 
 **Settings → General → Sync through iCloud Drive** keeps your Macs the same. It is off by default; turn it on on each Mac that should take part. It needs iCloud Drive, not a developer account or a server.
 
-- **Shared:** favorites and their order, workspaces with their notes and webpages, saved layouts, pinned folders, everything under `Settings → Appearance`, and the Home page (widgets, Quick Note, countdown, clocks, weather city and built-in backdrop).
-- **Kept on each Mac:** open tabs, recents, collections, protected items and passwords, tags, network servers, folder synchronizations, chosen apps, language, window settings, and your own backdrop image.
-- **Turning it on on another Mac** asks first when settings are already in iCloud: that Mac takes over the shared appearance and Home page, and the favorites, workspaces and layouts of both are kept. Two different Quick Notes are put together. The previous state is saved as `store.before-sync.json`.
+- **Shared:** favorites and their order, tag settings (colors, tags hidden from the sidebar, their order, and tags created or deleted in Finder Plus), workspaces with their notes and webpages, saved layouts, pinned folders, everything under `Settings → Appearance`, and the Home page (widgets, Quick Note, countdown, clocks, weather city and built-in backdrop).
+- **Kept on each Mac:** open tabs, recents, collections, protected items and passwords, the tags on your files, network servers, folder synchronizations, chosen apps, language, window settings, and your own backdrop image.
+- **Turning it on on another Mac** asks first when settings are already in iCloud: that Mac takes over the shared appearance and Home page, and the favorites, tags, workspaces and layouts of both are kept. A tag that has a color on both takes the one from iCloud. Two different Quick Notes are put together. The previous state is saved as `store.before-sync.json`.
 - **Changes:** when two Macs change the same setting or the same workspace, the later change wins. Deleting an item deletes it on all of them. A file that can't be read is never overwritten.
+- **Tags:** renaming or deleting a tag changes the files of that Mac only. On the others it leaves the lists, and it is listed again once you open a folder there with a file that still has it.
 - **Folders:** only the reference is shared, never the files. Paths in the home folder are stored as `~/…`, so they also work under another user name; other paths work where the same folder exists.
 - **The file:** `Finder Plus/Finder Plus Sync.json` in iCloud Drive, as readable text and protected only by your Apple Account. Don't keep passwords in workspace notes or in the Quick Note. If it is deleted while sync is on, it is written again.
 - **Reset to defaults** also turns sync off, so the other Macs keep their settings.

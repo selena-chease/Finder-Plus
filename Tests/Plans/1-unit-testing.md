@@ -271,6 +271,10 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | CS-14 | Start again with sync on | On, with the same items | ✓ |
 | CS-15 | No iCloud Drive on this Mac | Reported, no folder made | ✓ |
 | CS-16 | Merge two documents in both orders, with equal times and deletions | The same result | ✓ |
+| CS-17 | Turn it on on two Macs with tag colors, hidden, created and deleted tags and an order | Tags of both kept; the shared color wins; other hidden rows stay on their Mac | ✓ |
+| CS-18 | Change different tags on both at once; then a new order | Both changes and the order arrive | ✓ |
+| CS-19 | Rename a tag, delete one, use the deleted one again; wait | The other Mac's lists follow; the file isn't written again | ✓ |
+| CS-20 | Start with what a version without tag sync had noted | The shared colors are taken over, the Mac's other ones sent | ✓ |
 | WS-01 | `transfer` onto a clash without a resolution | `pendingConflict` set; no file changed | ✓ |
 | WS-02 | `transfer` as a move with `.replace` | New content in place, `Moved 1 item to …` | ✓ |
 | WS-03 | `undoLast` after WS-02 | Both original files back; `Undid last action (1 item)`; `canRedo` is true | ✓ |

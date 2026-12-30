@@ -687,12 +687,13 @@ A **Beállítások → Általános → Szinkronizálás az iCloud Drive-on át**
 
 | Közös | Gépenként külön marad |
 | --- | --- |
-| Kedvencek és sorrendjük, munkaterületek a jegyzeteikkel és weboldalaikkal, mentett elrendezések, kitűzött mappák | Nyitott lapok, előzmények, gyűjtemények, védett elemek és jelszavak, címkék |
+| Kedvencek és sorrendjük, a címkék beállításai (színek, elrejtett címkék, sorrend, a programban létrehozott és törölt címkék), munkaterületek a jegyzeteikkel és weboldalaikkal, mentett elrendezések, kitűzött mappák | Nyitott lapok, előzmények, gyűjtemények, védett elemek és jelszavak, a fájlokon lévő címkék |
 | A Megjelenés lap minden beállítása | Hálózati szerverek, mappaszinkronok, választott alkalmazások, nyelv, ablakbeállítások |
 | A Kezdőlap: widgetek, gyorsjegyzet, visszaszámláló, órák, időjárás városa, beépített háttér | Saját háttérkép |
 
-- **Bekapcsolás a második gépen:** ha az iCloudban már vannak beállítások, a program előbb rákérdez. A megjelenést és a Kezdőlapot onnan veszi át, a kedvencek, a munkaterületek és az elrendezések mindkét gépről megmaradnak. Két eltérő gyorsjegyzetet összefűz.
+- **Bekapcsolás a második gépen:** ha az iCloudban már vannak beállítások, a program előbb rákérdez. A megjelenést és a Kezdőlapot onnan veszi át, a kedvencek, a címkék, a munkaterületek és az elrendezések mindkét gépről megmaradnak. Ha egy címkének mindkét helyen van színe, az iCloudban lévő marad. Két eltérő gyorsjegyzetet összefűz.
 - **Ütközés:** ha két gépen ugyanazt a beállítást vagy munkaterületet módosítja, a későbbi módosítás marad meg. Az egyik gépen törölt elem a többiről is eltűnik.
+- **Címkék:** az átnevezés és a törlés csak az adott gép fájljait módosítja. A többi gépen a címke eltűnik a listákból, és akkor jelenik meg újra, ha ott megnyit egy mappát, amelyben egy fájlon még rajta van.
 - **Mappák:** csak a hivatkozás közös, a fájlok nem. A saját mappán belüli helyek eltérő felhasználónévvel is működnek, a többi ott, ahol a mappa ugyanazon a helyen megvan.
 - **A fájl:** az iCloud Drive `Finder Plus` mappájában lévő `Finder Plus Sync.json`. Olvasható szöveg, ezért ne írjon jelszót a munkaterületek jegyzeteibe vagy a gyorsjegyzetbe.
 
