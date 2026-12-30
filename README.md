@@ -15,8 +15,7 @@
 <p align="center">
   <a href="https://selena-chease.github.io/Finder-Plus/">Website</a> ·
   <a href="https://github.com/selena-chease/Finder-Plus/releases/latest">Download</a> ·
-  <a href="GUIDE.md">Guide</a> ·
-  <a href="USER_GUIDE.md">User guide</a> ·
+  <a href="USER_GUIDE.en.md">User guide</a> ·
   <a href="USER_GUIDE.hu.md">Hungarian guide</a> ·
   <a href="ROADMAP.md">Roadmap</a>
 </p>
@@ -124,11 +123,11 @@ open "Finder Plus.app"
 ## Privacy and security
 
 - Files are processed on your Mac. Encryption, conversion and compression never upload anything.
-- Sync between your Macs is off by default. When on, it keeps one file in your own iCloud Drive; see [iCloud sync](GUIDE.md#icloud-sync).
+- Sync between your Macs is off by default. When on, it keeps one file in your own iCloud Drive; see [iCloud sync](USER_GUIDE.en.md#sync-between-your-macs).
 - The weather widget uses Open-Meteo, and network drives connect only when you ask.
 - Cleanup tools move items to the Trash. Only emptying the Trash is permanent, and the app says so first.
-- The app is not sandboxed, so that it can work with your folders. Full Disk Access is optional; see [Permissions](GUIDE.md#permissions).
-- There is no password reset for protected archives or the Private Vault. Read [Password protection](GUIDE.md#password-protection) before you rely on them.
+- The app is not sandboxed, so that it can work with your folders. Full Disk Access is optional; see [Permissions](USER_GUIDE.en.md#permissions).
+- There is no password reset for protected archives or the Private Vault. Read [Password protection](USER_GUIDE.en.md#password-protection) before you rely on them.
 
 ## Development
 
@@ -140,14 +139,13 @@ Run all tests with:
 ./Scripts/test_all.sh
 ```
 
-The [guide](GUIDE.md#tests) lists the individual test scripts.
+The [user guide](USER_GUIDE.en.md#tests) lists the individual test scripts.
 
 The interface is available in 10 languages.
 
 ## Documentation
 
-- [Guide](GUIDE.md): every feature in detail
-- [User guide](USER_GUIDE.md): how to use the app and how it makes its decisions
+- [User guide](USER_GUIDE.en.md): every feature in detail, how to use the app and how it makes its decisions
 - [Felhasználói útmutató](USER_GUIDE.hu.md): the full user guide in Hungarian
 - [Roadmap](ROADMAP.md): what comes next
 
