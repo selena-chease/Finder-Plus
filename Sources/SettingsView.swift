@@ -263,6 +263,12 @@ struct SettingsView: View {
                 }
             }
 
+            SettingsCard(title: "ICLOUD") {
+                CloudSyncRow(sync: store.cloud, isOn: $store.iCloudSync) { isOn in
+                    settingsToggle("Sync through iCloud Drive", subtitle: "Keeps favorites, workspaces, saved layouts, the appearance and the Home page the same on your Macs", isOn: isOn)
+                }
+            }
+
             SettingsCard(title: "RESET") {
                 settingsRow("Reset to defaults", subtitle: "Restores settings, recents, the Home page and the sidebar order") {
                     settingsButton(L("Reset…")) { confirmReset = true }

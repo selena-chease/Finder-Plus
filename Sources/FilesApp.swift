@@ -149,6 +149,7 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
             SyncRunner.shared.cancelAll()
             store.flushState()
+            store.cloud.finishBeforeQuit()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             // Finder may have changed a file's tags while this app was inactive.

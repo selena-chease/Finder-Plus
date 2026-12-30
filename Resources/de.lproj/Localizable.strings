@@ -1114,3 +1114,13 @@
 "Unknown size" = "Unbekannte Größe";
 "Network" = "Netzwerk";
 "The drive couldn’t be renamed to “%@”. The name may be too long or have characters this drive doesn’t allow." = "Das Laufwerk konnte nicht in „%@“ umbenannt werden. Der Name ist möglicherweise zu lang oder enthält Zeichen, die dieses Laufwerk nicht zulässt.";
+"ICLOUD" = "ICLOUD";
+"Sync through iCloud Drive" = "Über iCloud Drive synchronisieren";
+"Keeps favorites, workspaces, saved layouts, the appearance and the Home page the same on your Macs" = "Hält Favoriten, Arbeitsbereiche, gesicherte Layouts, das Erscheinungsbild und die Startseite auf deinen Macs gleich";
+"Use the settings already in iCloud Drive?" = "Die Einstellungen aus iCloud Drive verwenden?";
+"The appearance and the Home page of this Mac change to the ones saved there. The favorites, workspaces and saved layouts of both are kept." = "Erscheinungsbild und Startseite dieses Mac werden durch die dort gesicherten ersetzt. Favoriten, Arbeitsbereiche und gesicherte Layouts von beiden bleiben erhalten.";
+"Turn On" = "Aktivieren";
+"Up to date. Last checked at %@." = "Aktuell. Zuletzt geprüft um %@.";
+"iCloud Drive isn’t available on this Mac. Turn it on in System Settings." = "iCloud Drive ist auf diesem Mac nicht verfügbar. Aktiviere es in den Systemeinstellungen.";
+"The sync file in iCloud Drive couldn’t be read. Finder Plus keeps trying, and nothing is overwritten." = "Die Synchronisierungsdatei in iCloud Drive konnte nicht gelesen werden. Finder Plus versucht es weiter und überschreibt nichts.";
+"The sync file couldn’t be saved to iCloud Drive. Finder Plus keeps trying." = "Die Synchronisierungsdatei konnte nicht in iCloud Drive gesichert werden. Finder Plus versucht es weiter.";

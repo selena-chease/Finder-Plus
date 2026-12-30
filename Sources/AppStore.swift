@@ -192,6 +192,7 @@ struct PersistedState: Codable {
     var appIcon: String?
     var weatherCity: WeatherCity?
     var syncAutomations: [SyncAutomation]?
+    var iCloudSync: Bool?
 
     // The old layout was shared by all tabs. Assign it only to the previously
     // active tab (the one it was last displayed in), not to every restored tab.
@@ -313,6 +314,16 @@ final class AppStore: ObservableObject {
         }
     }
 
+    /// Shares favorites, workspaces, layouts, the appearance and the Home page through iCloud Drive.
+    @Published var iCloudSync = false {
+        didSet {
+            save()
+            if !isLoading { cloud.set(on: iCloudSync) }
+        }
+    }
+    private(set) lazy var cloud = CloudSync(store: self, support: supportDir, drive: cloudDrive, home: home)
+    private let cloudDrive: URL, home: String
+
     // Transient hints shown in the sidebar (not persisted)
     @Published var freeableHint: Int64?
     @Published var packageCountHint: Int?
@@ -329,7 +340,9 @@ final class AppStore: ObservableObject {
     private var saveWorkItem: DispatchWorkItem?
     private let saveQueue = DispatchQueue(label: "com.kristof.finderplus.store.save", qos: .utility)
 
-    let supportDir: URL = {
+    let supportDir: URL
+
+    private static func defaultSupportDir() -> URL {
         let fm = FileManager.default
         let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let base = appSupport.appendingPathComponent("Finder Plus", isDirectory: true)
@@ -340,12 +353,16 @@ final class AppStore: ObservableObject {
             try? fm.copyItem(at: legacyStore, to: newStore)
         }
         return base
-    }()
+    }
 
     private var saveURL: URL { supportDir.appendingPathComponent("store.json") }
     private var isLoading = false
 
-    init() {
+    /// The folders are only given by tests, to stand in for two Macs.
+    init(support: URL? = nil, cloudDrive: URL? = nil, home: String? = nil) {
+        supportDir = support ?? Self.defaultSupportDir()
+        self.cloudDrive = cloudDrive ?? CloudFile.iCloudDrive
+        self.home = home ?? FileManager.default.homeDirectoryForCurrentUser.path
         ScriptRunner.editor = { [weak self] in self?.scriptEditor }
         isLoading = true
         let data = try? Data(contentsOf: saveURL)
@@ -379,6 +396,7 @@ final class AppStore: ObservableObject {
         else if shouldMigrate { save() }
         applyAppIcon()
         refreshSystemLocations()
+        cloud.set(on: iCloudSync, atLaunch: true)
         let nc = NSWorkspace.shared.notificationCenter
         nc.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.refreshSystemLocations() }
@@ -466,6 +484,7 @@ final class AppStore: ObservableObject {
         appIcon = state.appIcon ?? AppIconVariant.finderPlus.rawValue
         weatherCity = state.weatherCity ?? WeatherCity.presets[0]
         syncAutomations = state.syncAutomations ?? []
+        iCloudSync = state.iCloudSync ?? false
     }
 
     /// Drives used to be listed under Locations. Their order, names and removals
@@ -521,6 +540,8 @@ final class AppStore: ObservableObject {
         ListColumns.files.reset()
         ListColumns.drives.reset()
         save(immediately: true)
+        // Off after a reset, so the other Macs keep their settings.
+        cloud.set(on: iCloudSync)
     }
 
     /// A renamed drive has another path, and so does everything on it.
@@ -562,6 +583,14 @@ final class AppStore: ObservableObject {
     }
 
     func flushState() { save(immediately: true) }
+
+    /// Changes that came from another Mac: saved at once, and not reported as made here.
+    func takeOver(_ change: () -> Void) {
+        isLoading = true
+        change()
+        isLoading = false
+        save(immediately: true)
+    }
 
     private var snapshot: PersistedState {
         var state = PersistedState()
@@ -631,6 +660,7 @@ final class AppStore: ObservableObject {
         state.appIcon = appIcon
         state.weatherCity = weatherCity
         state.syncAutomations = syncAutomations
+        state.iCloudSync = iCloudSync
         return state
     }
 
@@ -646,7 +676,10 @@ final class AppStore: ObservableObject {
         }
         saveWorkItem = work
         if immediately { saveQueue.sync { work.perform() } }
-        else { saveQueue.asyncAfter(deadline: .now() + 0.2, execute: work) }
+        else {
+            saveQueue.asyncAfter(deadline: .now() + 0.2, execute: work)
+            cloud.storeChanged()
+        }
     }
 
     func searchView(for kind: SearchResult.Kind) -> TagViewMode {

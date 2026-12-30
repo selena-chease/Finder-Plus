@@ -33,10 +33,166 @@ import Foundation
         try await history(store, in: folder("history", in: root))
         try await navigation(in: folder("navigation", in: root))
         try await keyboard(in: folder("keyboard", in: root))
+        try await cloudSync(in: folder("cloud", in: root))
         try await vault()
         try shelf(in: folder("shelf", in: root))
         try fm.removeItem(at: root)
         Unit.finish()
+    }
+
+    // MARK: Sync through iCloud Drive
+
+    /// Two Macs with users of different names, sharing one iCloud Drive folder.
+    @MainActor static func cloudSync(in root: URL) async throws {
+        let drive = try folder("Drive", in: root)
+        func mac(_ name: String, drive: URL? = nil) throws -> AppStore {
+            AppStore(support: try folder("\(name)-support", in: root), cloudDrive: drive ?? root.appendingPathComponent("Drive"), home: "/Users/\(name)")
+        }
+        func synced(_ store: AppStore) -> Bool { if case .synced = store.cloud.status { true } else { false } }
+        let a = try mac("anna"), b = try mac("bela"), url = a.cloud.file.url
+        func shared() -> CloudDocument? { (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(CloudDocument.self, from: $0) } }
+        /// Both Macs hold the same and neither has something to send.
+        func same(_ done: () -> Bool) async -> Bool { await Unit.settle(12, done) }
+
+        // Off: nothing is written.
+        a.homeNote = "private"
+        try await Task.sleep(nanoseconds: 1_300_000_000)
+        Unit.check("CS-01", !a.iCloudSync && a.cloud.status == .off && fm.enumeratorNames(drive).isEmpty, fm.enumeratorNames(drive))
+
+        let project = Workspace(name: "Project", paths: ["/Users/anna/Project", "/Volumes/Disk"], note: "plan")
+        a.workspaces = [project]
+        a.folderBookmarks = [FolderBookmark(name: "Work", path: "/Users/anna/Work"), FolderBookmark(name: "Both", path: "/Users/anna/Both")]
+        a.savedLayouts = [SavedLayout(name: "L", layoutMode: "single", paths: ["/Users/anna"])]
+        a.pinnedFolders = ["/Users/anna/Work"]
+        a.appearance = "light"
+        a.themeAccent = 0x123456
+        a.folderIconStyle = .finder
+        a.homeNote = "from anna"
+        a.recentPaths = ["/Users/anna/secret"]
+        a.networkServers = [NetworkServer(name: "S", address: "smb://host/share", username: "anna")]
+        a.iCloudSync = true
+        var ok = await same { synced(a) && shared()?.entries["home.note"]?.value == "\"from anna\"" }
+        let text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        Unit.check("CS-02", ok && text.contains("~/Work") && !text.contains("/Users/anna") && !text.contains("secret") && !text.contains("smb:"), text)
+
+        // The second Mac takes over the settings; the items of both are kept.
+        let own = Workspace(name: "Own")
+        b.workspaces = [own]
+        b.folderBookmarks = [FolderBookmark(name: "Both", path: "/Users/bela/Both"), FolderBookmark(name: "Mine", path: "/Users/bela/Mine")]
+        let kept = b.folderBookmarks[0].id
+        b.homeNote = "from bela"
+        b.appearance = "dark"
+        b.iCloudSync = true
+        ok = await same { synced(b) && a.workspaces.count == 2 && a.folderBookmarks.count == 3 && a.homeNote == b.homeNote }
+        Unit.check("CS-03 settings", ok && b.appearance == "light" && b.themeAccent == 0x123456 && b.folderIconStyle == .finder && a.appearance == "light",
+                   [b.appearance, "\(b.themeAccent)", "\(a.workspaces.count) \(a.folderBookmarks.map(\.path))"])
+        Unit.check("CS-03 notes", b.homeNote == "from anna\n\nfrom bela" && a.homeNote == b.homeNote, [a.homeNote, b.homeNote])
+        Unit.check("CS-03 items", Set(b.folderBookmarks.map(\.path)) == ["/Users/bela/Work", "/Users/bela/Both", "/Users/bela/Mine"] && b.folderBookmarks.first?.id == kept
+            && Set(a.folderBookmarks.map(\.path)) == ["/Users/anna/Work", "/Users/anna/Both", "/Users/anna/Mine"]
+            && b.workspaces.first { $0.id == project.id }?.paths == ["/Users/bela/Project", "/Volumes/Disk"]
+            && b.savedLayouts.first?.paths == ["/Users/bela"] && b.pinnedFolders == ["/Users/bela/Work"], b.folderBookmarks.map(\.path))
+        Unit.check("CS-04", b.networkServers.isEmpty && b.recentPaths.isEmpty && fm.fileExists(atPath: b.supportDir.appendingPathComponent("store.before-sync.json").path))
+
+        // Changes, deletions and orders go both ways, without echoes.
+        b.workspaces.removeAll { $0.id == own.id }
+        b.folderBookmarks.removeAll { $0.name == "Mine" }
+        ok = await same { a.workspaces.map(\.id) == [project.id] && a.folderBookmarks.count == 2 }
+        Unit.check("CS-05 deleted there", ok, a.workspaces.map(\.name))
+        a.workspaces[0].note = "changed"
+        a.homeWallpaperPath = "/Users/anna/own.jpg"
+        b.themeAccent = 0x654321
+        ok = await same { b.workspaces.first?.note == "changed" && a.themeAccent == 0x654321 }
+        Unit.check("CS-05 both at once", ok && b.homeWallpaperPath == "aurora" && a.homeWallpaperPath == "/Users/anna/own.jpg", [b.workspaces.first?.note as Any, a.themeAccent])
+        func names(_ store: AppStore) -> [String] {
+            store.sidebarOrder("favorites", ids: store.folderBookmarks.map { "bookmark:" + $0.id.uuidString }).compactMap { row in
+                store.folderBookmarks.first { "bookmark:" + $0.id.uuidString == row }?.name
+            }
+        }
+        let rows = a.sidebarOrder("favorites", ids: a.folderBookmarks.map { "bookmark:" + $0.id.uuidString }), before = names(a)
+        a.reorderSidebar("favorites", ids: rows, source: rows[1], target: SidebarInsertion(row: rows[0], edge: .before))
+        ok = await same { names(b) == before.reversed() }
+        Unit.check("CS-06", ok && names(a) == before.reversed(), [names(a), names(b)])
+        try await Task.sleep(nanoseconds: 2_500_000_000)
+        let quiet = try Data(contentsOf: url), date = try fm.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
+        a.recentPaths = ["/x"]; b.recentPaths = ["/y"]
+        try await Task.sleep(nanoseconds: 2_500_000_000)
+        Unit.check("CS-07", try Data(contentsOf: url) == quiet && (try fm.attributesOfItem(atPath: url.path)[.modificationDate] as? Date) == date)
+
+        // What the file holds from a newer version stays, and changes nothing here.
+        var newer = shared()!
+        newer.entries["future.setting"] = .init(value: "1", changed: 1)
+        newer.entries["look.folderIcons"] = .init(value: "\"crystal\"", changed: Date().timeIntervalSince1970 + 5)
+        try JSONEncoder().encode(newer).write(to: url, options: .atomic)
+        a.cloud.sync(); b.cloud.sync()
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        a.homeNote = "after"
+        ok = await same { b.homeNote == "after" }
+        Unit.check("CS-08", ok && shared()?.entries["future.setting"]?.value == "1" && shared()?.entries["look.folderIcons"]?.value == "\"crystal\""
+            && a.folderIconStyle == .finder, shared()?.entries["look.folderIcons"] as Any)
+
+        // A damaged file is never written over; the changes are sent once it is readable.
+        let good = try Data(contentsOf: url)
+        try Data("{broken".utf8).write(to: url, options: .atomic)
+        a.homeNote = "while broken"
+        ok = await same { a.cloud.status == .unreadable }
+        try await Task.sleep(nanoseconds: 1_300_000_000)
+        Unit.check("CS-09 damaged", ok && self.text(url) == "{broken" && a.homeNote == "while broken" && a.workspaces.count == 1, a.cloud.status)
+        try good.write(to: url, options: .atomic)
+        a.cloud.sync()
+        ok = await same { b.homeNote == "while broken" }
+        Unit.check("CS-09 readable again", ok, b.homeNote)
+        // Deleted by hand, it is written again, and no Mac loses anything.
+        try fm.removeItem(at: url)
+        a.cloud.sync()
+        ok = await same { shared()?.entries["home.note"]?.value == "\"while broken\"" }
+        Unit.check("CS-10", ok && a.workspaces.count == 1 && b.workspaces.count == 1 && b.folderBookmarks.count == 2)
+        // The second file iCloud makes when two Macs create theirs at once.
+        var second = CloudDocument()
+        second.entries["home.note"] = .init(value: "\"second file\"", changed: Date().timeIntervalSince1970 + 5)
+        try JSONEncoder().encode(second).write(to: a.cloud.file.folder.appendingPathComponent("Finder Plus Sync 2.json"))
+        a.cloud.sync()
+        ok = await same { a.homeNote == "second file" && b.homeNote == "second file" && shared()?.entries["home.note"]?.value == "\"second file\"" }
+        Unit.check("CS-11", ok, [a.homeNote, b.homeNote])
+
+        // Changed right before quitting, and while the other Mac was closed.
+        b.iCloudSync = false
+        a.homeNote = "last words"
+        a.flushState()
+        a.cloud.finishBeforeQuit()
+        Unit.check("CS-12 sent on quitting", shared()?.entries["home.note"]?.value == "\"last words\"", shared()?.entries["home.note"] as Any)
+        a.iCloudSync = false
+        a.homeNote = "not shared"
+        try await Task.sleep(nanoseconds: 1_300_000_000)
+        Unit.check("CS-12 off again", shared()?.entries["home.note"]?.value == "\"last words\"" && b.homeNote == "second file")
+
+        // Resetting turns the sync off, and turning it on again deletes nothing.
+        b.iCloudSync = true
+        ok = await same { b.homeNote == "last words" }
+        b.resetToDefaults()
+        Unit.check("CS-13 reset", ok && !b.iCloudSync && b.cloud.status == .off && b.savedLayouts.isEmpty && shared()?.entries["look.appearance"]?.value == "\"light\"")
+        b.iCloudSync = true
+        ok = await same { b.savedLayouts.count == 1 && b.appearance == "light" }
+        Unit.check("CS-13 on again", ok && shared()?.entries.filter { $0.key.hasPrefix("layouts/") }.allSatisfy { $0.value.value != nil } == true, b.savedLayouts.count)
+        b.flushState()
+        let reopened = try mac("bela")
+        ok = await same { synced(reopened) }
+        Unit.check("CS-14", ok && reopened.iCloudSync && reopened.savedLayouts.count == 1 && reopened.homeNote == b.homeNote)
+        reopened.iCloudSync = false
+        b.iCloudSync = false
+
+        let away = try mac("carol", drive: root.appendingPathComponent("No Drive"))
+        away.iCloudSync = true
+        ok = await same { away.cloud.status == .unavailable }
+        Unit.check("CS-15", ok && !fm.fileExists(atPath: root.path + "/No Drive"), away.cloud.status)
+        away.iCloudSync = false
+
+        // Merging gives the same in any order, also for changes made at the same moment.
+        var one = CloudDocument(), two = CloudDocument()
+        one.entries = ["x": .init(value: "1", changed: 5), "y": .init(value: "1", changed: 9), "z": .init(value: nil, changed: 7)]
+        two.entries = ["x": .init(value: "2", changed: 5), "y": .init(value: nil, changed: 8), "z": .init(value: "3", changed: 6)]
+        var left = one, right = two
+        left.merge(two); right.merge(one)
+        Unit.check("CS-16", left == right && left.entries["x"]?.value == "2" && left.entries["y"]?.value == "1" && left.entries["z"]?.value == nil && left.merge(right).isEmpty)
     }
 
     // MARK: Comparing folders
@@ -382,6 +538,7 @@ import Foundation
         state.language = "hu"
         state.appIcon = AppIconVariant.glassFolder.rawValue
         state.weatherCity = WeatherCity.presets[3]
+        state.iCloudSync = true
         state.syncAutomations = [SyncAutomation(name: "s", source: "/a", target: "/b", lastResult: SyncResult(date: Date(timeIntervalSince1970: 1), copied: 2, error: "e"))]
         return state
     }
