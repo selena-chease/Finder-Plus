@@ -953,6 +953,7 @@
 "macOS only lets Finder Plus read the Trash with Full Disk Access." = "A macOS csak Teljes lemezhozzáféréssel engedi, hogy a Finder Plus beolvassa a Kukát.";
 "“%@” is no longer in the Trash." = "A(z) „%@” már nincs a Kukában.";
 "“%@” is locked. Unlock it in Get Info first." = "„%@” zárolva van. Előbb oldja fel az Infó megjelenítése ablakban.";
+"“%@” is the folder of an app in iCloud Drive. It can’t be renamed, moved or deleted." = "„%@” egy app mappája az iCloud Drive-ban. Nem lehet átnevezni, áthelyezni vagy törölni.";
 "“%@” no longer exists." = "A(z) „%@” már nem létezik.";
 "Couldn’t open “%@” in %@: %@" = "Nem sikerült megnyitni: „%@” (%@): %@";
 "Open In" = "Megnyitás itt";

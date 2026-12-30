@@ -122,9 +122,10 @@ enum FolderComparison {
             progress = FolderSets.Progress(cancelFlag: cancelFlag)
         }
 
-        /// The same items, under the same URLs, as the panes list.
+        /// The same items, under the same URLs, as the panes list. Items are matched by
+        /// their names on disk, so the folders of apps in iCloud Drive are left unmarked.
         private func entries(_ folder: URL) throws -> [Entry] {
-            try SystemApplications.contents(of: SystemApplications.sources(of: folder), keys: Array(DirectoryLoader.keys), options: [])
+            try SystemApplications.contents(listedIn: folder, keys: Array(DirectoryLoader.keys), options: [], appFolders: false)
                 .compactMap { url in
                     guard ![".DS_Store", ".localized"].contains(url.lastPathComponent) else { return nil }
                     try progress.check()

@@ -76,10 +76,10 @@ extension FileOps {
     /// One item becomes “Name.zip”; several go into one “Archive.zip” together.
     static func compress(_ urls: [URL]) throws -> [URL] {
         guard let first = urls.first else { return [] }
-        let parent = first.deletingLastPathComponent()
+        let parent = first.enclosingFolder
         let single = urls.count == 1
         // A folder's name may contain dots that are not an extension.
-        let stem = isPlainFolder(first) ? first.lastPathComponent : first.deletingPathExtension().lastPathComponent
+        let stem = isPlainFolder(first) ? first.listedFileName : first.deletingPathExtension().lastPathComponent
         let name = single ? stem : L("Archive")
         let dest = uniqueDestination(for: parent.appendingPathComponent(name + ".zip"), in: parent, isFolder: false)
         var arguments = ["-c", "-k", "--sequesterRsrc"]

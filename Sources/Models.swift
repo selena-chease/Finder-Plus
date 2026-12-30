@@ -157,6 +157,17 @@ enum SystemApplications {
     static func isListed(_ url: URL, in folder: URL) -> Bool {
         let parent = url.deletingLastPathComponent().standardizedFileURL.path
         return sources(of: folder).contains { $0.standardizedFileURL.path == parent }
+            || CloudDrive.linkedFolders(in: folder).contains { $0.path == url.standardizedFileURL.path }
+    }
+
+    /// What `folder` holds as the app lists it, with what belongs to it but is elsewhere on disk.
+    /// Without `appFolders`, no two of the items have the same name on disk.
+    static func contents(listedIn folder: URL, keys: [URLResourceKey]? = nil,
+                         options: FileManager.DirectoryEnumerationOptions = [], appFolders: Bool = true) throws -> [URL] {
+        var urls = try contents(of: sources(of: folder), keys: keys, options: options)
+        guard CloudDrive.isDrive(folder) else { return urls }
+        add(CloudDrive.homeFolders(), to: &urls)
+        return appFolders ? urls + CloudDrive.appFolders() : urls
     }
 
     /// What `sources` hold together, each name once. The first folder wins, except
@@ -169,16 +180,87 @@ enum SystemApplications {
         var urls = try fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys, options: options)
         for source in sources.dropFirst() {
             let added = (try? fm.contentsOfDirectory(at: source, includingPropertiesForKeys: keys, options: options)) ?? []
-            guard !added.isEmpty else { continue }
-            let names = Set(added.map { $0.lastPathComponent.lowercased() })
-            urls.removeAll { url in
-                names.contains(url.lastPathComponent.lowercased())
-                    && (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true
-            }
-            let taken = Set(urls.map { $0.lastPathComponent.lowercased() })
-            urls += added.filter { !taken.contains($0.lastPathComponent.lowercased()) }
+            add(added, to: &urls)
         }
         return options.contains(.skipsHiddenFiles) ? urls.filter { !UnavailableApps.contains($0) } : urls
+    }
+
+    private static func add(_ added: [URL], to urls: inout [URL]) {
+        guard !added.isEmpty else { return }
+        let names = Set(added.map { $0.lastPathComponent.lowercased() })
+        urls.removeAll { url in
+            names.contains(url.lastPathComponent.lowercased())
+                && (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true
+        }
+        let taken = Set(urls.map { $0.lastPathComponent.lowercased() })
+        urls += added.filter { !taken.contains($0.lastPathComponent.lowercased()) }
+    }
+}
+
+/// iCloud Drive as Finder shows it. Its folder on disk holds only the user's own
+/// items: every app has a folder beside it, and with “Desktop & Documents Folders”
+/// on, those two stay in the home folder.
+enum CloudDrive {
+    private static let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL
+    private static let containers = home.appendingPathComponent("Library/Mobile Documents", isDirectory: true)
+    static let folder = containers.appendingPathComponent("com~apple~CloudDocs", isDirectory: true)
+
+    static func isDrive(_ url: URL) -> Bool {
+        url.lastPathComponent == folder.lastPathComponent && url.standardizedFileURL.path == folder.path
+    }
+
+    /// The folders listed in `url` that are elsewhere on disk; none unless it is iCloud Drive.
+    static func linkedFolders(in url: URL) -> [URL] { isDrive(url) ? homeFolders() + appFolders() : [] }
+
+    /// Desktop and Documents, when they are kept in iCloud. The drive then has at
+    /// most a link to them, or something hidden, and no folder of its own.
+    static func homeFolders() -> [URL] {
+        ["Desktop", "Documents"].compactMap { name in
+            let original = home.appendingPathComponent(name, isDirectory: true)
+            let entry = folder.appendingPathComponent(name)
+            let found = try? entry.resourceValues(forKeys: [.isSymbolicLinkKey, .isHiddenKey])
+            if let found, found.isSymbolicLink != true, found.isHidden != true { return nil }
+            let isLinked = found?.isSymbolicLink == true
+                && entry.resolvingSymlinksInPath().path == original.resolvingSymlinksInPath().path
+            let isInCloud = (try? original.resourceValues(forKeys: [.isUbiquitousItemKey]))?.isUbiquitousItem == true
+            return isLinked || isInCloud ? original : nil
+        }
+    }
+
+    /// The folders of apps. macOS hides those of apps that show nothing in iCloud
+    /// Drive. What the user sees of an app is in its Documents folder.
+    static func appFolders() -> [URL] {
+        let fm = FileManager.default
+        let found = (try? fm.contentsOfDirectory(at: containers, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
+        return found.compactMap { container in
+            guard container.lastPathComponent != folder.lastPathComponent else { return nil }
+            let documents = containers.appendingPathComponent(container.lastPathComponent + "/Documents", isDirectory: true)
+            var isFolder: ObjCBool = false
+            return fm.fileExists(atPath: documents.path, isDirectory: &isFolder) && isFolder.boolValue ? documents : nil
+        }
+    }
+
+    /// Whether this is what an app shows in iCloud Drive. Told by the path alone.
+    static func isAppFolder(_ url: URL) -> Bool {
+        guard url.lastPathComponent == "Documents" else { return false }
+        let container = url.standardizedFileURL.deletingLastPathComponent()
+        return container.lastPathComponent != folder.lastPathComponent
+            && container.deletingLastPathComponent().path == containers.path
+    }
+
+    private static let appNames = OSAllocatedUnfairLock<[String: String]>(initialState: [:])
+
+    /// The name of the app whose folder this is, as macOS gives it. Read once.
+    static func appName(of url: URL) -> String? {
+        guard isAppFolder(url) else { return nil }
+        let path = url.standardizedFileURL.path
+        if let known = appNames.withLock({ $0[path] }) { return known }
+        let container = url.standardizedFileURL.deletingLastPathComponent().lastPathComponent
+        let given = (try? url.resourceValues(forKeys: [.ubiquitousItemContainerDisplayNameKey]))?.ubiquitousItemContainerDisplayName
+        let name = given.flatMap { $0.isEmpty ? nil : $0 }
+            ?? URL.friendlySpecialName(for: container, parent: containers.lastPathComponent) ?? container
+        appNames.withLock { $0[path] = name }
+        return name
     }
 }
 
@@ -227,7 +309,7 @@ enum DirectoryLoader {
 
     static func load(_ url: URL, showHidden: Bool, details: Set<SortKey> = []) -> [FileItem] {
         guard let urls = try? SystemApplications.contents(
-            of: SystemApplications.sources(of: url),
+            listedIn: url,
             keys: Array(keys),
             options: showHidden ? [] : [.skipsHiddenFiles]
         ) else { return [] }
@@ -470,10 +552,12 @@ extension URL {
 
     /// The name the app gives a location itself, in its own language and without
     /// asking the disk: the startup disk, macOS's own folders and cloud drives.
+    /// The folder of an app in iCloud Drive has the name macOS gives it.
     /// Nil for the user's own files and folders.
     var locationName: String? {
         if path == "/" { return URL.startupDiskName }
         return SystemFolderNames.name(forPath: path, code: L10n.active)
+            ?? CloudDrive.appName(of: self)
             ?? URL.friendlySpecialName(for: lastPathComponent, parent: deletingLastPathComponent().lastPathComponent)
     }
 
@@ -594,6 +678,12 @@ extension URL {
         }.joined(separator: " › ")
     }
 
+    /// The folder this item is listed in.
+    var enclosingFolder: URL { CloudDrive.isAppFolder(self) ? CloudDrive.folder : deletingLastPathComponent() }
+
+    /// The name on disk, or that of the app for its folder in iCloud Drive: those are all called Documents.
+    var listedFileName: String { CloudDrive.appName(of: self)?.replacingOccurrences(of: "/", with: ":") ?? lastPathComponent }
+
     /// This folder and the folders above it, outermost first.
     var folderHierarchy: [URL] {
         let std = standardizedFileURL
@@ -609,6 +699,8 @@ extension URL {
             chain.append(current)
         }
 
+        // The folder of an app is in iCloud Drive, though beside it on disk.
+        if let index = chain.firstIndex(where: CloudDrive.isAppFolder) { return [CloudDrive.folder] + chain[index...] }
         // Cloud drives start at the drive rather than inside ~/Library.
         for root in [cloudDocs, mobileDocs] where std.path == root || std.path.hasPrefix(root + "/") {
             if let idx = chain.firstIndex(where: { $0.path == root }) { return Array(chain[idx...]) }

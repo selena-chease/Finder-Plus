@@ -436,7 +436,7 @@ struct FolderGlanceView: View {
             for f in folders {
                 let sub = DirectoryLoader.load(f.url, showHidden: false)
                 let subFolders = sub.filter(\.isBrowsable).prefix(12).map { sf in
-                    let cnt = (try? SystemApplications.contents(of: SystemApplications.sources(of: sf.url), options: .skipsHiddenFiles))?.count ?? 0
+                    let cnt = (try? SystemApplications.contents(listedIn: sf.url, options: .skipsHiddenFiles))?.count ?? 0
                     return FolderTreeNode(url: sf.url, name: sf.name, count: cnt, children: [])
                 }
                 out.append(FolderTreeNode(url: f.url, name: f.name, count: sub.count, children: Array(subFolders)))

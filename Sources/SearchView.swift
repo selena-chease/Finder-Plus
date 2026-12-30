@@ -340,7 +340,13 @@ final class SearchModel: NSObject, ObservableObject {
             "yml", "yaml", "sh", "c", "h", "m", "csv", "log", "toml", "html", "css",
         ]
 
-        for source in sources {
+        // The folders of iCloud Drive that are elsewhere on disk are found themselves too.
+        let linked = CloudDrive.linkedFolders(in: folder)
+        for url in linked where url.displayName.localizedCaseInsensitiveContains(needle) {
+            matches.append(makeResult(url, rv: try? url.resourceValues(forKeys: Set(keys))))
+        }
+
+        for source in sources + linked {
             guard let enumerator = fm.enumerator(
                 at: source,
                 includingPropertiesForKeys: keys,
@@ -939,7 +945,7 @@ struct SearchCard: View {
         .task(id: result.id) {
             guard result.kind == .folder, let url = result.url else { return }
             itemCount = await Task.detached(priority: .utility) {
-                (try? SystemApplications.contents(of: SystemApplications.sources(of: url), options: .skipsHiddenFiles))?.count
+                (try? SystemApplications.contents(listedIn: url, options: .skipsHiddenFiles))?.count
             }.value
         }
     }

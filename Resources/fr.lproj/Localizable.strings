@@ -953,6 +953,7 @@
 "macOS only lets Finder Plus read the Trash with Full Disk Access." = "macOS n’autorise Finder Plus à lire la corbeille qu’avec l’accès complet au disque.";
 "“%@” is no longer in the Trash." = "« %@ » n’est plus dans la corbeille.";
 "“%@” is locked. Unlock it in Get Info first." = "« %@ » est verrouillé. Déverrouillez-le d’abord dans Lire les informations.";
+"“%@” is the folder of an app in iCloud Drive. It can’t be renamed, moved or deleted." = "« %@ » est le dossier d’une app dans iCloud Drive. Il ne peut pas être renommé, déplacé ou supprimé.";
 "“%@” no longer exists." = "« %@ » n’existe plus.";
 "Couldn’t open “%@” in %@: %@" = "Impossible d’ouvrir « %@ » dans %@ : %@";
 "Open In" = "Ouvrir dans";

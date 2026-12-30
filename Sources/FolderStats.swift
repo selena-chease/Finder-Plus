@@ -94,11 +94,11 @@ final class FolderStats: ObservableObject {
     }
 
     nonisolated private static func compute(_ url: URL) -> Stat {
-        let sources = SystemApplications.sources(of: url)
+        let sources = SystemApplications.sources(of: url) + CloudDrive.linkedFolders(in: url)
         var children: [URL] = []
         do {
             children = try SystemApplications.contents(
-                of: sources,
+                listedIn: url,
                 keys: [.isDirectoryKey, .isPackageKey, .fileSizeKey, .totalFileAllocatedSizeKey],
                 options: [.skipsHiddenFiles]
             )
@@ -140,7 +140,7 @@ final class FolderStats: ObservableObject {
     }
 
     nonisolated private static func symbolFor(folder: URL, dominant: FileKindGroup, children: [URL]) -> String {
-        let name = folder.lastPathComponent.lowercased()
+        let name = folder.listedFileName.lowercased()
         if name.contains("screenshot") || name.contains("wallpaper") || name == "pictures" || name == "photos" || name == "images" {
             return "photo"
         }

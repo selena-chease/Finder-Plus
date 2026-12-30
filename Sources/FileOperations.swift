@@ -20,6 +20,7 @@ enum FileOpsError: LocalizedError {
     case originUnknown(String)
     case originMissing(String)
     case locked(String)
+    case appFolder(String)
 
     var errorDescription: String? {
         switch self {
@@ -34,6 +35,7 @@ enum FileOpsError: LocalizedError {
         case .originUnknown(let name): return L("The original location of “\(name)” isn’t known. Drag it out of the Trash instead.")
         case .originMissing(let name): return L("The folder “\(name)” was in no longer exists.")
         case .locked(let name): return L("“\(name)” is locked. Unlock it in Get Info first.")
+        case .appFolder(let name): return L("“\(name)” is the folder of an app in iCloud Drive. It can’t be renamed, moved or deleted.")
         }
     }
 }
@@ -198,7 +200,7 @@ enum FileOps {
     static func detectConflicts(urls: [URL], destination dir: URL) -> [URL] {
         return urls.filter { url in
             guard url.deletingLastPathComponent().standardizedFileURL != dir.standardizedFileURL else { return false }
-            let dest = dir.appendingPathComponent(url.lastPathComponent)
+            let dest = dir.appendingPathComponent(url.listedFileName)
             return itemExists(dest)
         }
     }
@@ -289,8 +291,9 @@ enum FileOps {
         let fm = FileManager.default
         let sameFolder = url.deletingLastPathComponent().standardizedFileURL == dir.standardizedFileURL
         if kind == .moved && SystemApplications.isListed(url, in: dir) { return }
+        if kind == .moved { try checkNotAppFolder(url) }
         try checkNotIntoItself(url, destination: dir)
-        var dest = dir.appendingPathComponent(url.lastPathComponent)
+        var dest = dir.appendingPathComponent(url.listedFileName)
         var replaced: FileJournalEntry?
         if itemExists(dest) {
             if merge, !sameFolder, isPlainFolder(url), isPlainFolder(dest) {
@@ -369,7 +372,7 @@ enum FileOps {
     static func mergeClashes(_ urls: [URL], destination dir: URL) -> [URL] {
         var clashes: [URL] = []
         for url in urls where url.deletingLastPathComponent().standardizedFileURL != dir.standardizedFileURL {
-            let dest = dir.appendingPathComponent(url.lastPathComponent)
+            let dest = dir.appendingPathComponent(url.listedFileName)
             guard itemExists(dest) else { continue }
             guard isPlainFolder(url), isPlainFolder(dest) else { clashes.append(url); continue }
             let children = (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)) ?? []
@@ -493,8 +496,14 @@ enum FileOps {
         return dest
     }
 
+    /// An app no longer finds its documents when this folder has another name or place.
+    static func checkNotAppFolder(_ url: URL) throws {
+        if let name = CloudDrive.appName(of: url) { throw FileOpsError.appFolder(name) }
+    }
+
     /// macOS blames the permissions of the folder when an item in it is locked.
     static func explainingLock(of url: URL, _ change: () throws -> Void) throws {
+        try checkNotAppFolder(url)
         do { try change() } catch {
             let locked = try? URL(fileURLWithPath: url.path).resourceValues(forKeys: [.isUserImmutableKey]).isUserImmutable
             throw locked == true ? FileOpsError.locked(url.lastPathComponent) : error
@@ -574,10 +583,10 @@ enum FileOps {
     }
 
     private static func derivedDestination(for url: URL, suffix: String) -> URL {
-        let dir = url.deletingLastPathComponent()
+        let dir = url.enclosingFolder
         // A folder's name may contain dots that are not an extension.
         let ext = isPlainFolder(url) ? "" : url.pathExtension
-        let base = ext.isEmpty ? url.lastPathComponent : url.deletingPathExtension().lastPathComponent
+        let base = ext.isEmpty ? url.listedFileName : url.deletingPathExtension().lastPathComponent
         let name = "\(base) \(suffix)" + (ext.isEmpty ? "" : ".\(ext)")
         var dest = dir.appendingPathComponent(name)
         var i = 2

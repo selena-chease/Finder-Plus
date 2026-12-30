@@ -33,6 +33,7 @@ struct FinderPlusBrowsingRegressions {
         try memories()
         try await listings()
         try systemApplications()
+        try cloudDrive()
         sectionsAndSortKeys()
         try await tree()
         try await folderSizes()
@@ -113,6 +114,79 @@ struct FinderPlusBrowsingRegressions {
         precondition(SystemApplications.isListed(calculator, in: applications))
         precondition(!SystemApplications.isListed(calculator, in: utilities) && !SystemApplications.isListed(calculator, in: root))
         print("PASS: system apps in Applications and Utilities")
+    }
+
+    /// iCloud Drive lists the folders of apps, and Desktop and Documents kept in iCloud, like Finder.
+    static func cloudDrive() throws {
+        let fm = FileManager.default
+        let home = fm.homeDirectoryForCurrentUser.standardizedFileURL
+        // The test makes folders there: never in the user's own home folder.
+        precondition(getpwuid(getuid()).map { String(cString: $0.pointee.pw_dir) } != home.path, "needs a home folder of its own")
+        let containers = home.appendingPathComponent("Library/Mobile Documents"), drive = CloudDrive.folder
+        precondition(!fm.fileExists(atPath: containers.path))
+        defer {
+            try? fm.removeItem(at: containers)
+            for name in ["Desktop", "Documents"] { try? fm.removeItem(at: home.appendingPathComponent(name)) }
+        }
+        for path in ["com~apple~CloudDocs/Work", "com~apple~Pages/Documents/Drafts", "com~apple~Preview/Documents", "com~apple~Grab"] {
+            try fm.createDirectory(at: containers.appendingPathComponent(path), withIntermediateDirectories: true)
+        }
+        for name in ["Desktop", "Documents"] { try fm.createDirectory(at: home.appendingPathComponent(name), withIntermediateDirectories: true) }
+        try Data("a".utf8).write(to: containers.appendingPathComponent("com~apple~Pages/Documents/Letter.txt"))
+        try Data("a".utf8).write(to: home.appendingPathComponent("Documents/Letter home.txt"))
+        precondition(chflags(containers.appendingPathComponent("com~apple~Preview").path, UInt32(UF_HIDDEN)) == 0)
+        let pages = containers.appendingPathComponent("com~apple~Pages/Documents", isDirectory: true)
+        func listed(_ hidden: Bool = false) -> [String] {
+            // Listed items of a temporary folder have /private in front.
+            DirectoryLoader.load(drive, showHidden: hidden).map { $0.url.path.components(separatedBy: home.path + "/").last! }.sorted()
+        }
+        let cloud = "Library/Mobile Documents/com~apple~CloudDocs/", app = "Library/Mobile Documents/com~apple~Pages/Documents"
+
+        // Not kept in iCloud: the home folder's Desktop and Documents are not part of the drive.
+        precondition(listed() == [cloud + "Work", app], "\(listed())")
+        // Folders of their own in the drive are listed as they are.
+        try fm.createDirectory(at: drive.appendingPathComponent("Desktop"), withIntermediateDirectories: false)
+        precondition(listed() == [cloud + "Desktop", cloud + "Work", app])
+        try fm.removeItem(at: drive.appendingPathComponent("Desktop"))
+        // Kept in iCloud: links to them, hidden or not, give way to the folders.
+        for name in ["Desktop", "Documents"] {
+            try fm.createSymbolicLink(at: drive.appendingPathComponent(name), withDestinationURL: home.appendingPathComponent(name))
+        }
+        precondition(lchflags(drive.appendingPathComponent("Desktop").path, UInt32(UF_HIDDEN)) == 0)
+        for hidden in [false, true] { precondition(listed(hidden) == ["Desktop", "Documents", cloud + "Work", app], "\(listed(hidden))") }
+        // Only iCloud Drive itself is put together.
+        precondition(CloudDrive.linkedFolders(in: containers).isEmpty && CloudDrive.linkedFolders(in: home).isEmpty)
+
+        // The folder of an app has its name, and is in iCloud Drive wherever that is told.
+        let previous = L10n.active
+        defer { L10n.setActive(language: previous) }
+        L10n.setActive(language: "en")
+        precondition(DirectoryLoader.item(pages)?.name == "Pages" && pages.labelName == "Pages")
+        precondition(pages.appendingPathComponent("Drafts").breadcrumb == "iCloud Drive › Pages › Drafts")
+        precondition(pages.enclosingFolder.path == drive.path && pages.appendingPathComponent("Drafts").enclosingFolder.path == pages.path)
+        precondition(!CloudDrive.isAppFolder(drive.appendingPathComponent("Documents")) && !CloudDrive.isAppFolder(home.appendingPathComponent("Documents")))
+        precondition(!CloudDrive.isAppFolder(pages.appendingPathComponent("Documents")))
+
+        let found = SearchModel.scan(drive, for: "letter", contents: false).map(\.title)
+        precondition(Set(found) == ["Letter.txt", "Letter home.txt"], "\(found)")
+        precondition(SearchModel.scan(drive, for: "pages", contents: false).compactMap(\.url?.path) == [pages.path])
+
+        // It can't be renamed, moved or put in the Trash, but copied under its name.
+        func refused(_ change: () throws -> Void) -> Bool {
+            do { try change(); return false } catch { return "\(error)".contains("appFolder") }
+        }
+        let work = drive.appendingPathComponent("Work", isDirectory: true)
+        precondition(refused { _ = try FileOps.rename(pages, to: "Other") })
+        precondition(refused { _ = try FileOps.trash([pages]) })
+        precondition(refused { _ = try FileOps.move([pages], to: work) })
+        precondition(fm.fileExists(atPath: pages.appendingPathComponent("Letter.txt").path))
+        precondition(SystemApplications.isListed(pages, in: drive) && !SystemApplications.isListed(pages, in: work))
+        _ = try FileOps.copy([pages], to: work)
+        precondition(fm.fileExists(atPath: work.appendingPathComponent("Pages/Letter.txt").path))
+        // What is in it is the user's own.
+        let renamed = try FileOps.rename(pages.appendingPathComponent("Letter.txt"), to: "Note.txt")
+        precondition(renamed.lastPathComponent == "Note.txt")
+        print("PASS: app folders, Desktop and Documents in iCloud Drive")
     }
 
     static func sorting() {

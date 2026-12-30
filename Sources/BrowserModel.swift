@@ -440,7 +440,7 @@ final class BrowserModel: ObservableObject {
 
     func goUp() {
         guard canGoUp else { return }
-        navigate(to: directory.deletingLastPathComponent())
+        navigate(to: directory.enclosingFolder)
     }
 
     /// Lists what was found for a tag; more can be added for the same one later.

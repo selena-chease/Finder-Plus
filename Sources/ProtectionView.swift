@@ -41,6 +41,8 @@ final class ProtectionController: ObservableObject {
                     guard keyPath != sourcePath, !keyPath.hasPrefix(sourcePath.hasSuffix("/") ? sourcePath : sourcePath + "/") else {
                         throw ProtectionError.io(L("Do not protect the folder containing the master recovery record."))
                     }
+                    // The archive would be made beside the folder, where nobody sees it.
+                    try FileOps.checkNotAppFolder(url)
                     let result = try ProtectedArchive.protect(url, master: master, trashOriginal: trashOriginal)
                     return Outcome(source: url, output: result.archive,
                         message: result.warning ?? (result.originalTrashed ? L("Encrypted; original moved to Trash") : L("Encrypted copy created; original unchanged")),

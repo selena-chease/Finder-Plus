@@ -953,6 +953,7 @@
 "macOS only lets Finder Plus read the Trash with Full Disk Access." = "macOS consente a Finder Plus di leggere il Cestino solo con l’accesso completo al disco.";
 "“%@” is no longer in the Trash." = "“%@” non è più nel Cestino.";
 "“%@” is locked. Unlock it in Get Info first." = "“%@” è bloccato. Sbloccalo prima in Ottieni informazioni.";
+"“%@” is the folder of an app in iCloud Drive. It can’t be renamed, moved or deleted." = "“%@” è la cartella di un’app in iCloud Drive. Non può essere rinominata, spostata o eliminata.";
 "“%@” no longer exists." = "“%@” non esiste più.";
 "Couldn’t open “%@” in %@: %@" = "Impossibile aprire “%@” in %@: %@";
 "Open In" = "Apri in";

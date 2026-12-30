@@ -2743,7 +2743,7 @@ struct BrowserSheetView: View {
         case .batchRename(let urls): BatchRenameSheet(urls: urls)
         case .convertImages(let urls): ConvertImagesSheet(urls: urls)
         case .reduceFileSize(let urls): ReduceFileSizeSheet(urls: urls)
-        case .newFolderWithItems(let urls): NewFolderSheet(parent: urls[0].deletingLastPathComponent(), items: urls)
+        case .newFolderWithItems(let urls): NewFolderSheet(parent: urls[0].enclosingFolder, items: urls)
         case .info(let urls): FileInfoSheet(urls: urls)
         case .archiveContents(let url): ArchiveContentsSheet(url: url)
         }
