@@ -644,6 +644,7 @@
 "Remove All Tags" = "すべてのタグを削除";
 "Show All" = "すべてを表示";
 "Compact" = "コンパクト";
+"Custom Order" = "カスタム順";
 "Remove Collection…" = "コレクションを削除…";
 "Remove Folder “%@” from Collection" = "コレクションからフォルダ“%@”を削除";
 "Remove from Collection" = "コレクションから削除";

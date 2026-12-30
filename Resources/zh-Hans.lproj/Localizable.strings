@@ -644,6 +644,7 @@
 "Remove All Tags" = "移除所有标签";
 "Show All" = "显示全部";
 "Compact" = "紧凑";
+"Custom Order" = "自定义顺序";
 "Remove Collection…" = "移除收藏集…";
 "Remove Folder “%@” from Collection" = "从收藏集中移除文件夹“%@”";
 "Remove from Collection" = "从收藏集中移除";

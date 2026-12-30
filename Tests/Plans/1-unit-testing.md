@@ -540,6 +540,8 @@ No case here sends anything to the Trash.
 | TV-16 | A file dropped on an empty tag page, and beside the items in each view | Gets the tag, is listed at once, stays where it is | ✓ |
 | TV-17 | A file dropped on a folder on the page | Moves into the folder, without the tag | ✓ |
 | TV-18 | Tag a missing file, one that has the tag, and one without | An error; the last one gets the tag, the other keeps it once | ✓ |
+| TV-19 | The All Tags page before a view was chosen, and in each view | Cards at first; each view draws the tags its own way | ✓ |
+| TV-20 | Sort tags by custom order, name and color, both ways | Numbers by value; one color together by name; grays after the colors, tags without a color last | ✓ |
 | DR-01 | Drag pictures of a folder, a picture, a text file and an item out of sight, in four views | As large as the icon, over their own cell; the last one without a picture | ✓ |
 | DR-02 | Place of the icon of a file, a folder and a row | Centred; 0.72 high; at the left edge | ✓ |
 | TG-05 | …a file that is no database, and none | Empty; nothing created | ✓ |

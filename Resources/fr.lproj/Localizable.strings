@@ -644,6 +644,7 @@
 "Remove All Tags" = "Supprimer tous les tags";
 "Show All" = "Tout afficher";
 "Compact" = "Compacte";
+"Custom Order" = "Ordre personnalisé";
 "Remove Collection…" = "Supprimer la collection…";
 "Remove Folder “%@” from Collection" = "Retirer le dossier « %@ » de la collection";
 "Remove from Collection" = "Retirer de la collection";

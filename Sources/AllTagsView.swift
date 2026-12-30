@@ -24,12 +24,52 @@ enum AllTagsViewMode: String, CaseIterable, Identifiable {
     }
 }
 
+/// The order of the tags on the All Tags page. The sidebar, Home and the menus keep the custom one.
+enum AllTagsSort: String, CaseIterable, Identifiable {
+    case custom, name, color
+
+    static let key = "allTagsSort", descendingKey = "allTagsSortDescending"
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .custom: return "Custom Order"
+        case .name: return "Name"
+        case .color: return "Color"
+        }
+    }
+
+    /// `names` come in the custom order. Tags without a colour stay last in both directions.
+    func apply(_ names: [String], colors: [String: Int], descending: Bool) -> [String] {
+        func byName(_ names: [String]) -> [String] { names.sorted { $0.localizedStandardCompare($1) == .orderedAscending } }
+        switch self {
+        case .custom: return names
+        case .name: return descending ? byName(names).reversed() : byName(names)
+        case .color:
+            let groups = Dictionary(grouping: names.filter { colors[$0] != nil }) { Self.place(of: colors[$0]!) }
+            let places = groups.keys.sorted { descending ? $0 > $1 : $0 < $1 }
+            return places.flatMap { byName(groups[$0]!) } + byName(names.filter { colors[$0] == nil })
+        }
+    }
+
+    /// Along the rainbow from red to pink, then the grays from dark to light. Tags of one colour share a place.
+    private static func place(of hex: Int) -> Double {
+        let color = NSColor(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+        guard color.saturationComponent > 0.12 else { return 2 + color.brightnessComponent }
+        // Reds lie on both sides of zero.
+        let hue = color.hueComponent
+        return hue > 0.96 ? hue - 1 : hue
+    }
+}
+
 /// Every Finder tag known on this Mac, including those removed from the sidebar.
 struct AllTagsView: View {
     @EnvironmentObject var store: AppStore
     @EnvironmentObject var window: WindowState
     @ObservedObject private var catalog = FinderTagCatalog.shared
     @AppStorage(AllTagsViewMode.key) private var mode = AllTagsViewMode.cards
+    @AppStorage(AllTagsSort.key) private var sort = AllTagsSort.custom
+    @AppStorage(AllTagsSort.descendingKey) private var descending = false
     @State private var filter = ""
     @State private var showAddTag = false
     @State private var tagRequest: TagRequest?
@@ -46,7 +86,7 @@ struct AllTagsView: View {
 
     var body: some View {
         let order = order
-        let tags = shown(order)
+        let tags = shown(sort.apply(order, colors: store.tagColors, descending: descending))
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Image(systemName: "tag.fill").font(.system(size: 22)).foregroundStyle(Theme.accentText)
@@ -56,7 +96,8 @@ struct AllTagsView: View {
                         .font(.system(size: 12)).foregroundStyle(Theme.secondary)
                 }
                 .lineLimit(1)
-                Spacer()
+                .fixedSize()
+                Spacer(minLength: 0)
                 HStack(spacing: 2) {
                     ForEach(AllTagsViewMode.allCases) { choice in
                         HeaderButton(symbol: choice.symbol, title: choice.label, active: mode == choice) { mode = choice }
@@ -64,6 +105,17 @@ struct AllTagsView: View {
                 }
                 .padding(2)
                 .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
+                HeaderMenu(symbol: "arrow.up.arrow.down", title: "Sort by", active: sort != .custom) {
+                    ForEach(AllTagsSort.allCases) { choice in
+                        Toggle(L10n.ui(choice.label), isOn: Binding(get: { sort == choice }, set: { _ in sort = choice }))
+                    }
+                    Divider()
+                    Group {
+                        Toggle("Sort Ascending", isOn: Binding(get: { !descending }, set: { _ in descending = false }))
+                        Toggle("Sort Descending", isOn: Binding(get: { descending }, set: { _ in descending = true }))
+                    }
+                    .disabled(sort == .custom)
+                }
                 // The field takes the height of the button next to it.
                 HStack(spacing: 8) {
                     HStack(spacing: 5) {
@@ -71,7 +123,8 @@ struct AllTagsView: View {
                         TextField("Filter tags", text: $filter).textFieldStyle(.plain).font(.system(size: 11.5))
                     }
                     .padding(.horizontal, 10)
-                    .frame(width: 170)
+                    // In a narrow window the field gives way, not the title.
+                    .frame(minWidth: 60, maxWidth: 170)
                     .frame(maxHeight: .infinity)
                     .background(Capsule().fill(Theme.subtleFill))
                     .overlay(Capsule().strokeBorder(Theme.stroke, lineWidth: 1))
@@ -122,9 +175,14 @@ struct AllTagsView: View {
         }
     }
 
-    private func movable(_ item: some View, _ tag: FinderTagDefinition, _ order: [String], axis: Axis = .horizontal, spacing: CGFloat) -> some View {
-        item.reorderable(tag.name, in: order, axis: axis, spacing: spacing, drag: $drag) { source, target in
-            store.reorderSidebar("tags", ids: order, source: source, target: target)
+    /// Tags can be dragged only while their own order shows.
+    @ViewBuilder private func movable(_ item: some View, _ tag: FinderTagDefinition, _ order: [String], axis: Axis = .horizontal, spacing: CGFloat) -> some View {
+        if sort == .custom {
+            item.reorderable(tag.name, in: order, axis: axis, spacing: spacing, drag: $drag) { source, target in
+                store.reorderSidebar("tags", ids: order, source: source, target: target)
+            }
+        } else {
+            item
         }
     }
 

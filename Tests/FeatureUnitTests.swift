@@ -74,6 +74,7 @@ import UniformTypeIdentifiers
         try await tagPage(store, in: folder("tagpage", in: root))
         try await tagFiles(store, in: folder("tagfiles", in: root))
         try await tagDrops(store, in: folder("tagdrops", in: root))
+        try await allTagsPage(store, in: folder("alltags", in: root))
         try await dragPictures(store, in: folder("drag", in: root))
         try await tools(in: folder("tools", in: root))
         try agents()
@@ -1753,6 +1754,58 @@ import UniformTypeIdentifiers
         panel.contentView = nil
         w.selection = .home
         Unit.check("TV-14", w.selectedFiles.isEmpty && w.tagged.selection.isEmpty)
+    }
+
+    /// The views of the All Tags page, told apart by the size of a tag's dot.
+    @MainActor static func allTagsPage(_ store: AppStore, in root: URL) async throws {
+        let key = AllTagsViewMode.key, w = await window(store, at: root), tag = "QA only"
+        let saved = (store.sidebarGroupOrders["tags"], store.createdTags, store.tagColors)
+        defer {
+            UserDefaults.standard.removeObject(forKey: key)
+            (store.sidebarGroupOrders["tags"], store.createdTags, store.tagColors) = saved
+            w.selection = .home
+        }
+        store.tagColors = [:]
+        store.createTag(tag, color: 0x00FF00)
+        store.sidebarGroupOrders["tags"] = [tag]
+        w.selection = .allTags
+        func dot() async -> Int {
+            let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
+            panel.isReleasedWhenClosed = false
+            let view = NSHostingView(rootView: AllTagsView().environmentObject(w).environmentObject(store))
+            panel.contentView = view
+            view.layoutSubtreeIfNeeded()
+            defer { panel.contentView = nil }
+            try? await Task.sleep(for: .milliseconds(400))
+            guard let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return 0 }
+            view.cacheDisplay(in: view.bounds, to: picture)
+            let scale = CGFloat(picture.pixelsWide) / view.bounds.width
+            // The first tag is at the top left.
+            let columns = (0..<Int(70 * scale)).filter { x in
+                (Int(90 * scale)..<Int(160 * scale)).contains { y in
+                    guard let color = picture.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return false }
+                    // Screens show the same green differently.
+                    return color.greenComponent - max(color.redComponent, color.blueComponent) > 0.2
+                }
+            }
+            return Int((CGFloat(columns.count) / scale).rounded())
+        }
+        let mixed = ["b10", "Gray", "red 2", "b2", "Blue", "Red 1", "Pink"]
+        let colors = ["Gray": 0x8E8E93, "red 2": 0xFF5A54, "Red 1": 0xFF5A54, "Blue": 0x0A84FF, "Pink": 0xFF6FB5]
+        func sorted(_ sort: AllTagsSort, _ descending: Bool = false) -> [String] { sort.apply(mixed, colors: colors, descending: descending) }
+        Unit.check("TV-20 custom", sorted(.custom) == mixed && sorted(.custom, true) == mixed)
+        Unit.check("TV-20 name", sorted(.name) == ["b2", "b10", "Blue", "Gray", "Pink", "Red 1", "red 2"] && sorted(.name, true) == sorted(.name).reversed(), sorted(.name))
+        Unit.check("TV-20 color", sorted(.color) == ["Red 1", "red 2", "Blue", "Pink", "Gray", "b2", "b10"]
+            && sorted(.color, true) == ["Gray", "Pink", "Blue", "Red 1", "red 2", "b2", "b10"], [sorted(.color), sorted(.color, true)])
+
+        UserDefaults.standard.removeObject(forKey: key)
+        let usual = await dot()
+        Unit.check("TV-19 default", abs(usual - 16) <= 1, usual)
+        for (mode, size) in [(AllTagsViewMode.cards, 16), (.compact, 10), (.list, 13)] {
+            UserDefaults.standard.set(mode.rawValue, forKey: key)
+            let found = await dot()
+            Unit.check("TV-19 \(mode.rawValue)", abs(found - size) <= 1, found)
+        }
     }
 
     /// Files dropped on the page of a tag get it, those dropped on a folder there go into that.
