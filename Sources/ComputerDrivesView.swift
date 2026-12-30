@@ -47,13 +47,24 @@ struct ComputerVolumeItem: Identifiable, Hashable {
     let canEject: Bool
     /// False for servers and for read-only drives.
     var canRename = false
+    /// Tells this drive from another one at the same path.
+    var uuid: String? = nil
 
     var id: String { url.path }
 
+    /// Whether the drive is still there. macOS would rename whatever holds the path: another
+    /// drive that came in the meantime or, with only a folder left there, the startup disk.
+    nonisolated static func isDrive(_ url: URL, uuid: String?) -> Bool {
+        // A new URL: the old one remembers its values.
+        let found = try? URL(fileURLWithPath: url.path, isDirectory: true).resourceValues(forKeys: [.isVolumeKey, .volumeUUIDStringKey])
+        return found?.isVolume == true && (uuid == nil || found?.volumeUUIDString == uuid)
+    }
+
     /// Gives the drive another name. macOS also moves its folder in /Volumes.
-    nonisolated static func rename(_ url: URL, to newName: String) throws {
+    nonisolated static func rename(_ url: URL, uuid: String? = nil, to newName: String) throws {
         let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, !name.contains("/"), !name.contains(":") else { throw FileOpsError.invalidName }
+        guard isDrive(url, uuid: uuid) else { throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: url.path]) }
         var url = url, values = URLResourceValues()
         values.volumeName = name
         do { try url.setResourceValues(values) } catch CocoaError.fileWriteUnknown {
@@ -82,6 +93,7 @@ struct ComputerVolumeItem: Identifiable, Hashable {
             .volumeIsInternalKey,
             .volumeSupportsRenamingKey,
             .volumeIsReadOnlyKey,
+            .volumeUUIDStringKey,
         ]
 
         for url in candidates {
@@ -101,7 +113,8 @@ struct ComputerVolumeItem: Identifiable, Hashable {
                 free: disk?.free ?? 0,
                 category: category,
                 canEject: canEject,
-                canRename: isLocal && rv?.volumeSupportsRenaming == true && rv?.volumeIsReadOnly == false
+                canRename: isLocal && rv?.volumeSupportsRenaming == true && rv?.volumeIsReadOnly == false,
+                uuid: rv?.volumeUUIDString
             ))
         }
         return items
@@ -216,7 +229,7 @@ extension WindowState {
         guard name != drive.name else { return }
         Task {
             do {
-                try await Task.detached(priority: .userInitiated) { try ComputerVolumeItem.rename(url, to: name) }.value
+                try await Task.detached(priority: .userInitiated) { try ComputerVolumeItem.rename(url, uuid: drive.uuid, to: name) }.value
                 statusMessage = L("Renamed to “\(name)”")
             } catch {
                 errorMessage = error.localizedDescription

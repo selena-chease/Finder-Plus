@@ -104,7 +104,8 @@ extension BrowserModel {
 
     /// The selection on the computer page; empty as long as a drive is part of it.
     var selectedFilesInDrives: [URL] {
-        guard listsDrives, !selection.contains(where: { item(for: $0)?.drive != nil }) else { return [] }
+        // Just after a rename the listing doesn't have the drive's new path yet.
+        guard listsDrives, !selection.contains(where: { item(for: $0)?.drive != nil || $0.path == "/" || $0.deletingLastPathComponent().path == "/Volumes" }) else { return [] }
         return inOrder(selection)
     }
 
@@ -167,7 +168,7 @@ extension WindowState {
 
     /// What Add Selection to Favorites applies to: the selection, or the folder on screen.
     var favoriteTargets: [URL] {
-        if let selectedDrive { return [selectedDrive] }
+        if !selectedDrives.isEmpty { return selectedDrives }
         return selectedFiles.isEmpty ? folderOnScreen.map { [$0] } ?? [] : selectedFiles
     }
 
@@ -196,7 +197,7 @@ extension WindowState {
                 await reloadAllPanes()
                 // Compared by path: a listing writes folders with a trailing slash.
                 let paths = Set(select(journal).map(\.standardizedFileURL.path))
-                let listing = showsTag ? tagged : focusedBrowser
+                let listing = shownBrowser
                 let made = paths.isEmpty ? [] : listing.visibleItems.map(\.url).filter { paths.contains($0.standardizedFileURL.path) }
                 if !made.isEmpty { listing.selection = Set(made) }
                 then(made)
@@ -253,7 +254,7 @@ extension WindowState {
     /// Creates an empty text file and asks for its name.
     func newFile(in folder: URL) {
         performRecorded(select: { $0.map(\.to) }, then: { made in
-            if let url = made.first, let item = self.focusedBrowser.item(for: url) { self.sheet = .rename(item) }
+            if let url = made.first, let item = self.shownBrowser.visibleItems.first(where: { $0.url == url }) { self.sheet = .rename(item) }
         }) {
             let entry = try FileOps.newFile(in: folder, named: L("untitled") + ".txt")
             return ([entry], L("Created “\(entry.to.displayName)”"))
@@ -279,7 +280,7 @@ extension WindowState {
     func showInfo() {
         let urls = selectedFiles
         if !urls.isEmpty { showInfo(urls) }
-        else if let selectedDrive { showInfo([selectedDrive]) }
+        else if !selectedDrives.isEmpty { showInfo(selectedDrives) }
         else if isBrowsingFolder, handlesFileCommands { showInfo([focusedBrowser.directory]) }
     }
 
@@ -439,6 +440,29 @@ private struct FileDragSource: ViewModifier {
     }
 }
 
+private struct FileElement: ViewModifier {
+    let item: FileItem
+    /// Observed for the mark of a comparison, which the icons don't redraw for.
+    @ObservedObject var browser: BrowserModel
+    let selected: Bool, editing: Bool
+    let select: () -> Void, open: () -> Void
+
+    private var details: String {
+        ([L10n.ui(item.kind), item.isBrowsable ? "" : Formatters.size(item.size), browser.mark(for: item.url)?.label ?? ""] + item.tags)
+            .filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityElement(children: editing ? .contain : .ignore)
+            .accessibilityLabel(item.name)
+            .accessibilityValue(details)
+            .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction(.default, select)
+            .accessibilityAction(named: Text("Open"), open)
+    }
+}
+
 extension View {
     /// Makes an item of a folder view selectable and draggable. `hitArea` is the
     /// part a dragged selection rectangle has to touch; without it, all of the item.
@@ -446,6 +470,13 @@ extension View {
     func fileDragSource(_ item: FileItem, in browser: BrowserModel, hitArea: IconHitArea? = nil, look: DragLook,
                         select: @escaping () -> Void) -> some View {
         modifier(FileDragSource(item: item, browser: browser, hitArea: hitArea, look: look, select: select))
+    }
+
+    /// One item for VoiceOver instead of a picture and loose texts. It says whether
+    /// it is selected, and opens without a mouse. An edited name stays reachable.
+    func fileElement(_ item: FileItem, in browser: BrowserModel, selected: Bool, editing: Bool = false,
+                     select: @escaping () -> Void, open: @escaping () -> Void) -> some View {
+        modifier(FileElement(item: item, browser: browser, selected: selected, editing: editing, select: select, open: open))
     }
 
     /// Lets a folder's cell in a table take files. Beside a folder, also on a

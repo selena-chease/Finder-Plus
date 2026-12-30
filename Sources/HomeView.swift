@@ -1084,7 +1084,7 @@ private struct HomeTagsSection: View {
     }
 
     private func chip(_ name: String) -> some View {
-        Button { window.selection = .tag(name) } label: {
+        Button { window.openTagInOwnTab(name) } label: {
             HStack(spacing: 7) {
                 Group {
                     if let color = FinderTag.color(for: name) { Circle().fill(color) }

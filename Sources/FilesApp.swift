@@ -605,6 +605,7 @@ struct FilesCommands: Commands {
             Divider()
             Button(window?.dualPane == true ? "Single Pane" : "Dual Pane") { window?.dualPane.toggle() }
                 .keyboardShortcut("d")
+                .disabled(window?.canSetPaneLayout != true)
             if window?.paneLayout.paneCount == 2 {
                 Button("Swap Panes") { window?.swapPanes() }
                     .keyboardShortcut("u")
@@ -619,6 +620,7 @@ struct FilesCommands: Commands {
                     Button(L10n.ui(layout.label)) { window?.setPaneLayout(layout) }
                 }
             }
+            .disabled(window?.canSetPaneLayout != true)
             Divider()
             Button("as Icons") { window?.shownBrowser.viewMode = .icons }
                 .keyboardShortcut("1")

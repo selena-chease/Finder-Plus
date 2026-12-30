@@ -86,7 +86,19 @@ import Foundation
             && exact["Tool.app"] == .different && exact["Equal"] == .same, exact)
         let flat = marks(try compare(.init(subfolders: false)).left, a)
         Unit.check("FC-05", flat["Sub"] == nil && flat["Equal"] == nil && flat["Tool.app"] == .different && flat["mixed"] == .different, flat)
-        Unit.check("FC-06", marks(try compare(.init(hidden: true)).left, a)[".hidden"] == .onlyHere)
+        Unit.check("FC-06", marks(try compare(.init(hiddenLeft: true, hiddenRight: true)).left, a)[".hidden"] == .onlyHere)
+
+        // Hidden items count where a pane lists them; inside a folder they always do.
+        let veiled = try folder("Veiled A", in: root), open = try folder("Veiled B", in: root)
+        for side in [veiled, open] { try dated("flag", in: side, "x", 0); try dated("in", in: folder("Project", in: side), "x", 0) }
+        try file(".env", in: veiled.appendingPathComponent("Project")); try file(".right", in: open)
+        var flagged = open.appendingPathComponent("flag"), hide = URLResourceValues()
+        hide.isHidden = true
+        try flagged.setResourceValues(hide)
+        let plainPanes = try compare(.init(), veiled, open), leftShows = try compare(.init(hiddenLeft: true), veiled, open)
+        let rightShows = try compare(.init(hiddenRight: true), veiled, open)
+        Unit.check("FC-19", marks(plainPanes.left, veiled) == ["flag": .same, "Project": .different, "Project/.env": .onlyHere] && plainPanes.summary.onlyRight == 0
+            && leftShows.summary == plainPanes.summary && rightShows.summary.onlyRight == 1, [plainPanes.summary, leftShows.summary, rightShows.summary])
 
         // Compared again, only a changed file is read again.
         let known = FolderComparison.KnownContents()
@@ -156,6 +168,47 @@ import Foundation
         let wrapped = w.comparison
         w.setPaneLayout(.dualHorizontal)
         Unit.check("FC-18", wrapped?.left === left && wrapped?.right !== right && w.comparison == nil)
+
+        // Copy to Other Pane stays between the two that are compared.
+        w.setPaneLayout(.three)
+        w.focusedPaneIndex = 0
+        w.toggleComparison()
+        let targets = (0..<3).map { index -> Int? in
+            w.focusedPaneIndex = index
+            return (0..<3).first { w.otherBrowser === w.browser(at: $0) }
+        }
+        w.toggleComparison()
+        w.focusedPaneIndex = 1
+        Unit.check("FC-20", targets == [1, 0, 0] && w.otherBrowser === w.browser(at: 2), targets)
+
+        // A file in an open folder of the tree leaves the selection with the folder.
+        for side in [a, b] { try dated("deep", in: folder("Twin", in: side), "x", 0) }
+        w.setPaneLayout(.dualHorizontal)
+        w.focusedPaneIndex = 0
+        left.viewMode = .tree
+        await left.reload(); await right.reload()
+        let twin = left.items.first { $0.name == "Twin" }!.url
+        left.setExpanded(twin, true)
+        _ = await Unit.settle { left.treeRows.contains { $0.item.name == "deep" } }
+        let deep = left.treeRows.first { $0.item.name == "deep" }!.item.url, stays = left.items.first { $0.name == "shared" }!.url
+        left.selection = [deep, stays]
+        w.toggleComparison()
+        w.comparison?.onlyDifferences = true
+        let gone = await Unit.settle { w.comparison?.isRunning == false && !left.items.contains { $0.name == "Twin" } }
+        Unit.check("FC-21", gone && left.selection == [stays], left.selection)
+        w.toggleComparison()
+
+        // A folder that can't be read is never called equal, not even for a moment.
+        let barred = try folder("Barred", in: root)
+        try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: barred.path)
+        right.navigate(to: barred)
+        w.toggleComparison()
+        let last = w.comparison
+        var silent = false
+        let ended = await Unit.settle { if last?.isRunning == false, last?.problem == nil { silent = true }; return last?.isRunning == false }
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: barred.path)
+        Unit.check("FC-22", ended && !silent && last?.problem != nil, last?.problem as Any)
+        w.toggleComparison()
     }
 
     // MARK: Keyboard
@@ -448,6 +501,26 @@ import Foundation
         store.moveNote(from: old, to: new)
         Unit.check("AS-02", store.pinnedFolders == [new + "/in"] && store.recentPaths == [new] && store.workspaces[0].paths == [new + "/in"])
         Unit.check("AS-03", store.folderBookmarks.map(\.name) == ["new", "Mine"] && store.folderBookmarks.map(\.path) == [new, new + "/in"], store.folderBookmarks)
+
+        // Everything else that is kept by path.
+        store.syncAutomations = [SyncAutomation(name: "S", source: old + "/in", target: "/elsewhere")]
+        store.savedLayouts = [SavedLayout(name: "L", layoutMode: "dualHorizontal", paths: [old, "/elsewhere"])]
+        store.collections = [FileCollection(id: UUID(), name: "M", encrypted: false, kind: "memories", paths: [old + "/a.jpg"], coverPath: old + "/a.jpg", itemOrder: [old + "/a.jpg"])]
+        store.downloadsFolder = old; store.photoFrameFolder = old + "/in"
+        store.sidebarGroupOrders["drives"] = ["computer", "drive:" + old, "drive:/x"]
+        store.hideSidebarItem("drives", "drive:" + old); store.setSidebarLabel("drives", "drive:" + old, "Mine")
+        store.driveMoved(from: URL(fileURLWithPath: old), to: URL(fileURLWithPath: new))
+        let album = store.collections[0], row = "drive:" + new
+        let everywhere = [store.syncAutomations[0].source == new + "/in" && store.syncAutomations[0].target == "/elsewhere",
+                        store.savedLayouts[0].paths == [new, "/elsewhere"],
+                        album.paths == [new + "/a.jpg"] && album.coverPath == new + "/a.jpg" && album.itemOrder == [new + "/a.jpg"],
+                        store.downloadsFolder == new && store.photoFrameFolder == new + "/in",
+                        store.sidebarGroupOrders["drives"] == ["computer", row, "drive:/x"] && store.isSidebarHidden("drives", row)
+                            && !store.isSidebarHidden("drives", "drive:" + old) && store.sidebarLabel("drives", row, default: "") == "Mine"]
+        Unit.check("AS-27", everywhere.allSatisfy { $0 }, everywhere)
+        store.showSidebarItem("drives", row); store.setSidebarLabel("drives", row, "")
+        store.syncAutomations = []; store.savedLayouts = []; store.collections = []; store.downloadsFolder = nil; store.photoFrameFolder = nil
+        store.sidebarGroupOrders["drives"] = nil
 
         // A listing names the items of /tmp and /var with /private in front.
         let short = root.standardizedFileURL.path, listed = "/private" + short

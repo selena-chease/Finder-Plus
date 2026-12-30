@@ -387,6 +387,7 @@ final class AppStore: ObservableObject {
         nc.addObserver(forName: NSWorkspace.didRenameVolumeNotification, object: nil, queue: .main) { [weak self] note in
             let old = note.userInfo?["NSWorkspaceVolumeOldURLKey"] as? URL, new = note.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL
             Task { @MainActor in
+                URL.forgetDriveNames()
                 if let old, let new { self?.driveMoved(from: old, to: new) }
                 self?.refreshSystemLocations()
             }
@@ -526,6 +527,13 @@ final class AppStore: ObservableObject {
     func driveMoved(from old: URL, to new: URL) {
         let old = old.standardizedFileURL.path, new = new.standardizedFileURL.path
         guard old != new, old != "/", new != "/" else { return }
+        // Its row in the sidebar keeps its place, name or removal.
+        let from = "drive:" + old, to = "drive:" + new
+        if let order = sidebarGroupOrders["drives"], order.contains(from) {
+            sidebarGroupOrders["drives"] = order.filter { $0 != to }.map { $0 == from ? to : $0 }
+        }
+        if isSidebarHidden("drives", from) { showSidebarItem("drives", from); hideSidebarItem("drives", to) }
+        if let label = sidebarLabels["drives/" + from] { sidebarLabels["drives/" + from] = nil; sidebarLabels["drives/" + to] = label }
         moveNote(from: old, to: new)
         driveMoves.send((old, new))
     }
@@ -738,6 +746,29 @@ final class AppStore: ObservableObject {
             }
             workspaces = updated
         }
+        let syncs = syncAutomations.map { sync in
+            var sync = sync
+            sync.source = moved(sync.source) ?? sync.source
+            sync.target = moved(sync.target) ?? sync.target
+            return sync
+        }
+        if syncs != syncAutomations { syncAutomations = syncs }
+        let layouts = savedLayouts.map { layout in
+            var layout = layout
+            layout.paths = rebase(layout.paths) ?? layout.paths
+            return layout
+        }
+        if layouts != savedLayouts { savedLayouts = layouts }
+        let kept = collections.map { collection in
+            var collection = collection
+            collection.paths = collection.paths.map { rebase($0) ?? $0 }
+            collection.itemOrder = collection.itemOrder.map { rebase($0) ?? $0 }
+            collection.coverPath = collection.coverPath.map { moved($0) ?? $0 }
+            return collection
+        }
+        if kept != collections { collections = kept }
+        if let folder = downloadsFolder.flatMap(moved) { downloadsFolder = folder }
+        if let folder = photoFrameFolder.flatMap(moved) { photoFrameFolder = folder }
     }
 
     func updateCollection(_ id: UUID, _ change: (inout FileCollection) -> Void) {

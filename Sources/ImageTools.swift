@@ -210,12 +210,17 @@ enum ImageTools {
         each(urls, cancelFlag: cancelFlag, onProgress: onProgress) { link, result in
             // Turn the picture itself, not a link to it.
             let url = link.resolvingSymlinksInPath()
+            // The copy below would be locked too, and stay behind.
+            if try url.resourceValues(forKeys: [.isUserImmutableKey]).isUserImmutable == true { throw FileOpsError.locked(url.lastPathComponent) }
             let data = try rotatedLeft(url)
             let stage = url.deletingLastPathComponent().appendingPathComponent(".finderplus-image-\(UUID().uuidString)")
             defer { try? FileManager.default.removeItem(at: stage) }
             // A copy keeps the tags, permissions and creation date.
             try FileManager.default.copyItem(at: url, to: stage)
-            try FileOps.explainingLock(of: url) { try data.write(to: stage) }
+            let mode = try FileManager.default.attributesOfItem(atPath: stage.path)[.posixPermissions] as? Int ?? 0o644
+            if mode & 0o200 == 0 { try FileManager.default.setAttributes([.posixPermissions: mode | 0o200], ofItemAtPath: stage.path) }
+            try data.write(to: stage)
+            if mode & 0o200 == 0 { try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: stage.path) }
             let trashed = try trash([url])
             do { try FileManager.default.moveItem(at: stage, to: url) } catch {
                 for entry in trashed { try? FileManager.default.moveItem(at: entry.to, to: entry.from) }
@@ -227,12 +232,21 @@ enum ImageTools {
 
     private static func rotatedLeft(_ url: URL) throws -> Data {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), let type = CGImageSourceGetType(source) else { throw ImageToolError.unreadable }
-        let index = CGImageSourceGetPrimaryImageIndex(source)
-        let found = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any] ?? [:]
-        let turned = [1: 8, 8: 3, 3: 6, 6: 1, 2: 5, 5: 4, 4: 7, 7: 2][found[kCGImagePropertyOrientation] as? Int ?? 1] ?? 8
-        let data = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(data, type, CGImageSourceGetCount(source), nil),
-              CGImageDestinationCopyImageSource(destination, source, [kCGImageDestinationOrientation: turned] as CFDictionary, nil) else {
+        func turned(_ index: Int) -> Int {
+            let found = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any] ?? [:]
+            return [1: 8, 8: 3, 3: 6, 6: 1, 2: 5, 5: 4, 4: 7, 7: 2][found[kCGImagePropertyOrientation] as? Int ?? 1] ?? 8
+        }
+        let data = NSMutableData(), count = CGImageSourceGetCount(source)
+        guard let destination = CGImageDestinationCreateWithData(data, type, count, nil) else { throw ImageToolError.unwritable }
+        if count > 1, UTType(type as String) == .tiff {
+            // Every page of a scan has its own orientation, and the call below turns only the first.
+            for index in 0..<count {
+                CGImageDestinationAddImageFromSource(destination, source, index, [kCGImagePropertyOrientation: turned(index)] as CFDictionary)
+            }
+            guard CGImageDestinationFinalize(destination) else { throw ImageToolError.unwritable }
+            return data as Data
+        }
+        guard CGImageDestinationCopyImageSource(destination, source, [kCGImageDestinationOrientation: turned(CGImageSourceGetPrimaryImageIndex(source))] as CFDictionary, nil) else {
             throw ImageToolError.unwritable
         }
         return data as Data
@@ -246,15 +260,27 @@ enum ImageTools {
         var sources: [PDFDocument] = []
         var result = each(urls, cancelFlag: cancelFlag, onProgress: onProgress) { url, _ in
             if url.pathExtension.lowercased() == "pdf" {
-                guard let document = PDFDocument(url: url), !document.isLocked else { throw ImageToolError.unreadable }
+                guard let document = PDFDocument(url: url) else { throw ImageToolError.unreadable }
+                // The new PDF would have neither the password nor the restrictions.
+                guard !document.isEncrypted else { throw ImageToolError.protectedPDF }
                 sources.append(document)
                 for index in 0..<document.pageCount {
                     guard let page = document.page(at: index)?.copy() as? PDFPage else { throw ImageToolError.unreadable }
                     joined.insert(page, at: joined.pageCount)
                 }
             } else {
-                guard let image = NSImage(contentsOf: url), let page = PDFPage(image: image) else { throw ImageToolError.unreadable }
-                joined.insert(page, at: joined.pageCount)
+                guard let image = NSImage(contentsOf: url) else { throw ImageToolError.unreadable }
+                // A scan can have several pages in one TIFF.
+                let isScan = ["tif", "tiff"].contains(url.pathExtension.lowercased()) && image.representations.count > 1
+                let pictures = !isScan ? [image] : image.representations.map { page in
+                    let picture = NSImage(size: page.size)
+                    picture.addRepresentation(page)
+                    return picture
+                }
+                for picture in pictures {
+                    guard let page = PDFPage(image: picture) else { throw ImageToolError.unreadable }
+                    joined.insert(page, at: joined.pageCount)
+                }
             }
         }
         // A PDF with pages missing would look complete.

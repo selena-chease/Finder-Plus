@@ -52,6 +52,9 @@ struct GalleryView: View {
                             RoundedRectangle(cornerRadius: 9)
                                 .strokeBorder(isSelected ? Theme.accent.opacity(0.8) : Color.clear, lineWidth: 1.5)
                         )
+                        .fileElement(item, in: browser, selected: isSelected, select: { browser.selection = [item.url] }) {
+                            window.open([item.url], in: browser)
+                        }
                         .contentShape(Rectangle())
                         .onTapGesture(count: 2) { window.open([item.url], in: browser) }
                         .fileDragSource(item, in: browser, look: .gallery(item)) { browser.selection = [item.url] }

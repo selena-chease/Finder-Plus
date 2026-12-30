@@ -67,6 +67,7 @@ import UniformTypeIdentifiers
         try await tagMenu(store, in: folder("tagmenu", in: root))
         try await openWith(store, in: folder("openwith", in: root))
         try await quickActions(store, in: folder("quickactions", in: root))
+        try await tabDrags(store, in: folder("tabdrags", in: root))
         try await contextMenu(store, in: folder("contextmenu", in: root))
         try await tagPage(store, in: folder("tagpage", in: root))
         try await tagFiles(store, in: folder("tagfiles", in: root))
@@ -553,9 +554,50 @@ import UniformTypeIdentifiers
         let backUp = t.selection == .computer && first.showsComputer
         t.selection = .tag("Work")
         t.selection = .computer
-        let leavesTag = t.activeTab?.isTagTab == false && t.activeTab?.showsComputer == true && t.tabs.contains { $0.tagName == "Work" && !$0.showsComputer }
+        let leavesTag = t.activeTab === first && !first.isTagTab && first.showsComputer && !t.tabs.contains(where: \.isTagTab)
         Unit.check("PG-13", marked && folderTab && returns && cycles && copies && above && backOnPage && opened && backUp && leavesTag,
                    [marked, folderTab, returns, cycles, copies, above, backOnPage, opened, backUp, leavesTag])
+
+        // What is chosen in the sidebar opens in the active tab and pane, also when another tab shows it already.
+        let s = WindowState(initialDirectory: root, autoLoad: false)
+        s.store = w.store
+        s.openFolder(root)
+        let tabA = s.tabs[0]
+        s.selection = .tag("Work")
+        s.newTab(directory: inner)
+        let tabB = s.activeTab!
+        s.selection = .tag("Work")
+        let tagHere = s.activeTab === tabB && tabB.tagName == "Work" && tabA.tagName == "Work" && s.tabs.count == 2
+        s.goBack()
+        let backInFolder = s.activeTab === tabB && !tabB.isTagTab && s.isBrowsingFolder && path(s.focusedBrowser.directory) == path(inner)
+        s.goForward()
+        s.openFolder(root)
+        let folderHere = s.activeTab === tabB && !tabB.isTagTab && path(tabB.browser.directory) == path(root) && tabA.tagName == "Work"
+        s.setPaneLayout(.dualHorizontal)
+        s.focusedPaneIndex = 1
+        s.openFolder(inner)
+        let paneHere = path(tabB.browser.directory) == path(root) && path(tabB.extraPanes[0].directory) == path(inner)
+        s.selection = .tag("Work")
+        s.otherBrowser.selection = []
+        let covered = !s.canUseOtherPane && !s.canSetPaneLayout
+        s.dualPane = false
+        let kept = tabB.paneLayout == .dualHorizontal
+        s.activateTab(tabA.id)
+        let otherTag = s.selection == .tag("Work")
+        s.selection = .computer
+        let computerHere = s.activeTab === tabA && tabA.showsComputer && !tabA.isTagTab && tabB.tagName == "Work"
+        s.activateTab(tabB.id); s.openFolder(inner)
+        let panesBack = s.paneLayout == .dualHorizontal && s.focusedPaneIndex == 1 && !tabB.isTagTab
+        // From Home a tag leaves the folders of the tabs alone.
+        s.selection = .home
+        s.openTagInOwnTab("Work")
+        let fromHome = s.tabs.count == 3 && s.activeTab?.tagName == "Work" && !tabB.isTagTab
+        s.selection = .home
+        s.openTagInOwnTab("Work")
+        let again = s.tabs.count == 3 && s.selection == .tag("Work")
+        let tabSteps = [tagHere, backInFolder, folderHere, paneHere, covered, kept, otherTag, computerHere, panesBack, fromHome, again]
+        Unit.check("PG-15", tabSteps.allSatisfy { $0 }, tabSteps)
+
         let bare = Workspace(name: "A", paths: [plain.path]), written = Workspace(name: "B", resources: [WorkspaceResource(kind: .note, title: "t", value: "v")])
         w.store?.workspaces = [bare, written]
         w.selection = .workspace(written.id)
@@ -1286,6 +1328,19 @@ import UniformTypeIdentifiers
         let onFile = FileCommandState(w)
         let reaches = onFile.files.map(\.path) == ["/Users"] && onFile.drive == nil && w.canOpenInTools && w.currentToolFolder.path == "/Users"
         Unit.check("CP-05", safe && opened && mixed && reaches, [safe, opened, mixed, reaches])
+        // With a drive and a file, drive commands don't take the file for a drive.
+        model.selection = [inside, startup]
+        w.driveSelection = PeekState(urls: [inside, startup], index: 0)
+        let neither = w.selectedDrive == nil && w.selectedDrives.isEmpty && w.selectedFiles.isEmpty
+        model.selection = [inside]
+        w.driveSelection = PeekState(urls: [inside], index: 0)
+        let shares = FileShareTargets.toolbar(in: w).map(\.path)
+        // A drive with a new path that the page hasn't listed yet.
+        model.selection = [URL(fileURLWithPath: "/Volumes/Just Renamed")]
+        let renamedDrive = w.selectedFiles.isEmpty
+        model.selection = [inside]
+        w.driveSelection = nil
+        Unit.check("CP-10", neither && renamedDrive && shares == FileShareTargets.files([inside]).map(\.path), [neither, renamedDrive, shares] as [Any])
 
         if let network = model.items.first(where: \.isNetwork)?.url {
             w.open([network], in: model)
@@ -1334,6 +1389,10 @@ import UniformTypeIdentifiers
             // A folder that isn't there, so that nothing could be renamed.
             Unit.error { try ComputerVolumeItem.rename(root.appendingPathComponent("no drive"), to: name) }.map { "\($0)" } == "\(FileOpsError.invalidName)"
         }
+        // Never call `rename` here: without this check it would rename a real drive.
+        let known = [ComputerVolumeItem.isDrive(startup, uuid: listedDrive?.uuid), ComputerVolumeItem.isDrive(startup, uuid: "another drive"),
+                     ComputerVolumeItem.isDrive(root, uuid: nil), ComputerVolumeItem.isDrive(root.appendingPathComponent("gone"), uuid: nil)]
+        Unit.check("CP-11", known == [true, false, false, false], known)
         Unit.check("CP-08", asked && single && several && network && badNames, [asked, single, several, network, badNames])
         w.selection = .home
 
@@ -1531,6 +1590,24 @@ import UniformTypeIdentifiers
         try? await Task.sleep(nanoseconds: 500_000_000)
         Unit.check("TV-10", renamed && undone && copied && listed().count == 5, [renamed, undone, copied, listed()] as [Any])
 
+        // What is inside a tagged folder follows it at once; a page behind a tag has no say in the order.
+        let nested = try file("nested.txt", in: sub)
+        try FinderTag.set(FinderTagDefinition(name: tag, colorIndex: nil), enabled: true, on: nested)
+        page.showTagged(tag, [nested])
+        _ = await Unit.settle { listed().contains("nested.txt") }
+        w.rename(sub, to: "sub 2")
+        let along = await Unit.settle { page.items.contains { $0.url.path.hasSuffix("/sub 2/nested.txt") } }
+        w.undoLast()
+        _ = await Unit.settle { listed().contains("sub") }
+        try fm.removeItem(at: nested)
+        await page.reload()
+        page.sortAscending = false
+        _ = await Unit.settle { listed().last != "c.txt" }
+        let files = page.items.filter { !$0.isBrowsable }.map(\.url), ordered = w.shownOrder(files.shuffled()) == files
+        page.sortAscending = true
+        _ = await Unit.settle { listed().last == "c.txt" }
+        Unit.check("TV-15", along && ordered, [along, ordered, listed()] as [Any])
+
         if #available(macOS 14.4, *) {
             func menu(_ urls: [URL], _ browser: BrowserModel) -> NSMenu {
                 let menu = NSHostingMenu(rootView: ItemContextMenu(urls: urls, browser: browser).environmentObject(w).environmentObject(store))
@@ -1675,6 +1752,16 @@ import UniformTypeIdentifiers
         let copies = combine([(a, [old, copy, a])], [a.path: "2.0", copy.path: "2.0", old.path: "1.0"])
         Unit.check("OW-03", copies == ("Alpha (2.0)", ["Alpha (1.0)"]), copies)
 
+        // A file can have an app of its own, so one file per extension isn't enough.
+        let apps = NSWorkspace.shared.urlsForApplications(toOpen: UTType.plainText)
+        let usual = try file("a.txt", in: root), special = try file("b.txt", in: root)
+        let normal = NSWorkspace.shared.urlForApplication(toOpen: usual)
+        if let other = apps.first(where: { $0.path != normal?.path }) {
+            try await NSWorkspace.shared.setDefaultApplication(at: other, toOpenFileAt: special)
+            let own = NSWorkspace.shared.urlForApplication(toOpen: special)?.path == other.path
+            Unit.check("OW-07", !own || (OpenWithApps.find(for: [usual, special]).preferred == nil && OpenWithApps.find(for: [usual]).preferred != nil), own)
+        }
+
         guard #available(macOS 14.4, *) else { return }
         let text = try file("note.txt", in: root), sub = try folder("sub", in: root)
         let locked = try file("secret.txt.finderlock", in: root)
@@ -1803,6 +1890,52 @@ import UniformTypeIdentifiers
         Unit.check("QK-05", failed.failures.count == 1 && failed.journal.isEmpty && untouched
             && stuck.failures.count == 1 && exists("photo.png", in: root) && !left.contains { $0.hasPrefix(".finderplus") })
 
+        // Locked pictures are refused before anything is written; read-only ones turn and stay read-only.
+        let shut = try picture("shut.png", in: turning, type: .png), readOnly = try picture("read.png", in: turning, type: .png)
+        try fm.setAttributes([.immutable: true], ofItemAtPath: shut.path)
+        try fm.setAttributes([.posixPermissions: 0o444], ofItemAtPath: readOnly.path)
+        let refused = ImageTools.rotateLeft([shut], trash: { try FileOps.trash($0, moveToTrash: bin) })
+        let turnedReadOnly = ImageTools.rotateLeft([readOnly], trash: { try FileOps.trash($0, moveToTrash: bin) })
+        try fm.setAttributes([.immutable: false], ofItemAtPath: shut.path)
+        let mode = try fm.attributesOfItem(atPath: readOnly.path)[.posixPermissions] as? Int
+        let remains = try fm.contentsOfDirectory(atPath: turning.path).filter { $0.hasPrefix(".") }
+        Unit.check("QK-09", refused.failures.first?.error.localizedDescription.contains("shut.png") == true && turnedReadOnly.failures.isEmpty && mode == 0o444 && remains.isEmpty,
+                   [refused.failures, turnedReadOnly.failures, mode as Any, remains] as [Any])
+
+        // Every page of a scan is turned and gets into a PDF.
+        let scan = root.appendingPathComponent("scan.tiff")
+        let pages = CGImageDestinationCreateWithURL(scan as CFURL, UTType.tiff.identifier as CFString, 3, nil)!
+        for size in [(40, 20), (60, 20), (80, 20)] {
+            let context = CGContext(data: nil, width: size.0, height: size.1, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            CGImageDestinationAddImage(pages, context.makeImage()!, [kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFCompression: 5]] as CFDictionary)
+        }
+        CGImageDestinationFinalize(pages)
+        func scanPages(_ key: CFString) -> [Int] {
+            guard let source = CGImageSourceCreateWithURL(scan as CFURL, nil) else { return [] }
+            return (0..<CGImageSourceGetCount(source)).map { index in
+                let found = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any]
+                return found?[key] as? Int ?? (found?[kCGImagePropertyTIFFDictionary] as? [CFString: Any])?[key] as? Int ?? 1
+            }
+        }
+        let scanned = ImageTools.createPDF([scan]).journal.first.flatMap { PDFDocument(url: $0.to) }
+        _ = ImageTools.rotateLeft([scan], trash: { try FileOps.trash($0, moveToTrash: bin) })
+        Unit.check("QK-10", scanned?.pageCount == 3 && scanPages(kCGImagePropertyOrientation) == [8, 8, 8] && scanPages(kCGImagePropertyPixelWidth) == [40, 60, 80]
+            && scanPages(kCGImagePropertyTIFFCompression) == [5, 5, 5], [scanned?.pageCount as Any, scanPages(kCGImagePropertyOrientation), scanPages(kCGImagePropertyTIFFCompression)])
+
+        // A PDF with a password or restrictions doesn't lose them in a new file.
+        let closed = root.appendingPathComponent("closed.pdf"), blank = PDFDocument()
+        blank.insert(PDFPage(image: NSImage(contentsOf: photo)!)!, at: 0)
+        blank.write(to: closed, withOptions: [.ownerPasswordOption: "owner"])
+        let guarded = ImageTools.createPDF([photo, closed])
+        Unit.check("QK-11", guarded.journal.isEmpty && guarded.failures.map { "\($0.error)" } == ["protectedPDF"], guarded.failures)
+
+        // One workflow's name can end like another's.
+        try workflow("j", "Resize", in: folder("Alike", in: root)); try workflow("k", "Image - Resize", in: root.appendingPathComponent("Alike"))
+        let alike = WorkflowAction.installed(in: [root.appendingPathComponent("Alike")],
+                                             status: ["(null) - Image - Resize - runWorkflowAsService": ["enabled_context_menu": false]])
+        Unit.check("QK-12", alike.map(\.title) == ["Resize"], alike.map(\.title))
+
         let one = ImageTools.createPDF([photo]), made = one.journal.first?.to
         let both = ImageTools.createPDF([second, made ?? photo, photo]), joined = both.journal.first?.to
         let bad = ImageTools.createPDF([second, fake])
@@ -1828,6 +1961,92 @@ import UniformTypeIdentifiers
         Unit.check("QK-08", told && sent == ["Any File", "note.txt", "photo.png", "Any File", "note.txt"] && w.errorMessage == "“Any File” could not be started.", sent)
         w.errorMessage = nil
         WorkflowAction.run = real
+    }
+
+    // MARK: Dragging over tabs
+
+    /// What AppKit passes on while something is dragged over a window.
+    final class FakeDrag: NSObject, NSDraggingInfo {
+        let board: NSPasteboard
+        var draggingLocation: NSPoint = .zero
+        var numberOfValidItemsForDrop = 1, draggingFormation = NSDraggingFormation.default, animatesToDestination = false
+        weak var window: NSWindow?
+        init(_ writing: NSPasteboardWriting, in window: NSWindow) {
+            board = NSPasteboard(name: .init("FinderPlusTests-\(UUID().uuidString)"))
+            board.clearContents(); board.writeObjects([writing])
+            self.window = window
+        }
+        var draggingDestinationWindow: NSWindow? { window }
+        var draggingSourceOperationMask: NSDragOperation { [.copy, .move, .generic] }
+        var draggedImageLocation: NSPoint { draggingLocation }
+        var draggedImage: NSImage? { nil }
+        var draggingPasteboard: NSPasteboard { board }
+        var draggingSource: Any? { nil }
+        var draggingSequenceNumber: Int { 7 }
+        var springLoadingHighlight: NSSpringLoadingHighlight { .none }
+        func slideDraggedImage(to screenPoint: NSPoint) {}
+        func enumerateDraggingItems(options: NSDraggingItemEnumerationOptions, for view: NSView?, classes: [AnyClass], searchOptions: [NSPasteboard.ReadingOptionKey: Any],
+                                    using block: (NSDraggingItem, Int, UnsafeMutablePointer<ObjCBool>) -> Void) {}
+        func resetSpringLoading() {}
+    }
+
+    @MainActor static func tabDrags(_ store: AppStore, in root: URL) async throws {
+        let one = try folder("one", in: root), two = try folder("two", in: root), dragged = try file("drag.txt", in: one)
+        try file("x", in: two)
+        let w = await window(store, at: one)
+        let first = w.tabs[0].id
+        w.openInNewTab(two)
+        let second = w.activeTabID!
+        w.activateTab(first)
+        let delay = WindowState.springDelay, style = store.tabStyle
+        defer { WindowState.springDelay = delay; store.tabStyle = style }
+        WindowState.springDelay = .milliseconds(150)
+        // Only passing over a tab doesn't open it.
+        w.filesEntered(tab: second); w.filesLeft(tab: second)
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        let passed = w.activeTabID == first && w.springTab == nil
+        w.filesEntered(tab: second)
+        let waits = w.activeTabID == first
+        let opens = await Unit.settle(2) { w.activeTabID == second }
+        w.filesEntered(tab: first); w.filesLeft(tab: second)
+        let moves = await Unit.settle(2) { w.activeTabID == first }
+        w.filesLeft(tab: first)
+        Unit.check("TS-01", passed && waits && opens && moves && w.springTab == nil, [passed, waits, opens, moves])
+
+        // The real tab bar, in each of its styles.
+        for bar in TabStyle.allCases {
+            store.tabStyle = bar
+            w.activateTab(first)
+            let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 60), styleMask: [.titled], backing: .buffered, defer: false)
+            panel.isReleasedWhenClosed = false
+            let host = NSHostingView(rootView: BrowserTabBar().environmentObject(w).environmentObject(store))
+            panel.contentView = host
+            host.layoutSubtreeIfNeeded()
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
+            func drag(_ writing: NSPasteboardWriting, atX x: CGFloat, drop: Bool, until done: () -> Bool) async -> (Bool, Int) {
+                let info = FakeDrag(writing, in: panel)
+                info.draggingLocation = NSPoint(x: x, y: host.bounds.midY)
+                let targets = views(host).filter { !$0.registeredDraggedTypes.isEmpty && $0.convert($0.bounds, to: nil).contains(info.draggingLocation) }
+                guard let target = targets.last else { return (false, 0) }
+                _ = target.draggingEntered(info)
+                _ = target.draggingUpdated(info)
+                if drop { if target.prepareForDragOperation(info) { _ = target.performDragOperation(info) }; target.concludeDragOperation(info) }
+                let reached = await Unit.settle(2, done)
+                if !drop { target.draggingExited(info) }
+                info.board.releaseGlobally()
+                return (reached, targets.count)
+            }
+            let x: CGFloat = bar == .glass ? 270 : 420
+            let opened = await drag(dragged as NSURL, atX: x, drop: false) { w.activeTabID == second }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+            let order = w.orderedTabs.map(\.id)
+            let moved = await drag(first.uuidString as NSString, atX: x, drop: true) { w.orderedTabs.map(\.id) != order }
+            w.moveTab(dragged: first, before: w.orderedTabs[0].id)
+            Unit.check("TS-02 \(bar.rawValue)", opened.0 && moved.0 && w.springTab == nil && fm.fileExists(atPath: dragged.path), [opened, moved, w.springTab as Any] as [Any])
+            panel.contentView = nil
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
     }
 
     // MARK: Context menu

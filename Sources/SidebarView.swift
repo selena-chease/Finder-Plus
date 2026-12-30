@@ -37,7 +37,7 @@ struct SidebarView: View {
                     Section {
                         ForEach(window.orderedTabs) { tab in
                             SidebarTabRow(tab: tab)
-                                .modifier(reorderRow(group: tabGroup(tab), id: tab.id.uuidString, order: tabIDs(pinned: tab.pinned)))
+                                .modifier(reorderRow(group: tabGroup(tab), id: tab.id.uuidString, order: tabIDs(pinned: tab.pinned), springTab: tab.id))
                         }
                     } header: {
                         if let first = window.orderedTabs.first {
@@ -409,8 +409,8 @@ struct SidebarView: View {
         }
     }
 
-    private func reorderRow(group: String, id: String, order: [String], files: (([URL]) -> Void)? = nil) -> SidebarReorderRow {
-        SidebarReorderRow(group: group, id: id, order: order, drag: $reorderDrag, onMove: applyInsertion, onFiles: files)
+    private func reorderRow(group: String, id: String, order: [String], files: (([URL]) -> Void)? = nil, springTab: UUID? = nil) -> SidebarReorderRow {
+        SidebarReorderRow(group: group, id: id, order: order, drag: $reorderDrag, onMove: applyInsertion, onFiles: files, springTab: springTab)
     }
 
     private func leadingDrop(group: String, order: [String], files: (([URL]) -> Void)? = nil) -> SidebarLeadingDrop {
@@ -978,9 +978,11 @@ private struct SidebarInsertionDropDelegate: DropDelegate {
     let onMove: SidebarMove
     /// Files dropped on the row itself (not a row being reordered).
     var onFiles: (([URL]) -> Void)?
+    /// The tab of the row, which opens when files are held over it.
+    var spring: (window: WindowState, tab: UUID)?
 
     private func carriesFiles(_ info: DropInfo) -> Bool {
-        onFiles != nil && info.hasItemsConforming(to: [.fileURL]) && !info.hasItemsConforming(to: [SidebarRowDrag.type])
+        (onFiles != nil || spring != nil) && info.hasItemsConforming(to: [.fileURL]) && !info.hasItemsConforming(to: [SidebarRowDrag.type])
     }
 
     func validateDrop(info: DropInfo) -> Bool {
@@ -1014,20 +1016,25 @@ private struct SidebarInsertionDropDelegate: DropDelegate {
         return true
     }
 
-    func dropEntered(info: DropInfo) { _ = update(info: info) }
+    func dropEntered(info: DropInfo) {
+        if carriesFiles(info), let spring { spring.window.filesEntered(tab: spring.tab) }
+        _ = update(info: info)
+    }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
-        if carriesFiles(info) { return DropProposal(operation: .copy) }
+        if carriesFiles(info) { return DropProposal(operation: onFiles == nil ? .cancel : .copy) }
         return DropProposal(operation: update(info: info) ? .move : .forbidden)
     }
 
     func dropExited(info: DropInfo) {
+        if let spring { spring.window.filesLeft(tab: spring.tab) }
         // The next row may already have claimed the same gap. Don't erase
         // its indicator when the previous row receives its exit callback.
         if drag.hover?.owner == owner { drag.hover = nil }
     }
 
     func performDrop(info: DropInfo) -> Bool {
+        if let spring { spring.window.filesLeft(tab: spring.tab) }
         if carriesFiles(info), let onFiles {
             let providers = info.itemProviders(for: [.fileURL])
             Task { @MainActor in
@@ -1074,6 +1081,8 @@ private struct SidebarReorderRow: ViewModifier {
     @Binding var drag: SidebarDragState
     let onMove: SidebarMove
     var onFiles: (([URL]) -> Void)?
+    var springTab: UUID?
+    @EnvironmentObject private var window: WindowState
     @State private var rowHeight: CGFloat = 26
 
     private func showsLine(_ edge: SidebarInsertionEdge) -> Bool {
@@ -1104,9 +1113,9 @@ private struct SidebarReorderRow: ViewModifier {
                 SidebarRowDrag.afterDrag { state.wrappedValue = SidebarDragState() }
                 return source.provider
             }
-            .onDrop(of: onFiles == nil ? [SidebarRowDrag.type] : [SidebarRowDrag.type, .fileURL], delegate: SidebarInsertionDropDelegate(
+            .onDrop(of: onFiles == nil && springTab == nil ? [SidebarRowDrag.type] : [SidebarRowDrag.type, .fileURL], delegate: SidebarInsertionDropDelegate(
                 owner: SidebarDropOwner(group: group, row: id, isHeader: false),
-                order: order, rowHeight: rowHeight, drag: $drag, onMove: onMove, onFiles: onFiles))
+                order: order, rowHeight: rowHeight, drag: $drag, onMove: onMove, onFiles: onFiles, spring: springTab.map { (window, $0) }))
     }
 }
 

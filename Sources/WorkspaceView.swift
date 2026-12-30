@@ -211,54 +211,7 @@ struct WorkspaceView: View {
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 54)
                             } else {
-                                if (activeTab == .overview || activeTab == .folders) && !folders.isEmpty {
-                                    SectionHeader(title: "Folders", count: folders.count)
-                                    LazyVGrid(columns: [GridItem(.adaptive(minimum: [160, 180, 210, 250, 310, 370, 440][sizeStep]), spacing: 12)], spacing: 12) {
-                                        ForEach(folders) { item in
-                                            workspaceFolderCard(item, accent: accent, wsID: ws.id)
-                                        }
-                                    }
-                                }
-
-                                if (activeTab == .overview || activeTab == .images) && !images.isEmpty {
-                                    SectionHeader(title: "Images", count: images.count)
-                                    LazyVGrid(columns: [GridItem(.adaptive(minimum: [115, 140, 170, 220, 280, 340, 410][sizeStep]), spacing: 12)], spacing: 12) {
-                                        ForEach(images) { item in
-                                            workspaceImageCard(item, wsID: ws.id)
-                                        }
-                                    }
-                                }
-
-                                if (activeTab == .overview || activeTab == .documents) && !docs.isEmpty {
-                                    SectionHeader(title: "Documents", count: docs.count)
-                                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 12)], spacing: 12) {
-                                        ForEach(docs) { item in
-                                            workspaceDocCard(item, wsID: ws.id)
-                                        }
-                                    }
-                                }
-                                if (activeTab == .overview || activeTab == .notes) && !notes.isEmpty {
-                                    SectionHeader(title: "Notes", count: notes.count)
-                                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: 12)], spacing: 12) {
-                                        ForEach(notes) { resource in resourceCard(resource, workspaceID: ws.id, accent: accent) }
-                                    }
-                                }
-                                if (activeTab == .overview || activeTab == .webpages) && !webpages.isEmpty {
-                                    SectionHeader(title: "Webpages", count: webpages.count)
-                                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 255), spacing: 12)], spacing: 12) {
-                                        ForEach(webpages) { resource in resourceCard(resource, workspaceID: ws.id, accent: accent) }
-                                    }
-                                }
-                                if activeTab == .notes && notes.isEmpty {
-                                    Button { draftResource = WorkspaceResource(kind: .note, title: "", value: "") } label: {
-                                        Label("Add Note", systemImage: "plus")
-                                    }.padding(.vertical, 12)
-                                }
-                                if activeTab == .webpages && webpages.isEmpty {
-                                    Button { draftResource = WorkspaceResource(kind: .webpage, title: "", value: "") } label: {
-                                        Label("Add Webpage", systemImage: "plus")
-                                    }.padding(.vertical, 12)
-                                }
+                                sections(of: ws, folders: folders, images: images, docs: docs, notes: notes, webpages: webpages, accent: accent)
                             }
                         }
                         .padding(.horizontal, 24)
@@ -443,6 +396,64 @@ struct WorkspaceView: View {
             Button("Open Folder") { window.openFolder(item.url) }
             FileShareMenuItem(urls: [item.url], title: store.t("browser.share"))
             Button("Remove from Workspace") { removePath(item.url.path, from: wsID) }
+        }
+    }
+
+    /// The lists of the chosen tab. A function of its own: with it, the page is too long an expression for the compiler.
+    @ViewBuilder private func sections(of ws: Workspace, folders: [FileItem], images: [FileItem], docs: [FileItem],
+                                       notes: [WorkspaceResource], webpages: [WorkspaceResource], accent: Color) -> some View {
+        if (activeTab == .overview || activeTab == .folders) && !folders.isEmpty {
+            SectionHeader(title: "Folders", count: folders.count)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: [160, 180, 210, 250, 310, 370, 440][sizeStep]), spacing: 12)], spacing: 12) {
+                ForEach(folders) { item in
+                    workspaceFolderCard(item, accent: accent, wsID: ws.id)
+                }
+            }
+        }
+
+        if (activeTab == .overview || activeTab == .images) && !images.isEmpty {
+            SectionHeader(title: "Images", count: images.count)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: [115, 140, 170, 220, 280, 340, 410][sizeStep]), spacing: 12)], spacing: 12) {
+                ForEach(images) { item in
+                    workspaceImageCard(item, wsID: ws.id)
+                }
+            }
+        }
+
+        if (activeTab == .overview || activeTab == .documents) && !docs.isEmpty {
+            SectionHeader(title: "Documents", count: docs.count)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 12)], spacing: 12) {
+                ForEach(docs) { item in
+                    workspaceDocCard(item, wsID: ws.id)
+                }
+            }
+        }
+        if (activeTab == .overview || activeTab == .notes) && !notes.isEmpty {
+            SectionHeader(title: "Notes", count: notes.count)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: 12)], spacing: 12) {
+                ForEach(notes) { resource in resourceCard(resource, workspaceID: ws.id, accent: accent) }
+            }
+        }
+        if (activeTab == .overview || activeTab == .webpages) && !webpages.isEmpty {
+            SectionHeader(title: "Webpages", count: webpages.count)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 255), spacing: 12)], spacing: 12) {
+                ForEach(webpages) { resource in resourceCard(resource, workspaceID: ws.id, accent: accent) }
+            }
+        }
+        addButtons(notes: notes, webpages: webpages)
+    }
+
+    /// What an empty tab of notes or webpages offers.
+    @ViewBuilder private func addButtons(notes: [WorkspaceResource], webpages: [WorkspaceResource]) -> some View {
+        if activeTab == .notes && notes.isEmpty {
+            Button { draftResource = WorkspaceResource(kind: .note, title: "", value: "") } label: {
+                Label("Add Note", systemImage: "plus")
+            }.padding(.vertical, 12)
+        }
+        if activeTab == .webpages && webpages.isEmpty {
+            Button { draftResource = WorkspaceResource(kind: .webpage, title: "", value: "") } label: {
+                Label("Add Webpage", systemImage: "plus")
+            }.padding(.vertical, 12)
         }
     }
 

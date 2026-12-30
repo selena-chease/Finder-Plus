@@ -814,7 +814,8 @@ private struct TabScroller<Content: View>: View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) { content }
                 .onChange(of: window.activeTabID) { _, id in
-                    if let id { Task { @MainActor in
+                    // Files held over a tab opened it: another one must not slide under them.
+                    if let id, window.springTab == nil { Task { @MainActor in
                         await Task.yield()
                         guard window.activeTabID == id, window.tabs.contains(where: { $0.id == id }) else { return }
                         proxy.scrollTo(id, anchor: .center)
@@ -832,11 +833,32 @@ private struct TabReorderDrop: ViewModifier {
     @EnvironmentObject var window: WindowState
 
     func body(content: Content) -> some View {
-        content.dropDestination(for: String.self) { values, _ in
-            guard let first = values.first, let id = UUID(uuidString: first), window.tabs.contains(where: { $0.id == id }) else { return false }
-            window.moveTab(dragged: id, before: tab.id)
-            return true
+        content.onDrop(of: [.fileURL, .plainText], delegate: TabDrop(tab: tab.id, window: window))
+    }
+}
+
+/// Another tab dropped on a tab takes its place. Files only open the tab.
+struct TabDrop: DropDelegate {
+    let tab: UUID
+    let window: WindowState
+
+    private func carriesFiles(_ info: DropInfo) -> Bool { info.hasItemsConforming(to: [.fileURL]) }
+
+    func dropEntered(info: DropInfo) { if carriesFiles(info) { window.filesEntered(tab: tab) } }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: carriesFiles(info) ? .cancel : .move) }
+
+    func dropExited(info: DropInfo) { window.filesLeft(tab: tab) }
+
+    func performDrop(info: DropInfo) -> Bool {
+        window.filesLeft(tab: tab)
+        guard !carriesFiles(info), let provider = info.itemProviders(for: [.plainText]).first else { return false }
+        let window = window, target = tab
+        _ = provider.loadObject(ofClass: NSString.self) { text, _ in
+            guard let id = (text as? String).flatMap(UUID.init(uuidString:)) else { return }
+            Task { @MainActor in window.moveTab(dragged: id, before: target) }
         }
+        return true
     }
 }
 
@@ -1749,18 +1771,14 @@ struct ColumnBrowserView: View {
                                         .padding(.vertical, 5)
                                         .background(RoundedRectangle(cornerRadius: 6).fill(isSelected ? Theme.accent : Color.clear))
                                         .padding(.horizontal, 5)
+                                        .fileElement(item, in: browser, selected: isSelected, select: { choose(item, atColumn: idx, proxy) }) {
+                                            window.open([item.url], in: browser)
+                                        }
                                         .contentShape(Rectangle())
                                         .onTapGesture(count: 2) { window.open([item.url], in: browser) }
                                         // Keeps a click from reaching the empty space behind.
                                         .onTapGesture {}
-                                        .fileDragSource(item, in: browser, look: DragLook(width: 15, leading: 15)) {
-                                            select(item, atColumn: idx)
-                                            if item.isBrowsable {
-                                                withAnimation(Theme.motion(.easeOut(duration: 0.15))) {
-                                                    proxy.scrollTo(item.url.path, anchor: .trailing)
-                                                }
-                                            }
-                                        }
+                                        .fileDragSource(item, in: browser, look: DragLook(width: 15, leading: 15)) { choose(item, atColumn: idx, proxy) }
                                         .contextMenu { ItemContextMenu(urls: browser.targets(clicked: item.url), browser: browser) }
                                     }
                                 }
@@ -1801,6 +1819,13 @@ struct ColumnBrowserView: View {
         // The first column follows the browser's own listing. Reload the deeper
         // ones with it, so trashed, renamed or moved items don't linger.
         .onChange(of: browser.columnReloads) { _, _ in chain.reloadDeeper(showHidden: browser.showHidden) }
+    }
+
+    /// Selects an item and brings the column it opens into view.
+    private func choose(_ item: FileItem, atColumn idx: Int, _ columns: ScrollViewProxy) {
+        select(item, atColumn: idx)
+        guard item.isBrowsable else { return }
+        withAnimation(Theme.motion(.easeOut(duration: 0.15))) { columns.scrollTo(item.url.path, anchor: .trailing) }
     }
 
     private func select(_ item: FileItem, atColumn idx: Int) {
@@ -1928,6 +1953,7 @@ private struct IconCell: View, Equatable {
 
     private var base: some View {
         card
+            .fileElement(item, in: browser, selected: selected, editing: renaming, select: select) { window.open([item.url], in: browser) }
             // The name field is wider than the icon, so it gets the whole card.
             .contentShape(renaming ? AnyShape(Rectangle()) : AnyShape(hitArea))
             .onTapGesture(count: 2) { window.open([item.url], in: browser) }

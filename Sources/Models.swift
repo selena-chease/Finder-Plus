@@ -1,4 +1,5 @@
 import Foundation
+import os
 import UniformTypeIdentifiers
 
 struct FileItem: Identifiable, Hashable {
@@ -240,10 +241,13 @@ enum DirectoryLoader {
     private static func add(_ details: Set<SortKey>, to items: [FileItem]) -> [FileItem] {
         guard !details.isEmpty, !items.isEmpty else { return items }
         var items = items
-        items.withUnsafeMutableBufferPointer { buffer in
+        items.withUnsafeMutableBufferPointer { buffer in withUnsafeCurrentTask { task in
             // Each round writes only its own item.
             nonisolated(unsafe) let buffer = buffer
+            nonisolated(unsafe) let task = task
             DispatchQueue.concurrentPerform(iterations: buffer.count) { index in
+                // Another folder was opened: nobody waits for this one any more.
+                guard task?.isCancelled != true else { return }
                 let url = buffer[index].url
                 if details.contains(.comments) { buffer[index].comments = comment(on: url) }
                 guard details.contains(.opened) || details.contains(.version),
@@ -251,7 +255,7 @@ enum DirectoryLoader {
                 if details.contains(.opened) { buffer[index].opened = MDItemCopyAttribute(known, kMDItemLastUsedDate) as? Date }
                 if details.contains(.version) { buffer[index].version = MDItemCopyAttribute(known, kMDItemVersion) as? String }
             }
-        }
+        } }
         return items
     }
 
@@ -436,7 +440,25 @@ private extension Int64 {
 }
 
 extension URL {
-    static let startupDiskName: String = {
+    static var startupDiskName: String {
+        diskName.withLock { known in
+            if let known { return known }
+            let name = readStartupDiskName()
+            known = name
+            return name
+        }
+    }
+
+    private static let diskName = OSAllocatedUnfairLock<String?>(initialState: nil)
+
+    /// Any drive, also the startup disk, can get another name while the app runs.
+    static func forgetDriveNames() {
+        diskName.withLock { $0 = nil }
+        displayNames.removeAllObjects()
+        labelNames.removeAllObjects()
+    }
+
+    private static func readStartupDiskName() -> String {
         let root = URL(fileURLWithPath: "/")
         if let name = (try? root.resourceValues(forKeys: [.volumeNameKey]))?.volumeName,
            !name.isEmpty, name != "/" {
@@ -444,7 +466,7 @@ extension URL {
         }
         let fmName = FileManager.default.displayName(atPath: "/")
         return (fmName.isEmpty || fmName == "/") ? "Macintosh HD" : fmName
-    }()
+    }
 
     /// The name the app gives a location itself, in its own language and without
     /// asking the disk: the startup disk, macOS's own folders and cloud drives.

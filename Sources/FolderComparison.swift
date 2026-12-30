@@ -22,7 +22,9 @@ enum FolderComparison {
     struct Options: Equatable, Sendable {
         var contents = false
         var subfolders = true
-        var hidden = false
+        /// Whether each pane lists hidden items. Inside folders they always count:
+        /// nothing may pass for identical that isn't.
+        var hiddenLeft = false, hiddenRight = false
     }
 
     /// How many items there are of each sort, not counting those inside subfolders.
@@ -58,7 +60,7 @@ enum FolderComparison {
     static func compare(_ left: URL, _ right: URL, options: Options = Options(), known: KnownContents = KnownContents(),
                         cancelFlag: CancellationFlag = CancellationFlag(), partial: (Result) -> Void = { _ in }) throws -> Result {
         var run = Run(options: options, known: known, cancelFlag: cancelFlag)
-        let pairs = try run.pairs(left, right)
+        let pairs = try run.listed(left, right)
         var reported = CFAbsoluteTimeGetCurrent()
         for (mine, theirs) in pairs.filter({ !$0.isFolders }).map(\.sides) + pairs.filter(\.isFolders).map(\.sides) {
             if let status = try run.compare(mine, theirs, top: true) { run.result.summary.count(status) }
@@ -97,6 +99,7 @@ enum FolderComparison {
         let isFolder: Bool
 
         var type: mode_t { info.st_mode & S_IFMT }
+        var isHidden: Bool { url.lastPathComponent.hasPrefix(".") || info.st_flags & UInt32(UF_HIDDEN) != 0 }
         var modified: TimeInterval { TimeInterval(info.st_mtimespec.tv_sec) + TimeInterval(info.st_mtimespec.tv_nsec) / 1e9 }
     }
 
@@ -120,9 +123,8 @@ enum FolderComparison {
         }
 
         /// The same items, under the same URLs, as the panes list.
-        private func entries(_ folder: URL, hidden: Bool) throws -> [Entry] {
-            try SystemApplications.contents(of: SystemApplications.sources(of: folder), keys: Array(DirectoryLoader.keys),
-                                            options: hidden ? [] : [.skipsHiddenFiles])
+        private func entries(_ folder: URL) throws -> [Entry] {
+            try SystemApplications.contents(of: SystemApplications.sources(of: folder), keys: Array(DirectoryLoader.keys), options: [])
                 .compactMap { url in
                     guard ![".DS_Store", ".localized"].contains(url.lastPathComponent) else { return nil }
                     try progress.check()
@@ -133,9 +135,16 @@ enum FolderComparison {
                 }
         }
 
-        func pairs(_ left: URL, _ right: URL, hidden: Bool? = nil) throws -> [Pair] {
-            let hidden = hidden ?? options.hidden
-            let mine = try entries(left, hidden: hidden), theirs = try entries(right, hidden: hidden)
+        /// The pairs of which at least one pane lists an item. An item hidden on
+        /// one side only still has its counterpart.
+        func listed(_ left: URL, _ right: URL) throws -> [Pair] {
+            try pairs(left, right).filter { pair in
+                pair.sides.0.map { options.hiddenLeft || !$0.isHidden } == true || pair.sides.1.map { options.hiddenRight || !$0.isHidden } == true
+            }
+        }
+
+        private func pairs(_ left: URL, _ right: URL) throws -> [Pair] {
+            let mine = try entries(left), theirs = try entries(right)
             // A case-sensitive drive can hold both “a” and “A”: the exact name goes first.
             var waiting = Dictionary(grouping: theirs.indices) { FolderSets.key(theirs[$0].url.lastPathComponent) }
             var matches: [Int: Int] = [:]
@@ -216,7 +225,7 @@ enum FolderComparison {
         /// An app or another package counts as one file, with everything in it.
         private func packages(_ mine: Entry, _ theirs: Entry) throws -> Bool {
             if options.contents { return try FolderSets.same(mine.url, theirs.url, progress) }
-            return try pairs(mine.url, theirs.url, hidden: true).allSatisfy { pair in
+            return try pairs(mine.url, theirs.url).allSatisfy { pair in
                 guard let one = pair.sides.0, let two = pair.sides.1 else { return false }
                 return try one.isFolder && two.isFolder ? packages(one, two) : files(one, two) == .same
             }
@@ -304,7 +313,7 @@ final class PaneComparison: ObservableObject {
         problem = nil
         isRunning = true
         let sides = (left.directory, right.directory), known = known
-        let options = FolderComparison.Options(contents: contents, subfolders: subfolders, hidden: left.showHidden || right.showHidden)
+        let options = FolderComparison.Options(contents: contents, subfolders: subfolders, hiddenLeft: left.showHidden, hiddenRight: right.showHidden)
         Task { [weak self] in
             // A long comparison gets its own thread instead of a concurrency pool one.
             let outcome: Swift.Result<FolderComparison.Result, Error> = await withCheckedContinuation { continuation in
@@ -321,16 +330,19 @@ final class PaneComparison: ObservableObject {
                 }
             }
             guard let self, self.cancelFlag === flag else { return }
-            self.isRunning = false
             switch outcome {
             case .success(let result):
+                self.isRunning = false
                 self.compared = folders
                 self.show(result)
             case .failure:
                 self.compared = []
                 self.show(FolderComparison.Result())
                 let unreadable = await Task.detached { DirectoryLoader.obstacle(sides.0) == nil ? sides.1 : sides.0 }.value
-                if self.cancelFlag === flag { self.problem = .unreadable(unreadable) }
+                // Until the reason is known, the bar would say that nothing differs.
+                guard self.cancelFlag === flag else { return }
+                self.isRunning = false
+                self.problem = .unreadable(unreadable)
             }
         }
     }

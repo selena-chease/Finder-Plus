@@ -765,12 +765,13 @@ private struct TagPage: View {
 
     /// What an item does in every view: select, open, drag, take files as a folder, and show its menu.
     @ViewBuilder private func active(_ item: FileItem, look: DragLook, @ViewBuilder _ cell: () -> some View) -> some View {
-        let base = cell()
+        let choose = {
+            if viewMode == .gallery { browser.selection = [item.url]; hasKeyboard = true } else { select(item) }
+        }
+        let base = spoken(item, choose, cell())
             .contentShape(Rectangle())
             .onTapGesture(count: 2) { window.open([item.url], in: browser) }
-            .fileDragSource(item, in: browser, look: look) {
-                if viewMode == .gallery { browser.selection = [item.url]; hasKeyboard = true } else { select(item) }
-            }
+            .fileDragSource(item, in: browser, look: look, select: choose)
             .contextMenu { SelectionContextMenu(url: item.url, browser: browser) }
         if item.isBrowsable, viewMode != .gallery {
             base.dropDestination(for: URL.self) { urls, _ in
@@ -778,6 +779,15 @@ private struct TagPage: View {
                 return true
             }
         } else { base }
+    }
+
+    /// A row of the list has a button of its own, which VoiceOver must still reach.
+    @ViewBuilder private func spoken(_ item: FileItem, _ choose: @escaping () -> Void, _ cell: some View) -> some View {
+        if viewMode == .list { cell } else {
+            cell.fileElement(item, in: browser, selected: browser.selection.contains(item.url), editing: renamingURL == item.url, select: choose) {
+                window.open([item.url], in: browser)
+            }
+        }
     }
 
     /// Around the cells, a click clears the selection and a drag selects what it touches.

@@ -17,13 +17,18 @@ struct OpenWithApps: Equatable {
 
     static func find(for urls: [URL], in workspace: NSWorkspace = .shared) -> OpenWithApps {
         // One file of each kind is enough: a large selection must not hold up the menu.
+        // For the same reason only the first files are looked at one by one.
         var kinds: Set<String> = []
-        let samples = urls.filter { kinds.insert(kind(of: $0)).inserted }
+        let samples = urls.enumerated().filter { index, url in
+            index < 200 ? kinds.insert(kind(of: url)).inserted : !url.pathExtension.isEmpty && kinds.insert(url.pathExtension.lowercased()).inserted
+        }.map(\.element)
         return combine(samples.map { (workspace.urlForApplication(toOpen: $0), workspace.urlsForApplications(toOpen: $0)) }, version: version)
     }
 
     /// Without an extension only the file itself says what it is.
     private static func kind(of url: URL) -> String {
+        // Get Info can give one file an app of its own.
+        if getxattr(url.path, "com.apple.LaunchServices.OpenWith", nil, 0, 0, 0) > 0 { return url.path }
         guard url.pathExtension.isEmpty else { return url.pathExtension.lowercased() }
         return (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType?.identifier ?? url.path
     }

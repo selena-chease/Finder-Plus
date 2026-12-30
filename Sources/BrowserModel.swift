@@ -460,7 +460,11 @@ final class BrowserModel: ObservableObject {
         guard tagName != nil else { return }
         for entry in journal {
             tagCandidates.insert(entry.from)
-            if entry.kind != .trashed, entry.kind != .staged { tagCandidates.insert(entry.to) }
+            guard entry.kind != .trashed, entry.kind != .staged else { continue }
+            tagCandidates.insert(entry.to)
+            // What is inside a folder goes with it.
+            let inside = entry.from.path + "/"
+            tagCandidates.formUnion(tagCandidates.filter { $0.path.hasPrefix(inside) }.map { entry.to.appendingPathComponent(String($0.path.dropFirst(inside.count))) })
         }
     }
 
@@ -606,7 +610,12 @@ final class BrowserModel: ObservableObject {
         guard same != matches else { return }
         matches = same
         // Nothing may stay selected out of sight.
-        if !selection.isDisjoint(with: same) { selection.subtract(same) }
+        var unseen = selection.intersection(same)
+        if viewMode == .tree {
+            // The rows of a folder leave with it.
+            unseen.formUnion(selection.filter { url in same.contains { url.path.hasPrefix($0.path + "/") } })
+        }
+        if !unseen.isEmpty { selection.subtract(unseen) }
         resort()
     }
 

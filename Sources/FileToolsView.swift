@@ -3,9 +3,9 @@ import SwiftUI
 // MARK: - Actions
 
 extension WindowState {
-    /// Items in the order the folder shows them; anything else goes last by name.
+    /// Items in the order the page shows them; anything else goes last by name.
     func shownOrder(_ urls: [URL]) -> [URL] {
-        let positions = Dictionary(focusedBrowser.items.enumerated().map { ($1.url, $0) }, uniquingKeysWith: { first, _ in first })
+        let positions = Dictionary(shownBrowser.visibleItems.enumerated().map { ($1.url, $0) }, uniquingKeysWith: { first, _ in first })
         return urls.sorted { a, b in
             let x = positions[a] ?? .max, y = positions[b] ?? .max
             return x == y ? a.lastPathComponent.localizedStandardCompare(b.lastPathComponent) == .orderedAscending : x < y
@@ -98,7 +98,7 @@ extension WindowState {
         case .unreadable: return store.t("The file can’t be read.")
         case .unwritable: return store.t("The file can’t be saved in this format.")
         case .cannotReachSize: return store.t("The picture can’t be made that small.")
-        case .protectedPDF: return store.t("Password-protected PDFs can’t be reduced.")
+        case .protectedPDF: return store.t("This isn’t possible with password-protected PDFs.")
         case .noSubject: return store.t("Nothing stands out from the background.")
         case nil: return error.localizedDescription
         }

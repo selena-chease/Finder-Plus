@@ -170,10 +170,8 @@ final class TabModel: ObservableObject, Identifiable {
         pinned = persisted.pinned
         customTitle = persisted.title
         colorName = persisted.color
-        if !isTagTab {
-            browser.showsComputer = persisted.showsComputer == true
-            for (pane, atComputer) in zip(extraPanes, persisted.panesShowComputer ?? []) { pane.showsComputer = atComputer }
-        }
+        browser.showsComputer = persisted.showsComputer == true
+        for (pane, atComputer) in zip(extraPanes, persisted.panesShowComputer ?? []) { pane.showsComputer = atComputer }
         paneLayout = PaneLayout(rawValue: persisted.paneLayout ?? "") ?? .single
         focusedPaneIndex = min(max(persisted.focusedPaneIndex ?? 0, 0), paneLayout.paneCount - 1)
     }
@@ -294,7 +292,8 @@ final class WindowState: ObservableObject {
                     ensureTagTab(name)
                 }
                 if selection == .computer { ensureComputerTab() }
-                else if isBrowsingFolder, let tab = activeTab, tab.showsComputer {
+                else if isBrowsingFolder, let tab = activeTab, tab.showsComputer || tab.isTagTab {
+                    tab.tagName = nil
                     tab.showsComputer = false
                     tab.ensureVisiblePanesLoaded()
                     persistTabs()
@@ -390,7 +389,7 @@ final class WindowState: ObservableObject {
 
     var dualPane: Bool {
         get { paneLayout != .single }
-        set { setPaneLayout(newValue ? .dualHorizontal : .single) }
+        set { if canSetPaneLayout { setPaneLayout(newValue ? .dualHorizontal : .single) } }
     }
 
     var activeTab: TabModel? {
@@ -419,6 +418,11 @@ final class WindowState: ObservableObject {
     var otherBrowser: BrowserModel {
         let count = paneLayout.paneCount
         guard count > 1 else { return browser(at: 1) }
+        // Of three or four panes, the two that are compared belong together.
+        if let comparison = activeTab?.comparison {
+            if focusedBrowser === comparison.left { return comparison.right }
+            if focusedBrowser === comparison.right { return comparison.left }
+        }
         let next = (focusedPaneIndex + 1) % count
         return browser(at: next)
     }
@@ -661,8 +665,11 @@ final class WindowState: ObservableObject {
         return false
     }
 
+    var canSetPaneLayout: Bool { !showsTag }
+
     /// Whether files can be copied to the next pane. The computer page is not a folder.
-    var canUseOtherPane: Bool { paneLayout != .single && !otherBrowser.showsComputer }
+    /// A tag page fills the window: the panes behind it are out of sight.
+    var canUseOtherPane: Bool { !showsTag && paneLayout != .single && !otherBrowser.showsComputer }
 
     // MARK: - Tabs
 
@@ -703,33 +710,33 @@ final class WindowState: ObservableObject {
         persistTabs()
     }
 
-    func ensureTagTab(_ name: String) {
-        if let existing = tabs.first(where: { $0.tagName == name }) {
-            if activeTabID != existing.id {
-                activeTabID = existing.id
-                persistTabs()
-            }
-            return
-        }
-        let tab = TabModel(directory: focusedBrowser.directory, autoLoad: false, tagName: name)
-        configureTab(tab)
-        tabs.append(tab)
-        activeTabID = tab.id
+    /// The active tab shows the tag, over its panes. Another tab may show the same one.
+    private func ensureTagTab(_ name: String) {
+        if let tab = activeTab {
+            if tab.tagName != name { tab.tagName = name }
+        } else { addTab(tagName: name) }
         persistTabs()
     }
 
-    /// The computer page belongs to the active pane as a folder does. A tag keeps its own tab.
+    /// Opens a tag from Home, leaving the folders in the other tabs as they are.
+    func openTagInOwnTab(_ name: String) {
+        if let existing = tabs.first(where: { $0.tagName == name }) { activeTabID = existing.id }
+        else { addTab(tagName: name) }
+        selection = .tag(name)
+        persistTabs()
+    }
+
+    private func addTab(tagName: String? = nil) {
+        let tab = TabModel(directory: focusedBrowser.directory, autoLoad: false, tagName: tagName)
+        configureTab(tab)
+        tabs.append(tab)
+        activeTabID = tab.id
+    }
+
+    /// The computer page belongs to the active pane as a folder does.
     private func ensureComputerTab() {
-        if activeTab?.isTagTab != false {
-            let tab: TabModel
-            if let other = tabs.first(where: { !$0.isTagTab }) { tab = other }
-            else {
-                tab = TabModel(directory: focusedBrowser.directory, autoLoad: false)
-                configureTab(tab)
-                tabs.append(tab)
-            }
-            activeTabID = tab.id
-        }
+        if activeTab == nil { addTab() }
+        activeTab?.tagName = nil
         activeTab?.showsComputer = true
         persistTabs()
     }
@@ -777,6 +784,33 @@ final class WindowState: ObservableObject {
 
     func closeActiveTab() {
         if let id = activeTabID { closeTab(id) }
+    }
+
+    // MARK: Files dragged over a tab
+
+    /// How long files have to stay over a tab before it opens.
+    static var springDelay: Duration = .milliseconds(600)
+    /// The tab under the files being dragged.
+    private(set) var springTab: UUID?
+    private var springTask: Task<Void, Never>?
+
+    /// Opens the tab when the files stay over it, so that they can be dropped in a folder there.
+    func filesEntered(tab id: UUID) {
+        guard springTab != id else { return }
+        springTask?.cancel()
+        springTab = id
+        springTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.springDelay)
+            guard !Task.isCancelled, let self, self.springTab == id else { return }
+            self.activateTab(id)
+        }
+    }
+
+    func filesLeft(tab id: UUID) {
+        // The next tab may already have them.
+        guard springTab == id else { return }
+        springTask?.cancel()
+        springTab = nil
     }
 
     // MARK: - Navigation
@@ -966,14 +1000,6 @@ final class WindowState: ObservableObject {
 
     func openFolder(_ url: URL) {
         closeSearch()
-        if activeTab?.isTagTab == true {
-            if let folderTab = tabs.first(where: { !$0.isTagTab }) {
-                activeTabID = folderTab.id
-            } else {
-                newTab(directory: url)
-                return
-            }
-        }
         if activeBrowser == nil {
             newTab(directory: url)
         }
@@ -990,17 +1016,16 @@ final class WindowState: ObservableObject {
         store?.addRecent(url)
     }
 
-    /// The tab a new pane goes to. A tag has a tab to itself, without panes.
-    private var panelTab: TabModel? { activeTab?.isTagTab == true ? tabs.first { !$0.isTagTab } : activeTab }
-
     /// Whether the tab has room for this many more panes.
-    func canAddPanels(_ count: Int) -> Bool { (panelTab?.paneLayout ?? .single).paneCount + count <= PaneLayout.four.paneCount }
+    func canAddPanels(_ count: Int) -> Bool { paneLayout.paneCount + count <= PaneLayout.four.paneCount }
 
     /// Opens a folder in a pane added to the tab, leaving the other panes as they are.
     func openInNewPanel(_ url: URL) {
-        if activeTab?.isTagTab == true {
-            guard let tab = panelTab else { openFolder(url); return }
-            activateTab(tab.id)
+        if showsTag, let tab = activeTab {
+            // The panes behind the tag come back; Back returns to it.
+            tab.tagName = nil
+            selection = page(of: tab)
+            tab.ensureVisiblePanesLoaded()
         }
         let next: PaneLayout
         switch paneLayout {
@@ -1097,7 +1122,7 @@ final class WindowState: ObservableObject {
 
     func quickLookSelection() {
         if let shown = visiblePageSelection, let url = shown.url { toggleQuickLook(url, among: shown.urls, in: shownBrowser) }
-        else if let url = selectedFiles.first { toggleQuickLook(url, among: focusedBrowser.items.map(\.url), in: focusedBrowser) }
+        else if let url = selectedFiles.first { toggleQuickLook(url, among: BrowserModel.previewable(focusedBrowser.visibleItems), in: focusedBrowser) }
     }
 
     var canQuickLook: Bool { !selectedFiles.isEmpty || visiblePageSelection?.url != nil }
@@ -1113,8 +1138,19 @@ final class WindowState: ObservableObject {
     }
 
     /// The drive selected on the computer page; `nil` when another page is shown, or
-    /// when a file inside a drive is selected there.
-    var selectedDrive: URL? { selection == .computer && selectedFiles.isEmpty ? visiblePageSelection?.url : nil }
+    /// when a file inside a drive is selected there, alone or with a drive.
+    var selectedDrive: URL? {
+        guard selection == .computer, selectedFiles.isEmpty,
+              focusedBrowser.drives.selectedItems.allSatisfy({ $0.drive != nil }) else { return nil }
+        return visiblePageSelection?.url
+    }
+
+    /// All of them, when several are selected.
+    var selectedDrives: [URL] {
+        guard let selectedDrive else { return [] }
+        let all = focusedBrowser.drives.selectedItems.filter { !$0.isNetwork }.map(\.url)
+        return all.contains(selectedDrive) ? all : [selectedDrive]
+    }
 
     /// What the view commands act on: the folder of the active pane, its drives on the
     /// computer page, or the items of a tag.
@@ -1141,7 +1177,7 @@ final class WindowState: ObservableObject {
     /// Opens the native macOS Quick Look panel. With a browser, the panel can
     /// step through that folder's other (unprotected) items.
     func quickLook(_ url: URL, in browser: BrowserModel? = nil) {
-        quickLook(url, among: browser.map { BrowserModel.previewable($0.items) } ?? [], in: browser)
+        quickLook(url, among: browser.map { BrowserModel.previewable($0.visibleItems) } ?? [], in: browser)
     }
 
     func quickLook(_ url: URL, among listed: [URL], in browser: BrowserModel? = nil) {
@@ -1182,7 +1218,7 @@ final class WindowState: ObservableObject {
 
     /// Space bar preview, routed by the "Quick preview" setting.
     func quickPreview(url: URL, in browser: BrowserModel) {
-        if store?.nativeQuickPreview == true { toggleQuickLook(url, among: browser.items.map(\.url), in: browser) }
+        if store?.nativeQuickPreview == true { toggleQuickLook(url, among: BrowserModel.previewable(browser.visibleItems), in: browser) }
         else { peek(url: url, in: browser) }
     }
 

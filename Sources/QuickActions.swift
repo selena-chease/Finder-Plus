@@ -55,7 +55,10 @@ struct WorkflowAction: Equatable, Identifiable {
     }
 
     private static func isOn(_ name: String, _ status: [String: Any]) -> Bool {
-        guard let entry = status.first(where: { $0.key.hasSuffix(" - \(name) - \(message)") })?.value as? [String: Any] else { return true }
+        // The key starts with the app the service belongs to. Another workflow's name can end with this one's.
+        guard let entry = status.first(where: { key, _ in
+            key.range(of: " - ").map { key[$0.upperBound...] == "\(name) - \(message)" } == true
+        })?.value as? [String: Any] else { return true }
         if let modes = entry["presentation_modes"] as? [String: Any] {
             let shown = ["ContextMenu", "FinderPreview"].compactMap { modes[$0] as? Bool }
             return shown.isEmpty || shown.contains(true)

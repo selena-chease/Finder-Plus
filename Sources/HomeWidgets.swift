@@ -215,7 +215,7 @@ struct TagsWidget: View {
     }
 
     private func chip(_ tag: FinderTagDefinition) -> some View {
-        Button { window.selection = .tag(tag.name) } label: {
+        Button { window.openTagInOwnTab(tag.name) } label: {
             HStack(spacing: 5) {
                 Circle().fill(tag.color).frame(width: 8, height: 8)
                 Text(verbatim: tag.name)

@@ -26,8 +26,8 @@ enum FileShareTargets {
 
     @MainActor
     static func toolbar(in window: WindowState, browser: BrowserModel? = nil) -> [URL] {
-        // A whole drive can't be sent.
-        guard window.selection != .computer else { return [] }
+        // A whole drive can't be sent, but a file inside one can.
+        if window.selection == .computer { return window.peekState == nil ? files(window.selectedFiles) : [] }
         if let previewURL = window.peekState?.url { return files([previewURL]) }
         guard !window.showSearch else { return [] }
         if case .markdown(let url) = window.selection {
