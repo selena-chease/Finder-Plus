@@ -119,6 +119,24 @@ enum KindNames {
     }
 }
 
+/// Apps that are on the disk but turned off on this Mac: macOS hides them by
+/// language, account or a feature that is off, or they are made for other regions.
+/// Finder leaves them out, though their files are not marked hidden.
+enum UnavailableApps {
+    /// Not in the SDK. Where macOS doesn't know a key it returns no value, and
+    /// the app is listed as before.
+    private static let hiddenBySystem = URLResourceKey("_NSURLIsHiddenBySystemKey")
+    private static let supportedRegions = URLResourceKey("_NSURLApplicationSupportedRegionsKey")
+
+    static func contains(_ url: URL, region: String? = Locale.current.region?.identifier) -> Bool {
+        guard url.pathExtension.lowercased() == "app",
+              let values = try? (url as NSURL).resourceValues(forKeys: [hiddenBySystem, supportedRegions]) else { return false }
+        if (values[hiddenBySystem] as? NSNumber)?.boolValue == true { return true }
+        guard let region, let regions = values[supportedRegions] as? [String], !regions.isEmpty else { return false }
+        return !regions.contains { $0.caseInsensitiveCompare(region) == .orderedSame }
+    }
+}
+
 /// macOS keeps its own apps on the sealed system volume. Like Finder, the app
 /// lists them in Applications and Utilities, together with the installed ones.
 enum SystemApplications {
@@ -142,6 +160,7 @@ enum SystemApplications {
 
     /// What `sources` hold together, each name once. The first folder wins, except
     /// that a link there gives way to the app itself: Safari has a hidden one.
+    /// Skipping hidden files skips the apps that are off on this Mac too.
     static func contents(of sources: [URL], keys: [URLResourceKey]? = nil,
                          options: FileManager.DirectoryEnumerationOptions = []) throws -> [URL] {
         guard let folder = sources.first else { return [] }
@@ -158,7 +177,7 @@ enum SystemApplications {
             let taken = Set(urls.map { $0.lastPathComponent.lowercased() })
             urls += added.filter { !taken.contains($0.lastPathComponent.lowercased()) }
         }
-        return urls
+        return options.contains(.skipsHiddenFiles) ? urls.filter { !UnavailableApps.contains($0) } : urls
     }
 }
 
@@ -276,7 +295,7 @@ enum DirectoryLoader {
             name: u.displayName,
             isDirectory: isDir,
             isPackage: isPkg,
-            isHidden: rv.isHidden ?? false,
+            isHidden: (rv.isHidden ?? false) || UnavailableApps.contains(u),
             size: Int64(rv.totalFileAllocatedSize ?? rv.fileSize ?? 0),
             modified: rv.contentModificationDate,
             created: rv.creationDate,

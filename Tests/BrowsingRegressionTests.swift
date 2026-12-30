@@ -64,6 +64,30 @@ struct FinderPlusBrowsingRegressions {
         precondition(alone == ["mine/Both.app", "mine/Browser.app", "mine/Own.app", "mine/Utilities"])
         precondition((try? SystemApplications.contents(of: [root.appendingPathComponent("none"), system])) == nil)
 
+        // An app made for other regions is left out, unless hidden files are shown.
+        func app(_ name: String, regions: [String]) throws -> URL {
+            let url = root.appendingPathComponent("regions/\(name).app")
+            let macOS = url.appendingPathComponent("Contents/MacOS")
+            try fm.createDirectory(at: macOS, withIntermediateDirectories: true)
+            try fm.copyItem(at: URL(fileURLWithPath: "/bin/echo"), to: macOS.appendingPathComponent(name))
+            var info: [String: Any] = ["CFBundleIdentifier": "test.finderplus.\(name)", "CFBundleExecutable": name, "CFBundlePackageType": "APPL"]
+            if !regions.isEmpty { info["LSSupportedRegions"] = regions }
+            try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+                .write(to: url.appendingPathComponent("Contents/Info.plist"))
+            return url
+        }
+        let elsewhere = try app("Elsewhere", regions: ["ZZ"]), everywhere = try app("Everywhere", regions: [])
+        precondition(UnavailableApps.contains(elsewhere, region: "HU") && !UnavailableApps.contains(elsewhere, region: "zz"))
+        precondition(!UnavailableApps.contains(elsewhere, region: nil) && !UnavailableApps.contains(everywhere, region: "HU"))
+        precondition(!UnavailableApps.contains(root))
+        let regional = elsewhere.deletingLastPathComponent()
+        let shown = DirectoryLoader.load(regional, showHidden: false).map { $0.url.lastPathComponent }
+        let all = DirectoryLoader.load(regional, showHidden: true)
+        precondition(shown == ["Everywhere.app"] && all.count == 2)
+        precondition(all.first { $0.url.lastPathComponent == "Elsewhere.app" }?.isHidden == true)
+        precondition(SearchModel.applications(matching: "where", in: [regional]).map { ($0 as NSString).lastPathComponent } == ["Everywhere.app"])
+        precondition(SearchModel.scan(regional, for: "where", contents: false).compactMap { $0.url?.lastPathComponent } == ["Everywhere.app"])
+
         // The real folders of this Mac.
         let applications = URL(fileURLWithPath: "/Applications"), utilities = URL(fileURLWithPath: "/Applications/Utilities")
         for hidden in [false, true] {
@@ -74,6 +98,7 @@ struct FinderPlusBrowsingRegressions {
                 precondition(items.first { $0.url.lastPathComponent == app }?.isPackage == true, "\(app) is missing")
             }
             precondition(items.first { $0.url.lastPathComponent == "Utilities" }?.url.path == utilities.path)
+            precondition(hidden || !items.contains { UnavailableApps.contains($0.url) })
         }
         precondition(DirectoryLoader.load(utilities, showHidden: false).contains { $0.url.lastPathComponent == "Terminal.app" })
         // Only these two folders are put together.

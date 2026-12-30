@@ -312,6 +312,7 @@ final class SearchModel: NSObject, ObservableObject {
                 .filter { $0.pathExtension.lowercased() == "app" }
                 .filter { $0.displayName.localizedCaseInsensitiveContains(needle)
                     || $0.deletingPathExtension().lastPathComponent.localizedCaseInsensitiveContains(needle) }
+                .filter { !UnavailableApps.contains($0) }
                 .map(\.path)
         }
     }
@@ -368,6 +369,7 @@ final class SearchModel: NSObject, ObservableObject {
                     }
                 }
                 if nameMatched || contentMatched {
+                    if UnavailableApps.contains(std) { continue }
                     if sources.count > 1,
                        !seen.insert(std.pathComponents.suffix(enumerator.level).joined(separator: "/")).inserted { continue }
                     matches.append(makeResult(std, rv: rv))
@@ -463,7 +465,7 @@ final class SearchModel: NSObject, ObservableObject {
                 let alreadyMatched = Set(locals.compactMap { $0.url?.standardizedFileURL.path })
                 return found.compactMap { path -> SearchResult? in
                     let url = URL(fileURLWithPath: path).standardizedFileURL
-                    guard !alreadyMatched.contains(url.path) else { return nil }
+                    guard !alreadyMatched.contains(url.path), !UnavailableApps.contains(url) else { return nil }
                     let rv = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .contentModificationDateKey])
                     return Self.makeResult(url, rv: rv)
                 }.sorted { a, b in

@@ -114,7 +114,7 @@ A csoportosítás ugyanezeket a tulajdonságokat használja:
 - **Méret:** 1 GB felett, 100 MB–1 GB, 10–100 MB, 1–10 MB, 1 MB alatt.
 - **Címke:** egy több címkés fájl minden címkéjénél megjelenik.
 
-A méret mindenhol a lemezen ténylegesen elfoglalt helyet jelenti, ezért eltérhet a fájl névleges méretétől. A mappát a program folyamatosan figyeli, a változások kb. 0,3 másodperc múlva látszanak. A rejtett fájlokat a **⇧⌘.** kapcsolja be.
+A méret mindenhol a lemezen ténylegesen elfoglalt helyet jelenti, ezért eltérhet a fájl névleges méretétől. A mappát a program folyamatosan figyeli, a változások kb. 0,3 másodperc múlva látszanak. A rejtett fájlokat a **⇧⌘.** kapcsolja be. Az Alkalmazások mappában a Finderhez hasonlóan nem látszanak azok az alkalmazások, amelyek ezen a Macen nem érhetők el (például a régió vagy a nyelv miatt); ezeket is a **⇧⌘.** mutatja meg.
 
 ### Több panel egy ablakban
 
