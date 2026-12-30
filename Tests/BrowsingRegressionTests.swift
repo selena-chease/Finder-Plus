@@ -985,6 +985,7 @@ struct FinderPlusBrowsingRegressions {
             }
         }
         for variant in AppIconVariant.allCases where !reference.contains(variant.title) { problems.append("app icon name \"\(variant.title)\"") }
+        for category in SidebarIcons.categories where !reference.contains(category.title) { problems.append("icon category \"\(category.title)\"") }
         // What macOS shows from Info.plist: permission requests and the name of the file type.
         func plist(_ path: String) throws -> [String: Any] {
             let data = try Data(contentsOf: URL(fileURLWithPath: root).appendingPathComponent("Resources/\(path)"))

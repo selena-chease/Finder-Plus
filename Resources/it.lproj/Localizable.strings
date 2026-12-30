@@ -642,6 +642,8 @@
 "Remote image from %@ blocked for privacy." = "Immagine remota da %@ bloccata per la privacy.";
 "Remove" = "Rimuovi";
 "Remove All Tags" = "Rimuovi tutti i tag";
+"Show All" = "Mostra tutto";
+"Compact" = "Compatta";
 "Remove Collection…" = "Rimuovi raccolta…";
 "Remove Folder “%@” from Collection" = "Rimuovi la cartella “%@” dalla raccolta";
 "Remove from Collection" = "Rimuovi dalla raccolta";
@@ -1125,3 +1127,12 @@
 "iCloud Drive isn’t available on this Mac. Turn it on in System Settings." = "iCloud Drive non è disponibile su questo Mac. Attivalo in Impostazioni di Sistema.";
 "The sync file in iCloud Drive couldn’t be read. Finder Plus keeps trying, and nothing is overwritten." = "Impossibile leggere il file di sincronizzazione in iCloud Drive. Finder Plus continua a riprovare e non sovrascrive nulla.";
 "The sync file couldn’t be saved to iCloud Drive. Finder Plus keeps trying." = "Impossibile salvare il file di sincronizzazione in iCloud Drive. Finder Plus continua a riprovare.";
+"Change Icon…" = "Cambia icona…";
+"Files & Folders" = "File e cartelle";
+"Work & Study" = "Lavoro e studio";
+"Code & Tools" = "Codice e strumenti";
+"Photos, Music & Video" = "Foto, musica e video";
+"Devices & Drives" = "Dispositivi e unità";
+"Home & Life" = "Casa e vita";
+"Travel & Nature" = "Viaggi e natura";
+"Shapes & Symbols" = "Forme e simboli";

@@ -254,7 +254,11 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | AS-24 | Steps of the space between icons, and a stored step out of range | Seven, rising, 14 pt in the middle; the nearest valid step | ✓ |
 | AS-25 | Move a photo of a memories collection within its month and to another month; add one later | Moved, unchanged, at the end of its month | ✓ |
 | AS-26 | Step to another item in Quick Look and in Peek, with one item selected and with two | The selected item follows and is scrolled to; two selected items stay selected | ✓ |
-| AS-27 | Move a folder that is used by a sync, a saved layout, a collection, Downloads, the photo frame and the sidebar | All of them follow | ✓ |
+| AS-27 | Move a folder that is used by a sync, a saved layout, a collection, Downloads, the photo frame and the sidebar | All of them follow, also the icon of the drive and of an added location | ✓ |
+| AS-28 | The icons offered for sidebar rows | More than 200, each a symbol macOS knows, none twice | ✓ |
+| AS-29 | `setSidebarIcon` with a listed icon, an unknown one, then `nil` | The icon, none, nothing stored | ✓ |
+| AS-30 | Tags no file has, with only a color, only a place in the order, only a hidden row; one deleted; start again | Listed, except the deleted one | ✓ |
+| AS-31 | Clear that color, show the hidden row again, reset to defaults | The tags stay listed | ✓ |
 | CS-01 | Change the store with sync off | Nothing in iCloud Drive | ✓ |
 | CS-02 | Turn it on | One file with the shared items; paths as `~/…`; no recents or servers | ✓ |
 | CS-03 | Turn it on on a second Mac with its own items, note and settings | Settings taken over, items of both kept, both notes joined | ✓ |
@@ -493,6 +497,7 @@ No case here sends anything to the Trash.
 | TG-06 | Tag menu for two files: a tag on both, on one, on neither | Check mark, dash, nothing; each with its coloured dot | ✓ |
 | TG-07 | Remove All Tags in the menu for files with and without tags | Only there when a file has a tag | ✓ |
 | TG-08 | Choose a tag that one file has, then one that both have | Added to both; removed from both | ✓ |
+| TG-09 | Tag menu with an own order, then with hidden tags; choose a hidden one | That order; the hidden ones only under Show All, with their check mark; added | ✓ |
 | OW-01 | Apps for one file; the default app missing from the list; no app | Default apart, the others by name; still the default; nothing | ✓ |
 | OW-02 | Apps for two files: same default, different defaults, no app in common | Only apps that open both; no default; nothing | ✓ |
 | OW-03 | Copies of one app in two versions, one of them twice | Told apart by version; each version once | ✓ |

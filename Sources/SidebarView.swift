@@ -16,6 +16,8 @@ struct SidebarView: View {
     @State private var reorderDrag = SidebarDragState()
     @State private var renaming: SidebarRename?
     @State private var renameText = ""
+    /// The row whose icon is being chosen, as "group/id".
+    @State private var choosingIcon: String?
     @State private var tagRequest: TagRequest?
     /// Whether each favourite is a folder, read off the main thread.
     @State private var favoriteFolders: [String: Bool] = [:]
@@ -446,6 +448,12 @@ struct SidebarView: View {
         locationContent(id, in: group)
             .modifier(reorderRow(group: group, id: id, order: order, files: dropAction(id), opens: springTarget(id)))
             .contextMenu { locationMenu(id, in: group) }
+            .popover(isPresented: Binding(get: { choosingIcon == group + "/" + id }, set: { if !$0 { choosingIcon = nil } }), arrowEdge: .trailing) {
+                let standard = locationSymbol(id)
+                SidebarIconPicker(standard: standard, symbol: Binding(
+                    get: { store.sidebarIcon(group, id) },
+                    set: { store.setSidebarIcon(group, id, $0 == standard ? nil : $0) }))
+            }
     }
 
     /// Files held over a folder, a drive or the computer open it.
@@ -481,6 +489,21 @@ struct SidebarView: View {
         }
     }
 
+    /// A row's own icon, shown unless another one is chosen for it.
+    private func locationSymbol(_ id: String) -> String {
+        switch id {
+        case "computer": return ComputerInfo.symbol
+        case "icloud": return "cloud"
+        case "iphone": return "iphone"
+        case "applications": return "square.grid.2x2"
+        case "trash": return "trash"
+        case "drive:/": return "internaldrive"
+        default:
+            if id.hasPrefix("drive:") { return "externaldrive" }
+            return id.hasPrefix("user:") ? locationURL(id).map(symbol) ?? "folder" : "folder"
+        }
+    }
+
     private func locationURL(_ id: String) -> URL? {
         switch id {
         case "icloud": return store.iCloudDrive
@@ -506,11 +529,13 @@ struct SidebarView: View {
             Divider()
         }
         Button("Rename…") { beginRename(group, id, label(group, id, locationName(id))) }
+        Button("Change Icon…") { choosingIcon = group + "/" + id }
         if id.hasPrefix("custom:") {
             let path = String(id.dropFirst(7))
             Button(store.t("sidebar.removeLocation"), role: .destructive) {
                 store.customLocationPaths.removeAll { $0 == path }
                 store.setSidebarLabel("locations", id, "")
+                store.setSidebarIcon("locations", id, nil)
                 if window.selection == .location(path) { window.selection = .folder(path) }
             }
         } else {
@@ -521,36 +546,37 @@ struct SidebarView: View {
 
     @ViewBuilder private func locationContent(_ id: String, in group: String) -> some View {
         let name = label(group, id, locationName(id))
+        let icon = store.sidebarIcon(group, id) ?? locationSymbol(id)
         switch id {
         case "computer":
-            nav(.computer) { SidebarLabel(name, symbol: ComputerInfo.symbol) }
+            nav(.computer) { SidebarLabel(name, symbol: icon) }
         case "icloud":
-            if let url = store.iCloudDrive { nav(.folder(url.path)) { SidebarLabel(name, symbol: "cloud") } }
+            if let url = store.iCloudDrive { nav(.folder(url.path)) { SidebarLabel(name, symbol: icon) } }
         case "iphone":
             nav(.iphone) {
                 HStack(spacing: 8) {
-                    SidebarLabel(name, symbol: "iphone")
+                    SidebarLabel(name, symbol: icon)
                     Spacer(minLength: 0)
                     Circle().fill(Theme.green).frame(width: 6, height: 6)
                 }
             }
-        case "applications": nav(.folder("/Applications")) { SidebarLabel(name, symbol: "square.grid.2x2") }
-        case "trash": nav(.trash) { SidebarLabel(name, symbol: "trash") }
+        case "applications": nav(.folder("/Applications")) { SidebarLabel(name, symbol: icon) }
+        case "trash": nav(.trash) { SidebarLabel(name, symbol: icon) }
         default:
             if id.hasPrefix("drive:") {
                 let path = String(id.dropFirst(6))
                 HStack(spacing: 6) {
-                    nav(.folder(path)) { SidebarLabel(name, symbol: path == "/" ? "internaldrive" : "externaldrive") }
+                    nav(.folder(path)) { SidebarLabel(name, symbol: icon) }
                     if store.ejectableVolumes.contains(path) {
                         SidebarEjectButton(title: "Eject") { window.eject(URL(fileURLWithPath: path), named: name) }
                     }
                 }
             } else if id.hasPrefix("user:") {
                 let url = URL(fileURLWithPath: String(id.dropFirst(5)))
-                nav(.folder(url.path)) { SidebarLabel(name, symbol: symbol(for: url)) }
+                nav(.folder(url.path)) { SidebarLabel(name, symbol: icon) }
             } else if id.hasPrefix("custom:") {
                 let path = String(id.dropFirst(7))
-                nav(.location(path)) { SidebarLabel(name, symbol: "folder") }
+                nav(.location(path)) { SidebarLabel(name, symbol: icon) }
             }
         }
     }

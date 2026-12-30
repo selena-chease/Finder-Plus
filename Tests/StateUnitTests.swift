@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 /// Saved settings, window operations, navigation, vault and shelf. Case IDs: Tests/Plans/1-unit-testing.md
@@ -36,6 +37,7 @@ import Foundation
         try await cloudSync(in: folder("cloud", in: root))
         try await cloudTags(in: folder("cloud-tags", in: root))
         try await cloudFolderIcon(in: folder("cloud-icon", in: root))
+        try tagsInSettings(in: folder("tags", in: root))
         try await vault()
         try shelf(in: folder("shelf", in: root))
         try fm.removeItem(at: root)
@@ -254,7 +256,8 @@ import Foundation
         Unit.check("CS-19 renamed", ok && b.tagColors["Mine"] == nil && !b.createdTags.contains("Mine") && b.isSidebarHidden("tags", "Ours") && !b.isSidebarHidden("tags", "Mine"), state(b))
         a.tagRenamed("Work/Now", to: nil)
         ok = await same { b.deletedTags.contains("Work/Now") && b.tagColors["Work/Now"] == nil && b.sidebarGroupOrders["tags"] == ["Quiet", "Ours", "Both"] }
-        Unit.check("CS-19 deleted", ok && b.createdTags == ["Ours"] && !b.isSidebarHidden("tags", "Work/Now"), state(b))
+        // "Quiet" and "Both" lost the only setting they had: they stay listed.
+        Unit.check("CS-19 deleted", ok && Set(b.createdTags) == ["Ours", "Quiet", "Both"] && !b.isSidebarHidden("tags", "Work/Now"), state(b))
         b.restoreTag("Work/Now")
         ok = await same { !a.deletedTags.contains("Work/Now") }
         Unit.check("CS-19 in use again", ok && !b.deletedTags.contains("Work/Now"), [state(a), state(b)])
@@ -286,6 +289,33 @@ import Foundation
         Unit.check("CS-20", ok && updated.iCloudSync && a.tagColors["Ours"] == 0x777777, [state(a), state(updated)])
         updated.iCloudSync = false
         a.iCloudSync = false
+    }
+
+    /// Tags that no file carries, but a setting is kept for.
+    @MainActor static func tagsInSettings(in root: URL) throws {
+        let store = AppStore(support: root, cloudDrive: root.appendingPathComponent("No Drive"), home: "/Users/qa")
+        func listed() -> [String] { FinderTagCatalog.shared.tags.map(\.name).filter { $0.hasPrefix("QA ") }.sorted() }
+        store.setTagColor("QA color", 0x112233)
+        store.sidebarGroupOrders["tags"] = ["QA place", "QA gone"]
+        store.hideSidebarItem("tags", "QA hidden")
+        store.setTagColor("QA gone", 0x112233)
+        store.tagRenamed("QA gone", to: nil)
+        Unit.check("AS-30 listed", listed() == ["QA color", "QA hidden", "QA place"], listed())
+        store.deletedTags.append("QA place")
+        Unit.check("AS-30 deleted", listed() == ["QA color", "QA hidden"], listed())
+        store.restoreTag("QA place")
+        store.flushState()
+        let again = AppStore(support: root, cloudDrive: root.appendingPathComponent("No Drive"), home: "/Users/qa")
+        Unit.check("AS-30 started again", listed() == ["QA color", "QA hidden", "QA place"], listed())
+        // Taking the setting back leaves the tag in the list.
+        again.setTagColor("QA color", nil)
+        again.showSidebarItem("tags", "QA hidden")
+        Unit.check("AS-31", listed() == ["QA color", "QA hidden", "QA place"] && again.tagColors.isEmpty && again.hiddenTags.isEmpty
+            && again.createdTags == ["QA color", "QA hidden"], [listed(), again.createdTags])
+        again.hideSidebarItem("tags", "QA more")
+        again.restoreHiddenSidebarItems("tags")
+        again.resetToDefaults()
+        Unit.check("AS-31 reset", listed() == ["QA color", "QA hidden", "QA more", "QA place"] && again.sidebarGroupOrders.isEmpty, listed())
     }
 
     /// The app's icon on the folder in iCloud Drive.
@@ -674,6 +704,7 @@ import Foundation
         state.sidebarFavoriteOrder = ["x"]
         state.hiddenSidebarItems = ["tools/clean"]
         state.sidebarLabels = ["tools/clean": "Tidy"]
+        state.sidebarIcons = ["locations/trash": "leaf"]
         state.language = "hu"
         state.appIcon = AppIconVariant.glassFolder.rawValue
         state.weatherCity = WeatherCity.presets[3]
@@ -805,6 +836,7 @@ import Foundation
         store.downloadsFolder = old; store.photoFrameFolder = old + "/in"
         store.sidebarGroupOrders["drives"] = ["computer", "drive:" + old, "drive:/x"]
         store.hideSidebarItem("drives", "drive:" + old); store.setSidebarLabel("drives", "drive:" + old, "Mine")
+        store.setSidebarIcon("drives", "drive:" + old, "camera"); store.setSidebarIcon("locations", "custom:" + old + "/in", "leaf")
         store.driveMoved(from: URL(fileURLWithPath: old), to: URL(fileURLWithPath: new))
         let album = store.collections[0], row = "drive:" + new
         let everywhere = [store.syncAutomations[0].source == new + "/in" && store.syncAutomations[0].target == "/elsewhere",
@@ -812,11 +844,12 @@ import Foundation
                         album.paths == [new + "/a.jpg"] && album.coverPath == new + "/a.jpg" && album.itemOrder == [new + "/a.jpg"],
                         store.downloadsFolder == new && store.photoFrameFolder == new + "/in",
                         store.sidebarGroupOrders["drives"] == ["computer", row, "drive:/x"] && store.isSidebarHidden("drives", row)
-                            && !store.isSidebarHidden("drives", "drive:" + old) && store.sidebarLabel("drives", row, default: "") == "Mine"]
+                            && !store.isSidebarHidden("drives", "drive:" + old) && store.sidebarLabel("drives", row, default: "") == "Mine",
+                        store.sidebarIcons == ["drives/" + row: "camera", "locations/custom:" + new + "/in": "leaf"]]
         Unit.check("AS-27", everywhere.allSatisfy { $0 }, everywhere)
         store.showSidebarItem("drives", row); store.setSidebarLabel("drives", row, "")
         store.syncAutomations = []; store.savedLayouts = []; store.collections = []; store.downloadsFolder = nil; store.photoFrameFolder = nil
-        store.sidebarGroupOrders["drives"] = nil
+        store.sidebarGroupOrders["drives"] = nil; store.sidebarIcons = [:]
 
         // A listing names the items of /tmp and /var with /private in front.
         let short = root.standardizedFileURL.path, listed = "/private" + short
@@ -839,6 +872,18 @@ import Foundation
         let label = store.sidebarLabel("tools", "clean", default: "d")
         store.setSidebarLabel("tools", "clean", " ")
         Unit.check("AS-07", label == "Tidy" && store.sidebarLabel("tools", "clean", default: "d") == "d", label)
+
+        // Every icon exists and is listed once; one that isn't offered is not shown.
+        let symbols = SidebarIcons.categories.flatMap(\.symbols)
+        let missing = symbols.filter { NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil }
+        Unit.check("AS-28", symbols.count > 200 && missing.isEmpty && Set(symbols).count == symbols.count, missing)
+        store.setSidebarIcon("locations", "trash", "leaf")
+        let icon = store.sidebarIcon("locations", "trash")
+        store.setSidebarIcon("locations", "trash", "no.such.icon")
+        let unknown = store.sidebarIcon("locations", "trash")
+        store.setSidebarIcon("locations", "trash", nil)
+        Unit.check("AS-29", icon == "leaf" && unknown == nil && store.sidebarIcons.isEmpty, [icon, unknown])
+
         store.hideSidebarItem("tools", "clean"); store.hideSidebarItem("tools", "clean"); store.hideSidebarItem("tags", "x")
         let hidden = store.hiddenSidebarCount("tools")
         store.restoreHiddenSidebarItems("tools")

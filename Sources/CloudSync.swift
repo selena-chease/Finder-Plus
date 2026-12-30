@@ -182,12 +182,14 @@ enum CloudFields {
              { item, paths in FolderBookmark(name: item.name, path: paths.local(item.path)) },
              keeping: { old, new in FolderBookmark(id: old.id, name: new.name, path: new.path) }),
         list("pins", \.pinnedFolders, id: { $0 }, { $1.shared($0) }, { $1.local($0) }),
-        tags("tagColors", read: { $0.tagColors }, write: { $0.setTagColor($1, $2) }),
+        // What another Mac took back is only removed here: if the tag stays listed, it says so itself.
+        tags("tagColors", read: { $0.tagColors }, write: { store, name, hex in
+            if let hex { store.setTagColor(name, hex) } else if store.tagColors[name] != nil { store.tagColors[name] = nil }
+        }),
         tags("tagsHidden", read: { store in
-            let hidden = store.hiddenSidebarItems.filter { $0.hasPrefix("tags/") }.map { (String($0.dropFirst(5)), true) }
-            return Dictionary(hidden, uniquingKeysWith: { first, _ in first })
+            Dictionary(store.hiddenTags.map { ($0, true) }, uniquingKeysWith: { first, _ in first })
         }, write: { store, name, hidden in
-            if hidden == true { store.hideSidebarItem("tags", name) } else if store.isSidebarHidden("tags", name) { store.showSidebarItem("tags", name) }
+            if hidden == true { store.hideSidebarItem("tags", name) } else if store.isSidebarHidden("tags", name) { store.hiddenSidebarItems.removeAll { $0 == "tags/" + name } }
         }),
         // True for a tag made in the app, false for a deleted one.
         tags("tagsListed", read: { store in

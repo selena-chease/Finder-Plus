@@ -401,11 +401,13 @@ private struct FolderHierarchyMenuItems: View {
     }
 }
 
-/// Finder's tags with their state on the given items. Choosing one adds it to
-/// all of them, or removes it when all of them have it.
+/// Finder's tags with their state on the given items, in the order of the All Tags
+/// page. Those hidden from the sidebar are only in the "Show All" menu below. Choosing
+/// one adds it to all of the items, or removes it when all of them have it.
 struct FinderTagMenuItems: View {
     let urls: [URL]
     var browser: BrowserModel?
+    @EnvironmentObject var store: AppStore
     @EnvironmentObject var window: WindowState
     @ObservedObject private var tagCatalog = FinderTagCatalog.shared
 
@@ -421,7 +423,29 @@ struct FinderTagMenuItems: View {
 
     var body: some View {
         let counts = tagCounts
-        ForEach(tagCatalog.tags) { tag in
+        let all = store.tagsInOrder(tagCatalog.tags)
+        let shown = all.filter { !store.isSidebarHidden("tags", $0.name) }
+        toggles(shown, counts)
+        if all.isEmpty {
+            Text("No Finder tags found")
+        }
+        if shown.count < all.count {
+            if !shown.isEmpty { Divider() }
+            Menu("Show All") { toggles(all, counts) }
+        }
+        if !counts.isEmpty {
+            Divider()
+            Button("Remove All Tags") {
+                window.perform {
+                    for url in urls { try FinderTag.removeAll(on: url) }
+                    return L("Removed tags")
+                }
+            }
+        }
+    }
+
+    private func toggles(_ tags: [FinderTagDefinition], _ counts: [String: Int]) -> some View {
+        ForEach(tags) { tag in
             let assigned = counts[tag.name] ?? 0
             let allAssigned = !urls.isEmpty && assigned == urls.count
             let all = Binding(get: { allAssigned }, set: { _ in
@@ -437,18 +461,6 @@ struct FinderTagMenuItems: View {
             // macOS 27 hides the pictures in menus that don't ask for them.
             .labelStyle(.titleAndIcon)
             .disabled(urls.isEmpty)
-        }
-        if tagCatalog.tags.isEmpty {
-            Text("No Finder tags found")
-        }
-        if !counts.isEmpty {
-            Divider()
-            Button("Remove All Tags") {
-                window.perform {
-                    for url in urls { try FinderTag.removeAll(on: url) }
-                    return L("Removed tags")
-                }
-            }
         }
     }
 }

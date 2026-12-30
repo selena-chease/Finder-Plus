@@ -66,6 +66,14 @@ enum TagActions {
     }
 }
 
+extension AppStore {
+    /// The tags in the order set on the All Tags page, in the sidebar or on Home.
+    func tagsInOrder(_ tags: [FinderTagDefinition]) -> [FinderTagDefinition] {
+        let known = Dictionary(tags.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+        return sidebarOrder("tags", ids: tags.map(\.name)).compactMap { known[$0] }
+    }
+}
+
 /// The colours a tag can take: none, the palette, or any other colour.
 struct TagColorChoices: View {
     @Binding var selection: Int?

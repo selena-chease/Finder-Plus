@@ -26,16 +26,21 @@ Finder Plus keeps the familiarity of Finder and puts the tools you usually need 
 
 ## Features
 
-- **Tabs and panes:** pin, color and restore tabs, drag files from one tab to another, and split any window into two, three or four panes
+- **Tabs and panes:** pin, color and restore tabs, and split any window into two, three or four panes
+- **Drag and drop:** hold files over a folder, drive or tab until it opens, then drop them there or deeper inside
 - **Compare folders:** see what is missing, newer or different between two panes, then copy only that
-- **Five views:** icons, list, gallery, columns and a tree whose folders expand in place
+- **Five views:** icons, list, gallery, columns and a tree whose folders expand in place, with columns you choose and sort by in list and tree
+- **Sidebar:** rearrange and rename its rows, and give locations and drives their own icons
+- **Finder tags:** see every file with a tag on one page, and drop files on a tag to add it
+- **iCloud Drive:** app folders such as Pages, and Desktop and Documents when they are kept in iCloud, listed as in Finder
 - **Home:** search, recent files and 18 widgets you can rearrange
 - **Smart Clean and Space Lens:** find what takes the space and remove it, Trash first
 - **Batch tools:** rename with a live preview, convert images, and shrink photos and PDFs on your Mac
-- **Synchronization:** one-click, one-way folder syncs that never delete from the target
+- **Folder sync:** one-click, one-way syncs that never delete from the target
+- **Sync between your Macs:** share favorites, tag settings, workspaces, layouts, the appearance and Home through your own iCloud Drive
 - **Collections:** photo and trip timelines, and an encrypted Private Vault
 - **Password protection:** AES-256-GCM encrypted archives
-- **Everyday extras:** workspaces, a Drop Shelf, Finder tags, a Markdown editor, iPhone photo import and network drives
+- **Everyday extras:** workspaces, a Drop Shelf, AirDrop, Quick Actions, a Markdown editor, iPhone photo import and network drives
 - **Undo:** the last 50 file operations in each window
 
 ## Screenshots
@@ -123,7 +128,7 @@ open "Finder Plus.app"
 ## Privacy and security
 
 - Files are processed on your Mac. Encryption, conversion and compression never upload anything.
-- Sync between your Macs is off by default. When on, it keeps one file in your own iCloud Drive; see [iCloud sync](USER_GUIDE.en.md#sync-between-your-macs).
+- Sync between your Macs is off by default. When on, it keeps one file in your own iCloud Drive; see [Sync between your Macs](USER_GUIDE.en.md#sync-between-your-macs).
 - The weather widget uses Open-Meteo, and network drives connect only when you ask.
 - Cleanup tools move items to the Trash. Only emptying the Trash is permanent, and the app says so first.
 - The app is not sandboxed, so that it can work with your folders. Full Disk Access is optional; see [Permissions](USER_GUIDE.en.md#permissions).
@@ -131,7 +136,7 @@ open "Finder Plus.app"
 
 ## Development
 
-`build.sh` compiles the sources in `Sources/`, generates the icon, adds `Resources/Info.plist`, signs the app ad-hoc and copies `Finder Plus.app` into the project folder.
+The app is built with the Swift 6.4 compiler in Swift 5 language mode. `build.sh` compiles the sources in `Sources/`, generates the icon, adds `Resources/Info.plist`, signs the app ad-hoc and copies `Finder Plus.app` into the project folder.
 
 Run all tests with:
 

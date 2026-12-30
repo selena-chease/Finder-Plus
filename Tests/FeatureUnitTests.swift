@@ -1914,6 +1914,28 @@ import UniformTypeIdentifiers
         choose("QA all")
         let removed = await Unit.settle { FinderTag.names(on: a) == ["QA some"] && FinderTag.names(on: b) == ["QA some"] }
         Unit.check("TG-08", added && removed, [FinderTag.names(on: a), FinderTag.names(on: b)])
+
+        // The order of the All Tags page; hidden tags only under Show All.
+        let saved = (store.sidebarGroupOrders["tags"], store.hiddenSidebarItems)
+        defer { store.sidebarGroupOrders["tags"] = saved.0; store.hiddenSidebarItems = saved.1 }
+        func titles(_ menu: NSMenu?) -> [String] { menu?.items.map(\.title).filter { $0.hasPrefix("QA ") } ?? [] }
+        func every(_ menu: NSMenu) -> NSMenu? {
+            let all = menu.items.first { $0.title == "Show All" }?.submenu
+            all?.update()
+            return all
+        }
+        store.hiddenSidebarItems = []
+        store.sidebarGroupOrders["tags"] = ["QA some", "QA none", "QA all"]
+        let whole = menu([a, b])
+        Unit.check("TG-09 order", titles(whole) == ["QA some", "QA none", "QA all"] && every(whole) == nil, titles(whole))
+        store.hideSidebarItem("tags", "QA none")
+        store.hideSidebarItem("tags", "QA some")
+        let short = menu([a, b]), all = every(short)
+        Unit.check("TG-09 hidden", titles(short) == ["QA all"] && titles(all) == ["QA some", "QA none", "QA all"]
+            && all?.items.first { $0.title == "QA some" }?.state == .on, [titles(short), titles(all)])
+        if let all, let index = all.items.firstIndex(where: { $0.title == "QA none" }) { all.performActionForItem(at: index) }
+        let given = await Unit.settle { [a, b].allSatisfy { FinderTag.names(on: $0).contains("QA none") } }
+        Unit.check("TG-09 chosen", given, FinderTag.names(on: a))
     }
 
     // MARK: Open With

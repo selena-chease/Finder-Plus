@@ -642,6 +642,8 @@
 "Remote image from %@ blocked for privacy." = "为保护隐私，已阻止来自 %@ 的远程图像。";
 "Remove" = "移除";
 "Remove All Tags" = "移除所有标签";
+"Show All" = "显示全部";
+"Compact" = "紧凑";
 "Remove Collection…" = "移除收藏集…";
 "Remove Folder “%@” from Collection" = "从收藏集中移除文件夹“%@”";
 "Remove from Collection" = "从收藏集中移除";
@@ -1125,3 +1127,12 @@
 "iCloud Drive isn’t available on this Mac. Turn it on in System Settings." = "iCloud 云盘在这台 Mac 上不可用。请在“系统设置”中将其打开。";
 "The sync file in iCloud Drive couldn’t be read. Finder Plus keeps trying, and nothing is overwritten." = "无法读取 iCloud 云盘中的同步文件。Finder Plus 会继续尝试，且不会覆盖任何内容。";
 "The sync file couldn’t be saved to iCloud Drive. Finder Plus keeps trying." = "无法将同步文件存储到 iCloud 云盘。Finder Plus 会继续尝试。";
+"Change Icon…" = "更改图标…";
+"Files & Folders" = "文件与文件夹";
+"Work & Study" = "工作与学习";
+"Code & Tools" = "代码与工具";
+"Photos, Music & Video" = "照片、音乐与视频";
+"Devices & Drives" = "设备与驱动器";
+"Home & Life" = "家居与生活";
+"Travel & Nature" = "旅行与自然";
+"Shapes & Symbols" = "形状与符号";

@@ -642,6 +642,8 @@
 "Remote image from %@ blocked for privacy." = "A(z) %@ távoli képe adatvédelmi okból letiltva.";
 "Remove" = "Eltávolítás";
 "Remove All Tags" = "Összes címke eltávolítása";
+"Show All" = "Összes megjelenítése";
+"Compact" = "Tömör";
 "Remove Collection…" = "Gyűjtemény eltávolítása…";
 "Remove Folder “%@” from Collection" = "„%@” mappa eltávolítása a gyűjteményből";
 "Remove from Collection" = "Eltávolítás a gyűjteményből";
@@ -1125,3 +1127,12 @@
 "iCloud Drive isn’t available on this Mac. Turn it on in System Settings." = "Az iCloud Drive nem érhető el ezen a Macen. Kapcsolja be a Rendszerbeállításokban.";
 "The sync file in iCloud Drive couldn’t be read. Finder Plus keeps trying, and nothing is overwritten." = "Az iCloud Drive-ban lévő szinkronfájl nem olvasható. A Finder Plus tovább próbálkozik, és semmit sem ír felül.";
 "The sync file couldn’t be saved to iCloud Drive. Finder Plus keeps trying." = "A szinkronfájl nem menthető az iCloud Drive-ba. A Finder Plus tovább próbálkozik.";
+"Change Icon…" = "Ikon módosítása…";
+"Files & Folders" = "Fájlok és mappák";
+"Work & Study" = "Munka és tanulás";
+"Code & Tools" = "Kód és eszközök";
+"Photos, Music & Video" = "Fotók, zene és videó";
+"Devices & Drives" = "Eszközök és meghajtók";
+"Home & Life" = "Otthon és életmód";
+"Travel & Nature" = "Utazás és természet";
+"Shapes & Symbols" = "Formák és szimbólumok";

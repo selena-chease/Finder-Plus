@@ -188,6 +188,7 @@ struct PersistedState: Codable {
     var sidebarFavoriteOrder: [String]?
     var hiddenSidebarItems: [String]?
     var sidebarLabels: [String: String]?
+    var sidebarIcons: [String: String]?
     var language: String?
     var appIcon: String?
     var weatherCity: WeatherCity?
@@ -239,7 +240,9 @@ final class AppStore: ObservableObject {
         didSet { FolderIconSettings.shared.style = folderIconStyle; save() }
     }
     @Published var customLocationPaths: [String] = [] { didSet { save() } }
-    @Published var sidebarGroupOrders: [String: [String]] = [:] { didSet { save() } }
+    @Published var sidebarGroupOrders: [String: [String]] = [:] {
+        didSet { save(); if sidebarGroupOrders["tags"] != oldValue["tags"] { syncTags() } }
+    }
     @Published var tagSeedPaths: [String] = [] { didSet { save() } }
     /// The colour of each tag, chosen here, as 0xRRGGBB. Finder's own tag
     /// colours are not read or changed.
@@ -303,9 +306,13 @@ final class AppStore: ObservableObject {
     @Published var sidebarFavoriteOrder: [String] = [] { didSet { save() } }
     @Published var syncAutomations: [SyncAutomation] = [] { didSet { save() } }
     /// Sidebar rows removed by the user, as "group/id". Restorable per group.
-    @Published var hiddenSidebarItems: [String] = [] { didSet { save() } }
+    @Published var hiddenSidebarItems: [String] = [] {
+        didSet { save(); if hiddenTags != Self.hiddenTags(in: oldValue) { syncTags() } }
+    }
     /// Custom sidebar names for rows without a name of their own, by "group/id".
     @Published var sidebarLabels: [String: String] = [:] { didSet { save() } }
+    /// Icons chosen for rows of Locations and Drives, by "group/id".
+    @Published var sidebarIcons: [String: String] = [:] { didSet { save() } }
     @Published var language = "system" { didSet { L10n.setActive(language: language); save() } }
     @Published var appIcon = AppIconVariant.finderPlus.rawValue {
         didSet {
@@ -478,6 +485,7 @@ final class AppStore: ObservableObject {
         sidebarFavoriteOrder = state.sidebarFavoriteOrder ?? []
         hiddenSidebarItems = state.hiddenSidebarItems ?? []
         sidebarLabels = state.sidebarLabels ?? [:]
+        sidebarIcons = state.sidebarIcons ?? [:]
         moveDrivesOutOfLocations()
         removeAirDropFromLocations()
         language = state.language ?? "system"
@@ -519,7 +527,8 @@ final class AppStore: ObservableObject {
         state.tagSeedPaths = current.tagSeedPaths
         state.tagColors = current.tagColors
         state.deletedTags = current.deletedTags
-        state.createdTags = current.createdTags
+        // The order and the hidden rows go, but not the tags that were listed only for them.
+        state.createdTags = createdTags + tagsKeptOnly(by: (sidebarGroupOrders["tags"] ?? []) + hiddenTags)
         state.networkServers = current.networkServers
         state.workspaces = current.workspaces
         state.collections = current.collections
@@ -536,7 +545,7 @@ final class AppStore: ObservableObject {
         isLoading = true
         apply(state)
         isLoading = false
-        for key in ["spaceLensSunburst", "tagResultsViewMode", GalleryPreviewSize.key] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["spaceLensSunburst", "tagResultsViewMode", AllTagsViewMode.key, GalleryPreviewSize.key] { UserDefaults.standard.removeObject(forKey: key) }
         ListColumns.files.reset()
         ListColumns.drives.reset()
         save(immediately: true)
@@ -550,13 +559,14 @@ final class AppStore: ObservableObject {
     func driveMoved(from old: URL, to new: URL) {
         let old = old.standardizedFileURL.path, new = new.standardizedFileURL.path
         guard old != new, old != "/", new != "/" else { return }
-        // Its row in the sidebar keeps its place, name or removal.
+        // Its row in the sidebar keeps its place, name, icon or removal.
         let from = "drive:" + old, to = "drive:" + new
         if let order = sidebarGroupOrders["drives"], order.contains(from) {
             sidebarGroupOrders["drives"] = order.filter { $0 != to }.map { $0 == from ? to : $0 }
         }
         if isSidebarHidden("drives", from) { showSidebarItem("drives", from); hideSidebarItem("drives", to) }
         if let label = sidebarLabels["drives/" + from] { sidebarLabels["drives/" + from] = nil; sidebarLabels["drives/" + to] = label }
+        if let icon = sidebarIcons["drives/" + from] { sidebarIcons["drives/" + from] = nil; sidebarIcons["drives/" + to] = icon }
         moveNote(from: old, to: new)
         driveMoves.send((old, new))
     }
@@ -656,6 +666,7 @@ final class AppStore: ObservableObject {
         state.sidebarFavoriteOrder = sidebarFavoriteOrder
         state.hiddenSidebarItems = hiddenSidebarItems
         state.sidebarLabels = sidebarLabels
+        state.sidebarIcons = sidebarIcons
         state.language = language
         state.appIcon = appIcon
         state.weatherCity = weatherCity
@@ -763,6 +774,12 @@ final class AppStore: ObservableObject {
             return paths.map { moved($0) ?? $0 }
         }
         if let paths = rebase(customLocationPaths) { customLocationPaths = paths }
+        let row = "locations/custom:"
+        for (key, icon) in sidebarIcons where key.hasPrefix(row) {
+            guard let target = moved(String(key.dropFirst(row.count))) else { continue }
+            sidebarIcons[key] = nil
+            sidebarIcons[row + target] = icon
+        }
         if let paths = rebase(tagSeedPaths) { tagSeedPaths = paths }
         if let paths = rebase(pinnedFolders) { pinnedFolders = paths }
         if let paths = rebase(recentPaths) { recentPaths = paths }
@@ -866,7 +883,25 @@ final class AppStore: ObservableObject {
     private func syncTags() {
         let catalog = FinderTagCatalog.shared
         catalog.onTagFound = { [weak self] name in self?.restoreTag(name) }
-        catalog.configure(colors: tagColors, deleted: Set(deletedTags), created: Set(createdTags))
+        // A tag any setting is kept for is listed, also while no file carries it.
+        let kept = Set(createdTags).union(tagColors.keys).union(sidebarGroupOrders["tags"] ?? []).union(hiddenTags)
+        catalog.configure(colors: tagColors, deleted: Set(deletedTags), kept: kept)
+    }
+
+    private static func hiddenTags(in items: [String]) -> [String] { items.filter { $0.hasPrefix("tags/") }.map { String($0.dropFirst(5)) } }
+    /// Tags hidden from the sidebar.
+    var hiddenTags: [String] { Self.hiddenTags(in: hiddenSidebarItems) }
+
+    /// Those of `names` that nothing but the settings knows, each once.
+    private func tagsKeptOnly(by names: [String]) -> [String] {
+        var seen = Set(createdTags + deletedTags)
+        return names.filter { !FinderTagCatalog.shared.finds($0) && seen.insert($0).inserted }
+    }
+
+    /// Before the user takes back a setting: the tag must not leave the lists with it.
+    private func keepListed(_ names: [String]) {
+        let names = tagsKeptOnly(by: names)
+        if !names.isEmpty { createdTags += names }
     }
 
     /// Lists a new tag without putting it on any file.
@@ -879,7 +914,9 @@ final class AppStore: ObservableObject {
     /// `hex` is 0xRRGGBB; nil clears the colour.
     func setTagColor(_ name: String, _ hex: Int?) {
         let value = hex.map { $0 & 0xFFFFFF }
-        if tagColors[name] != value { tagColors[name] = value }
+        guard tagColors[name] != value else { return }
+        if value == nil { keepListed([name]) }
+        tagColors[name] = value
     }
 
     /// A deleted tag that is in use again is listed again.
@@ -892,7 +929,7 @@ final class AppStore: ObservableObject {
         let color = tagColors[old]
         let wasHidden = isSidebarHidden("tags", old)
         if color != nil { tagColors[old] = nil }
-        showSidebarItem("tags", old)
+        if wasHidden { hiddenSidebarItems.removeAll { $0 == "tags/" + old } }
         if !deletedTags.contains(old) { deletedTags.append(old) }
         if createdTags.contains(old) {
             createdTags.removeAll { $0 == old }
@@ -920,6 +957,7 @@ final class AppStore: ObservableObject {
     }
 
     func showSidebarItem(_ group: String, _ id: String) {
+        if group == "tags", isSidebarHidden(group, id) { keepListed([id]) }
         hiddenSidebarItems.removeAll { $0 == group + "/" + id }
     }
 
@@ -928,6 +966,7 @@ final class AppStore: ObservableObject {
     }
 
     func restoreHiddenSidebarItems(_ group: String) {
+        if group == "tags" { keepListed(hiddenTags) }
         hiddenSidebarItems.removeAll { $0.hasPrefix(group + "/") }
     }
 
@@ -938,6 +977,16 @@ final class AppStore: ObservableObject {
     func setSidebarLabel(_ group: String, _ id: String, _ name: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         sidebarLabels[group + "/" + id] = trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// The icon chosen for a row. One this version doesn't offer counts as none.
+    func sidebarIcon(_ group: String, _ id: String) -> String? {
+        sidebarIcons[group + "/" + id].flatMap { SidebarIcons.all.contains($0) ? $0 : nil }
+    }
+
+    /// nil gives the row its own icon back.
+    func setSidebarIcon(_ group: String, _ id: String, _ symbol: String?) {
+        sidebarIcons[group + "/" + id] = symbol
     }
 
     func sidebarOrder(_ group: String, ids: [String]) -> [String] {

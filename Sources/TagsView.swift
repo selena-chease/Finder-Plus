@@ -151,19 +151,23 @@ final class FinderTagCatalog: NSObject, ObservableObject {
     /// Tags deleted here. Finder may still list their names; they stay out of
     /// sight unless a file turns up that carries one again.
     private var deletedNames: Set<String> = []
-    /// Tags made in Finder Plus, listed whether or not a file carries them.
-    private var createdNames: Set<String> = []
+    /// Tags made in Finder Plus, or with a colour, a place or a hidden row there,
+    /// listed whether or not a file carries them.
+    private var keptNames: Set<String> = []
     /// Called when a deleted tag is found on a file again.
     var onTagFound: ((String) -> Void)?
 
-    func configure(colors: [String: Int], deleted: Set<String>, created: Set<String>) {
+    func configure(colors: [String: Int], deleted: Set<String>, kept: Set<String>) {
         if colors != customColors { customColors = colors }
-        if deleted != deletedNames || created != createdNames {
+        if deleted != deletedNames || kept != keptNames {
             deletedNames = deleted
-            createdNames = created
+            keptNames = kept
             publish()
         }
     }
+
+    /// Whether Finder or a file has the tag, so it is listed without a setting for it.
+    func finds(_ name: String) -> Bool { preferredNames.contains(name) || indexedNames.contains(name) }
 
     /// Drops what is known about a tag that was renamed or deleted.
     func forget(_ name: String) {
@@ -347,7 +351,7 @@ final class FinderTagCatalog: NSObject, ObservableObject {
     }
 
     private func publish() {
-        let otherNames = indexedNames.union(createdNames).subtracting(preferredNames)
+        let otherNames = indexedNames.union(keptNames).subtracting(preferredNames)
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         var seen = Set<String>()
         let next = (preferredNames + otherNames)
