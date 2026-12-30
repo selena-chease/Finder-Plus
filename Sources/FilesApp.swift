@@ -238,10 +238,10 @@ struct RootView: View {
 
 /// How wide the sidebar is, remembered for new windows and the next start.
 enum SidebarWidth {
-    static let standard: CGFloat = 230
+    static let standard: CGFloat = 250
     private static let key = "sidebarWidth"
 
-    static func clamp(_ width: CGFloat) -> CGFloat { min(300, max(205, width)) }
+    static func clamp(_ width: CGFloat) -> CGFloat { min(300, max(200, width)) }
 
     static var saved: CGFloat {
         get { (UserDefaults.standard.object(forKey: key) as? Double).map { clamp($0) } ?? standard }
