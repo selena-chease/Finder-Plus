@@ -1863,11 +1863,12 @@ struct CardGridView: View {
     }
 
     private func grid(_ items: [FileItem]) -> some View {
-        // Next to files, folder cards take the same height.
-        let mixed = items.contains { !$0.isBrowsable }
+        // Next to files, folder cards take the same height. With Finder's icons they
+        // always do, so the plate of a selected folder is the square a file has.
+        let tall = FinderSelection.isOn || items.contains { !$0.isBrowsable }
         return LazyVGrid(columns: columns, spacing: store.iconGridSpacing) {
             ForEach(items) { item in
-                cell(item, tall: mixed)
+                cell(item, tall: tall)
             }
         }
     }

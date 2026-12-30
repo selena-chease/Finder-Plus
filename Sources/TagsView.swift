@@ -884,6 +884,9 @@ struct TagResultsView: View {
         }
     }
 
+    /// As wide as a file with Finder's icons, so both have the same plate when selected.
+    private var folderWidth: CGFloat { FinderSelection.isOn ? 68 : 76 }
+
     private func iconsView(_ items: [TagResultItem]) -> some View {
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.cardMinimum), spacing: Self.cardSpacing)], spacing: Self.cardSpacing) {
@@ -893,7 +896,7 @@ struct TagResultsView: View {
                     VStack(spacing: 8) {
                         Group {
                             if item.isBrowsable {
-                                FolderIcon(url: item.url, color: tagColor, width: 76)
+                                FolderIcon(url: item.url, color: tagColor, width: folderWidth)
                                     .frame(height: 68)
                             } else {
                                 FileThumbnail(url: item.url, size: 68, corner: 9)
