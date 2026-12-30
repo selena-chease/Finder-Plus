@@ -16,6 +16,7 @@
   <a href="https://selena-chease.github.io/Finder-Plus/">Website</a> ·
   <a href="https://github.com/selena-chease/Finder-Plus/releases/latest">Download</a> ·
   <a href="GUIDE.md">Guide</a> ·
+  <a href="USER_GUIDE.md">User guide</a> ·
   <a href="USER_GUIDE.hu.md">Hungarian guide</a> ·
   <a href="ROADMAP.md">Roadmap</a>
 </p>
@@ -146,6 +147,7 @@ The interface is available in 10 languages.
 ## Documentation
 
 - [Guide](GUIDE.md): every feature in detail
+- [User guide](USER_GUIDE.md): how to use the app and how it makes its decisions
 - [Felhasználói útmutató](USER_GUIDE.hu.md): the full user guide in Hungarian
 - [Roadmap](ROADMAP.md): what comes next
 

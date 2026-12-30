@@ -1,0 +1,772 @@
+# Finder Plus – Detailed User Guide
+
+December 30, 2026 · Finder Plus 1.6
+
+## Introduction
+
+Finder Plus is a native macOS file manager. It shows the same files as Finder and adds tabs, multiple panes, set operations on folders, storage cleanup and encryption. Your files stay where they are; the app does not build a library of its own from them.
+
+This guide is based on the source code of version 1.6. For each feature it explains how to use it and how the app makes its decisions.
+
+### Installation
+
+You need macOS 15 or later. You can build the app from source with one command, which requires the Xcode command line tools but not a full Xcode project.
+
+```bash
+./build.sh
+```
+
+The finished `Finder Plus.app` is placed in the project folder. The app is signed locally and does not run in a sandbox, because otherwise it could not reach your folders, network drives and Terminal.
+
+### Permissions
+
+The app starts without any permissions, but macOS asks about protected folders. It can ask as soon as they appear on screen, because the app reads the item count and size of every folder. To avoid this, give the app **Full Disk Access**: System Settings → Privacy & Security → Full Disk Access, then restart the app.
+
+| Feature | Does it need Full Disk Access? |
+| --- | --- |
+| Browsing, copying, searching by name | No, macOS asks for individual folders at most |
+| Opening, searching and emptying the Trash, putting items back | Yes |
+| The Trash category in Free Up Space | Yes |
+| Mail attachments in Free Up Space | Yes, the Mail folder is protected |
+
+### What goes out to the internet?
+
+File management, search, image conversion and encryption run entirely on your Mac. The app uses the network in these cases:
+
+- The Weather widget sends the coordinates of the city you chose to the Open-Meteo service. It does not look up your location.
+- Discovering and mounting network servers starts only when you ask for it.
+- [Sync between your Macs](#sync-between-your-macs) is off by default. When it is on, the app writes a single file to your iCloud Drive, which macOS uploads.
+- Remote images in Markdown documents are blocked until you load them one by one.
+
+## The interface
+
+The window has four parts: the sidebar on the left, the tabs and actions at the top, the contents of the folder in the middle, and an optional inspector on the right. The bar at the bottom shows the path, the number of items, the size of the selection and the free space.
+
+### Sidebar
+
+The sidebar groups are Home, Locations, Drives, Workspaces, Collections, Favorites, Tags, Network and Tools. **⌥⌘S** hides the sidebar or brings it back.
+
+- Drag rows to reorder them within a group.
+- Drag the edge of the sidebar to set its width, which the app remembers. Double-click the edge to return to the original width.
+- Drives that can be ejected have an eject button at the end of their row.
+- AirDrop is next to the **Share** button in the header and in the **File** menu. It sends the selected files; with nothing selected, it opens Finder's AirDrop window.
+- The first row of the Drives group is the name of your Mac. It opens the [Computer page](#the-computer-page).
+- Your iPhone appears under Locations only while it is connected.
+- Right-click a row to rename or remove it. Renaming changes only the label in the sidebar, not the folder.
+- To bring back built-in rows you removed, right-click the group header and choose **Show Removed Items**.
+- The Workspaces, Collections, Favorites and Network groups can be hidden completely in **Settings → Features**. Saved items are kept, and connected servers stay connected.
+
+### The Computer page
+
+**⇧⌘C**, or the name of your Mac in the sidebar, shows the startup disk, removable volumes and remote volumes on one page, each with its free space. You also get here by going up with **⌘↑** from the top folder of a drive.
+
+- Drives can be shown in all five [views](#views), sorted by name, kind, date and size, and grouped in icon view. The page uses its own view settings, separate from those of folders. Panes and the inspector work as they do for folders.
+- In Tree and Columns you can browse the contents of the drives in place and use the usual actions on the files inside.
+- The arrow keys, typing a name, **Space**, **⌘Y**, **⌘↓** and **⌘I** act on the selected drive. The info window of a drive shows its capacity and free space; it does not add up the files.
+- From the context menu you can open a drive in a new tab, in Terminal or in the editor, and disconnect it with **Eject**.
+- Rename the selected drive with **Return** or with **Rename…** in the context menu. Open tabs and favorites on that drive follow the new name. Remote and read-only volumes can't be renamed, and renaming a drive can't be undone with ⌘Z.
+- The **Network** icon opens the window for connecting to a server.
+- The page opens inside a tab or pane, like a folder, and is restored together with the tab. You can't copy or move files onto it, so the buttons for tags, sharing and deleting are not shown here.
+
+### Tabs
+
+Each tab has its own folder, view and pane layout. Open a tab with **⌘T** or the **+** button, close it with **⌘W**, and switch with **⌃Tab** and **⌃⇧Tab**. Right-click a tab to pin, duplicate, rename or color it. Drag tabs to reorder them: a line shows where the tab will go. ⌘W does not close a pinned tab. By default, the app restores your tabs the next time it starts.
+
+Whatever you click in the sidebar opens in the selected tab and pane, even if another tab already shows the same thing.
+
+You can also drag a file or folder to another tab: hold it over the tab for a moment, and when the tab opens, drop it in the folder or on one of its subfolders. If you let go on the tab itself, nothing is moved.
+
+By default, a new tab is a copy of the active pane: the same folder in the same view. Under **Settings → Window & Tabs → Tabs** you can choose to have it open with the [Computer page](#the-computer-page) instead.
+
+### Views
+
+| View | Key | What is it good for? |
+| --- | --- | --- |
+| Icons | ⌘1 | An overview with thumbnails; the only view with grouping |
+| List | ⌘2 | Many files, with columns |
+| Gallery | ⌘3 | Pictures and documents with a large preview, folders and apps as a single large icon. The preview fills the available space; drag the bar below it to change its height, which the app remembers |
+| Columns | ⌘4 | Deeply nested folders |
+| Tree | ⌘5 | Folders expand in place with → and ←; the app remembers which ones were open |
+
+In icon view, dragging from empty space selects every item the rectangle touches. The icon you drag keeps its size, and several items keep their positions relative to each other. The margin around the icon and name on a card also counts as empty space. With **Traditional Finder** folder icons, the selection looks like Finder's too: a gray plate behind the icon and a colored bar behind the name. **⇧** keeps the previous selection, and **⌘** inverts the items touched. The folder scrolls by itself at the edge of the view.
+
+You can also move the selection with the keyboard, and the view follows it:
+
+- **Arrow keys:** move to the neighboring item. Use ↑ and ↓ in List and Tree, and ← and → in Gallery. In Columns, ← and → go to the parent folder and into the subfolder.
+- **⇧ + arrow key:** extends or shrinks the selection.
+- **Home, End:** the first and the last item.
+- **Typing:** selects the item whose name starts with the letters you type; accents and capitalization don't matter.
+- **⌘↓** opens the selected item, and **⌘↑** goes to the enclosing folder. From the top folder of a drive it opens the [Computer page](#the-computer-page); the command is not available there or on Home.
+
+### Sorting and grouping
+
+You can sort by name, kind, date modified, date created, date last opened, date added, size, extension, version, comments and tags. Folders come first, equal items are sorted by name, and numbers are sorted by value (“image 2” comes before “image 10”). Descending order reverses the whole list, so folders move to the end.
+
+In List and Tree, columns work as they do in Finder:
+
+- **Sorting:** click a column title; click it again to reverse the order. Dates start with the newest and sizes with the largest.
+- **Showing and hiding columns:** right-click the header. You can choose the date modified, created, last opened and added, the size, kind, version, comments and tags. The name is always shown.
+- **Column order:** drag a column title to move it.
+
+Your choice is shared by List and Tree and by every pane, and the app remembers it. The Computer page has its own columns.
+
+Without grouping (**None**), icon view shows folders and files in one list, without separating them. The other views put folders first.
+
+Grouping uses the same properties:
+
+- **Folders and Files:** folders and files separately.
+- **Kind:** folders, documents, images and so on, each under its own heading.
+- **Name:** by first letter; names that don't start with a letter are under “#”.
+- **Date:** by day, with separate groups for Today and Yesterday.
+- **Size:** over 1 GB, 100 MB–1 GB, 10–100 MB, 1–10 MB, under 1 MB.
+- **Tags:** a file with several tags appears under each of them.
+
+Size always means the space actually used on the disk, so it can differ from the nominal size of a file. The app watches the open folder continuously, and changes appear after about 0.3 seconds. **⇧⌘.** shows hidden files. As in Finder, the Applications folder leaves out apps that are not available on this Mac (for example because of your region or language); **⇧⌘.** shows these as well.
+
+### Several panes in one window
+
+**⌘D** splits the window into two panes. The Pane layout menu also has stacked, three-pane and four-pane layouts. **Tab** moves to the next pane, and **⌘U** swaps the panes. **F5** copies the selected items to the folder of the next pane, and **F6** moves them there. Save a layout you use often with **Save Current Layout…**; this also remembers the folders of the panes.
+
+Choose what the added panes show under **Settings → Window & Tabs → Panes**:
+
+- **Duplicate of the active pane:** the same folder in the same view.
+- **Computer drives page:** the list of drives; a drive you open appears in the same pane. While a pane shows this page, **F5** and **F6** can't copy there.
+- **Root folder of the current drive:** the top folder of the drive that holds the active pane's folder.
+- **The tab's original pane** (default): the folder you opened the tab with, or the one the pane last showed.
+
+This setting does not change panes that are already visible, and saved layouts open with their own folders.
+
+### Comparing two folders
+
+Open the two folders side by side, then click **Compare** (⌃⌘C) in the bar above the panes. The app compares the active pane with the next one and marks the differences in both:
+
+| Mark | Meaning |
+| --- | --- |
+| Green plus | Exists only in this folder |
+| Blue up arrow | Newer than in the other folder |
+| Gray down arrow | Older than in the other folder |
+| Orange ≠ | Different: the size differs but the date is the same, or something inside the folder differs |
+| Gray question mark | Could not be compared, for example because it can't be read |
+
+Identical items have no mark. The bar below the buttons sums up the differences; the numbers do not count the contents of subfolders separately.
+
+- **Select:** selects, in both panes, the items missing from the other folder, those missing or newer, or all differences. **F5** then copies the selected items of the active pane to the other one. If an item with the same name is already there, the app asks what to do.
+- **Show Only Differences:** hides identical items.
+- **Include Subfolders:** also compares the contents of subfolders. When it is off, folders that exist in both places get no mark.
+- **Compare File Contents:** looks at the full contents instead of the size and date. It is more accurate but slower with large files. Without it, two files count as identical if their sizes match and their dates are no more than 2 seconds apart.
+
+The marks follow the panes: they are updated when you open another folder and when files change. **⌘R** rechecks changes deep inside subfolders. Hidden items are marked in a pane that shows them; hidden files inside subfolders always count. Comparing never copies or deletes anything by itself.
+
+### Inspector
+
+**⇧⌘P** turns it on. For a selected file it shows a preview; for a selected folder it shows a two-level tree and the files in the folder. Click a file there to open it in Peek. Both also show:
+
+- **Tags:** type a name to add a tag, and use ✕ to remove one. Existing tags are suggested as you type; accents don't matter.
+- **Information:** the dates, the owner and the permissions, plus the exact size for files. Depending on the file type, it also shows the dimensions, camera, duration, page count or author. For items in iCloud it shows whether they are downloaded. Some of this comes from the Spotlight index, so it can be missing on drives that are not indexed.
+
+With nothing selected, it analyzes the current folder:
+
+- **What takes the space:** the five largest among the subfolders and file types. It measures at most 4,000 files in a subfolder, so for very large folders the number is a lower estimate.
+- **Suggestions, installers:** every DMG, PKG and MPKG file in the folder. Here the app does not check whether the application is installed.
+- **Suggestions, old files:** files modified more than 90 days ago. The button only selects them; it does not delete them.
+
+### Folder notes
+
+You can write a note for any folder from the bottom bar. The note stays with the folder when you rename or move it. Lines in the form `- [ ] task` become to-do items and also appear in the To-Do widget on Home.
+
+## Home and widgets
+
+Home (**⇧⌘H**) brings together search, the quick filters, the widgets, the items you opened recently (up to 40), your drives, workspaces and tags. Click the title of a section to collapse it; the app remembers its state. Tags follow the order of the sidebar. In edit mode you can turn widgets on and off and drag them to reorder them. A widget that is turned off does not read its folder.
+
+Drives and recently opened folders open in a new tab. The **Clear** button empties the list of recent items.
+
+| Widget | Where does the data come from? |
+| --- | --- |
+| Downloads Inbox | Files created or modified in the Downloads folder in the last 7 days |
+| Weather | Open-Meteo, for the city you chose; Budapest by default |
+| Photo Frame | The pictures at the top level of the folder you chose, one a day, rotating by the number of the day |
+| Disk Space | The free space on the startup disk and the result of the last Free Up Space scan |
+| Pinned Folder | The first four items of the first pinned folder |
+| Mac Status | Battery, memory and uptime, updated every 10 seconds |
+| Synchronization | The first four of your saved syncs; one click starts a sync |
+| Quick Note | Your own note, stored in the app |
+| To-Do | Open `- [ ]` lines from the Quick Note and the folder notes; clicking one also checks it off in the note |
+| AI Usage | The local logs of Claude Code and Codex for the last 7 days |
+| Local Servers | Network ports listening on your Mac, every 30 seconds |
+| Today, World Clock, Tags, Drop Shelf, Calendar, Countdown, Favorites | The app's own settings and the system clock |
+
+For the backdrop, choose one of nine built-in drawings or use your own picture.
+
+## Search and quick filters
+
+Finder Plus searches in two ways: in the current folder it reads the disk directly, and in every other case it queries the macOS Spotlight index. This is why the two can give different results for the same word.
+
+**⌘K** opens search. The search starts by itself about a quarter of a second after you stop typing. Move between the results with ↑ and ↓. **Return** opens the selected result, **⌥Return** shows it in its folder, and **Esc** closes search.
+
+### Searching the current folder
+
+If you start a search from a folder, the scope is that folder by default (“In …”). The app uses no index here, so it also finds files on drives that Spotlight does not index.
+
+| Question | How it works |
+| --- | --- |
+| What does it check? | The name of the file or folder; it is enough if the name contains the text you typed. Capitalization doesn't matter. |
+| How deep does it go? | Into every subfolder. |
+| What does it leave out? | Hidden files, the inside of packages (such as apps) and the Photos library. |
+| How far does it go? | It looks at up to 50,000 items and returns up to 300 results. |
+| In what order? | Items directly in the folder first, folders before files, then by name. |
+
+With the **File contents** switch it also searches inside text files. It then reads the first 100,000 bytes of each file, and only of these types: txt, md, markdown, swift, py, js, ts, json, xml, yml, yaml, sh, c, h, m, csv, log, toml, html, css. This mode can't see inside PDF and Word files; for those, use the **All files** scope.
+
+### Searching the whole Mac
+
+The **All files** scope queries Spotlight and shows the first 500 results. Neither capitalization nor accents matter: “resume” finds a file named “Résumé”. With the **File contents** switch it searches everything whose text Spotlight has indexed, including PDFs and office documents.
+
+Besides files, this mode also looks through the names, notes and links of workspaces, the names and paths of favorites, the names of tags, and your installed applications. Anything Spotlight does not index (for example some external and network drives) does not appear here.
+
+### How do the quick filters work?
+
+The quick filters on Home are preset filters. Without a search term they list everything that meets the condition (up to the limit on results); when you start typing, they narrow down that list.
+
+| Quick filter | Exact condition | What to watch for |
+| --- | --- | --- |
+| This week | The contents were last modified within the past 7 × 24 hours. | It does not follow the calendar week or look at when the file arrived on your Mac. A file downloaded today but modified long ago can be missing. |
+| Screenshots | macOS marked the file as a screenshot, or it is a picture whose name starts with the usual name of a screenshot (such as “Screenshot” or “Screen Shot”). | It also finds a renamed screenshot as long as it has the macOS mark, which can be lost when the file is copied or sent. |
+| Large files | The size is over 500 MB (500,000,000 bytes). | The file size recorded by Spotlight counts. |
+| PDFs | The type of the file is PDF. | The type is determined by the system, not by the name. |
+| Images | The type of the file is an image (JPG, PNG, HEIC, raw formats and so on). | Every format that Spotlight recognizes as an image is included. |
+| Videos | The type of the file is a video (MP4, MOV and so on). |  |
+| Trashed | Reads the Trash folders directly: your own, the one in iCloud Drive and those of every connected drive. | Spotlight does not index the Trash. Without Full Disk Access the list can be empty. |
+
+macOS does not let you open a document that is in the Trash, so for these the app only shows where the file is.
+
+### Filtering and previewing results
+
+Use the labels above the results to narrow them down by type: Applications, Favorites, Workspaces, Folders, Tags, Documents, Music, Videos, Images, Sources, Other. Each shows its number of results, and the results are listed in the same order. In the header of each type you can choose list, icon or gallery view separately, and the app remembers your choice. When you search contents, the app also shows the text around the match, with the search term in bold. For this it reads the first 200,000 bytes of a text file or the first 30 pages of a PDF, so the excerpt can be missing when the match is near the end of a long document.
+
+### Go to Folder
+
+**⌘L** takes you to a folder you know. If the text starts with `/` or `~`, the app treats it as a path and completes it with **Tab**. Otherwise it searches for folder names with Spotlight and suggests up to 24 folders, with exact matches first.
+
+## Intersection, union and difference of folders
+
+The intersection of two folders contains the files that exist in both at the same relative path, with the same name and with byte-for-byte identical contents. If any of the three conditions is not met, the file is left out.
+
+```mermaid
+flowchart LR
+    A["Same relative path?"] -->|yes| B["Same name?<br/>(ignoring capitalization)"]
+    B -->|yes| C["Contents identical<br/>byte for byte?"]
+    C -->|yes| D["Included in the intersection"]
+    A -->|no| E["Left out of the intersection"]
+    B -->|no| E
+    C -->|no| E
+```
+
+### How to use it
+
+1. Select at least two folders.
+2. Right-click, choose **Set Operations**, then choose the operation.
+3. The result goes to the clipboard. Paste it with **⌘V** wherever you like, including in Finder.
+
+The original folders do not change. If there is no result, the clipboard also stays as it was.
+
+### The operations
+
+| Operation | What does the result contain? | How many folders? |
+| --- | --- | --- |
+| Intersection | Whatever is identical in every selected folder. The copy comes from the first folder. | 2 or more |
+| Union | Everything. Identical files appear once; if files have the same name but different contents, both versions are kept (“name 2.txt”). | 2 or more |
+| Difference | Whatever is in the named folder but is missing from the other, or has different contents there. Available in both directions. | Exactly 2 |
+| Flat Copy (in the **Advanced Operations** menu) | Every file from any depth, on one level and without folders. Clashing names get a number. | 1 or more |
+
+### Example
+
+| File | Folder “A” | Folder “B” | Intersection | Union | Difference: only in “A” |
+| --- | --- | --- | --- | --- | --- |
+| report.docx | present | identical | yes | once | no |
+| pictures/summer.jpg | present | identical | yes, with the “pictures” folder | once | no |
+| plan.txt | old version | new version | no | both | yes, the version from “A” |
+| invoice.pdf | at the top level | in the “old” subfolder | no | both, each in its own place | yes |
+| notes.md | present | missing | no | yes | yes |
+
+### How does it decide that two files are identical?
+
+The app compares the sizes first and reads the contents, in 1 MB pieces, only if they match. This is accurate but can take a while with large files; you can cancel it at any time.
+
+| Property | Does it count? |
+| --- | --- |
+| Contents | Yes, byte for byte |
+| Name and relative path | Yes, but capitalization doesn't matter |
+| Date modified, tags, permissions | No |
+| Hidden files | Yes, they are included; only `.DS_Store` and `.localized` are left out |
+| Applications and other packages | They count as a single file and are identical only if everything inside them matches |
+| Symbolic links | Identical if they point to the same place |
+
+It follows that the intersection does not recognize a copy that was renamed or put in another subfolder. To look for that kind of duplicate, use the Duplicates category in Free Up Space, although it checks only three folders.
+
+### Where is the result created?
+
+For items that can be used unchanged, the original itself goes to the clipboard. Folders that match only in part are put together temporarily in `~/Library/Caches/Finder Plus/Set Operations`. Earlier results are deleted after an hour, when you next run an operation, so it is best to paste the result right away.
+
+## File operations
+
+Most file operations can be undone: the app uses the Trash instead of deleting, and it remembers the last 50 operations in each window. The exceptions are listed at the end of this section.
+
+### Copying and moving
+
+**⌘C**, **⌘X** and **⌘V** use the clipboard shared with Finder. Cutting, however, is understood only by Finder Plus: if you paste a cut file in Finder, you get a copy.
+
+| Dragging | Result |
+| --- | --- |
+| Within the same drive | Move |
+| To another drive | Copy |
+| While holding ⌥ | Always copy |
+| While holding ⌘ | Always move |
+
+**Opening a folder while dragging:** hold the files over a folder or drive for a moment. It blinks twice and opens, so you can go on into its subfolders and drop the files there. This works in every view, on the Computer page, on tag pages and in the sidebar. In Columns the next column opens, and in Tree the folder expands in place.
+
+- If there is a folder under the pointer in the folder that has just opened, it opens only once you move the pointer.
+- You can set the delay, or turn the feature off, in **System Settings → Accessibility → Pointer Control**.
+- The startup disk opens, but you can't drop files directly on it.
+
+The app does not let you copy a folder into itself, or let a replacement overwrite the folder that contains the source.
+
+### If an item with that name already exists
+
+| Choice | What happens? |
+| --- | --- |
+| Keep Both | The new item gets a number (“name 2”). |
+| Replace | The existing item goes to the Trash and the new one takes its place. Can be undone. |
+| Skip Existing | Only items without a conflict are transferred. |
+| Merge | Folders only. The contents of the two folders are combined, and the app asks separately about conflicts inside them. |
+
+### Creating and renaming
+
+- **New Folder…:** ⇧⌘N. If the usual name is taken, the app suggests the next free one. **New Folder with Selection…:** ⌃⌘N; the folder is created next to the first selected item.
+- **New File:** an empty text file that you can name right away.
+- **Duplicate:** ⇧⌘D. **Make Alias:** ⌃⌘A; the alias keeps working after the original is moved.
+- **Rename:** Return. In icon view you edit the name in place; the other views ask in a separate window. The name is selected without its extension. A name can't contain the characters `/` and `:`.
+
+### Batch rename
+
+Select several items and press **Return**. There are two modes:
+
+- **Name and number:** a base name, a starting number and 1–6 digits. The order can be as shown, by name or by the date taken. The latter comes from the EXIF data of the picture or, if there is none, from the date the file was created.
+- **Find and replace:** replaces text within the name and leaves the extension alone. Capitalization matters here.
+
+The preview marks names that are invalid, repeated or already taken. Extensions never change, and the photo and video of a Live Photo get the same number. A single Undo restores the whole batch.
+
+### Converting images
+
+**Convert Images…** saves to JPG, PNG or HEIC. The new file is placed next to the original, never overwrites an existing file, and keeps the date taken and the GPS data. In JPG, transparent areas become white. Pictures that already have the right format are skipped.
+
+### Reducing file size
+
+For pictures, you can choose an upper limit of 100 KB, 250 KB, 500 KB, 1 MB or 2 MB. The app first lowers the JPG quality (from 92% down to 60% at most) and reduces the dimensions only if that is not enough. A picture with transparency stays PNG.
+
+PDFs have no target size: the app compresses only the embedded pictures, and the text can still be selected. The result is saved only if it is at least 5% smaller. Password-protected PDFs are not changed.
+
+### Compressing and extracting
+
+**Compress** creates a ZIP; several items go into one archive. **Extract** handles ZIP, TAR (gz, bz2, xz, zst), 7z, GZ and BZ2, but not RAR. The contents are placed in a new location next to the archive, and existing files are never overwritten. Files from an archive downloaded from the internet keep the macOS security mark. **Show Archive Contents…** lists the files without extracting them.
+
+### Trash
+
+- **⌘⌫** moves items to the Trash and, in the Trash, puts them back.
+- Put Back finds the original location from the app's own records or from Finder's data, so it also works for files you deleted in Finder. If the original folder no longer exists, it shows an error.
+- **⇧⌘⌫** empties the Trash permanently, including the Trash of connected drives. It asks for confirmation, and there is no undo afterwards.
+
+### Opening with another application
+
+Right-click one or more files, then choose **Open With**. The default application comes first, followed by those that can open all of the selected files; choose any other with **Other…**. Your choice applies only this once, and the default application does not change. The command is not shown for folders, for protected items or in the Trash.
+
+### Opening a folder in a new tab or pane
+
+Right-click the folder, then choose **Open in New Tab** or **Open in New Panel**. The new pane is added next to the existing ones; a tab can hold up to four panes.
+
+### Quick Actions
+
+Right-click a file, then choose **Quick Actions**:
+
+- **Rotate Left:** the rotated picture keeps its name and the original goes to the Trash, so **⌘Z** brings it back. In a TIFF with several pages, every page is rotated. The app does not touch a locked picture.
+- **Create PDF:** makes a single PDF from the selected pictures and PDFs, next to the first file. Password-protected PDFs can't be used.
+- **Remove Background:** saves the main subject of the picture as a PNG with a transparent background and keeps the original.
+- Below these are the Quick Actions you made in Automator, if they can be used with the selected files.
+
+Actions you turned off for Finder in the macOS settings are not shown here either. Finder's Markup for pictures and PDFs, Trim, and actions made in the Shortcuts app are not in the menu.
+
+### Advanced Operations
+
+The **Advanced Operations** submenu of the context menu contains Flat Copy, Paste into Folder, Make Alias, New Folder with Selection, tidying the folder and password protection.
+
+### Get Info
+
+**⌘I** shows the size, the dates, the tags and the application that opens the item, and combines them for several items. Here you can lock an item, change its permissions and calculate the SHA-256 checksum of a file, which you can use to verify that two files are identical or that a download is intact. Only the owner of an item can change its lock and permissions.
+
+If you prefer Finder's own info window, choose **Finder** under Get Info in **Settings → Window & Tabs**. Finder opens a separate window for each item, so more than 10 items always open in the combined window of Finder Plus.
+
+### Undo
+
+**⌘Z** undoes and **⇧⌘Z** redoes. When you undo a copy, the copy goes to the Trash. After a new operation, the earlier redo steps are lost.
+
+These can't be undone:
+
+- emptying the Trash, including from Free Up Space;
+- changes to locks and permissions;
+- a file overwritten by a synchronization;
+- renaming or deleting a tag on every file;
+- a record deleted from a collection.
+
+## Free Up Space: what it deletes and what it doesn't
+
+Free Up Space never deletes anything by itself: it makes suggestions in nine categories and moves only the items of the categories you approve to the Trash. There is one exception: the Trash category deletes permanently.
+
+Open it with **⌥⌘K** or under Tools in the sidebar. The scan starts when you open it.
+
+### Steps
+
+1. Look through the categories. The **Inspect** button lists the first 150 items and shows where they are.
+2. Select what you want to delete. You can select whole categories, but not individual files.
+3. Confirm. Afterwards, **Undo** puts back the items that were moved to the Trash.
+4. Empty the Trash. Only then is the space actually freed.
+
+### Safe to clear
+
+These are selected by default, because their contents can be created or downloaded again.
+
+| Category | What exactly does it include? |
+| --- | --- |
+| Developer caches | The contents of the caches of Xcode (DerivedData, iOS DeviceSupport, simulator caches), npm, Homebrew, pip, Yarn and CocoaPods |
+| Installers | DMG, PKG and MPKG files at the top level of Downloads if their name starts with the name of an installed application **or** they were modified more than 30 days ago |
+| App caches | The first 80 items of `~/Library/Caches`, without the developer folders listed above |
+
+For installers, the second condition is enough by itself: an installer older than 30 days is included even if the application is not on your Mac. If you need it, move it to another folder first.
+
+After the caches are cleared, the first launch of the affected apps or your first build can be slower.
+
+### Your call: look these over
+
+These are not selected in advance, because they can include your own files.
+
+| Category | What exactly does it include? |
+| --- | --- |
+| Duplicates | Byte-for-byte identical files of at least 1 MB at the top level of Downloads, Desktop and Documents, except for one copy that is kept |
+| Trash | The entire contents of your own Trash. **Deleted permanently.** |
+| Mail attachments | Local copies of attachments you opened in Mail; the attachments stay in the messages |
+| Big files | Files over 500 MB at the top level of Downloads and Desktop |
+| Unused apps | Apps in the Applications folder that, according to macOS, have not been opened for more than 180 days. An app without this information is not listed. |
+| Old downloads | Files at the top level of Downloads modified more than 90 days ago, without installers |
+
+### How does it find duplicates?
+
+The app groups files by size, then calculates a SHA-256 fingerprint from the full contents of files with the same size. The name doesn't matter, only the contents. It keeps the first copy in alphabetical order of the path and suggests the rest for deletion.
+
+Right before deleting, it compares the two files again. If either has changed in the meantime, or if the copy to be kept would have been deleted as well, the file is skipped. Subfolders, hidden files and links are not checked.
+
+### What it doesn't touch
+
+- Documents in subfolders: the categories that look for your own files check only the top level.
+- The Pictures, Music and Movies folders and the Photos library.
+- The system folders (/System, /Library). Apple caches in your own Library folder, however, can be included in App caches.
+- The files of other users.
+- A custom downloads folder chosen in Settings; the cleanup always checks `~/Downloads`.
+
+### How accurate are the numbers?
+
+- The sizes of the categories are estimates, because the app measures only a limited number of files in each folder.
+- The storage bar shows three parts: what the selected categories could free, the rest of the used space, and the free space. The first is based on the estimates above.
+- The size of the Trash includes both folders and individual files, but only those in your own Trash, not in the Trash of external drives.
+
+## Space Lens: what takes the space?
+
+Space Lens draws the actual disk usage of a folder, and you can move anything in it to the Trash. It starts from your home folder by default, but you can choose a drive or another folder.
+
+- **Bubbles:** the area of a circle is proportional to the size. The 14 largest items are shown separately, and the rest are in the “Other items” bubble.
+- **Sunburst chart:** shows several folder levels at once, with up to 16 items per folder.
+
+Click a folder to go into it; click a file to select it. **Review and Remove** first lists the selected items, then moves them to the Trash; this can be undone. The measurement counts hidden files but skips symbolic links and the Photos library, so the total can be smaller than the used space on the disk. The app remembers the result; click the **Refresh** button for up-to-date numbers.
+
+## Tidying folders
+
+**Tidy** (**⌥⌘T**) sorts the loose files of a folder into subfolders by type. It was made for Downloads but works on any folder: right-click it, then choose **Advanced Operations → Tidy This Folder…**.
+
+Files are sorted by extension only; the app does not look inside them. The names of the subfolders are the same in every language of the app:
+
+| Subfolder | Extensions |
+| --- | --- |
+| Images | png, jpg, jpeg, heic, gif, webp, tiff, bmp, svg |
+| Videos | mp4, mov, mkv, avi, webm, m4v |
+| Audio | mp3, m4a, flac, wav, aac, ogg |
+| PDFs | pdf |
+| Documents | doc, docx, xls, xlsx, ppt, pptx, pages, numbers, key, csv, txt, md, rtf |
+| Archives | zip, tar, gz, tgz, 7z, rar, bz2, xz |
+| Installers | dmg, pkg, mpkg |
+| Code | swift, py, js, ts, json, html, css, sh, rs, go |
+| Other | everything else |
+
+It does not move existing subfolders, hidden files or downloads in progress (.download, .crdownload, .part, .tmp). If the destination already has a file with the same name, the item stays where it is. You see a preview before anything is moved, and you can undo it afterwards.
+
+## Synchronization
+
+Synchronization is one-way: it copies new and changed files from the source folder to the target but never deletes anything from the target. It runs only when you start it; there is no schedule.
+
+1. Go to Tools → Synchronization → **New Sync**.
+2. Give it a name, then choose the source and the target.
+3. Save it and click **Sync Now**. You can also start it from the widget on Home.
+
+In the background it runs `rsync`, which is built into macOS. A file is copied again if its size or modification time differs from the one in the target.
+
+| Option | Effect |
+| --- | --- |
+| Skip | Patterns separated by commas, at any depth. The default is `.git`. |
+| Copy only the contents, not the source folder itself | When on, the files go directly into the target; when off, the source folder is created in the target. |
+| Keep files that are newer in the target | Does not overwrite a file that is newer in the target. |
+| Also copy Finder tags | Off by default. When on, every copy gets exactly the tags of its original, even if only the tags changed. Tags changed only in the target are lost; the tags of newer files kept in the target do not change. |
+
+A changed file overwrites the old one in the target, and this can't be undone. If you also work in the target, turn on the option to keep newer files. A file deleted from the source stays in the target, so this is good for backups but not for mirroring.
+
+The app does not start a sync if the source is missing, the target drive is not connected, or the target is inside the source.
+
+## Tags
+
+Finder Plus uses the tags of macOS, so a tag you add in Finder also appears here, and the other way round. The color is an exception: Finder Plus stores it separately, and it does not change in Finder.
+
+- Create a new tag from the **Tags** header in the sidebar or on the **All Tags** page, even without selecting a file. It appears in Finder once you add it to a file or folder.
+- Add or remove tags under **Tags** in the context menu of a file or in the inspector. With several files selected, a checkmark means that all of them have the tag, and a dash means that only some do.
+- Click a tag in the sidebar to list every file that has it. The tag opens in the selected tab, and **Back** returns to the previous folder; a tag chosen on Home gets its own tab. The app uses the Spotlight index to find the files. The colored circles of all their tags are shown next to the items.
+- On a tag page you can work with files as you do in a folder. **⌘**, **⇧** or a dragged rectangle selects several items, and clicking empty space clears the selection. Dragging, copying, cutting, renaming, the context menu and the keys (arrow keys, Home, End, **Space**, **⌘A**, **⌘Y**, **⌘↓**) also work the same way. The context menu has two more commands at the end: **Show in Folder** and one that removes the tag. You can paste only into a folder listed there, because the page itself is not a folder.
+- The **All Tags** page also has the tags that are hidden from the sidebar. Drag tags to reorder them here or on Home; the order is shared with the sidebar.
+- Renaming and deleting a tag affects every file that has it. Deleting removes only the tag; the files are kept.
+
+If some files can't be changed, the tag is kept and the app shows how many items were left out.
+
+## Workspaces
+
+A workspace collects the materials of a project on one page: folders, files, notes and webpages. It stores only links, so nothing moves on the disk.
+
+Create a workspace with **⌥⌘N**. Add items by dragging them in or from the Add menu. **⌃1–⌃9** switch between the first nine workspaces. When you remove an item or delete the workspace, the original files are kept. If you move a file in Finder Plus, the link follows it; if you move it elsewhere, the item disappears from the page.
+
+## Collections
+
+There are two types of collection: Memories organizes links to your photos, while private records store the data in the collection itself.
+
+Drag private records to reorder them in the list, and memories to reorder them within their month.
+
+### Memories
+
+Drag photos, videos and folders into a collection. The files stay where they are. The collection does not follow moved files: one that was renamed or moved is shown as missing and has to be added again. The app groups by month and, for each file, uses the earlier of the dates created and modified, because after copying, often only the modification date still shows when the photo was taken. When you add a folder, the contents of its subfolders are included too, up to 5,000 items in total.
+
+You can also set a cover, a place and a story. **Play** steps through the items of the current filter.
+
+### Private Vault and private records
+
+The vault stores notes, logins, API keys, passports, ID cards, payment cards and files. Importing makes a copy; the original stays where it is, unencrypted.
+
+| Property | How it works |
+| --- | --- |
+| Encryption | Decided when you create the collection and can't be changed later. The Private Vault is always encrypted. |
+| Size limit | 64 MiB per collection, including attachments |
+| Expiring | Everything that has already expired or expires within 30 days |
+| Search | Titles, folders, tags and the name of the type (such as “Login”); it does not search passwords and notes |
+| Automatic locking | After inactivity (5 minutes by default), when the app is hidden, on sleep, on screen lock and when you leave the page |
+| Clipboard | A copied value is cleared after 30 seconds by default |
+
+Unsaved edits are lost when the vault locks. Press **⌃⇧⌘L** to lock it immediately. The hidden fields of an unencrypted collection are stored on the disk in readable form, so don't put passwords in one.
+
+**Restore Missing Items…** adds from a backup only what is missing; it does not overwrite existing records.
+
+## Password protection
+
+Protection makes an encrypted `.finderlock` copy of a file or folder. By default, the original is kept unencrypted, so the protection is complete only if you remove the original as well.
+
+### How to use it
+
+1. Set a master password in Settings → Protection.
+2. Save the recovery record to another device.
+3. Right-click the file, then choose **Advanced Operations → Password Protect…**.
+4. To unlock it, open the `.finderlock` file and enter the password. The app creates an unlocked copy, and the encrypted file is kept.
+
+### How does it work?
+
+The app creates a random 256-bit master key and encrypts with it (AES-256-GCM). The password protects only this key: the lock is derived from the password with 600,000 rounds of PBKDF2. The app does not store the password anywhere.
+
+- When you change the password, protected files don't have to be encrypted again, because the master key stays the same.
+- An old recovery record still works with the old password. If the old password has become known to someone, delete the old backup too.
+- After encrypting, the app verifies the finished file. Only then does it move the original to the Trash, and only if you asked for that and the file has not changed in the meantime.
+- An original moved to the Trash can be read until the Trash is emptied.
+- The contents are hidden, but the name and approximate size of the file are visible.
+
+**There is no recovery if you forget the password.** On another Mac or after reinstalling, you need both the recovery record and the password that belongs to it. Setting a new master password does not open old files.
+
+## iPhone, network and Drop Shelf
+
+### Your iPhone
+
+Connect the phone with a USB cable and unlock it. The app shows photos and videos by day, and it only copies: nothing changes on the phone. The destination is the Pictures folder by default.
+
+- **Not on Mac yet:** shows what you have not copied with this app. It does not recognize pictures imported into Photos or in another way.
+- **Screenshots:** every PNG, plus anything with “screenshot” in its name.
+- **Convert HEIC to JPG:** when on, HEIC photos are saved in the destination as JPG, with the date taken and the GPS data. The original HEIC stays on the phone. If a picture can't be converted, it arrives as HEIC and the status line says so. It is off by default, and the app remembers your choice.
+
+### Network servers
+
+**⇧⌘K** connects to an SMB, AFP or NFS server, with an address such as `smb://server.local/share`. **Discover Nearby Servers** looks for SMB servers advertised on the local network. The password is stored in the macOS Keychain if you ask for it. Don't put a name and password in the address: the app rejects such addresses. The feature is in beta and can be hidden in **Settings → Features**.
+
+### Drop Shelf
+
+The Drop Shelf is a temporary place for files. **⌥Space** opens it at the top of the screen from any application. It only remembers the files you drop on it, without moving them, and you can drag them on to anywhere. If you drop a file on one of the shelf's pinned folders, the app does move or copy it; you can undo this from the shelf.
+
+On the Drop Shelf in the sidebar, click a file to copy it to the clipboard, or click the area next to the files to copy all of them.
+
+## Previews and sharing
+
+**Space** opens Peek, and **⌘Y** opens the Quick Look of macOS. In both, ← and → move between the files, and the selection follows. In Settings you can choose to have Space open Quick Look as well.
+
+Only the first 512 KB of a text file is shown. The app displays pictures, PDFs, audio, video and text itself and uses the macOS viewer for everything else.
+
+`.md` files open in a built-in editor with Preview, Edit and Split modes. The editor opens files of up to 8 MB. A checkbox you tick in the preview is saved immediately. **Save** writes edited text to the file, but the app also saves by itself when you leave the page. If you don't want to keep the changes, choose **Revert** before leaving.
+
+**Share** is the standard macOS share menu and passes on the whole selection together. The **AirDrop** button next to it sends the same files directly with AirDrop.
+
+## Developer tools
+
+### Terminal, editor and scripts
+
+**⌥⇧⌘T** opens the current folder in the terminal app you chose, and **⌥⇧⌘E** opens it in the editor. Opening a `.sh`, `.bash`, `.zsh` or `.command` file **runs** the script in its own folder. If you only want to look at it, choose **Edit Script**. If scripts should always open in the editor, turn off **Run scripts when opened** in Settings; you can then run them with **Run in Terminal** in the context menu. The app asks before running a script downloaded from the internet.
+
+### Installed packages
+
+**Installed** under Tools shows your Homebrew, npm, pip, Cargo and Go packages in one list. Commands for removing and cleaning up are only copied to the clipboard; the app never runs them.
+
+- **Came with others:** a Homebrew package that another one required.
+- **Two of the same:** several versions of the same package are installed.
+- **Not run lately:** the folder of the package was modified more than 180 days ago. This is the time of installation or update, not of actual use.
+- The app does not measure the size of pip packages; they show 0.
+
+### AI Agents
+
+This page calculates token usage from the local logs of Claude Code and Codex, and lists the local servers running on your Mac and the projects set up for agents.
+
+- The number of tokens is for information only: all the usage of a session is assigned to the day its log was last modified, and very large log files are left out.
+- The cost is a rough estimate: a flat $4.20 per million tokens, regardless of the model.
+- A folder counts as a project if it contains `CLAUDE.md`, `AGENTS.md`, `.mcp.json` or a similar configuration file. The app looks two levels deep in your home folder; you can add others manually.
+- Stopping a server asks for confirmation. Before stopping it, the app checks that the same process is still listening on the port.
+
+### About This Mac
+
+Shows the model, chip, memory, battery health, disk, displays and security settings of your Mac. It only reads and changes nothing.
+
+## Settings and data
+
+Settings (**⌘,**) has seven pages: General, Appearance, Window & Tabs, Features, Protection, Shortcuts and Support.
+
+| Setting | Where? | Note |
+| --- | --- | --- |
+| Language | General | 10 languages; the window changes immediately, the menu bar after you restart the app |
+| Terminal and Editor | General | You can choose only from installed applications; Antigravity, Claude and ChatGPT can also be set as the editor |
+| Run scripts when opened | General | On by default; when off, scripts open in the editor |
+| Downloads folder | General | Affects tidying and the widget, but not Free Up Space |
+| Sync through iCloud Drive | General | Off by default; see [Sync between your Macs](#sync-between-your-macs) |
+| Reset to defaults | General | Also turns sync off. Favorites, tags, network servers, workspaces, collections, notes and syncs are kept |
+| Theme, accent color, folder icons, app icon | Appearance | A dark or light theme, or one that follows the system |
+| Window background | Appearance | Default, dark or light, separately for the dark and the light theme |
+| Icon size | Appearance | 7 steps |
+| Info button and type labels | Appearance | In icon view, the “i” button on folders, which opens the inspector, and the type label on files (such as TXT) |
+| Restoring tabs and the folder at startup | Window & Tabs |  |
+| Get Info | Window & Tabs | In the window of Finder Plus or of Finder |
+| Drop Shelf in sidebar | Window & Tabs |  |
+| New tabs show | Window & Tabs | A duplicate of the active pane or the Computer drives page |
+| New panes show | Window & Tabs | What the added panes show when you split a tab |
+| Tab bar position and Tab style | Window & Tabs | At the top or in the sidebar; tabs at the top have a Liquid Glass, Finder or Legacy (macOS Sequoia) style |
+| Workspaces, Collections, Favorites, Network | Features | When off, they disappear from the sidebar and the menus; saved items are kept |
+
+### Sync between your Macs
+
+The switch **Settings → General → Sync through iCloud Drive** keeps your Macs in the same state. You have to turn it on separately on each Mac, and iCloud Drive must be on.
+
+| Shared | Kept separately on each Mac |
+| --- | --- |
+| Favorites and their order, workspaces with their notes and webpages, saved layouts, pinned folders | Open tabs, recent items, collections, protected items and passwords, tags |
+| Every setting on the Appearance page | Network servers, folder syncs, chosen applications, language, window settings |
+| Home: widgets, Quick Note, countdown, clocks, weather city, built-in backdrop | Your own backdrop picture |
+
+- **Turning it on on the second Mac:** if there are already settings in iCloud, the app asks first. The appearance and Home are taken from there, and the favorites, workspaces and layouts of both Macs are kept. Two different Quick Notes are joined together.
+- **Conflicts:** if you change the same setting or workspace on two Macs, the later change is kept. An item deleted on one Mac also disappears from the others.
+- **Folders:** only the link is shared, not the files. Locations inside your home folder also work with a different user name; others work where the folder exists in the same place.
+- **The file:** `Finder Plus Sync.json` in the `Finder Plus` folder of iCloud Drive. It is readable text, so don't write passwords in workspace notes or in the Quick Note.
+
+### Where is the data stored?
+
+Everything is in the folder `~/Library/Application Support/Finder Plus`.
+
+| File | Contents |
+| --- | --- |
+| store.json | Settings, workspaces, favorites, folder notes, tag colors, syncs |
+| store.before-sync.json | Your settings from before iCloud sync was turned on |
+| cloud-sync.json | What this Mac last shared |
+| trash-origins.json | The original locations of items moved to the Trash |
+| Protection/master-key.json | The encrypted master key, that is, the recovery record |
+| Protection/collections.fpvault | The Private Vault |
+| Collections/ | The other record collections |
+
+If store.json is damaged, the app sets it aside as `store.corrupt-…` and starts with the default settings. For a backup, it is best to save the whole folder.
+
+## Keyboard shortcuts
+
+The file shortcuts act on the selected items; while you are typing text, ⌘C, ⌘V and ⌘Z apply to the text.
+
+| Action | Keys |
+| --- | --- |
+| Search | ⌘K or ⌘F |
+| Go to Folder | ⌘L |
+| Back, forward, enclosing folder | ⌘\[ , ⌘\] , ⌘↑ |
+| Home, Computer page | ⇧⌘H, ⇧⌘C |
+| New window, new tab | ⌘N, ⌘T |
+| New folder, new folder with selection | ⇧⌘N, ⌃⌘N |
+| New workspace, switch workspace | ⌥⌘N, ⌃1–⌃9 |
+| Move the selection, extend it | arrow keys, ⇧ + arrow key |
+| First, last item | Home, End |
+| Select an item by name | type the name |
+| Open, Peek, Quick Look | ⌘O or ⌘↓, Space, ⌘Y |
+| Get Info | ⌘I |
+| Rename | Return |
+| Duplicate, make alias | ⇧⌘D, ⌃⌘A |
+| Move to Trash or put back | ⌘⌫ |
+| Empty Trash | ⇧⌘⌫ |
+| Undo, redo | ⌘Z, ⇧⌘Z |
+| Add to Favorites | ⇧⌘L |
+| Panes, swap, switch | ⌘D, ⌘U, Tab |
+| Copy, move to the other pane | F5, F6 |
+| Compare folders | ⌃⌘C |
+| Views | ⌘1–⌘5 |
+| Sidebar, inspector | ⌥⌘S, ⇧⌘P |
+| Hidden files, refresh | ⇧⌘. , ⌘R |
+| Tidy, Free Up Space | ⌥⌘T, ⌥⌘K |
+| Terminal, editor | ⌥⇧⌘T, ⌥⇧⌘E |
+| Connect to Server | ⇧⌘K |
+| Drop Shelf, from any application | ⌥Space |
+| Lock the vault | ⌃⇧⌘L |
+| Settings | ⌘, |
+
+## Troubleshooting and frequently asked questions
+
+Most surprising results are caused by a missing permission, the Spotlight index or an intentional limit.
+
+| Symptom | Cause | Solution |
+| --- | --- | --- |
+| The Trash is empty, or a file in it can't be found | No Full Disk Access | Grant it in System Settings, then restart the app |
+| A file exists, but searching All files doesn't find it | Spotlight has not indexed the location | Open the folder and search in the current folder |
+| The Screenshots quick filter doesn't find a picture | The picture was renamed and has also lost its macOS mark | Search for the file name or use the Images quick filter |
+| Two files that look identical are not in the intersection | Their names, subfolders or contents differ | Compare their SHA-256 values in the Get Info window |
+| The free space did not grow after deleting | The items are in the Trash | Empty the Trash |
+| The Trash does not appear in Free Up Space | The app can't read the Trash, or the Trash is empty | Grant Full Disk Access, then restart the app |
+| After a sync, a deleted file is still in the target | A sync never deletes from the target | Delete it manually |
+| A script ran when it was opened | This is what opening a script does by default | Turn off Run scripts when opened, or use Edit Script |
+| A RAR file can't be extracted | The format is not supported | Use a separate extraction tool |
+
+**Can I lose files because of Free Up Space?** Everything except the Trash category can be brought back until you empty the Trash. Before you empty it, check the Installers category, because it is selected in advance.
+
+**What happens if I cancel a large copy halfway?** Items that were copied completely are kept, and you can undo this part too. The app removes the half-copied item from the destination; the original is not touched.
+
+**Can other apps see my notes, workspaces and favorites?** Finder does not show them, because they are in Finder Plus's own file. Tags, however, are shared.
+
+**Will I lose my files if I delete the app?** No, because your files are in their own places. To open the Private Vault and `.finderlock` files, however, you need the app, the recovery record and the password.

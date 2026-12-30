@@ -473,7 +473,7 @@ Közvetlenül a törlés előtt újra összeveti a két fájlt. Ha közben bárm
 ### Mennyire pontosak a számok?
 
 - A kategóriák mérete becslés, mert a program mappánként csak korlátozott számú fájlt mér meg.
-- A tárhelysávon a saját fájlok és a rendszer aránya nem mérés: a fennmaradó foglalt helyet a program mindig 65–35% arányban osztja el.
+- A tárhelysáv három részt mutat: a kijelölt kategóriákkal felszabadítható helyet, a többi foglalt helyet és a szabad helyet. Az első a fenti becsléseken alapul.
 - A Kuka mérete a benne lévő mappákat és különálló fájlokat is tartalmazza, de csak a saját Kukáét, a külső meghajtókét nem.
 
 ## Tárhelylencse: mi foglalja a helyet?
@@ -483,7 +483,7 @@ A Tárhelylencse egy mappa tényleges lemezfoglalását rajzolja ki, és bármit
 - **Buborékok:** a kör területe arányos a mérettel. A 14 legnagyobb elem külön látszik, a többi az „Egyéb elemek” buborékban.
 - **Napsugár-diagram:** egyszerre több mappaszintet mutat, mappánként legfeljebb 16 elemmel.
 
-Mappára kattintva beljebb lép, fájlra kattintva kijelöli azt. Az **Áttekintés és eltávolítás** előbb felsorolja a kijelölt elemeket, majd a Kukába teszi őket; ez visszavonható. A mérés a rejtett fájlokat is számolja, a szimbolikus hivatkozásokat és a Fotók-könyvtárat viszont kihagyja, ezért a végösszeg kisebb lehet a lemez foglaltságánál. Az eredményt a program megjegyzi; friss adathoz kattintson az **Újbóli vizsgálat** gombra.
+Mappára kattintva beljebb lép, fájlra kattintva kijelöli azt. Az **Áttekintés és eltávolítás** előbb felsorolja a kijelölt elemeket, majd a Kukába teszi őket; ez visszavonható. A mérés a rejtett fájlokat is számolja, a szimbolikus hivatkozásokat és a Fotók-könyvtárat viszont kihagyja, ezért a végösszeg kisebb lehet a lemez foglaltságánál. Az eredményt a program megjegyzi; friss adathoz kattintson a **Frissítés** gombra.
 
 ## Mappák rendbetétele
 

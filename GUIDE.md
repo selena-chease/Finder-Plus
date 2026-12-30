@@ -1,6 +1,6 @@
 # Finder Plus Guide
 
-A detailed reference for every feature. For an introduction, see the [README](README.md). A full user guide is available [in Hungarian](USER_GUIDE.hu.md).
+A detailed reference for every feature. For an introduction, see the [README](README.md). A full user guide is available [in English](USER_GUIDE.md) and [in Hungarian](USER_GUIDE.hu.md).
 
 - [Permissions](#permissions)
 - [Password protection](#password-protection)
