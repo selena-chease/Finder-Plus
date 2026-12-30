@@ -35,6 +35,7 @@ A fájlkezelés, a keresés, a képkonvertálás és a titkosítás teljes egés
 
 - Az időjárás-widget a kiválasztott város koordinátáit küldi el az Open-Meteo szolgáltatásnak. Az Ön tartózkodási helyét nem kérdezi le.
 - A hálózati szerverek keresése és csatolása csak akkor indul, ha Ön kéri.
+- A Mac gépek közötti [szinkronizálás](#szinkronizálás-a-mac-gépek-között) alapesetben ki van kapcsolva. Bekapcsolva a program egyetlen fájlt ír az Ön iCloud Drive-jába, ezt a macOS tölti fel.
 - A Markdown-dokumentumok távoli képeit letiltja, amíg egyenként be nem tölti őket.
 
 ## A felület
@@ -658,7 +659,8 @@ A beállítások (**⌘,**) hét lapon vannak: Általános, Megjelenés, Ablak �
 | Terminal és szerkesztő | Általános | Csak a telepített alkalmazások közül választhat; szerkesztőnek az Antigravity, a Claude és a ChatGPT alkalmazás is beállítható |
 | Szkriptek futtatása megnyitáskor | Általános | Alapesetben be van kapcsolva; kikapcsolva a szkript a szerkesztőben nyílik meg |
 | Letöltések mappa | Általános | A rendrakásra és a widgetre hat, a tárhelytisztításra nem |
-| Alaphelyzetbe állítás | Általános | A kedvencek, címkék, hálózati szerverek, munkaterületek, gyűjtemények, jegyzetek és szinkronok megmaradnak |
+| Szinkronizálás az iCloud Drive-on át | Általános | Alapesetben ki van kapcsolva; lásd [Szinkronizálás a Mac gépek között](#szinkronizálás-a-mac-gépek-között) |
+| Alaphelyzetbe állítás | Általános | A szinkronizálást is kikapcsolja. A kedvencek, címkék, hálózati szerverek, munkaterületek, gyűjtemények, jegyzetek és szinkronok megmaradnak |
 | Téma, kiemelőszín, mappaikon, alkalmazásikon | Megjelenés | Sötét, világos vagy a rendszert követő téma |
 | Ablakháttér | Megjelenés | Alapértelmezett, sötét vagy világos, a sötét és a világos témához külön |
 | Ikonméret | Megjelenés | 7 fokozat |
@@ -671,6 +673,21 @@ A beállítások (**⌘,**) hét lapon vannak: Általános, Megjelenés, Ablak �
 | Munkaterületek, Gyűjtemények, Kedvencek, Hálózat | Funkciók | Kikapcsolva eltűnnek az oldalsávról és a menükből; a mentett elemek megmaradnak |
 | Lapsáv helye és stílusa | Ablak és lapok | Felül vagy az oldalsávban; a felső lapok Liquid Glass, Finder vagy Klasszikus (macOS Sequoia) stílusúak |
 
+### Szinkronizálás a Mac gépek között
+
+A **Beállítások → Általános → Szinkronizálás az iCloud Drive-on át** kapcsoló azonos állapotban tartja a Mac gépeit. Mindegyik gépen külön kell bekapcsolni, és bekapcsolt iCloud Drive kell hozzá.
+
+| Közös | Gépenként külön marad |
+| --- | --- |
+| Kedvencek és sorrendjük, munkaterületek a jegyzeteikkel és weboldalaikkal, mentett elrendezések, kitűzött mappák | Nyitott lapok, előzmények, gyűjtemények, védett elemek és jelszavak, címkék |
+| A Megjelenés lap minden beállítása | Hálózati szerverek, mappaszinkronok, választott alkalmazások, nyelv, ablakbeállítások |
+| A Kezdőlap: widgetek, gyorsjegyzet, visszaszámláló, órák, időjárás városa, beépített háttér | Saját háttérkép |
+
+- **Bekapcsolás a második gépen:** ha az iCloudban már vannak beállítások, a program előbb rákérdez. A megjelenést és a Kezdőlapot onnan veszi át, a kedvencek, a munkaterületek és az elrendezések mindkét gépről megmaradnak. Két eltérő gyorsjegyzetet összefűz.
+- **Ütközés:** ha két gépen ugyanazt a beállítást vagy munkaterületet módosítja, a későbbi módosítás marad meg. Az egyik gépen törölt elem a többiről is eltűnik.
+- **Mappák:** csak a hivatkozás közös, a fájlok nem. A saját mappán belüli helyek eltérő felhasználónévvel is működnek, a többi ott, ahol a mappa ugyanazon a helyen megvan.
+- **A fájl:** az iCloud Drive `Finder Plus` mappájában lévő `Finder Plus Sync.json`. Olvasható szöveg, ezért ne írjon jelszót a munkaterületek jegyzeteibe vagy a gyorsjegyzetbe.
+
 ### Hol tárolja az adatokat?
 
 Minden a `~/Library/Application Support/Finder Plus` mappában van.
@@ -678,6 +695,8 @@ Minden a `~/Library/Application Support/Finder Plus` mappában van.
 | Fájl | Tartalom |
 | --- | --- |
 | store.json | Beállítások, munkaterületek, kedvencek, mappajegyzetek, címkeszínek, szinkronok |
+| store.before-sync.json | A beállítások az iCloud-szinkronizálás bekapcsolása előttről |
+| cloud-sync.json | Mit osztott meg utoljára ez a Mac |
 | trash-origins.json | A Kukába tett elemek eredeti helye |
 | Protection/master-key.json | A titkosított mesterkulcs, azaz a helyreállítási rekord |
 | Protection/collections.fpvault | A Privát széf |

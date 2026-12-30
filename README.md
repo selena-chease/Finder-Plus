@@ -123,6 +123,7 @@ open "Finder Plus.app"
 ## Privacy and security
 
 - Files are processed on your Mac. Encryption, conversion and compression never upload anything.
+- Sync between your Macs is off by default. When on, it keeps one file in your own iCloud Drive; see [iCloud sync](GUIDE.md#icloud-sync).
 - The weather widget uses Open-Meteo, and network drives connect only when you ask.
 - Cleanup tools move items to the Trash. Only emptying the Trash is permanent, and the app says so first.
 - The app is not sandboxed, so that it can work with your folders. Full Disk Access is optional; see [Permissions](GUIDE.md#permissions).

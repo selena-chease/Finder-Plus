@@ -286,7 +286,7 @@ final class CloudSync: ObservableObject {
     enum Status: Equatable { case off, working, synced(Date), unavailable, unreadable, unwritable }
 
     /// What this Mac last knew, kept between starts.
-    private struct Memory: Codable {
+    private struct Memory: Codable, Equatable {
         var document = CloudDocument()
         /// The values as this Mac had them then. They can differ from the shared
         /// ones, for example a choice only a newer version knows.
@@ -300,11 +300,13 @@ final class CloudSync: ObservableObject {
     private let paths: CloudPaths
     private let memoryURL: URL
     private var memory = Memory()
+    /// What is in the file at `memoryURL`.
+    private var remembered: Memory?
     /// Turned on just now: the shared settings win over the ones of this Mac.
     private var joining = false
     private var running = false, runAgain = false
     private var session = 0
-    private var noticeWork: DispatchWorkItem?
+    private var noticeWork: DispatchWorkItem?, localWork: DispatchWorkItem?
     private var presenter: FolderPresenter?
     private var timer: Timer?
     private var activation: NSObjectProtocol?
@@ -325,9 +327,12 @@ final class CloudSync: ObservableObject {
         running = false
         runAgain = false
         noticeWork?.cancel()
+        localWork?.cancel()
+        localWork = nil
         guard on else { return stop() }
         let saved = (try? Data(contentsOf: memoryURL)).flatMap { try? JSONDecoder().decode(Memory.self, from: $0) }
         memory = saved ?? Memory()
+        remembered = saved
         joining = !atLaunch || saved == nil
         status = .working
         watch()
@@ -368,7 +373,24 @@ final class CloudSync: ObservableObject {
     }
 
     /// The store was changed on this Mac.
-    func storeChanged() { if isOn { notice(after: 1) } }
+    func storeChanged() {
+        guard isOn else { return }
+        // Later than the store's own save, so what was noted as shared is also saved here.
+        localWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.localWork = nil
+                guard self.isOn, !self.joining else { return }
+                // Most changes, such as the recent folders, aren't shared.
+                let before = self.memory.document
+                self.noteChanges()
+                if self.memory.document != before { self.sync() }
+            }
+        }
+        localWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: work)
+    }
 
     private func notice(after delay: TimeInterval) {
         guard isOn else { return }
@@ -492,7 +514,8 @@ final class CloudSync: ObservableObject {
     }
 
     private func remember() {
-        if let data = try? JSONEncoder().encode(memory) { try? data.write(to: memoryURL, options: .atomic) }
+        guard memory != remembered, let data = try? JSONEncoder().encode(memory) else { return }
+        do { try data.write(to: memoryURL, options: .atomic); remembered = memory } catch { remembered = nil }
     }
 
     /// The settings of this Mac from before the shared ones were taken over.

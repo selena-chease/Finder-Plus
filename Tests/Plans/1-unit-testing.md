@@ -255,6 +255,22 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | AS-25 | Move a photo of a memories collection within its month and to another month; add one later | Moved, unchanged, at the end of its month | ✓ |
 | AS-26 | Step to another item in Quick Look and in Peek, with one item selected and with two | The selected item follows and is scrolled to; two selected items stay selected | ✓ |
 | AS-27 | Move a folder that is used by a sync, a saved layout, a collection, Downloads, the photo frame and the sidebar | All of them follow | ✓ |
+| CS-01 | Change the store with sync off | Nothing in iCloud Drive | ✓ |
+| CS-02 | Turn it on | One file with the shared items; paths as `~/…`; no recents or servers | ✓ |
+| CS-03 | Turn it on on a second Mac with its own items, note and settings | Settings taken over, items of both kept, both notes joined | ✓ |
+| CS-04 | What the second Mac has afterwards | No servers or recents from the first; `store.before-sync.json` written | ✓ |
+| CS-05 | Delete on one Mac; then change different things on both at once | Gone on both; both changes arrive; an own backdrop stays on its Mac | ✓ |
+| CS-06 | Reorder favorites on one Mac | Same order on the other | ✓ |
+| CS-07 | Change only what isn't shared, wait | The file isn't written | ✓ |
+| CS-08 | Entries and a choice only a newer version knows | Kept in the file, not used here | ✓ |
+| CS-09 | A damaged file, then a readable one | Reported and never overwritten; the changes are sent afterwards | ✓ |
+| CS-10 | Delete the file by hand | Written again, nothing lost on either Mac | ✓ |
+| CS-11 | A second file made by iCloud (`… 2.json`) | Merged into the first | ✓ |
+| CS-12 | Quit right after a change; change with sync off again | Sent; not sent | ✓ |
+| CS-13 | Reset to defaults, then turn it on again | Sync off and the file untouched; the layouts come back | ✓ |
+| CS-14 | Start again with sync on | On, with the same items | ✓ |
+| CS-15 | No iCloud Drive on this Mac | Reported, no folder made | ✓ |
+| CS-16 | Merge two documents in both orders, with equal times and deletions | The same result | ✓ |
 | WS-01 | `transfer` onto a clash without a resolution | `pendingConflict` set; no file changed | ✓ |
 | WS-02 | `transfer` as a move with `.replace` | New content in place, `Moved 1 item to …` | ✓ |
 | WS-03 | `undoLast` after WS-02 | Both original files back; `Undid last action (1 item)`; `canRedo` is true | ✓ |

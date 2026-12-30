@@ -92,9 +92,21 @@ Finder Plus lets you tailor both appearance and layout to match how you work:
 - **All Tags Overview** — View every Finder tag on your Mac in a searchable grid, create new tags without having to pick files first, open all files with a tag, drag tags into the order you want (shared with the sidebar and Home), and toggle sidebar visibility per tag
 - **Memories Collections** — Curate photos, videos, and personal files into a month-grouped timeline with a hero cover banner, place & story notes, media filters (`All` / `Photos` / `Videos` / `Other`), and slideshow/Quick Look playback without moving originals on disk
 - **Run Shell Scripts** — Opening `.sh`, `.bash`, `.zsh`, or `.command` files executes them in your configured Terminal app in their own directory (with a warning prompt for quarantined scripts), with **Edit Script** in the context menu; a switch in Settings opens them in the editor instead
-- **Settings (`⌘,`)** — 7-section Settings window with `General` (10-language switcher + System Default, Terminal/Editor, running or opening scripts, Downloads folder, Full Disk Access, state file), `Appearance` (Dark/Light/System theme, window background, preset or custom accent color, Liquid Glass vs Traditional Finder folder icons, 7-step icon density and icon spacing, filled or Finder-style file previews, item card backgrounds, and 7 live App Icon variants), `Window & Tabs` (startup behavior, Peek vs Native Quick Look, Get Info in Finder Plus or Finder, Sidebar Drop Shelf, tab bar position and style, what new tabs and panes show), `Features` (hide Workspaces, Collections, Favorites or Network), `Protection` (AES-256-GCM `.finderlock` master password & recovery backup), `Shortcuts` reference, and `Support` (GitHub & Buy Me a Coffee links)
+- **Settings (`⌘,`)** — 7-section Settings window with `General` (10-language switcher + System Default, Terminal/Editor, running or opening scripts, Downloads folder, Full Disk Access, state file, iCloud sync), `Appearance` (Dark/Light/System theme, window background, preset or custom accent color, Liquid Glass vs Traditional Finder folder icons, 7-step icon density and icon spacing, filled or Finder-style file previews, item card backgrounds, and 7 live App Icon variants), `Window & Tabs` (startup behavior, Peek vs Native Quick Look, Get Info in Finder Plus or Finder, Sidebar Drop Shelf, tab bar position and style, what new tabs and panes show), `Features` (hide Workspaces, Collections, Favorites or Network), `Protection` (AES-256-GCM `.finderlock` master password & recovery backup), `Shortcuts` reference, and `Support` (GitHub & Buy Me a Coffee links)
 
 State persists to `~/Library/Application Support/Finder Plus/store.json` (automatically migrated from `Files/store.json` if present).
+
+### iCloud sync
+
+**Settings → General → Sync through iCloud Drive** keeps your Macs the same. It is off by default; turn it on on each Mac that should take part. It needs iCloud Drive, not a developer account or a server.
+
+- **Shared:** favorites and their order, workspaces with their notes and webpages, saved layouts, pinned folders, everything under `Settings → Appearance`, and the Home page (widgets, Quick Note, countdown, clocks, weather city and built-in backdrop).
+- **Kept on each Mac:** open tabs, recents, collections, protected items and passwords, tags, network servers, folder synchronizations, chosen apps, language, window settings, and your own backdrop image.
+- **Turning it on on another Mac** asks first when settings are already in iCloud: that Mac takes over the shared appearance and Home page, and the favorites, workspaces and layouts of both are kept. Two different Quick Notes are put together. The previous state is saved as `store.before-sync.json`.
+- **Changes:** when two Macs change the same setting or the same workspace, the later change wins. Deleting an item deletes it on all of them. A file that can't be read is never overwritten.
+- **Folders:** only the reference is shared, never the files. Paths in the home folder are stored as `~/…`, so they also work under another user name; other paths work where the same folder exists.
+- **The file:** `Finder Plus/Finder Plus Sync.json` in iCloud Drive, as readable text and protected only by your Apple Account. Don't keep passwords in workspace notes or in the Quick Note. If it is deleted while sync is on, it is written again.
+- **Reset to defaults** also turns sync off, so the other Macs keep their settings.
 
 ## Collections
 

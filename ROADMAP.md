@@ -246,7 +246,6 @@ These need research or evidence of demand first.
 - **Natural-language search**, such as "PDFs from last month over 10 MB", processed on device.
 - **Suggested names, tags and destinations** that always need approval.
 - **SFTP, WebDAV and S3** locations alongside SMB.
-- **Workspace sync** between Macs through the user's own iCloud.
 - **Larger collections**, beyond the current 64 MiB limit, by encrypting items separately.
 - **More AI agents** in the usage view, plus budget alerts.
 - **Extensions** for custom actions, previews and Home widgets, with explicit permissions.
