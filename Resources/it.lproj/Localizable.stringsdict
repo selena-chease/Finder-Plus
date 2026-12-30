@@ -2,6 +2,22 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>%@ on your Mac, from %lld tool%@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%@%#@n@%@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string> sul tuo Mac, da %lld strumento</string>
+			<key>other</key>
+			<string> sul tuo Mac, da %lld strumenti</string>
+		</dict>
+	</dict>
 	<key>%@ | %lld items</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -48,6 +64,102 @@
 			<string>%lld elemento selezionato</string>
 			<key>other</key>
 			<string>%lld elementi selezionati</string>
+		</dict>
+	</dict>
+	<key>%lld file%@ copied</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@%@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld file copiato</string>
+			<key>other</key>
+			<string>%lld file copiati</string>
+		</dict>
+	</dict>
+	<key>%lld file%@ older than 90 days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@%@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld file più vecchio di 90 giorni</string>
+			<key>other</key>
+			<string>%lld file più vecchi di 90 giorni</string>
+		</dict>
+	</dict>
+	<key>%lld folder%@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@%@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld cartella</string>
+			<key>other</key>
+			<string>%lld cartelle</string>
+		</dict>
+	</dict>
+	<key>%lld identical</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld identico</string>
+			<key>other</key>
+			<string>%lld identici</string>
+		</dict>
+	</dict>
+	<key>%lld installer%@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@%@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld programma di installazione</string>
+			<key>other</key>
+			<string>%lld programmi di installazione</string>
+		</dict>
+	</dict>
+	<key>%lld installer%@ · %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@%@ · %@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld programma di installazione</string>
+			<key>other</key>
+			<string>%lld programmi di installazione</string>
 		</dict>
 	</dict>
 	<key>%lld item%@ finished before stopping. Undo is available. %@</key>
@@ -114,6 +226,22 @@
 			<string>%lld elementi esistono già</string>
 		</dict>
 	</dict>
+	<key>%lld items inside the folders already exist</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld elemento nelle cartelle esiste già</string>
+			<key>other</key>
+			<string>%lld elementi nelle cartelle esistono già</string>
+		</dict>
+	</dict>
 	<key>%lld items · %@</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -160,6 +288,38 @@
 			<string>%lld minuto</string>
 			<key>other</key>
 			<string>%lld minuti</string>
+		</dict>
+	</dict>
+	<key>%lld newer in “%@”</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ in “%@”</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld più recente</string>
+			<key>other</key>
+			<string>%lld più recenti</string>
+		</dict>
+	</dict>
+	<key>%lld not compared</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld non confrontato</string>
+			<key>other</key>
+			<string>%lld non confrontati</string>
 		</dict>
 	</dict>
 	<key>%lld notes</key>
@@ -210,6 +370,22 @@
 			<string>%lld pacchetti</string>
 		</dict>
 	</dict>
+	<key>%lld picked</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld scelto</string>
+			<key>other</key>
+			<string>%lld scelti</string>
+		</dict>
+	</dict>
 	<key>%lld results</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -240,6 +416,22 @@
 			<string>%lld secondo</string>
 			<key>other</key>
 			<string>%lld secondi</string>
+		</dict>
+	</dict>
+	<key>%lld selected</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld selezionato</string>
+			<key>other</key>
+			<string>%lld selezionati</string>
 		</dict>
 	</dict>
 	<key>%lld selected items</key>
@@ -322,6 +514,22 @@
 			<string>%lld elementi copiati</string>
 		</dict>
 	</dict>
+	<key>Created %lld archive%@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@%@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld archivio creato</string>
+			<key>other</key>
+			<string>%lld archivi creati</string>
+		</dict>
+	</dict>
 	<key>Cut %lld item%@</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -368,6 +576,22 @@
 			<string>%lld elemento duplicato</string>
 			<key>other</key>
 			<string>%lld elementi duplicati</string>
+		</dict>
+	</dict>
+	<key>Extracted %lld archive%@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@%@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld archivio estratto</string>
+			<key>other</key>
+			<string>%lld archivi estratti</string>
 		</dict>
 	</dict>
 	<key>Move %lld item%@ to Trash?</key>
@@ -448,6 +672,22 @@
 			<string>%lld elemento</string>
 			<key>other</key>
 			<string>%lld elementi</string>
+		</dict>
+	</dict>
+	<key>Sorted %lld file%@ into kind folders</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@%@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld file ordinato in cartelle per tipo</string>
+			<key>other</key>
+			<string>%lld file ordinati in cartelle per tipo</string>
 		</dict>
 	</dict>
 	<key>Transfer cancelled after %lld item%@</key>
@@ -635,6 +875,22 @@
 			<string>%lld copia con dati identici. Controllala prima di eliminarla</string>
 			<key>other</key>
 			<string>%lld copie con dati identici. Controllale prima di eliminarle</string>
+		</dict>
+	</dict>
+	<key>tokens in the last %lld day%@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@%@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>token nell’ultimo giorno</string>
+			<key>other</key>
+			<string>token negli ultimi %lld giorni</string>
 		</dict>
 	</dict>
 </dict>

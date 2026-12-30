@@ -130,6 +130,22 @@
 			<string>%lld pastas</string>
 		</dict>
 	</dict>
+	<key>%lld identical</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld idêntico</string>
+			<key>other</key>
+			<string>%lld idênticos</string>
+		</dict>
+	</dict>
 	<key>%lld installer%@</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -210,6 +226,22 @@
 			<string>%lld elementos já existem</string>
 		</dict>
 	</dict>
+	<key>%lld items inside the folders already exist</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld item dentro das pastas já existe</string>
+			<key>other</key>
+			<string>%lld itens dentro das pastas já existem</string>
+		</dict>
+	</dict>
 	<key>%lld items · %@</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -258,6 +290,22 @@
 			<string>%lld minutos</string>
 		</dict>
 	</dict>
+	<key>%lld newer in “%@”</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ em “%@”</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld mais recente</string>
+			<key>other</key>
+			<string>%lld mais recentes</string>
+		</dict>
+	</dict>
 	<key>%lld notes</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -288,6 +336,22 @@
 			<string>%lld pacote</string>
 			<key>other</key>
 			<string>%lld pacotes</string>
+		</dict>
+	</dict>
+	<key>%lld picked</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld escolhido</string>
+			<key>other</key>
+			<string>%lld escolhidos</string>
 		</dict>
 	</dict>
 	<key>%lld results</key>

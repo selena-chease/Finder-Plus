@@ -130,6 +130,22 @@
 			<string>%lld dossiers</string>
 		</dict>
 	</dict>
+	<key>%lld identical</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld identique</string>
+			<key>other</key>
+			<string>%lld identiques</string>
+		</dict>
+	</dict>
 	<key>%lld installer%@</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -226,6 +242,22 @@
 			<string>%lld éléments existent déjà</string>
 		</dict>
 	</dict>
+	<key>%lld items inside the folders already exist</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld élément des dossiers existe déjà</string>
+			<key>other</key>
+			<string>%lld éléments des dossiers existent déjà</string>
+		</dict>
+	</dict>
 	<key>%lld items · %@</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -272,6 +304,38 @@
 			<string>%lld minute</string>
 			<key>other</key>
 			<string>%lld minutes</string>
+		</dict>
+	</dict>
+	<key>%lld newer in “%@”</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ dans « %@ »</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld plus récent</string>
+			<key>other</key>
+			<string>%lld plus récents</string>
+		</dict>
+	</dict>
+	<key>%lld not compared</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld non comparé</string>
+			<key>other</key>
+			<string>%lld non comparés</string>
 		</dict>
 	</dict>
 	<key>%lld notes</key>
@@ -338,6 +402,22 @@
 			<string>%lld photos</string>
 		</dict>
 	</dict>
+	<key>%lld picked</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld choisi</string>
+			<key>other</key>
+			<string>%lld choisis</string>
+		</dict>
+	</dict>
 	<key>%lld results</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -368,6 +448,22 @@
 			<string>%lld seconde</string>
 			<key>other</key>
 			<string>%lld secondes</string>
+		</dict>
+	</dict>
+	<key>%lld selected</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld sélectionné</string>
+			<key>other</key>
+			<string>%lld sélectionnés</string>
 		</dict>
 	</dict>
 	<key>%lld selected items</key>

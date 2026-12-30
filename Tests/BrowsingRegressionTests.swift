@@ -893,6 +893,23 @@ struct FinderPlusBrowsingRegressions {
                 if placeholders(key) != placeholders(value) { problems.append("\(language): placeholders differ in \"\(key)\" → \"\(value)\"") }
             }
         }
+        // Every text in the code has a translation. Those without words, such as "%@ · %@" or "⌥Space", need none.
+        if let texts = ProcessInfo.processInfo.environment["FINDER_PLUS_TEXTS"] {
+            let files = try FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: texts), includingPropertiesForKeys: nil)
+                .filter { $0.pathExtension == "stringsdata" && !$0.lastPathComponent.contains("RegressionTests") }
+            precondition(files.count > 50, "the compiler listed no texts")
+            let wordless: Set<String> = ["⌥Space"]
+            var used: Set<String> = []
+            for file in files {
+                let listed = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any]
+                for entries in (listed?["tables"] as? [String: [[String: Any]]] ?? [:]).values { used.formUnion(entries.compactMap { $0["key"] as? String }) }
+            }
+            precondition(used.count > 500, "the compiler listed too few texts")
+            for key in used.subtracting(reference).subtracting(wordless).sorted() {
+                let words = placeholder.stringByReplacingMatches(in: key, range: NSRange(key.startIndex..., in: key), withTemplate: "")
+                if words.range(of: "[A-Za-z]{2}", options: .regularExpression) != nil { problems.append("not translated: \"\(key)\"") }
+            }
+        }
         for variant in AppIconVariant.allCases where !reference.contains(variant.title) { problems.append("app icon name \"\(variant.title)\"") }
         // What macOS shows from Info.plist: permission requests and the name of the file type.
         func plist(_ path: String) throws -> [String: Any] {

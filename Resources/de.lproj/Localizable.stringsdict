@@ -2,6 +2,22 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>%@ on your Mac, from %lld tool%@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%@%#@n@%@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string> auf deinem Mac, aus %lld Tool</string>
+			<key>other</key>
+			<string> auf deinem Mac, aus %lld Tools</string>
+		</dict>
+	</dict>
 	<key>%@ | %lld items</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -192,6 +208,22 @@
 			<string>%lld Objekt ist bereits vorhanden</string>
 			<key>other</key>
 			<string>%lld Objekte sind bereits vorhanden</string>
+		</dict>
+	</dict>
+	<key>%lld items inside the folders already exist</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Objekt in den Ordnern ist bereits vorhanden</string>
+			<key>other</key>
+			<string>%lld Objekte in den Ordnern sind bereits vorhanden</string>
 		</dict>
 	</dict>
 	<key>%lld items · %@</key>
@@ -690,6 +722,22 @@
 			<string>%lld Dateien</string>
 		</dict>
 	</dict>
+	<key>Transfer cancelled after %lld item%@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@%@ abgebrochen</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Übertragung nach %lld Objekt</string>
+			<key>other</key>
+			<string>Übertragung nach %lld Objekten</string>
+		</dict>
+	</dict>
 	<key>Undid last action (%lld item%@)</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -859,6 +907,38 @@
 			<string>%lld Datei</string>
 			<key>other</key>
 			<string>%lld Dateien</string>
+		</dict>
+	</dict>
+	<key>Updated tags on %lld item%@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@%@ aktualisiert</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Tags von %lld Objekt</string>
+			<key>other</key>
+			<string>Tags von %lld Objekten</string>
+		</dict>
+	</dict>
+	<key>tokens in the last %lld day%@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@%@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Tokens am letzten Tag</string>
+			<key>other</key>
+			<string>Tokens in den letzten %lld Tagen</string>
 		</dict>
 	</dict>
 </dict>

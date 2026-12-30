@@ -198,6 +198,18 @@ import Foundation
         ], single)
         let moved = [text("Move \(1) files into kind folders inside \("A")?", "de"), text("Move \(2) files into kind folders inside \("A")?", "es"), text("\(1) other files", "pt")]
         Unit.check("LO-10", moved == ["1 Datei in Ordner nach Art in A bewegen?", "¿Mover 2 archivos a carpetas por clase dentro de A?", "1 outro ficheiro"], moved)
+        // The summary of a folder comparison, and texts whose ending comes after the noun.
+        let compared = ["es", "fr", "it", "pt"].map { code in
+            [1, 2].map { "\(text("\($0) newer in “\("A")”", code)), \(text("\($0) identical", code)), \(text("\($0) not compared", code))" }
+        }
+        Unit.check("LO-11", compared == [
+            ["1 más reciente en “A”, 1 idéntico, 1 sin comparar", "2 más recientes en “A”, 2 idénticos, 2 sin comparar"],
+            ["1 plus récent dans « A », 1 identique, 1 non comparé", "2 plus récents dans « A », 2 identiques, 2 non comparés"],
+            ["1 più recente in “A”, 1 identico, 1 non confrontato", "2 più recenti in “A”, 2 identici, 2 non confrontati"],
+            ["1 mais recente em “A”, 1 idêntico, 1 por comparar", "2 mais recentes em “A”, 2 idênticos, 2 por comparar"],
+        ], compared)
+        let italian = [1, 2].map { "\(text("Extracted \($0) archive\(none)", "it")), \(text("\($0) folder\(none)", "it"))" }
+        Unit.check("LO-12", italian == ["1 archivio estratto, 1 cartella", "2 archivi estratti, 2 cartelle"], italian)
         // The form for “more” is the text of the plain table.
         let differing = try ["de", "es", "fr", "it", "pt"].flatMap { code in
             func table(_ name: String) throws -> [String: Any] {
