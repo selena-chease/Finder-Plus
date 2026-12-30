@@ -431,6 +431,14 @@ No case here sends anything to the Trash.
 | TS-01 | Files held over a tab, over it only briefly, and from one tab to the next | Opens after the delay; passing over opens nothing; the last tab counts | ✓ |
 | TS-02 | A file and a tab dragged over the real tab bar, in its three styles | The file opens the tab and stays where it is; the tab goes behind the one it is dropped on | ✓ |
 | TS-03 | Other text dropped on a tab after a tab was dragged | No tab moves | ✓ |
+| SL-01 | Files held over a folder in icon view, and over it only briefly | Opens after the delay; passing over opens nothing | ✓ |
+| SL-02 | The pointer rests over a folder in what just opened, then moves | Opens only after it moves | ✓ |
+| SL-03 | Drop on a folder inside the opened one | The file moves there | ✓ |
+| SL-04 | A folder held over itself | Doesn't open | ✓ |
+| SL-05 | Files held over a folder in the tree | It expands in place | ✓ |
+| SL-06 | Files held over a folder in columns, then dropped below the folders of the next column | Its column opens; the file goes to that column's folder | ✓ |
+| SL-07 | Files held over and dropped on the startup disk | Opens it; the drop is refused and the file stays | ✓ |
+| SL-08 | Files dropped on a drive that can be written to | They go to the drive | ✓ |
 | PL-01 | Add a favorite by two spellings of its path, and a web link | Held once; removed by either spelling | ✓ |
 | PL-02 | Add a location: folder, same folder, file, missing, web link | Only the folder, once | ✓ |
 | PL-03 | `sidebarItem` for an added location, the Trash, any folder | `.location`, `.trash`, `.folder` | ✓ |

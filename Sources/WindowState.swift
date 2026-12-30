@@ -791,7 +791,7 @@ final class WindowState: ObservableObject {
     // MARK: Files dragged over a tab
 
     /// How long files have to stay over a tab before it opens.
-    static var springDelay: Duration = .milliseconds(600)
+    static var springDelay = SpringLoading.systemDelay
     /// The tab under the files being dragged.
     private(set) var springTab: UUID?
     private var springTask: Task<Void, Never>?
@@ -813,6 +813,15 @@ final class WindowState: ObservableObject {
         guard springTab == id else { return }
         springTask?.cancel()
         springTab = nil
+    }
+
+    /// Shows a folder or a drive in the pane where files are held over it.
+    func springOpen(_ url: URL, in source: BrowserModel) {
+        if let index = (0..<paneLayout.paneCount).first(where: { index in
+            let pane = browser(at: index)
+            return pane === source || (source.listsDrives && pane.showsComputer && pane.drives === source)
+        }) { focusedPaneIndex = index }
+        open([url], in: source)
     }
 
     // MARK: - Navigation

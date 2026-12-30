@@ -62,6 +62,11 @@ struct FileTreeView: View {
             .onKeyPress(.leftArrow) { browser.collapseSelection() ? .handled : .ignored }
     }
 
+    private func opening(_ row: TreeRow) -> (@MainActor () -> Void)? {
+        if row.isExpanded { return nil }
+        return { browser.setExpanded(row.item.url, true) }
+    }
+
     private func nameCell(_ row: TreeRow) -> some View {
         HStack(spacing: 3) {
             if row.item.isBrowsable {
@@ -87,6 +92,7 @@ struct FileTreeView: View {
             FileListRowStripe(color: Theme.listRowBackground(alternate: row.alternate, dark: colorScheme == .dark))
                 .allowsHitTesting(false)
         }
-        .folderDrop(row.item, in: window)
+        // Opens in place, so the folders around it stay in reach.
+        .folderDrop(row.item, in: browser, window, open: opening(row))
     }
 }

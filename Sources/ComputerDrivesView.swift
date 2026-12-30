@@ -47,6 +47,8 @@ struct ComputerVolumeItem: Identifiable, Hashable {
     let canEject: Bool
     /// False for servers and for read-only drives.
     var canRename = false
+    /// False for the startup disk, whose top folder belongs to macOS, and for read-only drives.
+    var takesFiles = false
     /// Tells this drive from another one at the same path.
     var uuid: String? = nil
 
@@ -114,6 +116,7 @@ struct ComputerVolumeItem: Identifiable, Hashable {
                 category: category,
                 canEject: canEject,
                 canRename: isLocal && rv?.volumeSupportsRenaming == true && rv?.volumeIsReadOnly == false,
+                takesFiles: FileManager.default.isWritableFile(atPath: path),
                 uuid: rv?.volumeUUIDString
             ))
         }
@@ -501,6 +504,7 @@ struct ComputerDrivesView: View {
             open: { window.open([item.url], in: model) }
         )
         .contextMenu { DriveMenuItems(items: [item]) }
+        .takesFiles(into: item, in: model, window)
     }
 }
 

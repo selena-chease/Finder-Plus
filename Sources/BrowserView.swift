@@ -1893,6 +1893,8 @@ struct ColumnBrowserView: View {
                                         .onTapGesture {}
                                         .fileDragSource(item, in: browser, look: DragLook(width: 15, leading: 15)) { choose(item, atColumn: idx, proxy) }
                                         .contextMenu { ItemContextMenu(urls: browser.targets(clicked: item.url), browser: browser) }
+                                        .takesFiles(into: item, RoundedRectangle(cornerRadius: 6), in: browser, window,
+                                                    open: opening(item, atColumn: idx, proxy, isOpen: isNextDir))
                                     }
                                 }
                                 .padding(.vertical, 6)
@@ -1914,6 +1916,7 @@ struct ColumnBrowserView: View {
                         }
                         .frame(width: 235)
                         .contentShape(Rectangle())
+                        .modifier(DeeperColumnDrop(folder: idx > 0 ? dirURL : nil))
                         .contextMenu { FolderContextMenu(directory: dirURL, browser: browser) }
                         .id(dirURL.path)
                         Divider().overlay(Theme.stroke)
@@ -1934,6 +1937,12 @@ struct ColumnBrowserView: View {
         .onChange(of: browser.columnReloads) { _, _ in chain.reloadDeeper(showHidden: browser.showHidden) }
     }
 
+    /// Files held over a folder open its column, unless it is already there.
+    private func opening(_ item: FileItem, atColumn idx: Int, _ columns: ScrollViewProxy, isOpen: Bool) -> (@MainActor () -> Void)? {
+        if isOpen { return nil }
+        return { choose(item, atColumn: idx, columns) }
+    }
+
     /// Selects an item and brings the column it opens into view.
     private func choose(_ item: FileItem, atColumn idx: Int, _ columns: ScrollViewProxy) {
         select(item, atColumn: idx)
@@ -1944,6 +1953,22 @@ struct ColumnBrowserView: View {
     private func select(_ item: FileItem, atColumn idx: Int) {
         window.focusedPaneIndex = paneIndex
         chain.select(item, atColumn: idx, in: browser)
+    }
+}
+
+/// Files dropped beside the folders of a deeper column go to that column's folder.
+/// The first one belongs to the pane.
+private struct DeeperColumnDrop: ViewModifier {
+    let folder: URL?
+    @EnvironmentObject var window: WindowState
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if let folder {
+            content.takesFiles(Rectangle(), filled: false) { urls in
+                window.drop(urls, onto: folder, copy: NSEvent.modifierFlags.contains(.option))
+                return true
+            }
+        } else { content }
     }
 }
 
@@ -2050,13 +2075,7 @@ private struct IconCell: View, Equatable {
     }
 
     var body: some View {
-        if item.isBrowsable {
-            base.takesFiles { urls in
-                let copy = NSEvent.modifierFlags.contains(.option)
-                window.drop(urls, onto: item.url, copy: copy)
-                return true
-            }
-        } else { base }
+        base.takesFiles(into: item, in: browser, window)
     }
 
     private var hitArea: IconHitArea {
@@ -2402,7 +2421,7 @@ struct FileListView: View {
                         alternate: browser.alternateRows.contains(item.id), dark: colorScheme == .dark))
                         .allowsHitTesting(false)
                 }
-                .folderDrop(item, in: window)
+                .folderDrop(item, in: browser, window)
         }
     }
 }

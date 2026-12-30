@@ -68,6 +68,7 @@ import UniformTypeIdentifiers
         try await openWith(store, in: folder("openwith", in: root))
         try await quickActions(store, in: folder("quickactions", in: root))
         try await tabDrags(store, in: folder("tabdrags", in: root))
+        try await springLoading(store, in: folder("spring", in: root))
         try await contextMenu(store, in: folder("contextmenu", in: root))
         try await tagPage(store, in: folder("tagpage", in: root))
         try await tagFiles(store, in: folder("tagfiles", in: root))
@@ -2075,6 +2076,140 @@ import UniformTypeIdentifiers
             panel.contentView = nil
             try? await Task.sleep(nanoseconds: 50_000_000)
         }
+    }
+
+    /// Files held over a folder or a drive open it, in the real views.
+    @MainActor static func springLoading(_ store: AppStore, in root: URL) async throws {
+        let outer = try folder("Alpha", in: root), inner = try folder("Alpha/Inner", in: root), deep = try folder("Alpha/Inner/Deep", in: root)
+        let source = try folder("source", in: root.deletingLastPathComponent())
+        let w = await window(store, at: root), delay = WindowState.springDelay
+        let real = (SpringLoading.pointer, SpringLoading.pasteboard), board = NSPasteboard(name: .init("FinderPlusTests-\(UUID().uuidString)"))
+        board.clearContents()
+        var mouse = NSPoint.zero
+        SpringLoading.pointer = { mouse }
+        SpringLoading.pasteboard = board
+        WindowState.springDelay = .milliseconds(250)
+        defer {
+            (SpringLoading.pointer, SpringLoading.pasteboard) = real
+            WindowState.springDelay = delay
+            board.releaseGlobally()
+        }
+        func pause(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
+        func show(_ view: some View) async -> NSWindow {
+            let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
+            panel.isReleasedWhenClosed = false
+            panel.contentView = NSHostingView(rootView: view.environmentObject(w).environmentObject(store).environmentObject(FolderStats()))
+            panel.contentView?.layoutSubtreeIfNeeded()
+            await pause(0.5)
+            return panel
+        }
+        /// A place in the panel, from its top left corner.
+        func enter(_ file: URL, _ panel: NSWindow, _ x: CGFloat, _ y: CGFloat) -> (NSView, FakeDrag)? {
+            let info = FakeDrag(file as NSURL, in: panel)
+            info.draggingLocation = NSPoint(x: x, y: 500 - y)
+            func find(_ view: NSView) -> NSView? {
+                guard !view.isHidden, view.convert(view.bounds, to: nil).contains(info.draggingLocation) else { return nil }
+                return view.subviews.reversed().lazy.compactMap(find).first ?? (view.registeredDraggedTypes.isEmpty ? nil : view)
+            }
+            guard let view = panel.contentView.flatMap(find) else { return nil }
+            mouse.x += 20
+            _ = view.draggingEntered(info)
+            _ = view.draggingUpdated(info)
+            return (view, info)
+        }
+        func leave(_ drag: (NSView, FakeDrag)?) { drag?.0.draggingExited(drag!.1); drag?.1.board.releaseGlobally() }
+        func drop(_ drag: (NSView, FakeDrag)?) -> Bool {
+            guard let (view, info) = drag, view.prepareForDragOperation(info) else { return false }
+            let taken = view.performDragOperation(info)
+            view.concludeDragOperation(info)
+            return taken
+        }
+        func here() -> String { w.focusedBrowser.directory.lastPathComponent }
+
+        // Icons: over it only briefly, held, then on into the folder that comes up under the pointer.
+        w.focusedBrowser.viewMode = .icons
+        let first = try file("first.txt", in: source)
+        var panel = await show(BrowserPane(browser: w.focusedBrowser, paneIndex: 0))
+        var drag = enter(first, panel, 80, 100)
+        await pause(0.1)
+        leave(drag)
+        await pause(0.8)
+        let passed = here() == root.lastPathComponent
+        drag = enter(first, panel, 80, 100)
+        await pause(0.1)
+        let waits = here() == root.lastPathComponent
+        let opens = await Unit.settle(3) { here() == "Alpha" && w.focusedBrowser.items.map(\.name) == ["Inner"] }
+        Unit.check("SL-01", passed && waits && opens, [passed, waits, opens, here()] as [Any])
+        leave(drag)
+        await pause(0.3)
+        let still = mouse
+        drag = enter(first, panel, 80, 100)
+        mouse = still
+        await pause(1)
+        let rests = here() == "Alpha"
+        mouse.x += 20
+        let further = await Unit.settle(3) { here() == "Inner" && w.focusedBrowser.items.map(\.name) == ["Deep"] }
+        Unit.check("SL-02", rests && further, [rests, further, here()] as [Any])
+        leave(drag)
+        await pause(0.3)
+        let taken = drop(enter(first, panel, 80, 100))
+        let arrived = await Unit.settle(3) { exists("first.txt", in: deep) }
+        Unit.check("SL-03", taken && arrived && !exists("first.txt", in: source) && here() == "Inner", [taken, arrived, here()] as [Any])
+
+        // A folder being dragged doesn't open under itself.
+        w.openFolder(root)
+        _ = await Unit.settle { w.focusedBrowser.items.first?.name == "Alpha" }
+        await pause(0.3)
+        board.clearContents(); board.writeObjects([outer as NSURL])
+        drag = enter(outer, panel, 80, 100)
+        await pause(1)
+        Unit.check("SL-04", drag != nil && here() == root.lastPathComponent, here())
+        leave(drag)
+        board.clearContents()
+        panel.contentView = nil
+
+        // The tree opens it in place, the columns beside it. Below the folders of a column a drop goes to that column.
+        w.focusedBrowser.viewMode = .tree
+        panel = await show(BrowserPane(browser: w.focusedBrowser, paneIndex: 0))
+        drag = enter(first, panel, 120, 45)
+        let expands = await Unit.settle(3) { w.focusedBrowser.treeRows.map(\.item.name) == ["Alpha", "Inner"] }
+        Unit.check("SL-05", expands && here() == root.lastPathComponent, w.focusedBrowser.treeRows.map(\.item.name))
+        leave(drag)
+        panel.contentView = nil
+        w.focusedBrowser.viewMode = .columns
+        panel = await show(BrowserPane(browser: w.focusedBrowser, paneIndex: 0))
+        drag = enter(first, panel, 80, 18)
+        let column = await Unit.settle(3) { w.focusedBrowser.columnFolder?.lastPathComponent == "Alpha" }
+        leave(drag)
+        await pause(0.5)
+        let second = try file("second.txt", in: source)
+        let below = drop(enter(second, panel, 330, 300)), sorted = await Unit.settle(3) { exists("second.txt", in: outer) }
+        Unit.check("SL-06", column && below && sorted && here() == root.lastPathComponent, [column, below, sorted])
+        panel.contentView = nil
+
+        // Drives: the startup disk opens but takes nothing, another one does both.
+        w.selection = .computer
+        let drives = w.focusedBrowser.drives
+        drives.viewMode = .icons
+        await drives.reload()
+        panel = await show(ComputerDrivesView(model: drives, paneIndex: 0))
+        let third = try file("third.txt", in: source)
+        drag = enter(third, panel, 100, 110)
+        let refused = drag.map { $0.0.draggingUpdated($0.1).isEmpty } == true && !drop(drag)
+        await pause(0.3)
+        drag = enter(third, panel, 100, 110)
+        let opened = await Unit.settle(3) { !w.focusedBrowser.showsComputer && w.focusedBrowser.directory.path == "/" }
+        Unit.check("SL-07", refused && opened && exists("third.txt", in: source) && drives.items.first?.drive?.takesFiles == false, [refused, opened])
+        leave(drag)
+        panel.contentView = nil
+        let disk = ComputerVolumeItem(url: inner, name: "Disk", total: 1, free: 1, category: .removable, canEject: true, takesFiles: true)
+        let item = FileItem(url: inner, name: "Disk", isDirectory: true, isPackage: false, isHidden: false, size: 1, modified: nil, created: nil,
+                            kind: disk.category.kind, tags: [], drive: disk)
+        panel = await show(Color.clear.frame(width: 700, height: 500).takesFiles(into: item, in: drives, w))
+        let given = drop(enter(third, panel, 100, 100)), stored = await Unit.settle(3) { exists("third.txt", in: inner) }
+        Unit.check("SL-08", given && stored, [given, stored])
+        panel.contentView = nil
+        w.selection = .home
     }
 
     // MARK: Context menu

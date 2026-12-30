@@ -776,17 +776,12 @@ private struct TagPage: View {
         let choose = {
             if viewMode == .gallery { browser.selection = [item.url]; hasKeyboard = true } else { select(item) }
         }
-        let base = spoken(item, choose, cell())
+        spoken(item, choose, cell())
             .contentShape(Rectangle())
             .onTapGesture(count: 2) { window.open([item.url], in: browser) }
             .fileDragSource(item, in: browser, look: look, select: choose)
             .contextMenu { SelectionContextMenu(url: item.url, browser: browser) }
-        if item.isBrowsable, viewMode != .gallery {
-            base.takesFiles { urls in
-                window.drop(urls, onto: item.url, copy: NSEvent.modifierFlags.contains(.option))
-                return true
-            }
-        } else { base }
+            .takesFiles(into: item, RoundedRectangle(cornerRadius: viewMode == .gallery ? 9 : Theme.cardRadius), in: browser, window)
     }
 
     /// A row of the list has a button of its own, which VoiceOver must still reach.
@@ -816,7 +811,7 @@ private struct TagPage: View {
             TableColumn(store.t("browser.name")) { item in
                 NameCell(item: item)
                     .frame(height: 18)
-                    .folderDrop(item, in: window)
+                    .folderDrop(item, in: browser, window)
             }
             .width(min: 180, ideal: 260)
             TableColumn(L("Location")) { item in

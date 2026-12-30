@@ -322,6 +322,12 @@ A **⌘C**, **⌘X** és **⌘V** a Finderrel közös vágólapot használja. A 
 | ⌥ nyomva tartásával | Mindig másolás |
 | ⌘ nyomva tartásával | Mindig áthelyezés |
 
+**Mappa megnyitása húzás közben:** tartsa a fájlokat egy pillanatig egy mappa vagy meghajtó fölött. Kettőt villan, majd megnyílik, így továbbléphet az almappáiba, és ott engedheti el a fájlokat. Minden nézetben működik, a számítógép oldalán, a címkék oldalán és az oldalsávon is. Oszlopnézetben a következő oszlop nyílik meg, fanézetben a mappa helyben nyílik ki.
+
+- Ha a megnyílt mappában a mutató alá is mappa kerül, az csak akkor nyílik meg, ha megmozdítja a mutatót.
+- A várakozás hosszát a **Rendszerbeállítások → Kisegítő lehetőségek → Mutatóvezérlés** lapon állíthatja be, és ott ki is kapcsolhatja.
+- Az indítólemez megnyílik, de közvetlenül rá nem ejthet fájlt.
+
 A program nem engedi, hogy egy mappát önmagába másoljon, vagy hogy a csere felülírja a forrást tartalmazó mappát.
 
 ### Ha már van ilyen nevű elem

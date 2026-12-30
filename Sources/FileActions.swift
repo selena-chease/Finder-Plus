@@ -492,15 +492,15 @@ extension View {
 
     /// Lets a folder's cell in a table take files. Beside a folder, also on a
     /// file's row, a drop belongs to the pane.
-    @ViewBuilder func folderDrop(_ item: FileItem, in window: WindowState) -> some View {
-        if item.isBrowsable, item.drive == nil {
+    @ViewBuilder func folderDrop(_ item: FileItem, in browser: BrowserModel, _ window: WindowState, open: (@MainActor () -> Void)?) -> some View {
+        if item.isBrowsable {
             // The whole cell, not only the icon and the name.
             frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                .takesFiles(RoundedRectangle(cornerRadius: 5)) { urls in
-                    window.drop(urls, onto: item.url, copy: NSEvent.modifierFlags.contains(.option))
-                    return true
-                }
+                .takesFiles(into: item, RoundedRectangle(cornerRadius: 5), in: browser, window, open: open)
         } else { self }
+    }
+    func folderDrop(_ item: FileItem, in browser: BrowserModel, _ window: WindowState) -> some View {
+        folderDrop(item, in: browser, window) { window.springOpen(item.url, in: browser) }
     }
 
     /// Selects on the first click without waiting for a possible second one.
@@ -619,6 +619,8 @@ final class DragSourceView: NSView, NSDraggingSource {
     }
 
     private var ended: (() -> Void)?
+    /// The view the drag began in: opening a folder on the way takes it off the screen.
+    private static var active: DragSourceView?
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
@@ -626,6 +628,7 @@ final class DragSourceView: NSView, NSDraggingSource {
         guard let window, let event = NSApp.currentEvent,
               event.type == .leftMouseDragged || event.type == .leftMouseDown else { ended(); return }
         self.ended = ended
+        Self.active = self
         let start = convert(window.mouseLocationOutsideOfEventStream, from: nil)
         let session = beginDraggingSession(with: draggingItems(urls, from: start), event: event, source: self)
         session.draggingFormation = .none
@@ -689,5 +692,6 @@ final class DragSourceView: NSView, NSDraggingSource {
     func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
         ended?()
         ended = nil
+        Self.active = nil
     }
 }

@@ -59,6 +59,7 @@ struct GalleryView: View {
                         .onTapGesture(count: 2) { window.open([item.url], in: browser) }
                         .fileDragSource(item, in: browser, look: .gallery(item)) { browser.selection = [item.url] }
                         .contextMenu { ItemContextMenu(urls: browser.targets(clicked: item.url), browser: browser) }
+                        .takesFiles(into: item, RoundedRectangle(cornerRadius: 9), in: browser, window)
                     }
                 }
                 .padding(.horizontal, 14)
