@@ -22,7 +22,7 @@ swiftc \
     -O \
     -parse-as-library \
     -swift-version 5 \
-    -target "$(uname -m)-apple-macosx14.0" \
+    -target "$(uname -m)-apple-macosx15.0" \
     -framework SwiftUI \
     -framework AppKit \
     -framework UniformTypeIdentifiers \

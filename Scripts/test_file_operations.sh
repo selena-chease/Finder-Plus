@@ -9,7 +9,7 @@ for source in "$ROOT"/Sources/*.swift; do
     sources+=("$source")
 done
 swiftc -Onone -parse-as-library -swift-version 5 \
-    -target "$(uname -m)-apple-macosx14.0" \
+    -target "$(uname -m)-apple-macosx15.0" \
     "${sources[@]}" "$ROOT/Tests/FileOperationsRegressionTests.swift" \
     -o "$STAGE/file-operations-regressions"
 # A home folder of its own: tests must not touch the user's collections or settings.

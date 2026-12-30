@@ -71,7 +71,7 @@ for source in "$ROOT"/Sources/*.swift; do
 done
 run() {
     mkdir -p "$STAGE/$1-home"
-    swiftc -Onone -parse-as-library -swift-version 5 -target "$(uname -m)-apple-macosx14.0" \
+    swiftc -Onone -parse-as-library -swift-version 5 -target "$(uname -m)-apple-macosx15.0" \
         "${sources[@]}" "$ROOT/Tests/UnitSupport.swift" "$ROOT/Tests/$1UnitTests.swift" \
         -o "$STAGE/$1" >"$STAGE/$1.log" 2>&1 || return 1
     CFFIXED_USER_HOME="$STAGE/$1-home" "$STAGE/$1" >"$STAGE/$1.log" 2>&1

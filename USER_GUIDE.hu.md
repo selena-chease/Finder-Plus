@@ -10,7 +10,7 @@ Az útmutató az 1.6-os verzió forráskódja alapján készült. Minden funkci�
 
 ### Telepítés
 
-A programhoz macOS 14 vagy újabb kell. Forráskódból egy paranccsal elkészíthető; ehhez az Xcode parancssori eszközeire van szükség, teljes Xcode-projektre nem.
+A programhoz macOS 15 vagy újabb kell. Forráskódból egy paranccsal elkészíthető; ehhez az Xcode parancssori eszközeire van szükség, teljes Xcode-projektre nem.
 
 ```bash
 ./build.sh

@@ -12,7 +12,7 @@ done
 mkdir -p "$STAGE/texts"
 swiftc -Onone -parse-as-library -swift-version 5 \
     -emit-localized-strings -emit-localized-strings-path "$STAGE/texts" \
-    -target "$(uname -m)-apple-macosx14.0" \
+    -target "$(uname -m)-apple-macosx15.0" \
     "${sources[@]}" "$ROOT/Tests/BrowsingRegressionTests.swift" \
     -o "$STAGE/browsing-regressions"
 # A home folder of its own: tests must not touch the user's collections or settings.

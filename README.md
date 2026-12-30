@@ -7,7 +7,7 @@
 <p align="center">A native file manager for macOS with tabs, multiple panes, disk cleanup, batch tools and folder sync.</p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/macOS-14%2B-1f1f24" alt="macOS 14 or later">
+  <img src="https://img.shields.io/badge/macOS-15%2B-1f1f24" alt="macOS 15 or later">
   <img src="https://img.shields.io/badge/Swift-5-f05138" alt="Written in Swift">
   <a href="https://buymeacoffee.com/waikiki.com"><img src="https://img.shields.io/badge/Support-Buy%20Me%20a%20Coffee-ffdd00" alt="Support this project on Buy Me a Coffee"></a>
 </p>
@@ -80,7 +80,7 @@ These images are illustrations with sample data, so details can differ from the 
 
 ## Requirements
 
-- macOS 14 or later
+- macOS 15 or later
 - Xcode Command Line Tools, only to build from source (`xcode-select --install`)
 
 ## Installation
