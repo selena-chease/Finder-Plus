@@ -1520,6 +1520,7 @@ import UniformTypeIdentifiers
 
         // The tag field keeps what is typed in it; Escape gives the keyboard back.
         browser.selection = [browser.items[0].url]
+        await pause(0.5)
         let isField = { (view: NSView) in (view as? NSTextField)?.isEditable == true }
         _ = await Unit.settle { find(panel.contentView, isField) != nil }
         let field = find(panel.contentView, isField) as? NSTextField
