@@ -89,3 +89,45 @@ struct FileShareToolbarButton: View {
             .contentShape(Rectangle())
     }
 }
+
+/// Beside Share, as in Finder. Sends the files, or with none opens the AirDrop window.
+struct AirDropToolbarButton: View {
+    /// Already prepared by `FileShareTargets`: the toolbar redraws often.
+    let urls: [URL]
+    @State private var hovering = false
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        let title = L10n.ui("AirDrop", locale)
+        Button { AirDrop.start(urls) } label: {
+            AirDropIcon()
+                .frame(width: 15, height: 15)
+                .foregroundStyle(Theme.secondary)
+                .frame(width: 32, height: 30)
+                .background(RoundedRectangle(cornerRadius: 6).fill(hovering ? Theme.strongFill : .clear))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(title)
+        .accessibilityLabel(title)
+    }
+}
+
+/// The AirDrop sign, which macOS doesn't offer as a symbol: a dot within three
+/// rings that are open at the bottom.
+private struct AirDropIcon: Shape {
+    func path(in rect: CGRect) -> Path {
+        let side = min(rect.width, rect.height)
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        var rings = Path()
+        for (radius, gap) in [(0.46, 28.0), (0.32, 32.0), (0.18, 40.0)] {
+            let start = Angle.degrees(90 + gap)
+            rings.move(to: CGPoint(x: center.x + side * radius * cos(start.radians), y: center.y + side * radius * sin(start.radians)))
+            rings.addArc(center: center, radius: side * radius, startAngle: start, endAngle: .degrees(450 - gap), clockwise: false)
+        }
+        var path = rings.strokedPath(StrokeStyle(lineWidth: side * 0.075, lineCap: .round))
+        path.addEllipse(in: CGRect(x: center.x, y: center.y, width: 0, height: 0).insetBy(dx: -side * 0.075, dy: -side * 0.075))
+        return path
+    }
+}

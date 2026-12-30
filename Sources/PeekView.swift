@@ -102,7 +102,11 @@ struct PeekView: View {
             .fixedSize()
             .font(.system(size: 11.5))
 
-            if !isDrive { FileShareToolbarButton(urls: FileShareTargets.files([url]), title: store.t("browser.share")) }
+            if !isDrive {
+                let shared = FileShareTargets.files([url])
+                FileShareToolbarButton(urls: shared, title: store.t("browser.share"))
+                AirDropToolbarButton(urls: shared)
+            }
 
             if store.showWorkspaces {
                 Menu("Add to Workspace") {

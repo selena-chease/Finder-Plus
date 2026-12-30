@@ -48,6 +48,7 @@
 "%lld picked" = "已挑选 %lld 个";
 "%lld results" = "%lld 个结果";
 "AirDrop…" = "隔空投送…";
+"AirDrop" = "隔空投送";
 "File previews" = "文件预览";
 "Filled" = "填充";
 "Find…" = "查找…";

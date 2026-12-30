@@ -299,7 +299,9 @@ struct AppHeaderBar: View {
                                 FinderTagMenuItems(urls: selectedURLs, browser: browser)
                             }
                             .disabled(selectedURLs.isEmpty)
-                            FileShareToolbarButton(urls: FileShareTargets.toolbar(in: window), title: store.t("browser.share"))
+                            let shared = FileShareTargets.toolbar(in: window)
+                            FileShareToolbarButton(urls: shared, title: store.t("browser.share"))
+                            AirDropToolbarButton(urls: shared)
                             HeaderButton(symbol: "trash", title: "Move to Trash") { window.trash(urls: selectedURLs) }
                                 .disabled(selectedURLs.isEmpty || isInTrash)
                         }

@@ -46,7 +46,7 @@ Az ablak négy részből áll: bal oldalon az oldalsáv, felül a lapok és a m�
 Az oldalsáv csoportjai: Kezdőlap, Helyek, Meghajtók, Munkaterületek, Gyűjtemények, Kedvencek, Címkék, Hálózat és Eszközök. A **⌥⌘S** elrejti vagy visszahozza.
 
 - A sorokat egy csoporton belül húzással rendezheti át.
-- Az AirDrop a **Fájl** menüben van: a kijelölt fájlokat elküldi, kijelölés nélkül a Finder AirDrop-ablakát nyitja meg.
+- Az AirDrop a fejlécben a **Megosztás** gomb mellett és a **Fájl** menüben van: a kijelölt fájlokat elküldi, kijelölés nélkül a Finder AirDrop-ablakát nyitja meg.
 - A Meghajtók csoport első sora a Mac neve: ez a [számítógép oldalát](#a-számítógép-oldala) nyitja meg.
 - Az iPhone csak akkor látszik a Helyek között, ha csatlakoztatva van.
 - Jobb kattintással átnevezheti vagy eltávolíthatja őket. Az átnevezés csak az oldalsáv feliratát érinti, a mappát nem.
@@ -563,7 +563,7 @@ A szövegfájlokból az első 512 KB látszik. A program a képeket, PDF-eket, h
 
 A `.md` fájlok beépített szerkesztőben nyílnak meg, Előnézet, Szerkesztés és Osztott móddal. A szerkesztő 8 MB-ig nyit meg fájlt. Az előnézetben kipipált jelölőnégyzet azonnal mentődik. A szerkesztett szöveget a **Mentés** írja a fájlba, de a lap elhagyásakor a program magától is ment. Ha nem kéri a módosítást, távozás előtt válassza a **Visszaállás** gombot.
 
-A **Megosztás** a macOS saját megosztási menüje, és a teljes kijelölést egyben adja át.
+A **Megosztás** a macOS saját megosztási menüje, és a teljes kijelölést egyben adja át. A mellette lévő **AirDrop** gomb ugyanezeket a fájlokat közvetlenül AirDroppal küldi el.
 
 ## Fejlesztői eszközök
 
