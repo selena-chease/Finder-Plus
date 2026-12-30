@@ -1,12 +1,12 @@
 # Finder Plus – részletes felhasználói útmutató
 
-2026. december 29. · Finder Plus 1.5
+2026. december 30. · Finder Plus 1.6
 
 ## Bevezetés
 
 A Finder Plus egy natív macOS fájlkezelő: ugyanazokat a fájlokat mutatja, mint a Finder, de lapokkal, több panellel, halmazműveletekkel, tárhely-optimalizálással és titkosítással egészíti ki. A fájljai a helyükön maradnak; a program nem épít belőlük saját könyvtárat.
 
-Az útmutató az 1.5-ös verzió forráskódja alapján készült. Minden funkciónál szerepel a használat, és az is, hogy a program mi alapján dönt.
+Az útmutató az 1.6-os verzió forráskódja alapján készült. Minden funkciónál szerepel a használat, és az is, hogy a program mi alapján dönt.
 
 ### Telepítés
 
@@ -68,6 +68,10 @@ A **⇧⌘C** vagy az oldalsávon a Mac neve egy oldalon mutatja az indítóleme
 ### Lapok
 
 Minden lap saját mappával, nézettel és panelelrendezéssel rendelkezik. Új lap: **⌘T** vagy a **+** gomb, bezárás: **⌘W**, váltás: **⌃Tab** és **⌃⇧Tab**. Jobb kattintással rögzítheti, megkettőzheti, átnevezheti vagy színezheti a lapot. A rögzített lapot a ⌘W nem zárja be. A program alapesetben a következő indításkor visszaállítja a lapokat.
+
+Amire az oldalsávon kattint, az mindig a kiválasztott lapon és panelen nyílik meg, akkor is, ha egy másik lap már ugyanazt mutatja.
+
+Fájlt vagy mappát másik lapra is húzhat: tartsa egy pillanatig a lap füle fölött, és amikor a lap megnyílik, engedje el a mappában vagy annak egyik almappáján. Ha magán a fülön engedi el, semmi nem kerül át.
 
 Az új lap alapesetben az aktív panel másolata: ugyanaz a mappa, ugyanazzal a nézettel. A **Beállítások → Ablak és lapok → Lapok** részben azt is választhatja, hogy a [számítógép oldalával](#a-számítógép-oldala) nyíljon meg.
 
@@ -148,7 +152,7 @@ Az azonos elemek nem kapnak jelet. A gombok alatti sáv összesíti az eltérés
 - **Almappákkal együtt:** az almappák tartalmát is összeveti. Kikapcsolva a mindkét helyen meglévő mappák nem kapnak jelet.
 - **Fájlok tartalmának összehasonlítása:** a méret és a dátum helyett a teljes tartalmat nézi. Pontosabb, de nagy fájloknál lassabb. E nélkül két fájl akkor azonos, ha a méretük egyezik, és a dátumuk legfeljebb 2 másodperccel tér el.
 
-A jelölés követi a paneleket: másik mappa megnyitásakor és a fájlok változásakor frissül. Az almappák mélyén történt változásokat a **⌘R** ellenőrzi újra. Rejtett fájlok csak akkor számítanak, ha legalább az egyik panel mutatja őket. Az összehasonlítás magától semmit nem másol és nem töröl.
+A jelölés követi a paneleket: másik mappa megnyitásakor és a fájlok változásakor frissül. Az almappák mélyén történt változásokat a **⌘R** ellenőrzi újra. A rejtett elemeket abban a panelben jelöli, amelyik mutatja őket; az almappákban lévő rejtett fájlok mindig számítanak. Az összehasonlítás magától semmit nem másol és nem töröl.
 
 ### Infópanel
 
@@ -374,8 +378,8 @@ Jobb kattintás a mappára, majd **Megnyitás új lapon** vagy **Megnyitás új 
 
 Jobb kattintás a fájlra, majd **Gyorsműveletek**:
 
-- **Forgatás balra:** a kép a saját nevén fordul el, az eredeti a Kukába kerül, ezért a **⌘Z** visszahozza.
-- **PDF létrehozása:** a kijelölt képekből és PDF-ekből egyetlen PDF készül az első fájl mellé.
+- **Forgatás balra:** a kép a saját nevén fordul el, az eredeti a Kukába kerül, ezért a **⌘Z** visszahozza. Többoldalas TIFF-nek minden oldala elfordul; a zárolt képhez a program nem nyúl.
+- **PDF létrehozása:** a kijelölt képekből és PDF-ekből egyetlen PDF készül az első fájl mellé. Jelszóval védett PDF nem használható hozzá.
 - **Háttér eltávolítása:** a kép főszereplője átlátszó hátterű PNG-be kerül, az eredeti megmarad.
 - Alattuk az Automatorban készített saját gyorsműveletei állnak, ha a kijelölt fájlokkal használhatók.
 
@@ -519,7 +523,7 @@ A Finder Plus a macOS saját címkéit használja, ezért a Finderben adott cím
 
 - Új címkét az oldalsáv **Címkék** fejlécén vagy az **Összes címke** oldalon hozhat létre, fájl kijelölése nélkül is. A Finderben akkor jelenik meg, ha hozzáadja egy fájlhoz vagy mappához.
 - Címkét a fájl helyi menüjében, a **Címkék** pontban vagy az infópanelen adhat vagy vehet el. Több kijelölt fájlnál a pipa azt jelzi, hogy mindegyiken rajta van a címke, a vonal azt, hogy csak némelyiken.
-- Az oldalsáv címkéjére kattintva a program minden ilyen fájlt felsorol. Ehhez a Spotlight indexét használja. Az elemek mellett minden címkéjük színes köre látszik.
+- Az oldalsáv címkéjére kattintva a program minden ilyen fájlt felsorol. A címke a kiválasztott lapon nyílik meg, a **Vissza** a korábbi mappához visz; a Kezdőlapon választott címke saját lapot kap. A kereséshez a program a Spotlight indexét használja. Az elemek mellett minden címkéjük színes köre látszik.
 - A címke oldalán ugyanúgy dolgozhat a fájlokkal, mint egy mappában: a **⌘**, a **⇧** vagy egy húzott téglalap több elemet jelöl ki, az üres területre kattintás megszünteti a kijelölést, és ugyanaz a húzás, a másolás, a kivágás, az átnevezés, a helyi menü és a billentyűk (nyilak, Home, End, **Szóköz**, **⌘A**, **⌘Y**, **⌘↓**) is. A helyi menü végén két további pont van: **Megjelenítés a mappában** és a címke eltávolítása. Beilleszteni csak egy ott felsorolt mappába lehet, mert az oldal maga nem mappa.
 - Az **Összes címke** oldalon az oldalsávról elrejtett címkék is megvannak. A címkéket itt és a Kezdőlapon is átrendezheti húzással; a sorrend közös az oldalsávéval.
 - Az átnevezés és a törlés minden érintett fájlon végigmegy. A törlés csak a címkét veszi le, a fájl megmarad.

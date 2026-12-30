@@ -255,7 +255,7 @@ A failing value matters only where the colour is used for text or a symbol that 
 | ID | Check | Pass |
 | --- | --- | --- |
 | AX-01 | Every control has a name and role (Accessibility Inspector audit per screen) | No unnamed buttons |
-| AX-02 | File cards in Icons view | Name, kind and selected state exposed; can be opened without a mouse |
+| AX-02 | Files in Icons, Columns, Gallery and on tag pages | One element per item with its name; kind, size, tags, comparison mark and selected state exposed; can be opened without a mouse |
 | AX-03 | Keyboard only: open, select, rename and delete a file | Possible, with visible focus. `focusEffectDisabled` is used in the browser and Peek, so check what replaces the focus ring |
 | AX-04 | VoiceOver order: sidebar, header, content, status bar | Logical; hidden sidebar is skipped |
 | AX-05 | Colour isn't the only signal | Tags, tab colours and charts also have text or shape |

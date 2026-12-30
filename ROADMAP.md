@@ -1,8 +1,8 @@
 # Finder Plus Roadmap
 
-What to build next, in priority order. The baseline is v1.5; see the [README](README.md) for what already ships.
+What to build next, in priority order. The baseline is v1.6; see the [README](README.md) for what already ships.
 
-This is a proposal, not a commitment: version numbers show order, not dates. Items marked **Gap** describe current behaviour found in the source code.
+This is a proposal, not a commitment: version numbers show order, not dates, and what a release left open stays listed under its theme. Items marked **Gap** describe current behaviour found in the source code.
 
 **Effort:** S = small, contained change · M = several files or new UI · L = new subsystem
 

@@ -254,6 +254,7 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | AS-24 | Steps of the space between icons, and a stored step out of range | Seven, rising, 14 pt in the middle; the nearest valid step | ✓ |
 | AS-25 | Move a photo of a memories collection within its month and to another month; add one later | Moved, unchanged, at the end of its month | ✓ |
 | AS-26 | Step to another item in Quick Look and in Peek, with one item selected and with two | The selected item follows and is scrolled to; two selected items stay selected | ✓ |
+| AS-27 | Move a folder that is used by a sync, a saved layout, a collection, Downloads, the photo frame and the sidebar | All of them follow | ✓ |
 | WS-01 | `transfer` onto a clash without a resolution | `pendingConflict` set; no file changed | ✓ |
 | WS-02 | `transfer` as a move with `.replace` | New content in place, `Moved 1 item to …` | ✓ |
 | WS-03 | `undoLast` after WS-02 | Both original files back; `Undid last action (1 item)`; `canRedo` is true | ✓ |
@@ -277,7 +278,7 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | FC-03 | Its summary | Counts of the top level only | ✓ |
 | FC-04 | By contents | Another date is still the same, equal size with other bytes is different | ✓ |
 | FC-05 | Without subfolders | Folders on both sides stay unmarked; packages are compared | ✓ |
-| FC-06 | With hidden files | Hidden file marked; `.DS_Store` never | ✓ |
+| FC-06 | Hidden files shown in both panes | Hidden file marked; `.DS_Store` never | ✓ |
 | FC-07 | `KnownContents` asked twice, then after a change | Read once, and once more after the change | ✓ |
 | FC-08 | An unreadable subfolder; a missing folder | `unknown`, not `same`; throws | ✓ |
 | FC-09 | A cancelled comparison | `cancelled` | ✓ |
@@ -290,6 +291,10 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | FC-16 | Copy what is missing to the other pane | Compared again; nothing missing | ✓ |
 | FC-17 | Stop comparing | Marks gone, all items listed | ✓ |
 | FC-18 | Third pane compared with the first, then two panes | The comparison ends with its pane | ✓ |
+| FC-19 | Hidden items: shown in one pane only, and deep inside a folder | Marked only where they are listed; a folder that differs only in a hidden file is different | ✓ |
+| FC-20 | The other pane while two of three panes are compared | Always the compared partner | ✓ |
+| FC-21 | Show only differences in the tree, with an item selected inside a folder that disappears | That item is no longer selected; a visible one stays selected | ✓ |
+| FC-22 | Compare with a folder that can't be read | The comparison ends and says why | ✓ |
 | KN-01 | `GridNavigation.target` in two sections of 5 and 4 items, rows of 3 | Up and down keep the column, cross sections and stop on a short row; the ends don't wrap | ✓ |
 | KN-02 | `GridNavigation.columns` for widths around a column boundary, and 0 | As many as fit, at least 1 | ✓ |
 | KN-03 | Arrows, `⇧` with arrows, First and Last in a list | Selection moves, grows and shrinks from its anchor; the view is asked to scroll there | ✓ |
@@ -347,6 +352,8 @@ Source: `Sources/SmartCleanView.swift`, `SpaceLensView.swift`, `AIAgentsView.swi
 | LO-08 | A text with two counts, for 1 and 2 | Each number has its own form | ✓ |
 | LO-09 | Sentences about one item, and “1 of 1” and “1 of 3” | Verb, noun and adjective agree with the number | ✓ |
 | LO-10 | A count with a folder name after it | Both filled in; the noun agrees with the number | ✓ |
+| LO-11 | The summary of a comparison for 1 and 2 items | Each number has its own form | ✓ |
+| LO-12 | Extracted archives in Italian, 1 and 2 | The participle agrees with the number | ✓ |
 | LO-01 | `L10n.s` for 1 and 2 in `en`; 2 in `es` | `""`, `"s"`, `""` | ✓ |
 | LO-02 | Every `AppLanguage`; every key such as `sidebar.trash` that `Sources/` asks for | `resolvedCode` is a known language; no key is shown raw in any language | ✓ |
 
@@ -378,8 +385,9 @@ No case here sends anything to the Trash.
 | PG-10 | `FileCommandState` without a selection, with one, with two panes, on Home | Only commands that would do something are on | ✓ |
 | PG-11 | Enclosing Folder on Home, in a folder, in the top folder of every mounted drive, on the computer page; then Back | Off on Home and the computer page; the folder above; the computer page; Back returns to the drive | ✓ |
 | PG-12 | The computer page without and with a drive selected, while searching, and after leaving it: Open, Get Info, Quick Look, Favorites, Terminal, sharing | They act on the selected drive, and never on the folder behind the page | ✓ |
-| PG-13 | The computer page in a tab: switch away and back, New Tab, open a folder, Back, restore, and from a tag tab | The tab keeps the page and its title until a folder is opened in it; New Tab copies it; the tag keeps its own tab | ✓ |
+| PG-13 | The computer page in a tab: switch away and back, New Tab, open a folder, Back, restore, and from a tag page | The tab keeps the page and its title until a folder is opened in it; New Tab copies it; the page takes the place of the tag in the same tab | ✓ |
 | PG-14 | Get Info set to Finder Plus, then to Finder: one item, the folder on screen, 11 items, and when Finder refuses | The app's own sheet; Finder's window; the sheet for more than 10 items and when Finder refuses | ✓ |
+| PG-15 | Click a favorite, a tag and the computer page that another tab already shows, with one and two panes and from Home | It opens in the selected tab and pane; the other tab stays as it was | ✓ |
 | SH-01 | Press the default button of the New Folder sheet | The folder is made; no crash | ✓ |
 | SH-02 | The same for New Folder with Selection | Both files are inside | ✓ |
 | SH-03 | The same for Rename | No crash | ✓ |
@@ -402,6 +410,8 @@ No case here sends anything to the Trash.
 | TB-05 | Split a tab with each choice of New panes show; add a third pane later; an unknown stored choice | Copy of the active pane with its view; the computer page; top of the drive; the tab's first folder, then what the pane showed last. Panes already shown and the recents stay as they were | ✓ |
 | TB-06 | The computer page in one of two panes: focus, commands, copy to it, Swap Panes, open a drive, Up, Back, one pane again, restore, a saved layout | Only that pane is at the page; nothing acts on the folder behind it; it is kept by swapping, restoring and saved layouts | ✓ |
 | TB-07 | New Tab with each choice of New tabs show; Open in New Tab; a layout chosen with no tab open | The active pane's folder with its view; the computer page; the folder asked for; a folder | ✓ |
+| TS-01 | Files held over a tab, over it only briefly, and from one tab to the next | Opens after the delay; passing over opens nothing; the last tab counts | ✓ |
+| TS-02 | A file and a tab dragged over the real tab bar, in its three styles | The file opens the tab and stays where it is; the tab changes places | ✓ |
 | PL-01 | Add a favorite by two spellings of its path, and a web link | Held once; removed by either spelling | ✓ |
 | PL-02 | Add a location: folder, same folder, file, missing, web link | Only the folder, once | ✓ |
 | PL-03 | `sidebarItem` for an added location, the Trash, any folder | `.location`, `.trash`, `.folder` | ✓ |
@@ -451,6 +461,7 @@ No case here sends anything to the Trash.
 | OW-04 | Open With menu of a text file | Default app first, with its icon; Other… last | ✓ |
 | OW-05 | …of a folder, a file and a folder, a protected file, a file in the Trash | No Open With | ✓ |
 | OW-06 | Open a file with an app that is gone | Error shown; not in the recents | ✓ |
+| OW-07 | Two files of one type, one of them with an app of its own | No common default | ✓ |
 | QK-01 | Installed Automator workflows: for any file, folders and pictures, for text, for Safari, of another kind, turned off in both ways, twice by the same name, damaged | Only those that take files in Finder and are on, by name, each once | ✓ |
 | QK-02 | Which of them take a text file, a file without extension, a folder, two pictures, a picture and a folder | Those that take every item | ✓ |
 | QK-03 | Finder's own actions for a picture, a picture and a PDF, a PDF, a text file, a folder, nothing, and with Rotate turned off for Finder | Rotate Left, Create PDF and Remove Background where they fit | ✓ |
@@ -459,6 +470,10 @@ No case here sends anything to the Trash.
 | QK-06 | Create PDF from a picture, from two pictures and a PDF, and with a broken picture | One page; three pages; no PDF | ✓ |
 | QK-07 | The Quick Actions menu of a picture and a folder, a protected file, a file in the Trash | There for the first two only | ✓ |
 | QK-08 | Run a workflow that starts, and one that doesn't | Gets the files; an error is shown | ✓ |
+| QK-09 | Rotate Left on a locked and a read-only picture | The locked one is refused, with nothing left behind; the other keeps its permissions | ✓ |
+| QK-10 | Rotate Left and Create PDF with a TIFF of three pages | Every page turned; three pages | ✓ |
+| QK-11 | Create PDF with a password-protected PDF | Refused with a reason; no PDF | ✓ |
+| QK-12 | Two workflows with similar names, one turned off | Only the one with exactly that name is hidden | ✓ |
 | CM-01 | Context menu of a folder, two folders, a file, a folder and a file | Open in New Tab and Open in New Panel after Open, for folders only | ✓ |
 | CM-02 | The same menus: Share, Open in Terminal and in Editor, and what moved to Advanced Operations | Not in the main menu | ✓ |
 | CM-03 | Advanced Operations of the same items | Paste into Folder and Tidy only for one folder; Flat Copy only with a folder | ✓ |
@@ -476,8 +491,9 @@ No case here sends anything to the Trash.
 | TV-10 | Rename, Undo, duplicate a tagged and an untagged file | The page follows at once and selects the result; the untagged copy stays out | ✓ |
 | TV-11 | Context menu of a file, a folder and two items, on the page and in a folder | The same, with Show in Folder (one item) and Remove Tag added | ✓ |
 | TV-12 | Remove Tag on two items | Both leave the page and keep their other tags | ✓ |
-| TV-13 | Open in New Panel from a tag page | A second pane in a folder tab; the tag keeps its own tab | ✓ |
+| TV-13 | Open in New Panel from a tag page | A second pane in the same tab; Back returns to the tag | ✓ |
 | TV-14 | Leave the page | Nothing stays selected | ✓ |
+| TV-15 | Rename a folder that holds tagged files | The files inside it stay on the page, in order | ✓ |
 | DR-01 | Drag pictures of a folder, a picture, a text file and an item out of sight, in four views | As large as the icon, over their own cell; the last one without a picture | ✓ |
 | DR-02 | Place of the icon of a file, a folder and a row | Centred; 0.72 high; at the left edge | ✓ |
 | TG-05 | …a file that is no database, and none | Empty; nothing created | ✓ |
@@ -488,6 +504,8 @@ No case here sends anything to the Trash.
 | CP-07 | End and Home on the computer page, in each of its five views | The last and the first entry; Quick Look follows | ✓ |
 | CP-08 | Rename with a drive, a folder inside it, both, and Network selected; empty names and names with / or : | Offered for one drive that allows it or for one item inside; bad names are refused | ✓ |
 | CP-09 | A drive gets another path while a folder on it is open | The tab, its history, the selection, Undo, favorites and saved tabs follow; a drive with a similar name is left alone | ✓ |
+| CP-10 | A drive and a file selected together; a file inside a drive | No drive command for the mix; Share and AirDrop get the file | ✓ |
+| CP-11 | Check a drive before renaming it: the same one, another at its path, none | Only the same drive is renamed | ✓ |
 | LC-01, 02 | Click Date Modified, Size and Name twice each in the list and the tree; then sort by Kind from the menu | Latest, largest and A first, then the reverse; the arrow follows the menu | ✓ |
 | LC-03 | The columns at first, and the menu of the header | Date Modified, Size, Kind; every column offered, Name fixed | ✓ |
 | LC-04 | Show Comments and hide Kind in the list while another pane shows the tree | Both change; comments are read only from then on | ✓ |
@@ -513,6 +531,8 @@ No case here sends anything to the Trash.
 | KN-21 | The character the Delete key sends | Counts as Delete, so `⌘⌫` moves to the Trash | ✓ |
 | KN-08 | Two files selected in a deeper column; `DirectoryLoader.item` | The browser knows both; one item is read, a missing one is not | ✓ |
 | KN-09 | Refresh with two files selected in a deeper column; delete one, refresh; switch to icons | Both stay; the deleted one goes; nothing out of sight stays selected | ✓ |
+
+The browsing suite also asks the compiler for every text in `Sources/` and fails if one of them is missing from a language's tables, so a new text can't ship untranslated.
 
 ### 5.5 Already covered, don't duplicate
 

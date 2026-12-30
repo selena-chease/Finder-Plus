@@ -211,6 +211,7 @@ Priority: **P0** data safety and core use, **P1** main features, **P2** secondar
 6. Copy a file here, then check the clipboard: `osascript -e 'the clipboard as «class furl»'`. → The file's path, so Finder can paste it.
 7. Edit → Select All, in Icons, List, Tree and Gallery. → Every item in the folder is selected. While typing in the search field it selects the text instead.
 8. Drag a file to the disk image from US-19. → Copied, not moved. `⌘`-drag moves it.
+9. Drag a file from a tab with two panes onto another tab, wait until it opens, and drop it in the empty space on the left, then again on the right. → Moved both times, with the tabs at the top and in the sidebar. Let go on the tab itself. → Only the tab opens.
 
 ### US-06 Tabs and session restore (P1)
 1. Open three tabs on different folders. Rename one, colour one, pin one.
@@ -218,6 +219,7 @@ Priority: **P0** data safety and core use, **P1** main features, **P2** secondar
 3. Set two panes in one tab only. → Other tabs keep one pane.
 4. Quit and relaunch. → Order, title, colour, pin, folders and pane layout restored.
 5. Kill the app with `kill -9` two seconds after a change, then relaunch. → The change is kept; no `store.corrupt-*` file.
+6. With `Alpha` open in the first tab, select the second tab and click `Alpha` in the sidebar. → It opens in the second tab; the first stays as it was. The same for a tag and the computer page, and for the second of two panes.
 
 ### US-07 Search (P0)
 1. In `Alpha`, search `needle` in the current folder. → `qa-needle-name.txt` only.
@@ -378,6 +380,20 @@ The app shows the test home's Trash. The setup script put `qa-returning.txt` the
 4. Drag one item, then three selected ones, from the icon view to the desktop with `⌥` held. → The icons keep the size they have in the window and their places next to each other; a badge shows the number.
 5. Open a tag's page and do the same. Drop a file on a folder there. → As in a folder.
 6. Turn off each switch in Settings → Features. → The section leaves the sidebar; Network also takes Connect to Server… out of the Go menu. Turn it on again: saved items are still there.
+
+### US-28 Compare folders (P1)
+*As a user I see what differs between two folders and copy only that.*
+
+1. Open two folders side by side with one item missing on each side, one newer and two equal; press **Compare** (`⌃⌘C`). → Marks in both panes and the counts in the bar.
+2. Select → Missing items, then `F5`. → Only those are copied, and the marks update.
+3. Turn on Show Only Differences. → Equal items leave both panes.
+4. Close the second pane. → The comparison ends.
+
+### US-29 Quick Actions, columns and AirDrop (P1)
+1. Right-click a picture → Quick Actions → Rotate Left, then Undo; then Create PDF. → Turned and back; a PDF next to the picture.
+2. In List, click Date Modified twice, then right-click the header and add a column. → Latest first, then oldest first; the column stays after a relaunch.
+3. Select a file and click AirDrop. → macOS's AirDrop window lists that file. Cancel it.
+4. Open Applications. → No app that Finder leaves out; `⇧⌘.` shows them.
 
 ## 5. Execution order
 
