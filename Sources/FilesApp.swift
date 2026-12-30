@@ -9,6 +9,12 @@ struct FilesApp: App {
     @State private var store = AppStore()
     @State private var folderStats = FolderStats()
 
+    init() {
+        // The app has tabs of its own. Those of macOS would add “Show Tab Bar” and
+        // “Show All Tabs” to the View menu, which know nothing of them.
+        NSWindow.allowsAutomaticWindowTabbing = false
+    }
+
     var body: some Scene {
         WindowGroup(id: "main") {
             // The reader answers for the window's smallest size. Without it, SwiftUI
@@ -699,6 +705,13 @@ struct FilesCommands: Commands {
             Toggle("as Gallery", isOn: shows(.gallery))
                 .keyboardShortcut("3")
                 .disabled(!can.changeView)
+            // The same setting as in Settings › Appearance.
+            Picker("File Previews", selection: Binding(get: { store?.filePreviewStyle ?? .filled },
+                                                       set: { store?.filePreviewStyle = $0 })) {
+                Text("Filled").tag(FilePreviewStyle.filled)
+                Text("Finder").tag(FilePreviewStyle.finder)
+            }
+            .disabled(store == nil)
             Button(window?.focusedBrowser.showHidden == true ? "Hide Hidden Files" : "Show Hidden Files") {
                 if let window { window.focusedBrowser.showHidden.toggle() }
             }

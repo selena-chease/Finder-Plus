@@ -741,7 +741,7 @@ A beállítások (**⌘,**) hét lapon vannak: Általános, Megjelenés, Ablak �
 | Alkalmazásikon | Megjelenés | Hét változat: Finder Plus, Üvegmappa, Éjfél, Naplemente, Smaragd, Fájlok, világos és Fájlok, sötét |
 | Ablakháttér | Megjelenés | Alapértelmezett, sötét vagy világos, a sötét és a világos témához külön |
 | Ikonméret és Ikonok közötti távolság | Megjelenés | 7-7 fokozat |
-| Fájlelőnézetek | Megjelenés | Ikonnézetben kitöltött, vagy olyan, mint a Finderben |
+| Fájlelőnézetek | Megjelenés | Ikonnézetben kitöltött, vagy olyan, mint a Finderben; a Nézet menü **Fájlelőnézetek** pontjában is |
 | Elemek háttere | Megjelenés | Ikonnézetben keretes kártya minden elem mögött |
 | Infógomb és típuscímkék | Megjelenés | Ikonnézetben a mappák „i” gombja, amely az infópanelt nyitja meg, és a fájlok típuscímkéje (például TXT) |
 | Lapok és mappa visszaállítása indításkor | Ablak és lapok |  |

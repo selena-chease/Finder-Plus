@@ -741,7 +741,7 @@ Settings (**⌘,**) has seven pages: General, Appearance, Window & Tabs, Feature
 | App icon | Appearance | Seven versions: Finder Plus, Glass Folder, Midnight, Sunset, Emerald, Files Light and Files Dark |
 | Window background | Appearance | Default, dark or light, separately for the dark and the light theme |
 | Icon size and Space between icons | Appearance | 7 steps each |
-| File previews | Appearance | In icon view, filled or as Finder draws them |
+| File previews | Appearance | In icon view, filled or as Finder draws them; also under **File Previews** in the View menu |
 | Item backgrounds | Appearance | A card with a border behind each item in icon view |
 | Info button and type labels | Appearance | In icon view, the “i” button on folders, which opens the inspector, and the type label on files (such as TXT) |
 | Restoring tabs and the folder at startup | Window & Tabs |  |
