@@ -93,7 +93,7 @@ Every item should keep the promises the app already makes:
 - [ ] **Update checks** (M). Opt-in, with signed updates and release notes.
 - [ ] **Continuous integration** (S). GitHub builds the app on every push to `main` and runs all suites for every tag. Run them on each pull request too.
 - [ ] **Wider test coverage** (M). Add cases for drives that disconnect during a transfer, and close the scrolling and resizing findings left open in the [UX results](Tests/Plans/results/ux-2026-12-28.md).
-- [ ] **Project housekeeping** (S). Add a license, changelog and contribution guide. Releases are tagged up to 1.4, but an old commit is labelled v1.9.
+- [ ] **Project housekeeping** (S). Add a changelog and contribution guide. Releases are tagged up to 1.4, but an old commit is labelled v1.9.
 
 ### Experience
 

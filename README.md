@@ -170,6 +170,10 @@ Found a problem or have an idea? [Open an issue](https://github.com/selena-cheas
 | [AirPlay Plus](https://selena-chease.github.io/AirPlay-Plus/) | Streams almost any video to your Apple TV |
 | [Clipboard Plus](https://selena-chease.github.io/Clipboard-Plus/) | A clipboard history with search, boards and sync |
 
+## License
+
+Development and testing are free; personal and commercial use needs a purchased license. See [LICENSE.md](LICENSE.md).
+
 ---
 
 Finder Plus is an independent project, not affiliated with or endorsed by Apple.
