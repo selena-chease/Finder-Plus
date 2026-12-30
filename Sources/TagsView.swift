@@ -515,12 +515,20 @@ private struct TagPage: View {
         .onChange(of: tagName) { _, _ in takeKeyboard() }
         .onChange(of: viewModeRaw, initial: true) { old, new in
             browser.viewMode = viewMode.browserMode
+            browser.tagNamesEditable = viewMode == .standardIcons
             renamingURL = nil
             // The table takes the keyboard with it when another view replaces it.
             if old != new { takeKeyboardBack() }
         }
         .onChange(of: window.peekState == nil) { _, closed in if closed, !window.peekOpenedFromTable { takeKeyboardBack() } }
         .onChange(of: renamingURL == nil) { _, ended in if ended { takeKeyboardBack() } }
+        .onChange(of: browser.renameRequest) { _, request in
+            guard let request else { return }
+            browser.renameRequest = nil
+            browser.selection = [request]
+            renameText = request.lastPathComponent
+            renamingURL = request
+        }
         .onKeyPress(phases: [.down, .repeat], action: navigate)
         .onKeyPress(.space) {
             guard acceptsKeys else { return .ignored }
@@ -773,7 +781,7 @@ private struct TagPage: View {
             }
             .contextMenu { SelectionContextMenu(url: item.url, browser: browser) }
         if item.isBrowsable, viewMode != .gallery {
-            base.dropDestination(for: URL.self) { urls, _ in
+            base.takesFiles { urls in
                 window.drop(urls, onto: item.url, copy: NSEvent.modifierFlags.contains(.option))
                 return true
             }

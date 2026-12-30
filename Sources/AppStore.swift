@@ -317,6 +317,8 @@ final class AppStore: ObservableObject {
     @Published var freeableHint: Int64?
     @Published var packageCountHint: Int?
     @Published private(set) var cachedVolumes: [URL] = []
+    /// The paths of the drives that can be ejected.
+    @Published private(set) var ejectableVolumes: Set<String> = []
     /// Goes up whenever the drives were looked up, also when they are still the same.
     @Published private(set) var volumeScans = 0
     /// The standard user folders, listed under Locations.
@@ -540,8 +542,10 @@ final class AppStore: ObservableObject {
                 .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs")
             let cloud = FileManager.default.fileExists(atPath: cloudURL.path) ? cloudURL : nil
             let folders = Self.standardFolders.filter { FileManager.default.fileExists(atPath: $0.path) }
+            let ejectable = Set(vols.filter { (try? $0.resourceValues(forKeys: URLResourceValues.ejectKeys))?.canEject == true }.map(\.path))
             await MainActor.run {
                 self.cachedVolumes = vols
+                if self.ejectableVolumes != ejectable { self.ejectableVolumes = ejectable }
                 self.volumeScans += 1
                 if self.userFolders != folders { self.userFolders = folders }
                 self.cachedICloudDrive = cloud

@@ -259,6 +259,7 @@ struct ShelfView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .help("Close")
             .accessibilityLabel("Close")
         }
         .padding(.top, 22)
@@ -295,7 +296,7 @@ struct ShelfView: View {
         .padding(.horizontal, 6)
         .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.08)))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.white.opacity(0.12)))
-        .dropDestination(for: URL.self) { urls, _ in
+        .takesFiles(RoundedRectangle(cornerRadius: 10)) { urls in
             let isCopy = NSEvent.modifierFlags.contains(.option)
             shelf.dropOnPinned(urls, folder: url, copy: isCopy)
             return true
@@ -334,7 +335,7 @@ struct ShelfView: View {
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.06)))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.white.opacity(0.1), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
-        .dropDestination(for: URL.self) { urls, _ in
+        .takesFiles(RoundedRectangle(cornerRadius: 10)) { urls in
             shelf.hold(urls)
             return true
         }

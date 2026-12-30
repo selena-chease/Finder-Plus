@@ -70,6 +70,7 @@ struct FileTreeView: View {
                         .font(.system(size: 9, weight: .bold))
                         .foregroundStyle(Theme.secondary)
                         .rotationEffect(.degrees(row.isExpanded ? 90 : 0))
+                        .animation(Theme.motion(.easeInOut(duration: 0.15)), value: row.isExpanded)
                         .frame(width: 16, height: 18)
                         .contentShape(Rectangle())
                 }

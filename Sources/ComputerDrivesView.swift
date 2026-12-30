@@ -92,7 +92,7 @@ struct ComputerVolumeItem: Identifiable, Hashable {
             let isRoot = (rv?.volumeIsRootFileSystem ?? false) || path == "/"
             let isLocal = rv?.volumeIsLocal ?? true
             let category: Category = isRoot ? .startup : (isLocal ? .removable : .remote)
-            let canEject = !isRoot && ((rv?.volumeIsEjectable ?? false) || (rv?.volumeIsRemovable ?? false) || !isLocal || !(rv?.volumeIsInternal ?? true))
+            let canEject = !isRoot && rv?.canEject ?? !isLocal
             let name = disk?.name ?? rv?.volumeName ?? url.displayName
             items.append(ComputerVolumeItem(
                 url: url,
@@ -224,8 +224,9 @@ extension WindowState {
         }
     }
 
-    func eject(_ drive: ComputerVolumeItem) {
-        let url = drive.url, name = drive.name
+    func eject(_ drive: ComputerVolumeItem) { eject(drive.url, named: drive.name) }
+
+    func eject(_ url: URL, named name: String) {
         Task {
             do {
                 try await Task.detached(priority: .userInitiated) {
@@ -507,5 +508,15 @@ struct ComputerStatusBar: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 6)
         .background(Theme.sidebarBG.opacity(0.55))
+    }
+}
+
+extension URLResourceValues {
+    static let ejectKeys: Set<URLResourceKey> = [.volumeIsRootFileSystemKey, .volumeIsLocalKey, .volumeIsEjectableKey, .volumeIsRemovableKey, .volumeIsInternalKey]
+
+    /// Whether a drive read with `ejectKeys` can be taken out: a disk image, an external drive or a server.
+    var canEject: Bool {
+        volumeIsRootFileSystem != true
+            && (volumeIsEjectable == true || volumeIsRemovable == true || volumeIsLocal == false || volumeIsInternal == false)
     }
 }

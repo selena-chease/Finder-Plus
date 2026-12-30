@@ -6,6 +6,7 @@ struct BrowserContainerView: View {
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
     @State private var layoutName = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 0) {
@@ -21,12 +22,24 @@ struct BrowserContainerView: View {
                 paneGrid
                     .id(window.activeTabID)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    // The files get their final width at once and the inspector slides
+                    // over the free space, like the sidebar.
+                    .transaction(value: window.showPreview) { $0.animation = nil }
                 if window.showPreview {
-                    Divider().overlay(Theme.stroke)
-                    PreviewPane(browser: window.focusedBrowser.showsComputer ? window.focusedBrowser.drives : window.focusedBrowser)
-                    .frame(width: 268)
+                    HStack(spacing: 0) {
+                        Divider().overlay(Theme.stroke)
+                        PreviewPane(browser: window.focusedBrowser.showsComputer ? window.focusedBrowser.drives : window.focusedBrowser)
+                            .frame(width: 268)
+                    }
+                    // Its own background lets what is behind it show through.
+                    .background(Theme.windowBG)
+                    .transition(.move(edge: .trailing))
+                    // Above the files, which already fill its place while it slides out.
+                    .zIndex(1)
                 }
             }
+            .clipped()
+            .animation(Theme.motion(.easeInOut(duration: 0.24), reduce: reduceMotion), value: window.showPreview)
             Divider().overlay(Theme.stroke)
             if window.focusedBrowser.showsComputer { ComputerStatusBar(model: window.focusedBrowser.drives) }
             else { StatusBar(browser: window.focusedBrowser) }
@@ -460,6 +473,8 @@ struct HeaderMenu<Content: View>: View {
     let title: String
     var active = false
     @ViewBuilder let content: () -> Content
+    @State private var hovering = false
+    @Environment(\.isEnabled) private var isEnabled
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -475,7 +490,8 @@ struct HeaderMenu<Content: View>: View {
         .fixedSize()
         .padding(.horizontal, 6)
         .frame(height: 30)
-        .background(RoundedRectangle(cornerRadius: 6).fill(active ? Theme.accentSoft : Color.clear))
+        .background(RoundedRectangle(cornerRadius: 6).fill(active ? Theme.accentSoft : hovering && isEnabled ? Theme.strongFill : Color.clear))
+        .onHover { hovering = $0 }
         .help(L10n.ui(title, locale))
         .accessibilityLabel(L10n.ui(title, locale))
     }
@@ -748,6 +764,7 @@ struct HeaderButton: View {
     var active = false
     let action: () -> Void
     @State private var hovering = false
+    @Environment(\.isEnabled) private var isEnabled
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -756,7 +773,7 @@ struct HeaderButton: View {
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(active ? Theme.accentText : Theme.secondary)
                 .frame(width: 32, height: 30)
-                .background(RoundedRectangle(cornerRadius: 6).fill(active ? Theme.accentSoft : hovering ? Theme.strongFill : Color.clear))
+                .background(RoundedRectangle(cornerRadius: 6).fill(active ? Theme.accentSoft : hovering && isEnabled ? Theme.strongFill : Color.clear))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -797,6 +814,7 @@ struct BrowserTabBar: View {
                     }
                 }
                 .padding(.top, 5)
+                .animatesTabs(window.orderedTabs)
             }
             HeaderButton(symbol: "plus", title: "New Tab") {
                 window.newTab()
@@ -827,16 +845,85 @@ private struct TabScroller<Content: View>: View {
     }
 }
 
+private struct TabMotion: ViewModifier {
+    let ids: [UUID]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.animation(Theme.motion(.easeInOut(duration: 0.18), reduce: reduceMotion), value: ids)
+    }
+}
+
+private extension View {
+    /// Tabs make room when one is opened, closed or moved. Resizing the window
+    /// or switching tabs changes no order, so neither is animated.
+    func animatesTabs(_ tabs: [TabModel]) -> some View { modifier(TabMotion(ids: tabs.map(\.id))) }
+}
+
+/// Moves a tab dragged onto another one before or after it. A line shows where it goes.
 private struct TabReorderDrop: ViewModifier {
     let tab: TabModel
     @EnvironmentObject var window: WindowState
+    @State private var width: CGFloat = 0
+    @State private var edge: SidebarInsertionEdge?
 
     func body(content: Content) -> some View {
-        content.dropDestination(for: String.self) { values, _ in
-            guard let first = values.first, let id = UUID(uuidString: first), window.tabs.contains(where: { $0.id == id }) else { return false }
-            window.moveTab(dragged: id, before: tab.id)
-            return true
+        content
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .overlay(alignment: edge == .after ? .trailing : .leading) {
+                if edge != nil {
+                    Capsule().fill(Theme.accent).frame(width: 2.5).padding(.vertical, 4)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            .onDrop(of: [.plainText], delegate: TabDropDelegate(target: tab, window: window, width: width, edge: $edge))
+    }
+}
+
+private struct TabDropDelegate: DropDelegate {
+    let target: TabModel
+    let window: WindowState
+    let width: CGFloat
+    @Binding var edge: SidebarInsertionEdge?
+
+    /// Pinned tabs stay in front of the others, so a tab can't cross over.
+    private var dragged: TabModel? {
+        guard let id = window.draggedTab, id != target.id, let tab = window.tabs.first(where: { $0.id == id }),
+              tab.pinned == target.pinned else { return nil }
+        return tab
+    }
+
+    /// Nil where letting go would leave the tab in its place.
+    private func edge(for info: DropInfo) -> SidebarInsertionEdge? {
+        guard let dragged else { return nil }
+        let edge: SidebarInsertionEdge = info.location.x < width / 2 ? .before : .after
+        let order = window.orderedTabs.map { $0.id.uuidString }
+        let moved = SidebarOrdering.insert(order, source: dragged.id.uuidString, at: SidebarInsertion(row: target.id.uuidString, edge: edge))
+        return moved == order ? nil : edge
+    }
+
+    func validateDrop(info: DropInfo) -> Bool { dragged != nil }
+    func dropEntered(info: DropInfo) { edge = edge(for: info) }
+    func dropExited(info: DropInfo) { edge = nil }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        let new = edge(for: info)
+        if new != edge { edge = new }
+        return DropProposal(operation: .move)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        let place = edge(for: info), id = window.draggedTab
+        edge = nil
+        window.draggedTab = nil
+        guard let place, let id, let provider = info.itemProviders(for: [.plainText]).first else { return false }
+        // Other text can be dropped here too, after a tab that was let go elsewhere.
+        _ = provider.loadObject(ofClass: String.self) { [window, target] text, _ in
+            guard text == id.uuidString else { return }
+            DispatchQueue.main.async { window.moveTab(dragged: id, target: target.id, edge: place) }
         }
+        return true
     }
 }
 
@@ -846,6 +933,10 @@ struct TabContextMenu: ViewModifier {
     @EnvironmentObject var window: WindowState
     @State private var showRename = false
     @State private var renameText = ""
+
+    private func hasColor(_ name: String?) -> Binding<Bool> {
+        Binding(get: { tab.colorName == name }, set: { _ in tab.colorName = name; window.persistTabs() })
+    }
 
     func body(content: Content) -> some View {
         content
@@ -857,9 +948,9 @@ struct TabContextMenu: ViewModifier {
                     showRename = true
                 }
                 Menu("Color") {
-                    Button("None") { tab.colorName = nil; window.persistTabs() }
+                    Toggle("None", isOn: hasColor(nil))
                     ForEach(TabColor.names, id: \.self) { name in
-                        Button(L10n.ui(name)) { tab.colorName = name; window.persistTabs() }
+                        Toggle(L10n.ui(name), isOn: hasColor(name))
                     }
                 }
                 Divider()
@@ -870,6 +961,7 @@ struct TabContextMenu: ViewModifier {
                         window.closeTab(other.id)
                     }
                 }
+                .disabled(!window.tabs.contains { $0.id != tab.id && !$0.pinned })
             }
             .alert("Rename Tab", isPresented: $showRename) {
                 TextField("Title", text: $renameText)
@@ -887,6 +979,7 @@ struct TabChip: View {
     @ObservedObject var tab: TabModel
     @ObservedObject var browser: BrowserModel
     @EnvironmentObject var window: WindowState
+    @State private var hovering = false
 
     init(tab: TabModel) {
         self.tab = tab
@@ -914,6 +1007,7 @@ struct TabChip: View {
             }
             .buttonStyle(.plain)
             .onDrag {
+                window.draggedTab = tab.id
                 return NSItemProvider(object: tab.id.uuidString as NSString)
             }
             if tab.pinned {
@@ -925,6 +1019,7 @@ struct TabChip: View {
                     Image(systemName: "xmark")
                         .font(.system(size: 8, weight: .bold))
                         .foregroundStyle(Theme.secondary)
+                        .hoverFill(Circle().inset(by: -5))
                         .frame(width: 24, height: 24)
                         .contentShape(Rectangle())
                 }
@@ -939,9 +1034,10 @@ struct TabChip: View {
         .frame(height: 34)
         .background(
             UnevenRoundedRectangle(topLeadingRadius: 8, topTrailingRadius: 8)
-                .fill(isActive ? Theme.windowBG : Theme.subtleFill)
+                .fill(isActive ? Theme.windowBG : hovering ? Theme.strongFill : Theme.subtleFill)
         )
         .contentShape(Rectangle())
+        .onHover { hovering = $0 }
         .accessibilityAddTraits(isActive ? .isSelected : [])
         .modifier(TabContextMenu(tab: tab))
     }
@@ -977,6 +1073,7 @@ private struct FinderTabBar: View {
                         }
                     }
                     .padding(Self.inset)
+                    .animatesTabs(tabs)
                 }
             }
             .frame(height: Self.height)
@@ -1033,6 +1130,7 @@ private struct LegacyTabBar: View {
                                 .modifier(TabReorderDrop(tab: tab))
                         }
                     }
+                    .animatesTabs(tabs)
                 }
             }
             Button { window.newTab() } label: {
@@ -1106,7 +1204,10 @@ private struct FinderTab: View {
             .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .onDrag { NSItemProvider(object: tab.id.uuidString as NSString) }
+        .onDrag {
+            window.draggedTab = tab.id
+            return NSItemProvider(object: tab.id.uuidString as NSString)
+        }
         .overlay(alignment: .leading) { leadingControl.padding(.leading, 4) }
         .overlay(alignment: .trailing) {
             if showsSeparator {
@@ -1162,10 +1263,17 @@ struct PathBreadcrumbsView: View {
                                 .font(.system(size: 8, weight: .semibold))
                                 .foregroundStyle(Theme.tertiary)
                         }
-                        Button(url.displayName) { browser.navigate(to: url) }
-                            .buttonStyle(.plain)
-                            .font(.system(size: compact ? 10.5 : 11, weight: index == crumbs.count - 1 ? .semibold : .regular))
-                            .foregroundStyle(index == crumbs.count - 1 ? Theme.text : Theme.secondary)
+                        Button { browser.navigate(to: url) } label: {
+                            Text(url.displayName)
+                                .font(.system(size: compact ? 10.5 : 11, weight: index == crumbs.count - 1 ? .semibold : .regular))
+                                .foregroundStyle(index == crumbs.count - 1 ? Theme.text : Theme.secondary)
+                                // Reaches into the space around the name, so the bar stays as high as it was.
+                                .padding(.horizontal, 3).padding(.vertical, 2)
+                                .contentShape(Rectangle())
+                                .hoverFill(RoundedRectangle(cornerRadius: 4))
+                                .padding(.horizontal, -3).padding(.vertical, -2)
+                        }
+                        .buttonStyle(.plain)
                     }
                     Color.clear.frame(width: 1, height: 1).id(Self.end)
                 }
@@ -1274,6 +1382,7 @@ struct IconSizeSlider: View {
                 .statusBarHitArea(compact)
         }
         .buttonStyle(.plain)
+        .disabled(!(0..<AppStore.iconSizeSteps.count).contains(store.iconSizeStep + delta))
         .help(label)
         .accessibilityLabel(label)
     }
@@ -1323,6 +1432,7 @@ struct IconSpacingSlider: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .disabled(!(0..<AppStore.iconSpacings.count).contains(store.iconSpacing + delta))
         .help(label)
         .accessibilityLabel(label)
     }
@@ -1356,6 +1466,8 @@ struct DualPaneActionBar: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .background(Capsule().fill(isOn ? Theme.accent : Theme.subtleFill))
+                .contentShape(Capsule())
+                .hoverFill()
         }
         .buttonStyle(.plain)
         .fixedSize()
@@ -1374,6 +1486,8 @@ struct DualPaneActionBar: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .background(Capsule().fill(Theme.subtleFill))
+                .contentShape(Capsule())
+                .hoverFill()
         }
         .buttonStyle(.plain)
         .disabled(browser.selection.isEmpty || browser.showsComputer || otherBrowser.showsComputer)
@@ -1532,7 +1646,7 @@ struct BrowserPane: View {
                 GalleryView(browser: browser)
             }
             if browser.isLoading && browser.items.isEmpty {
-                ProgressView().controlSize(.small)
+                LateSpinner()
             } else if browser.items.isEmpty && browser.treeRows.isEmpty && !browser.isLoading {
                 VStack(spacing: 8) {
                     Image(systemName: browser.obstacle == .noAccess ? "lock" : "folder")
@@ -1569,6 +1683,14 @@ struct BrowserPane: View {
         .onChange(of: isFocused) { _, _ in if NSApp.currentEvent?.type == .keyDown { takeKeyboard() } }
         .onChange(of: window.peekState == nil) { _, closed in if closed { takeKeyboardBack() } }
         .onChange(of: renamingURL == nil) { _, ended in if ended { takeKeyboardBack() } }
+        .onChange(of: browser.renameRequest) { _, request in
+            guard let request else { return }
+            browser.renameRequest = nil
+            window.focusedPaneIndex = paneIndex
+            browser.selection = [request]
+            renameText = request.lastPathComponent
+            renamingURL = request
+        }
         .onKeyPress(phases: [.down, .repeat], action: navigate)
         .onKeyPress(.space) {
             guard isFocused, window.peekState == nil, !window.showSearch, renamingURL == nil else { return .ignored }
@@ -1621,7 +1743,7 @@ struct BrowserPane: View {
             }
             return .ignored
         }
-        .dropDestination(for: URL.self) { urls, _ in
+        .takesFiles(Rectangle(), filled: false) { urls in
             let copy = NSEvent.modifierFlags.contains(.option)
             window.drop(urls, onto: browser.directory, copy: copy)
             return true
@@ -1913,7 +2035,7 @@ private struct IconCell: View, Equatable {
 
     var body: some View {
         if item.isBrowsable {
-            base.dropDestination(for: URL.self) { urls, _ in
+            base.takesFiles { urls in
                 let copy = NSEvent.modifierFlags.contains(.option)
                 window.drop(urls, onto: item.url, copy: copy)
                 return true
@@ -2500,11 +2622,9 @@ struct ItemContextMenu: View {
         }
         Divider()
         if urls.count == 1, let url = urls.first {
-            Button("Rename…") {
+            Button(browser.map(window.renamesInPlace) == true ? "Rename" : "Rename…") {
                 // The listing doesn't have the files of a deeper column.
-                if let item = item(url) ?? DirectoryLoader.item(url) {
-                    window.sheet = .rename(item)
-                }
+                if let item = item(url) ?? DirectoryLoader.item(url) { window.beginRename(item, in: browser) }
             }
             if isFolder(url) {
                 Button(store.isPinned(url) ? "Unpin from Home" : "Pin to Home") { store.togglePin(url) }
@@ -2595,7 +2715,10 @@ struct NewFolderSheet: View {
     var items: [URL] = []
     @EnvironmentObject var window: WindowState
     @Environment(\.dismiss) private var dismiss
-    @State private var name = L("untitled folder")
+    @State private var name = Self.usualName
+    /// The name proposed, which stays the same while another one is typed.
+    @State private var proposed = Self.usualName
+    private static var usualName: String { L("untitled folder") }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -2603,6 +2726,7 @@ struct NewFolderSheet: View {
             TextField("Name", text: $name)
                 .textFieldStyle(.roundedBorder)
                 .frame(minWidth: 340)
+                .background(NameSelection(name: proposed, isFolder: true).id(proposed))
                 .onSubmit(create)
             HStack {
                 Spacer()
@@ -2614,6 +2738,14 @@ struct NewFolderSheet: View {
             }
         }
         .padding(20)
+        .task {
+            // Finder's "untitled folder 2" when the usual name is taken. The disk may be slow.
+            let usual = Self.usualName, parent = parent
+            let free = await Task.detached(priority: .userInitiated) {
+                FileOps.uniqueDestination(for: parent.appendingPathComponent(usual, isDirectory: true), in: parent, isFolder: true).lastPathComponent
+            }.value
+            if name == usual, free != usual { name = free; proposed = free }
+        }
     }
 
     private func create() {
@@ -2628,7 +2760,14 @@ struct RenameSheet: View {
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
     @Environment(\.dismiss) private var dismiss
-    @State private var name: String = ""
+    @State private var name: String
+
+    init(item: FileItem) {
+        self.item = item
+        _name = State(initialValue: Self.currentName(of: item))
+    }
+
+    private static func currentName(of item: FileItem) -> String { item.drive?.name ?? item.url.lastPathComponent }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -2636,6 +2775,7 @@ struct RenameSheet: View {
             TextField("New name", text: $name)
                 .textFieldStyle(.roundedBorder)
                 .frame(minWidth: 340)
+                .background(NameSelection(name: Self.currentName(of: item), isFolder: item.isDirectory || item.drive != nil))
                 .onSubmit(rename)
             HStack {
                 Spacer()
@@ -2647,7 +2787,6 @@ struct RenameSheet: View {
             }
         }
         .padding(20)
-        .onAppear { name = item.drive?.name ?? item.url.lastPathComponent }
     }
 
     private func rename() {

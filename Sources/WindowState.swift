@@ -308,6 +308,8 @@ final class WindowState: ObservableObject {
     private var isNavigatingHistory = false
     @Published var tabs: [TabModel] = []
     @Published var activeTabID: UUID?
+    /// The tab being dragged in the tab bar.
+    var draggedTab: UUID?
     @Published var showSidebar = true
     @Published var showPreview = false
     @Published var showSearch = false

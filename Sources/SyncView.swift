@@ -290,9 +290,10 @@ struct SyncEditorSheet: View {
             if panel.runModal() == .OK, let url = panel.url { path.wrappedValue = url.path }
         } label: {
             SyncFolderLabel(title: title, path: path.wrappedValue)
+                .hoverFill(RoundedRectangle(cornerRadius: 9))
         }
         .buttonStyle(.plain)
-        .dropDestination(for: URL.self) { urls, _ in
+        .takesFiles(RoundedRectangle(cornerRadius: 9)) { urls in
             guard let url = urls.first(where: { $0.isFileURL && $0.hasDirectoryPath }) else { return false }
             path.wrappedValue = url.path
             return true

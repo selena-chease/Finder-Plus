@@ -382,10 +382,12 @@ No case here sends anything to the Trash.
 | SH-01 | Press the default button of the New Folder sheet | The folder is made; no crash | ✓ |
 | SH-02 | The same for New Folder with Selection | Both files are inside | ✓ |
 | SH-03 | The same for Rename | No crash | ✓ |
+| SH-04 | New Folder where “untitled folder” is taken | “untitled folder 2” is proposed and made | ✓ |
 | RN-01 | Part of a name selected first: `a.txt`, folder `Trip v1.2`, `.zshrc`, `é.tar.gz` | `a`, all, all, `é.tar` | ✓ |
 | RN-02 | Return on a selected icon | The name can be typed at once, without the extension | ✓ |
 | RN-03 | Type a name, Return | Renamed on disk | ✓ |
 | RN-04 | Type a name, Esc | Unchanged, and typing has ended | ✓ |
+| RN-05 | Rename from a menu, in the icon view and in the list | The name is edited in place; the list asks in a sheet | ✓ |
 | TD-01 | Rename a file, then sort the folder by kind | Both are in the Undo history; only the second counts as a sort | ✓ |
 | TD-02 | Undo once after sorting | The files are back; the rename stays | ✓ |
 | TD-03 | Sort when a name was taken after planning | Stops, overwrites nothing, and the finished part can be undone | ✓ |

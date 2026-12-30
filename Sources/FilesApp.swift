@@ -62,7 +62,7 @@ struct RootView: View {
     @StateObject private var window = WindowState(autoLoad: false)
     @State private var newWorkspaceName = ""
     @State private var newWorkspaceCover = "Purple"
-    @State private var sidebarWidth: CGFloat = 230
+    @State private var sidebarWidth = SidebarWidth.saved
     @State private var sidebarDragStart: CGFloat?
     /// Follows `window.showSidebar` with the animation.
     @State private var sidebarShown = true
@@ -91,13 +91,23 @@ struct RootView: View {
                             Color.clear
                                 .frame(width: 8)
                                 .contentShape(Rectangle())
-                                .gesture(DragGesture(minimumDistance: 1)
+                                .columnResizePointer()
+                                // In the window's coordinates: the divider moves along with the pointer.
+                                .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
                                     .onChanged { value in
                                         let start = sidebarDragStart ?? sidebarWidth
                                         sidebarDragStart = start
-                                        sidebarWidth = min(300, max(205, start + value.translation.width))
+                                        sidebarWidth = SidebarWidth.clamp(start + value.translation.width)
                                     }
-                                    .onEnded { _ in sidebarDragStart = nil })
+                                    .onEnded { _ in
+                                        sidebarDragStart = nil
+                                        SidebarWidth.saved = sidebarWidth
+                                    })
+                                // As in the columns of Finder, a double-click restores the usual width.
+                                .simultaneousGesture(TapGesture(count: 2).onEnded {
+                                    sidebarWidth = SidebarWidth.standard
+                                    SidebarWidth.saved = sidebarWidth
+                                })
                         }
                 }
                 .offset(x: sidebarShown ? 0 : -(sidebarWidth + 5))
@@ -152,37 +162,29 @@ struct RootView: View {
         .sheet(item: $window.sheet) { BrowserSheetView(sheet: $0, window: window) }
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
-                if let progress = window.transferProgress { TransferProgressBanner(progress: progress) }
+                if let progress = window.transferProgress {
+                    TransferProgressBanner(progress: progress).transition(.fromBelow)
+                }
                 if let message = window.statusMessage {
-                    HStack(spacing: 10) {
-                        Text(L10n.ui(message, store.locale)).font(.system(size: 12, weight: .medium))
-                        if window.canUndo, window.undoableMessage == message {
-                            Button("Undo") { window.undoLast() }
-                                .buttonStyle(.plain)
-                                .foregroundStyle(Theme.accentText)
-                        }
-                    }
-                    .foregroundStyle(Theme.text)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 9)
-                    .background(Capsule().fill(Theme.elevated))
-                    .overlay(Capsule().strokeBorder(Theme.stroke))
-                    .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
-                    .task(id: message) {
-                        try? await Task.sleep(nanoseconds: 4_000_000_000)
-                        guard !Task.isCancelled else { return }
-                        if window.statusMessage == message { window.statusMessage = nil }
-                    }
+                    StatusToast(message: message, window: window).transition(.fromBelow)
                 }
             }
+            // Only coming and going moves; the text and the bar inside change at once.
+            .animation(Theme.motion(.easeOut(duration: 0.2), reduce: reduceMotion), value: window.transferProgress?.id)
+            .animation(Theme.motion(.easeOut(duration: 0.2), reduce: reduceMotion), value: window.statusMessage == nil)
             .padding(.bottom, 30)
         }
         .overlay {
-            if window.peekState != nil {
-                PeekView()
-                    .environmentObject(window)
-                    .environmentObject(store)
+            ZStack {
+                if window.peekState != nil {
+                    PeekView()
+                        .environmentObject(window)
+                        .environmentObject(store)
+                        .transition(.opacity)
+                }
             }
+            // Closing is immediate, so the keyboard is back in the folder at once.
+            .animation(window.peekState == nil ? nil : Theme.motion(.easeOut(duration: 0.15), reduce: reduceMotion), value: window.peekState != nil)
         }
         .sheet(isPresented: $window.showGoToFolder) {
             GoToFolderSheet()
@@ -217,6 +219,57 @@ struct RootView: View {
             get: { window.errorMessage != nil },
             set: { if !$0 { window.errorMessage = nil } }
         )
+    }
+}
+
+/// How wide the sidebar is, remembered for new windows and the next start.
+enum SidebarWidth {
+    static let standard: CGFloat = 230
+    private static let key = "sidebarWidth"
+
+    static func clamp(_ width: CGFloat) -> CGFloat { min(300, max(205, width)) }
+
+    static var saved: CGFloat {
+        get { (UserDefaults.standard.object(forKey: key) as? Double).map { clamp($0) } ?? standard }
+        set { UserDefaults.standard.set(Double(newValue), forKey: key) }
+    }
+}
+
+private extension AnyTransition {
+    static var fromBelow: AnyTransition { .move(edge: .bottom).combined(with: .opacity) }
+}
+
+/// What just happened, for four seconds, with Undo when it can be undone. It
+/// stays while the pointer is over it, so Undo doesn't go away under the click.
+private struct StatusToast: View {
+    let message: String
+    // Given by the root view, which has it outside of the environment.
+    @ObservedObject var window: WindowState
+    @EnvironmentObject var store: AppStore
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(L10n.ui(message, store.locale)).font(.system(size: 12, weight: .medium))
+            if window.canUndo, window.undoableMessage == message {
+                Button("Undo") { window.undoLast() }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Theme.accentText)
+            }
+        }
+        .foregroundStyle(Theme.text)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 9)
+        .background(Capsule().fill(Theme.elevated))
+        .overlay(Capsule().strokeBorder(Theme.stroke))
+        .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+        .onHover { hovering = $0 }
+        .task(id: [message, String(hovering)]) {
+            guard !hovering else { return }
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            guard !Task.isCancelled else { return }
+            if window.statusMessage == message { window.statusMessage = nil }
+        }
     }
 }
 
@@ -378,6 +431,7 @@ struct GoToFolderSheet: View {
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
                                 .contentShape(Rectangle())
+                                .hoverFill(RoundedRectangle(cornerRadius: 6))
                             }
                             .buttonStyle(.plain)
                         }
@@ -409,6 +463,7 @@ struct GoToFolderSheet: View {
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
                                 .contentShape(Rectangle())
+                                .hoverFill(RoundedRectangle(cornerRadius: 6))
                             }
                             .buttonStyle(.plain)
                         }
@@ -540,6 +595,11 @@ struct FilesCommands: Commands {
     @FocusedObject private var shareBrowser: BrowserModel?
     @Environment(\.openWindow) private var openWindow
 
+    /// Ticks the view on screen, as in Finder's View menu.
+    private func shows(_ mode: ViewMode) -> Binding<Bool> {
+        Binding(get: { window?.shownBrowser.viewMode == mode }, set: { _ in window?.shownBrowser.viewMode = mode })
+    }
+
     var body: some Commands {
         // Commands that would do nothing are dimmed.
         let can = FileCommandState(window)
@@ -616,26 +676,27 @@ struct FilesCommands: Commands {
                 .keyboardShortcut("p", modifiers: [.command, .shift])
             Menu("Layout") {
                 ForEach(PaneLayout.allCases) { layout in
-                    Button(L10n.ui(layout.label)) { window?.setPaneLayout(layout) }
+                    Toggle(L10n.ui(layout.label), isOn: Binding(get: { window?.paneLayout == layout },
+                                                                set: { _ in window?.setPaneLayout(layout) }))
                 }
             }
             Divider()
-            Button("as Icons") { window?.shownBrowser.viewMode = .icons }
+            Toggle("as Icons", isOn: shows(.icons))
                 .keyboardShortcut("1")
                 .disabled(!can.changeView)
-            Button("as List") { window?.shownBrowser.viewMode = .list }
+            Toggle("as List", isOn: shows(.list))
                 .keyboardShortcut("2")
                 .disabled(!can.changeView)
-            Button("as Tree") { window?.shownBrowser.viewMode = .tree }
+            Toggle("as Tree", isOn: shows(.tree))
                 .keyboardShortcut("5")
                 .disabled(!can.changeView)
-            Button("as Columns") { window?.shownBrowser.viewMode = .columns }
+            Toggle("as Columns", isOn: shows(.columns))
                 .keyboardShortcut("4")
                 .disabled(!can.changeView)
-            Button("as Gallery") { window?.shownBrowser.viewMode = .gallery }
+            Toggle("as Gallery", isOn: shows(.gallery))
                 .keyboardShortcut("3")
                 .disabled(!can.changeView)
-            Button("Toggle Hidden Files") {
+            Button(window?.focusedBrowser.showHidden == true ? "Hide Hidden Files" : "Show Hidden Files") {
                 if let window { window.focusedBrowser.showHidden.toggle() }
             }
             .keyboardShortcut(".", modifiers: [.command, .shift])
@@ -684,8 +745,8 @@ struct FilesCommands: Commands {
             }
             .keyboardShortcut("t", modifiers: [.command, .option])
             .disabled(window?.canUseFolderBehind == false)
-            Button("Rename…") {
-                if let window, let item = window.itemToRename { window.sheet = .rename(item) }
+            Button(window.map { $0.renamesInPlace($0.shownBrowser) } == true ? "Rename" : "Rename…") {
+                if let window, let item = window.itemToRename { window.beginRename(item, in: window.shownBrowser) }
             }
             .disabled(!can.rename)
             if let window, let store {

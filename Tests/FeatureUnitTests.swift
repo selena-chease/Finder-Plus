@@ -601,13 +601,13 @@ import UniformTypeIdentifiers
     }
 
     /// Builds the sheet the app shows and presses its default button.
-    @MainActor static func confirm(_ sheet: BrowserSheet, in window: WindowState, _ store: AppStore) async {
+    @MainActor static func confirm(_ sheet: BrowserSheet, in window: WindowState, _ store: AppStore, after seconds: Double = 0.1) async {
         _ = NSApplication.shared
         let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400), styleMask: [.titled], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false
         panel.contentView = NSHostingView(rootView: BrowserSheetView(sheet: sheet, window: window).environmentObject(store))
         panel.contentView?.layoutSubtreeIfNeeded()
-        try? await Task.sleep(nanoseconds: 100_000_000)
+        try? await Task.sleep(nanoseconds: UInt64(seconds * 1e9))
         let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
                                    context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!
         _ = panel.performKeyEquivalent(with: key)
@@ -631,6 +631,12 @@ import UniformTypeIdentifiers
         guard let item = w.focusedBrowser.items.first(where: { $0.name == three.lastPathComponent }) else { return Unit.check("SH-03", false, "not listed") }
         await confirm(.rename(item), in: w, store)
         Unit.check("SH-03", exists("three.txt", in: root))
+        // With the usual name taken, the sheet proposes the next free one.
+        try folder("Taken/untitled folder", in: root)
+        let taken = root.appendingPathComponent("Taken")
+        await confirm(.newFolder(taken), in: w, store, after: 0.6)
+        let next = await Unit.settle { exists("Taken/untitled folder 2", in: root) }
+        Unit.check("SH-04", next && w.errorMessage == nil, w.errorMessage as Any)
     }
 
     /// Names typed under an icon, with real key presses in a window that is never shown.
@@ -674,6 +680,20 @@ import UniformTypeIdentifiers
         press("\u{1b}", 53)
         let ended = await Unit.settle { !(panel.firstResponder is NSTextView) }
         Unit.check("RN-04", second != nil && ended && exists("two.txt", in: root) && !exists("three.txt", in: root))
+
+        // Rename in a menu edits an icon's name in place, and asks in a sheet in the other views.
+        guard let item = w.focusedBrowser.items.first else { return Unit.check("RN-05", false, "not listed") }
+        w.beginRename(item, in: w.focusedBrowser)
+        let inPlace = await Unit.settle { (panel.firstResponder as? NSTextView)?.string == "two.txt" }
+        let noSheet = w.sheet == nil && w.focusedBrowser.renameRequest == nil
+        press("\u{1b}", 53)
+        _ = await Unit.settle { !(panel.firstResponder is NSTextView) }
+        w.focusedBrowser.viewMode = .list
+        w.beginRename(item, in: w.focusedBrowser)
+        var asked = false
+        if case .rename(let named) = w.sheet { asked = named.url == item.url }
+        w.sheet = nil
+        Unit.check("RN-05", inPlace && noSheet && asked, [inPlace, noSheet, asked])
         panel.contentView = nil
     }
 

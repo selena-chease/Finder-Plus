@@ -233,6 +233,17 @@ extension WindowState {
         }
     }
 
+    /// Icons have room for a name field under them. Other views ask in a sheet.
+    func renamesInPlace(_ browser: BrowserModel) -> Bool {
+        guard !showSearch, !browser.listsDrives, browser.viewMode == .icons else { return false }
+        return browser.listsTagged ? showsTag && browser.tagNamesEditable : showsPanes
+    }
+
+    func beginRename(_ item: FileItem, in browser: BrowserModel?) {
+        if let browser, item.drive == nil, renamesInPlace(browser), browser.item(for: item.url) != nil { browser.renameRequest = item.url }
+        else { sheet = .rename(item) }
+    }
+
     func newFolderWithSelection(_ urls: [URL]) {
         let urls = FileOps.withoutNested(urls)
         guard !urls.isEmpty else { return }
@@ -454,7 +465,7 @@ extension View {
         if item.isBrowsable, item.drive == nil {
             // The whole cell, not only the icon and the name.
             frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                .dropDestination(for: URL.self) { urls, _ in
+                .takesFiles(RoundedRectangle(cornerRadius: 5)) { urls in
                     window.drop(urls, onto: item.url, copy: NSEvent.modifierFlags.contains(.option))
                     return true
                 }
