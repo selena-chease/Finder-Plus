@@ -47,6 +47,8 @@ Az ablak négy részből áll: bal oldalon az oldalsáv, felül a lapok és a m�
 Az oldalsáv csoportjai: Kezdőlap, Helyek, Meghajtók, Munkaterületek, Gyűjtemények, Kedvencek, Címkék, Hálózat és Eszközök. A **⌥⌘S** elrejti vagy visszahozza.
 
 - A sorokat egy csoporton belül húzással rendezheti át.
+- A **Helyek** egy sorára ejtett fájl abba a mappába kerül, a Kukára ejtett a Kukába.
+- A **Kedvencek** közé ejtett fájl vagy mappa mindig új kedvenc lesz ott, ahol a vonal látszik. Az eredeti a helyén marad, és nem kerül a mutató alatti mappába.
 - A szélességét a szélének húzásával állíthatja be, a program megjegyzi. A szélére duplán kattintva visszaáll az eredeti szélesség.
 - A leválasztható meghajtók sora végén kiadás gomb van.
 - Az AirDrop a fejlécben a **Megosztás** gomb mellett és a **Fájl** menüben van: a kijelölt fájlokat elküldi, kijelölés nélkül a Finder AirDrop-ablakát nyitja meg.
@@ -322,7 +324,7 @@ A **⌘C**, **⌘X** és **⌘V** a Finderrel közös vágólapot használja. A 
 | ⌥ nyomva tartásával | Mindig másolás |
 | ⌘ nyomva tartásával | Mindig áthelyezés |
 
-**Mappa megnyitása húzás közben:** tartsa a fájlokat egy pillanatig egy mappa vagy meghajtó fölött. Kettőt villan, majd megnyílik, így továbbléphet az almappáiba, és ott engedheti el a fájlokat. Minden nézetben működik, a számítógép oldalán, a címkék oldalán és az oldalsávon is. Oszlopnézetben a következő oszlop nyílik meg, fanézetben a mappa helyben nyílik ki.
+**Mappa megnyitása húzás közben:** tartsa a fájlokat egy pillanatig egy mappa vagy meghajtó fölött. Kettőt villan, majd megnyílik, így továbbléphet az almappáiba, és ott engedheti el a fájlokat. Minden nézetben működik, a számítógép oldalán, a címkék oldalán és az oldalsávon is, a Kedvencek kivételével. Oszlopnézetben a következő oszlop nyílik meg, fanézetben a mappa helyben nyílik ki.
 
 - Ha a megnyílt mappában a mutató alá is mappa kerül, az csak akkor nyílik meg, ha megmozdítja a mutatót.
 - A várakozás hosszát a **Rendszerbeállítások → Kisegítő lehetőségek → Mutatóvezérlés** lapon állíthatja be, és ott ki is kapcsolhatja.

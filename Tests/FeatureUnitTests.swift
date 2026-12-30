@@ -68,7 +68,7 @@ import UniformTypeIdentifiers
         try await openWith(store, in: folder("openwith", in: root))
         try await quickActions(store, in: folder("quickactions", in: root))
         try await tabDrags(store, in: folder("tabdrags", in: root))
-        await reorderHighlight()
+        try await sidebarDrops(store, in: folder("sidebardrops", in: root))
         try await springLoading(store, in: folder("spring", in: root))
         try await contextMenu(store, in: folder("contextmenu", in: root))
         try await tagPage(store, in: folder("tagpage", in: root))
@@ -2176,36 +2176,70 @@ import UniformTypeIdentifiers
         }
     }
 
-    @MainActor final class ReorderState: ObservableObject { @Published var reordering = false }
-    private struct ReorderList: View {
-        @ObservedObject var state: ReorderState
-        var body: some View {
-            List { ForEach(0..<3, id: \.self) { Text("Row \($0)").onDrop(of: [SidebarRowDrag.type], isTargeted: nil) { _ in true } } }
-                .listStyle(.sidebar)
-                .background(ListDropHighlight(hidden: state.reordering))
+    /// Files dropped on the real sidebar: into a location, but between the favourites.
+    @MainActor static func sidebarDrops(_ store: AppStore, in root: URL) async throws {
+        let place = try folder("Place", in: root), one = try folder("One", in: root), two = try folder("Two", in: root), source = try folder("source", in: root)
+        let saved = (store.folderBookmarks, store.sidebarGroupOrders, store.customLocationPaths, store.hiddenSidebarItems)
+        let shown = (store.showWorkspaces, store.showCollections, store.showFavorites, store.tabBarPosition)
+        defer {
+            (store.folderBookmarks, store.sidebarGroupOrders, store.customLocationPaths, store.hiddenSidebarItems) = saved
+            (store.showWorkspaces, store.showCollections, store.showFavorites, store.tabBarPosition) = shown
         }
-    }
-
-    /// The list lights up the row under a drag, except while rows are put in another order.
-    @MainActor static func reorderHighlight() async {
-        let state = ReorderState()
-        let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 260, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
+        (store.folderBookmarks, store.sidebarGroupOrders, store.customLocationPaths, store.hiddenSidebarItems) = ([], [:], [], [])
+        (store.showWorkspaces, store.showCollections, store.showFavorites, store.tabBarPosition) = (false, false, true, "top")
+        store.addLocation(place)
+        store.bookmarkFolder(one); store.bookmarkFolder(two)
+        let w = await window(store, at: root), delay = WindowState.springDelay
+        WindowState.springDelay = .seconds(30)
+        defer { WindowState.springDelay = delay }
+        let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 260, height: 1000), styleMask: [.titled], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false
-        panel.contentView = NSHostingView(rootView: ReorderList(state: state))
+        panel.contentView = NSHostingView(rootView: SidebarView().environmentObject(w).environmentObject(store).environmentObject(FolderStats()))
         panel.contentView?.layoutSubtreeIfNeeded()
+        defer { panel.contentView = nil }
         func find(_ view: NSView) -> NSTableView? { view as? NSTableView ?? view.subviews.lazy.compactMap(find).first }
-        _ = await Unit.settle(3) { panel.contentView.flatMap(find)?.numberOfRows == 3 }
+        _ = await Unit.settle(3) { panel.contentView.flatMap(find).map { $0.draggingDestinationFeedbackStyle == .none } == true }
         guard let table = panel.contentView.flatMap(find) else { return Unit.check("TS-04", false, "no table") }
-        let usual = table.draggingDestinationFeedbackStyle
-        func rows() -> [NSTableView.DraggingDestinationFeedbackStyle] {
-            (0..<table.numberOfRows).compactMap { table.rowView(atRow: $0, makeIfNecessary: true)?.draggingDestinationFeedbackStyle }
+        Unit.check("TS-04", table.draggingDestinationFeedbackStyle == .none, table.draggingDestinationFeedbackStyle.rawValue)
+
+        // Home and its empty header, then a header and the rows of each group.
+        let locations = store.locationRows(phoneConnected: false).count
+        let location = 3 + locations - 1, favorites = 3 + locations + 1 + 1 + store.volumes.count
+        /// Drops a file on the upper or lower part of a row.
+        func drop(_ name: String, row: Int, lower: Bool = false) async throws -> Bool {
+            let info = FakeDrag(try file(name, in: source) as NSURL, in: panel), area = table.rect(ofRow: row)
+            info.draggingLocation = table.convert(NSPoint(x: area.midX, y: area.midY + (lower ? 6 : -6)), to: nil)
+            // Headers take drops themselves, the table those on its rows.
+            func target(_ view: NSView) -> NSView? {
+                guard !view.isHidden, view.convert(view.bounds, to: nil).contains(info.draggingLocation) else { return nil }
+                return view.subviews.reversed().lazy.compactMap(target).first ?? (view.registeredDraggedTypes.isEmpty ? nil : view)
+            }
+            guard let view = target(table) else { return false }
+            _ = view.draggingEntered(info)
+            try? await Task.sleep(for: .milliseconds(100))
+            guard !view.draggingUpdated(info).isEmpty, view.prepareForDragOperation(info) else { return false }
+            let taken = view.performDragOperation(info)
+            view.concludeDragOperation(info)
+            return taken
         }
-        state.reordering = true
-        let hidden = await Unit.settle(3) { table.draggingDestinationFeedbackStyle == .none && rows().allSatisfy { $0 == .none } }
-        state.reordering = false
-        let back = await Unit.settle(3) { table.draggingDestinationFeedbackStyle == usual && rows().allSatisfy { $0 == usual } }
-        Unit.check("TS-04", usual != .none && hidden && back, [usual.rawValue, hidden, back] as [Any])
-        panel.contentView = nil
+        func order() -> [String] {
+            store.sidebarOrder("favorites", ids: store.folderBookmarks.map { "bookmark:" + $0.id.uuidString })
+                .compactMap { id in store.folderBookmarks.first { "bookmark:" + $0.id.uuidString == id }.map { ($0.path as NSString).lastPathComponent } }
+        }
+        let taken = try await drop("a.txt", row: location)
+        let inside = await Unit.settle(3) { exists("a.txt", in: place) }
+        Unit.check("TS-05", taken && inside && order() == ["One", "Two"], [taken, inside, order()] as [Any])
+
+        let added = try await drop("b.txt", row: favorites + 2)
+        let between = await Unit.settle(3) { order() == ["One", "b.txt", "Two"] }
+        try? await Task.sleep(for: .milliseconds(300))
+        let first = try await drop("c.txt", row: favorites)
+        let top = await Unit.settle(3) { order() == ["c.txt", "One", "b.txt", "Two"] }
+        try? await Task.sleep(for: .milliseconds(300))
+        let last = try await drop("d.txt", row: favorites + 4, lower: true)
+        let end = await Unit.settle(3) { order() == ["c.txt", "One", "b.txt", "Two", "d.txt"] }
+        let stays = ["b.txt", "c.txt", "d.txt"].allSatisfy { exists($0, in: source) }
+        Unit.check("TS-06", added && between && first && top && last && end && stays, [added, between, first, top, last, end, stays, order()] as [Any])
     }
 
     /// Files held over a folder or a drive open it, in the real views.

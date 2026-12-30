@@ -130,12 +130,12 @@ struct SidebarView: View {
                         if order.isEmpty {
                             Text("Drop files or folders here").font(.system(size: 11)).foregroundStyle(Theme.tertiary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .dropDestination(for: URL.self) { urls, _ in addFavorites(urls) }
+                                .takesFiles(RoundedRectangle(cornerRadius: 8)) { addFavorites($0) }
                         }
                         ForEach(order, id: \.self) { id in favoriteRow(id, order: order) }
                     } header: {
                         sectionHeader(store.t("sidebar.favorites"), help: store.t("sidebar.addBookmark"), action: chooseBookmarks)
-                            .modifier(leadingDrop(group: "favorites", order: favoriteIDs) { urls in _ = addFavorites(urls) })
+                            .modifier(leadingDrop(group: "favorites", order: favoriteIDs) { urls, place in addFavorites(urls, at: place) })
                     }
                 }
 
@@ -201,7 +201,7 @@ struct SidebarView: View {
             .environment(\.defaultMinListRowHeight, 24)
             .scrollContentBackground(.hidden)
             .tint(Theme.accent)
-            .background(ListDropHighlight(hidden: reorderDrag.source != nil))
+            .background(NoListDropHighlight())
 
             Divider().overlay(Theme.hairline)
 
@@ -399,9 +399,17 @@ struct SidebarView: View {
         }
     }
 
-    private func addFavorites(_ urls: [URL]) -> Bool {
+    @discardableResult
+    private func addFavorites(_ urls: [URL], at insertion: SidebarInsertion? = nil) -> Bool {
         let files = urls.filter(\.isFileURL)
-        for url in files { store.bookmarkFolder(url) }
+        var place = insertion
+        for url in files where !store.isBookmarked(url) {
+            store.bookmarkFolder(url)
+            guard let target = place, let added = store.folderBookmarks.last else { continue }
+            let id = "bookmark:" + added.id.uuidString
+            store.reorderSidebar("favorites", ids: favoriteIDs, source: id, target: target)
+            place = SidebarInsertion(row: id, edge: .after)
+        }
         return !files.isEmpty
     }
 
@@ -421,12 +429,12 @@ struct SidebarView: View {
     }
 
     private func reorderRow(group: String, id: String, order: [String], files: (([URL]) -> Void)? = nil, springTab: UUID? = nil,
-                            opens: SpringTarget? = nil) -> SidebarReorderRow {
-        SidebarReorderRow(group: group, id: id, order: order, drag: $reorderDrag, onMove: applyInsertion, onFiles: files, springTab: springTab, opens: opens)
+                            opens: SpringTarget? = nil, inserts: SidebarFileInsertion? = nil) -> SidebarReorderRow {
+        SidebarReorderRow(group: group, id: id, order: order, drag: $reorderDrag, onMove: applyInsertion, onFiles: files, springTab: springTab, opens: opens, onInsertFiles: inserts)
     }
 
-    private func leadingDrop(group: String, order: [String], files: (([URL]) -> Void)? = nil) -> SidebarLeadingDrop {
-        SidebarLeadingDrop(group: group, order: order, drag: $reorderDrag, onMove: applyInsertion, onFiles: files)
+    private func leadingDrop(group: String, order: [String], inserts: SidebarFileInsertion? = nil) -> SidebarLeadingDrop {
+        SidebarLeadingDrop(group: group, order: order, drag: $reorderDrag, onMove: applyInsertion, onInsertFiles: inserts)
     }
 
     private func nav<Content: View>(_ item: SidebarItem, @ViewBuilder label: () -> Content) -> some View {
@@ -447,11 +455,11 @@ struct SidebarView: View {
         return SpringTarget(url: url) { handleSelection(id.hasPrefix("custom:") ? .location(url.path) : .folder(url.path)) }
     }
 
+    /// Files dropped on a location go into its folder, or to the Trash.
     private func dropAction(_ id: String) -> (([URL]) -> Void)? {
-        guard id.hasPrefix("user:") else { return nil }
-        return { urls in
-            window.drop(urls, onto: URL(fileURLWithPath: String(id.dropFirst(5))), copy: NSEvent.modifierFlags.contains(.option))
-        }
+        if id == "trash" { return { window.trash(urls: $0) } }
+        guard !id.hasPrefix("drive:"), let url = locationURL(id) else { return nil }
+        return { urls in window.drop(urls, onto: url, copy: NSEvent.modifierFlags.contains(.option)) }
     }
 
     private func locationName(_ id: String) -> String {
@@ -547,10 +555,7 @@ struct SidebarView: View {
             let isFolder = favoriteFolders[mark.path] ?? url.pathExtension.isEmpty
             SidebarNavigationButton(item: .folder(mark.path), action: { openFavorite(url, folder: isFolder) },
                                     label: SidebarLabel(mark.displayName, symbol: isFolder ? symbol(for: url) : "doc"))
-                .modifier(reorderRow(group: "favorites", id: id, order: order, files: { urls in
-                    if isFolder { window.drop(urls, onto: url, copy: NSEvent.modifierFlags.contains(.option)) }
-                    else { _ = addFavorites(urls) }
-                }, opens: isFolder ? SpringTarget(url: url) { openFavorite(url, folder: true) } : nil))
+                .modifier(reorderRow(group: "favorites", id: id, order: order, inserts: { urls, place in addFavorites(urls, at: place) }))
                 .contextMenu {
                     Button(store.t("sidebar.open")) { openFavorite(url, folder: isFolder) }
                     Button("Show in Enclosing Folder") {
@@ -984,6 +989,9 @@ struct SidebarRowDrag: Codable, Equatable {
 /// The group and its order, the dragged row, and where it goes.
 private typealias SidebarMove = (String, [String], String, SidebarInsertion) -> Void
 
+/// Files dropped between the rows of a group; nil where it has none.
+private typealias SidebarFileInsertion = ([URL], SidebarInsertion?) -> Void
+
 private struct SidebarDropOwner: Equatable {
     let group: String
     let row: String
@@ -1016,9 +1024,11 @@ private struct SidebarInsertionDropDelegate: DropDelegate {
     var spring: (window: WindowState, tab: UUID)?
     /// Whether files are over a row that takes or opens for them.
     var filesOver: Binding<Bool>?
+    /// Files that become rows of the group, where the line shows.
+    var onInsertFiles: SidebarFileInsertion?
 
     private func carriesFiles(_ info: DropInfo) -> Bool {
-        (onFiles != nil || spring != nil || filesOver != nil) && info.hasItemsConforming(to: [.fileURL]) && !info.hasItemsConforming(to: [SidebarRowDrag.type])
+        (onFiles != nil || spring != nil || filesOver != nil || onInsertFiles != nil) && info.hasItemsConforming(to: [.fileURL]) && !info.hasItemsConforming(to: [SidebarRowDrag.type])
     }
 
     func validateDrop(info: DropInfo) -> Bool {
@@ -1038,6 +1048,10 @@ private struct SidebarInsertionDropDelegate: DropDelegate {
     private func insertion(for info: DropInfo) -> SidebarInsertion? {
         guard validateReorder(info: info), let source = drag.source else { return nil }
         if source.group != owner.group { return nearestEnd(for: source) }
+        return boundary(for: info)
+    }
+
+    private func boundary(for info: DropInfo) -> SidebarInsertion? {
         let edge: SidebarInsertionEdge = owner.isHeader ? .before : .at(y: info.location.y, height: rowHeight)
         return SidebarOrdering.boundary(in: order, row: owner.row, edge: edge)
     }
@@ -1052,16 +1066,26 @@ private struct SidebarInsertionDropDelegate: DropDelegate {
         return true
     }
 
+    private func showFileInsertion(_ info: DropInfo) {
+        let hover = boundary(for: info).map { SidebarDropHover(owner: owner, group: owner.group, insertion: $0) }
+        if drag.hover != hover { drag.hover = hover }
+    }
+
     func dropEntered(info: DropInfo) {
         if carriesFiles(info) {
             if let spring { spring.window.filesEntered(tab: spring.tab) }
             filesOver?.wrappedValue = true
+            if onInsertFiles != nil { showFileInsertion(info) }
+            return
         }
         _ = update(info: info)
     }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
-        if carriesFiles(info) { return DropProposal(operation: onFiles == nil ? .cancel : .copy) }
+        if carriesFiles(info) {
+            if onInsertFiles != nil { showFileInsertion(info); return DropProposal(operation: .copy) }
+            return DropProposal(operation: onFiles == nil ? .cancel : .copy)
+        }
         return DropProposal(operation: update(info: info) ? .move : .forbidden)
     }
 
@@ -1076,7 +1100,10 @@ private struct SidebarInsertionDropDelegate: DropDelegate {
     func performDrop(info: DropInfo) -> Bool {
         if let spring { spring.window.filesLeft(tab: spring.tab) }
         filesOver?.wrappedValue = false
-        if carriesFiles(info), let onFiles {
+        if carriesFiles(info), onFiles != nil || onInsertFiles != nil {
+            // Where the line shows.
+            let place = drag.hover?.owner == owner ? drag.hover?.insertion : boundary(for: info)
+            if drag.hover?.owner == owner { drag.hover = nil }
             let providers = info.itemProviders(for: [.fileURL])
             Task { @MainActor in
                 var urls: [URL] = []
@@ -1086,7 +1113,8 @@ private struct SidebarInsertionDropDelegate: DropDelegate {
                     }
                     if let data, let url = URL(dataRepresentation: data, relativeTo: nil), url.isFileURL { urls.append(url) }
                 }
-                if !urls.isEmpty { onFiles(urls) }
+                guard !urls.isEmpty else { return }
+                if let onInsertFiles { onInsertFiles(urls, place) } else { onFiles?(urls) }
             }
             return true
         }
@@ -1115,43 +1143,31 @@ private struct SidebarInsertionLine: View {
     }
 }
 
-/// The list lights up the row under any drag it accepts. A row being reordered goes
-/// between two others, which the insertion line shows, never into one.
-struct ListDropHighlight: NSViewRepresentable {
-    let hidden: Bool
-
+/// The list lights up the row under any drag it accepts, also where the row is no
+/// target: a row being reordered and a new favourite go between two others. The rows
+/// show themselves what takes a drop, so the list's own mark is off.
+struct NoListDropHighlight: NSViewRepresentable {
     func makeNSView(context: Context) -> Finder { Finder() }
-    func updateNSView(_ view: Finder, context: Context) { view.hides = hidden }
+    func updateNSView(_ view: Finder, context: Context) { view.apply() }
 
     /// Sits behind the list and finds the table that AppKit draws it with.
     final class Finder: NSView {
-        var hides = false { didSet { if hides != oldValue { apply() } } }
-        private weak var table: NSTableView?
-        private var usual: NSTableView.DraggingDestinationFeedbackStyle?
-
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-        private func apply() {
-            if table?.window == nil { table = nearestTable(); usual = nil }
-            guard let table else { return }
-            if usual == nil { usual = table.draggingDestinationFeedbackStyle }
-            let style = hides ? .none : usual ?? .sourceList
-            table.draggingDestinationFeedbackStyle = style
-            // The row the drag starts on is already lit.
-            table.enumerateAvailableRowViews { row, _ in
-                row.draggingDestinationFeedbackStyle = style
-                row.needsDisplay = true
-            }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            // The table joins the window together with this view.
+            DispatchQueue.main.async { [weak self] in self?.apply() }
         }
 
-        private func nearestTable() -> NSTableView? {
+        func apply() {
+            guard window != nil else { return }
             func find(_ view: NSView) -> NSTableView? { view as? NSTableView ?? view.subviews.lazy.compactMap(find).first }
             var parent = superview
             while let view = parent {
-                if let table = find(view) { return table }
+                if let table = find(view) { table.draggingDestinationFeedbackStyle = .none; return }
                 parent = view.superview
             }
-            return nil
         }
     }
 }
@@ -1165,6 +1181,7 @@ private struct SidebarReorderRow: ViewModifier {
     var onFiles: (([URL]) -> Void)?
     var springTab: UUID?
     var opens: SpringTarget?
+    var onInsertFiles: SidebarFileInsertion?
     @EnvironmentObject private var window: WindowState
     @State private var rowHeight: CGFloat = 26
     @State private var filesOver = false
@@ -1204,10 +1221,10 @@ private struct SidebarReorderRow: ViewModifier {
                 SidebarRowDrag.afterDrag { state.wrappedValue = SidebarDragState() }
                 return source.provider
             }
-            .onDrop(of: onFiles == nil && springTab == nil && opens == nil ? [SidebarRowDrag.type] : [SidebarRowDrag.type, .fileURL], delegate: SidebarInsertionDropDelegate(
+            .onDrop(of: onFiles == nil && springTab == nil && opens == nil && onInsertFiles == nil ? [SidebarRowDrag.type] : [SidebarRowDrag.type, .fileURL], delegate: SidebarInsertionDropDelegate(
                 owner: SidebarDropOwner(group: group, row: id, isHeader: false),
                 order: order, rowHeight: rowHeight, drag: $drag, onMove: onMove, onFiles: onFiles, spring: springTab.map { (window, $0) },
-                filesOver: onFiles == nil && opens == nil ? nil : $filesOver))
+                filesOver: onFiles == nil && opens == nil ? nil : $filesOver, onInsertFiles: onInsertFiles))
     }
 }
 
@@ -1218,14 +1235,14 @@ private struct SidebarLeadingDrop: ViewModifier {
     let order: [String]
     @Binding var drag: SidebarDragState
     let onMove: SidebarMove
-    var onFiles: (([URL]) -> Void)?
+    var onInsertFiles: SidebarFileInsertion?
 
     func body(content: Content) -> some View {
         content
             .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
             .contentShape(Rectangle())
-            .onDrop(of: onFiles == nil ? [SidebarRowDrag.type] : [SidebarRowDrag.type, .fileURL], delegate: SidebarInsertionDropDelegate(
+            .onDrop(of: onInsertFiles == nil ? [SidebarRowDrag.type] : [SidebarRowDrag.type, .fileURL], delegate: SidebarInsertionDropDelegate(
                 owner: SidebarDropOwner(group: group, row: order.first ?? "", isHeader: true),
-                order: order, rowHeight: 22, drag: $drag, onMove: onMove, onFiles: onFiles))
+                order: order, rowHeight: 22, drag: $drag, onMove: onMove, onInsertFiles: onInsertFiles))
     }
 }

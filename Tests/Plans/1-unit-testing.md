@@ -432,7 +432,9 @@ No case here sends anything to the Trash.
 | TS-01 | Files held over a tab, over it only briefly, and from one tab to the next | Opens after the delay; passing over opens nothing; the last tab counts | ✓ |
 | TS-02 | A file and a tab dragged over the real tab bar, in its three styles | The file opens the tab and stays where it is; the tab goes behind the one it is dropped on | ✓ |
 | TS-03 | Other text dropped on a tab after a tab was dragged | No tab moves | ✓ |
-| TS-04 | The list's own mark on the row under a drag, while sidebar rows are reordered and after | Off; back on | ✓ |
+| TS-04 | The list's own mark on the sidebar row under a drag | Off: the rows and the line show the target | ✓ |
+| TS-05 | A file dropped on an added location in the real sidebar | It moves into that folder; the favorites stay as they are | ✓ |
+| TS-06 | Files dropped on a favorite folder, on the header and below the last favorite | Added there to the favorites; the files stay where they are | ✓ |
 | SL-01 | Files held over a folder in icon view, and over it only briefly | Opens after the delay; passing over opens nothing | ✓ |
 | SL-02 | The pointer rests over a folder in what just opened, then moves | Opens only after it moves | ✓ |
 | SL-03 | Drop on a folder inside the opened one | The file moves there | ✓ |
