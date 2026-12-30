@@ -87,7 +87,8 @@ import SwiftUI
         let loaded = await Unit.settle { shown() == ["keep.txt", "remove.txt"] && !browser.isLoading }
         Unit.check("BF-01 first load", loaded, ["listing": shown().joined(separator: ", "),
             "resource error": Unit.error { _ = try keep.resourceValues(forKeys: DirectoryLoader.keys) }?.localizedDescription ?? "none"])
-        browser.selection = [keep, remove]
+        // As a click does: the listing says /private/var where the test's own URLs say /var.
+        browser.selection = Set(browser.items.map(\.url))
         // These are external filesystem edits, not BrowserModel operations.
         let added = try file("added.txt", in: a)
         let addedShown = await Unit.settle { shown() == ["added.txt", "keep.txt", "remove.txt"] }
