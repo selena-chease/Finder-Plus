@@ -775,12 +775,28 @@ final class AppStore: ObservableObject {
             return paths.map { moved($0) ?? $0 }
         }
         if let paths = rebase(customLocationPaths) { customLocationPaths = paths }
-        let row = "locations/custom:"
-        for (key, icon) in sidebarIcons where key.hasPrefix(row) {
-            guard let target = moved(String(key.dropFirst(row.count))) else { continue }
-            sidebarIcons[key] = nil
-            sidebarIcons[row + target] = icon
+        // The row of an added location keeps its place, name and icon.
+        func movedRow(_ id: String) -> String? {
+            id.hasPrefix("custom:") ? moved(String(id.dropFirst(7))).map { "custom:" + $0 } : nil
         }
+        if let order = sidebarGroupOrders["locations"] {
+            let targets = Set(order.compactMap(movedRow))
+            // The new path may still have a place from an earlier row.
+            if !targets.isEmpty { sidebarGroupOrders["locations"] = order.filter { !targets.contains($0) }.map { movedRow($0) ?? $0 } }
+        }
+        let group = "locations/"
+        func rekey(_ values: [String: String]) -> [String: String]? {
+            let rows = values.compactMap { key, value in
+                key.hasPrefix(group) ? movedRow(String(key.dropFirst(group.count))).map { (old: key, new: group + $0, value: value) } : nil
+            }
+            guard !rows.isEmpty else { return nil }
+            var values = values
+            for row in rows { values[row.old] = nil }
+            for row in rows { values[row.new] = row.value }
+            return values
+        }
+        if let labels = rekey(sidebarLabels) { sidebarLabels = labels }
+        if let icons = rekey(sidebarIcons) { sidebarIcons = icons }
         if let paths = rebase(tagSeedPaths) { tagSeedPaths = paths }
         if let paths = rebase(pinnedFolders) { pinnedFolders = paths }
         if let paths = rebase(recentPaths) { recentPaths = paths }

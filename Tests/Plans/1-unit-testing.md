@@ -259,6 +259,7 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | AS-29 | `setSidebarIcon` with a listed icon, an unknown one, then `nil` | The icon, none, nothing stored | ✓ |
 | AS-30 | Tags no file has, with only a color, only a place in the order, only a hidden row; one deleted; start again | Listed, except the deleted one | ✓ |
 | AS-31 | Clear that color, show the hidden row again, reset to defaults | The tags stay listed | ✓ |
+| AS-32 | Rename an added location that has a name, an icon and a place of its own; its new path was listed before | The row keeps all three, and is listed once | ✓ |
 | CS-01 | Change the store with sync off | Nothing in iCloud Drive | ✓ |
 | CS-02 | Turn it on | One file with the shared items; paths as `~/…`; no recents or servers | ✓ |
 | CS-03 | Turn it on on a second Mac with its own items, note and settings | Settings taken over, items of both kept, both notes joined | ✓ |

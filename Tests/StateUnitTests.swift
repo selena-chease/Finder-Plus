@@ -851,6 +851,17 @@ import Foundation
         store.syncAutomations = []; store.savedLayouts = []; store.collections = []; store.downloadsFolder = nil; store.photoFrameFolder = nil
         store.sidebarGroupOrders["drives"] = nil; store.sidebarIcons = [:]
 
+        // The row of an added location stays as it was. Its new path may have been listed before.
+        let place = "custom:" + old, renamed = "custom:" + new
+        store.customLocationPaths = [old, "/x"]
+        store.sidebarGroupOrders["locations"] = [renamed, place, "trash", "custom:/x"]
+        store.setSidebarLabel("locations", place, "Mine"); store.setSidebarIcon("locations", place, "leaf")
+        store.moveNote(from: old, to: new)
+        Unit.check("AS-32", store.customLocationPaths == [new, "/x"] && store.sidebarGroupOrders["locations"] == [renamed, "trash", "custom:/x"]
+            && store.sidebarLabels == ["locations/" + renamed: "Mine"] && store.sidebarIcons == ["locations/" + renamed: "leaf"],
+            [store.sidebarGroupOrders["locations"] as Any, store.sidebarLabels, store.sidebarIcons])
+        store.customLocationPaths = []; store.sidebarGroupOrders["locations"] = nil; store.sidebarLabels = [:]; store.sidebarIcons = [:]
+
         // A listing names the items of /tmp and /var with /private in front.
         let short = root.standardizedFileURL.path, listed = "/private" + short
         store.pinnedFolders = [short + "/before"]
