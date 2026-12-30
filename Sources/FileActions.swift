@@ -589,7 +589,7 @@ private struct DragPicture: View {
             FolderIcon(url: item.url, color: look.tint ?? measured?.dominant.color ?? Theme.accent,
                        symbol: measured?.symbol ?? "folder.fill",
                        countText: measured.flatMap { $0.readable ? L("\($0.count) items") : nil },
-                       sizeText: measured.flatMap { $0.readable ? $0.sizeText : nil }, width: look.width)
+                       sizeText: measured.flatMap { $0.readable ? Formatters.short($0.size) : nil }, width: look.width)
         }
     }
 

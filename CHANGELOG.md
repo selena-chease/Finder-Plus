@@ -1,5 +1,16 @@
 # Changes
 
+## Folder icons as in Finder, 30 December 2026
+
+- With **Traditional Finder** folder icons, a folder that holds something now shows the sheet of paper Finder gives it, and an empty one doesn't. Before, every folder looked empty.
+- The folders apps have in iCloud Drive, such as Pages and Numbers, carry the app's icon.
+- An icon follows its folder when it is filled or emptied, at the next refresh of the list. Folders with an icon of their own look as before.
+
+## Sizes in icon view, 30 December 2026
+
+- Under an icon, and on the front of a glass folder, the size of a file or folder always has three digits: 1.23 GB, 12.3 GB, 123 GB. Below 1 KB it is the number of bytes.
+- The “≥” of a folder that was not counted to the end is no longer shown there. The other views and the preview pane keep it.
+
 ## Narrower window, 30 December 2026
 
 - The window can be made 720 points wide instead of 1080, so it fits on half of a MacBook screen.

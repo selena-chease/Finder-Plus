@@ -17,9 +17,13 @@ final class FolderStats: ObservableObject {
         /// "≥" marks a size that is at least this much.
         var sizeText: String { Formatters.atLeast(size, exact: complete) }
         /// The line under a folder's name: item count and size.
-        var summary: String {
+        var summary: String { summary(size: sizeText) }
+        /// The same under an icon, where the size is short and has no "≥".
+        var iconSummary: String { summary(size: Formatters.short(size)) }
+
+        private func summary(size text: String) -> String {
             guard readable else { return L("No access") }
-            return size > 0 ? L("\(count) items · \(sizeText)") : L("\(count) items")
+            return size > 0 ? L("\(count) items · \(text)") : L("\(count) items")
         }
     }
 

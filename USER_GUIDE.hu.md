@@ -212,7 +212,7 @@ A **⇧⌘P** kapcsolja be. Kijelölt fájlnál előnézetet, kijelölt mappán�
 
 Kijelölés nélkül az aktuális mappát elemzi:
 
-- **Mi foglalja a helyet:** az almappák és fájltípusok közül az öt legnagyobb. Egy almappában legfeljebb 4000 fájlt mér, ezért nagyon nagy mappánál a szám alsó becslés. A végig nem számolt méretet „≥” jelöli, itt és mindenhol, ahol mappaméret látszik.
+- **Mi foglalja a helyet:** az almappák és fájltípusok közül az öt legnagyobb. Egy almappában legfeljebb 4000 fájlt mér, ezért nagyon nagy mappánál a szám alsó becslés. A végig nem számolt méretet „≥” jelöli, itt és mindenhol, ahol mappaméret látszik, az ikonnézet kivételével. Ott a méret mindig három számjegyű, jel nélkül (például 1,23 GB vagy 128 MB).
 - **Javaslatok, telepítők:** a mappa összes DMG-, PKG- és MPKG-fájlja. Itt a program nem ellenőrzi, hogy az alkalmazás telepítve van-e.
 - **Javaslatok, régi fájlok:** a 90 napnál régebben módosított fájlok. A gomb csak kijelöli őket, nem töröl.
 - **Mappa rendbetétele…** (a Letöltésekben **Letöltések rendbetétele…**): megnyitja a mappa [rendbetételét](#mappák-rendbetétele).

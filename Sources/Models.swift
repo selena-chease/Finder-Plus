@@ -507,6 +507,27 @@ enum Formatters {
         return exact || text.isEmpty ? text : "≥ " + text
     }
 
+    private static let threeDigits: ByteCountFormatter = {
+        let f = ByteCountFormatter()
+        f.countStyle = .file
+        f.allowsNonnumericFormatting = false
+        f.isAdaptive = false
+        f.zeroPadsFractionDigits = true
+        return f
+    }()
+
+    /// The size under an icon, always with three digits: "1.23 GB", "12.3 GB", "123 GB".
+    /// Empty for zero; below 1 KB it is the number of bytes.
+    static func short(_ bytes: Int64) -> String {
+        guard bytes > 0 else { return "" }
+        // Rounded first: the formatter picks the decimals before it rounds, and
+        // would write 999.96 MB as "1.000 GB".
+        var unit: Int64 = 1
+        while bytes / unit >= 1000 { unit *= 10 }
+        let rest = bytes % unit
+        return threeDigits.string(fromByteCount: bytes - rest + (rest * 2 >= unit && unit > 1 ? unit : 0))
+    }
+
     /// An amount within a sentence that needs a number, such as "0 bytes of 5 MB".
     /// A size on its own goes through `size`, which leaves out a zero.
     static func amount(_ bytes: Int64) -> String { bytes.string }

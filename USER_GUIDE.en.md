@@ -212,7 +212,7 @@ The marks follow the panes: they are updated when you open another folder and wh
 
 With nothing selected, it analyzes the current folder:
 
-- **What takes the space:** the five largest among the subfolders and file types. It measures at most 4,000 files in a subfolder, so for very large folders the number is a lower estimate. A size that was not counted to the end is marked with “≥”, here and wherever folder sizes are shown.
+- **What takes the space:** the five largest among the subfolders and file types. It measures at most 4,000 files in a subfolder, so for very large folders the number is a lower estimate. A size that was not counted to the end is marked with “≥”, here and wherever folder sizes are shown, except in icon view. There a size always has three digits and no sign, such as 1.23 GB or 128 MB.
 - **Suggestions, installers:** every DMG, PKG and MPKG file in the folder. Here the app does not check whether the application is installed.
 - **Suggestions, old files:** files modified more than 90 days ago. The button only selects them; it does not delete them.
 - **Tidy Folder…** (**Tidy Downloads…** in Downloads): opens [tidying](#tidying-folders) for this folder.

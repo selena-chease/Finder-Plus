@@ -2235,7 +2235,7 @@ struct FolderCard: View {
                 color: tint,
                 symbol: symbol,
                 countText: stat.flatMap { $0.readable ? L("\($0.count) items") : nil },
-                sizeText: stat.flatMap { $0.readable ? $0.sizeText : nil },
+                sizeText: stat.flatMap { $0.readable ? Formatters.short($0.size) : nil },
                 infoAction: store.showFolderInfoButton ? showInfo : nil,
                 width: width,
                 modified: item.modified
@@ -2253,7 +2253,7 @@ struct FolderCard: View {
                         .foregroundStyle(Theme.secondary)
                         .lineLimit(1)
                 } else {
-                    Text(stat?.summary ?? L("Loading…"))
+                    Text(stat?.iconSummary ?? L("Loading…"))
                         .font(.system(size: 10.5))
                         .foregroundStyle(Theme.secondary)
                         .lineLimit(1)
@@ -2434,7 +2434,7 @@ struct FileCard: View {
             } else {
                 CardName(item: item, mark: mark, selected: selected)
                 // An empty file keeps the line, so the cards of a row stay level.
-                Text(item.size > 0 ? Formatters.size(item.size) : " ")
+                Text(item.size > 0 ? Formatters.short(item.size) : " ")
                     .font(.system(size: 10.5))
                     .foregroundStyle(Theme.secondary)
                     .lineLimit(1)

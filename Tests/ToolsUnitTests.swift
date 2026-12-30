@@ -180,6 +180,13 @@ import Foundation
         let sizes: [(String, Int64)] = [("b", 1), ("a10", 2), ("c", 5), ("a2", 2)]
         let exact = Formatters.exact(354_123)
         Unit.check("FM-06", exact.filter(\.isNumber) == "354354123" && Formatters.exact(12).filter(\.isNumber) == "12", exact)
+        // Compared without the decimal mark, which follows the language of the Mac.
+        let short = [999, 1_234, 128_400_000, 999_960_000, 1_230_000_000, 12_300_000_000, 99_960_000_000, 123_400_000_000].map { Formatters.short($0) }
+        let partial = FolderStats.Stat(count: 3, size: 1_234_567_890, dominant: .other, symbol: "folder", complete: false)
+        Unit.check("FM-07", short.map { $0.filter(\.isNumber) } == ["999", "123", "128", "100", "123", "123", "100", "123"]
+                   && short[3].hasSuffix("GB") && Formatters.short(0).isEmpty
+                   && partial.summary.contains("≥") && !partial.iconSummary.contains("≥")
+                   && partial.iconSummary.contains(Formatters.short(1_230_000_000)), short + [partial.iconSummary])
         Unit.check("FM-05", sizes.largestFirst { ($0.1, $0.0) }.map(\.0) == ["c", "a2", "a10", "b"])
         let now = Date(), yesterday = Calendar.current.date(byAdding: .day, value: -1, to: now)
         Unit.check("FM-02", RelativeDate.string(nil).isEmpty && RelativeDate.string(now).hasPrefix("Today, ")

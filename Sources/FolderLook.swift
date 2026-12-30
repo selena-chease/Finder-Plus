@@ -13,7 +13,9 @@ actor FolderLook {
 
     /// The icon of a folder; nil for anything else, and for a folder with an icon
     /// of its own, which has no paper in Finder either.
-    static func icon(for url: URL) async -> NSImage? {
+    static func icon(for item: URL) async -> NSImage? {
+        // A new URL each time: the given one may remember what the folder held before.
+        let url = URL(fileURLWithPath: item.path, isDirectory: true)
         let keys: Set<URLResourceKey> = [.isDirectoryKey, .isPackageKey, .isSymbolicLinkKey, .isVolumeKey]
         guard let kind = try? url.resourceValues(forKeys: keys), kind.isDirectory == true, kind.isPackage != true,
               kind.isSymbolicLink != true, kind.isVolume != true, !CloudFolderIcon.isSet(on: url),
@@ -53,11 +55,11 @@ actor FolderLook {
 
     private static let sample = 128
 
-    /// The picture in every size, as small folders are drawn with less detail. Nil
+    /// The picture in several sizes, as small folders are drawn with less detail. Nil
     /// if the folder changed meanwhile, so that its look isn't kept as another's.
     private static func allSizes(of url: URL, looking key: SHA256.Digest) async -> NSImage? {
         let image = NSImage(size: NSSize(width: 128, height: 128))
-        for pixels in [16, 32, 64, 256, 512, 1024, sample] {
+        for pixels in [16, 32, 256, 1024, sample] {
             guard let picture = await picture(of: url, pixels: pixels) else { return nil }
             if pixels == sample, digest(picture) != key { return nil }
             image.addRepresentation(NSBitmapImageRep(cgImage: picture))
