@@ -136,7 +136,7 @@ open "Finder Plus.app"
 
 ## Development
 
-The app is built with the Swift 6.4 compiler in Swift 5 language mode. `build.sh` compiles the sources in `Sources/`, generates the icon, adds `Resources/Info.plist`, signs the app ad-hoc and copies `Finder Plus.app` into the project folder.
+`build.sh` compiles the sources in `Sources/`, generates the icon, adds `Resources/Info.plist`, signs the app ad-hoc and copies `Finder Plus.app` into the project folder.
 
 Run all tests with:
 
