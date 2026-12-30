@@ -640,10 +640,25 @@ struct SpaceLensView: View {
     var body: some View {
         ZStack {
             background
-            HStack(spacing: 0) {
-                leftPanel
-                    .frame(width: 330)
-                rightPanel
+            // Side by side while both fit. In a narrower window the chart is above
+            // the list, and the two scroll together between the bars.
+            WideWhileItFits {
+                HStack(spacing: 0) {
+                    leftPanel(scrolls: true)
+                        .frame(width: 330)
+                    rightPanel
+                }
+            } otherwise: {
+                VStack(spacing: 0) {
+                    topBar
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            chart.frame(height: 320)
+                            leftPanel(scrolls: false)
+                        }
+                    }
+                    bottomBar
+                }
             }
         }
         .environment(\.colorScheme, .dark)
@@ -668,10 +683,11 @@ struct SpaceLensView: View {
 
     // MARK: Left panel
 
-    private var leftPanel: some View {
+    /// With its own scrolling, or as tall as its rows inside a page that scrolls.
+    private func leftPanel(scrolls: Bool) -> some View {
         VStack(spacing: 12) {
             volumeCard
-            folderPanel
+            folderPanel(scrolls: scrolls)
         }
         .padding(14)
     }
@@ -702,26 +718,28 @@ struct SpaceLensView: View {
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.white.opacity(0.1)))
     }
 
-    private var folderPanel: some View {
+    private func folderPanel(scrolls: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             folderHeader
             selectMenu
             Divider().overlay(Color.white.opacity(0.1))
-            ScrollView {
-                LazyVStack(spacing: 2) {
-                    ForEach(model.entries) { entry in
-                        SpaceListRow(entry: entry, selected: model.selection.contains(entry.id),
-                                     onToggle: { model.toggle(entry) },
-                                     onTap: { rowTap(entry) })
-                            .contextMenu { rowMenu(entry) }
-                    }
-                }
-            }
+            if scrolls { ScrollView { folderRows } } else { folderRows }
         }
         .padding(14)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.09)))
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.white.opacity(0.1)))
+    }
+
+    private var folderRows: some View {
+        LazyVStack(spacing: 2) {
+            ForEach(model.entries) { entry in
+                SpaceListRow(entry: entry, selected: model.selection.contains(entry.id),
+                             onToggle: { model.toggle(entry) },
+                             onTap: { rowTap(entry) })
+                    .contextMenu { rowMenu(entry) }
+            }
+        }
     }
 
     private var folderHeader: some View {
@@ -785,13 +803,17 @@ struct SpaceLensView: View {
     private var rightPanel: some View {
         VStack(spacing: 0) {
             topBar
-            Group {
-                if sunburst { SpaceSunburstField(model: model, onReview: { reviewTargets = $0 }) }
-                else { SpaceBubbleField(model: model, onReview: { reviewTargets = $0 }) }
-            }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            chart
             bottomBar
         }
+    }
+
+    private var chart: some View {
+        Group {
+            if sunburst { SpaceSunburstField(model: model, onReview: { reviewTargets = $0 }) }
+            else { SpaceBubbleField(model: model, onReview: { reviewTargets = $0 }) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var topBar: some View {

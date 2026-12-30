@@ -1,5 +1,9 @@
 # Changes
 
+## Free Up Space cards, 30 December 2026
+
+- The cards are at least 332 points wide instead of 250, so “Safe to clear” stays on one line in every language.
+
 ## Folder icons as in Finder, 30 December 2026
 
 - With **Traditional Finder** folder icons, a folder that holds something now shows the sheet of paper Finder gives it, and an empty one doesn't. Before, every folder looked empty.
@@ -15,8 +19,14 @@
 
 - The window can be made 720 points wide instead of 1080, so it fits on half of a MacBook screen.
 - At that width the header's search field gets shorter (130 points instead of 190) once the buttons are already in menus.
-- A page that needs more width than the window leaves it now scrolls sideways. Before, such a page pushed the header and the sidebar out of the window; Installed did so with the sidebar at its widest. At 720 points with the sidebar shown this applies to Installed, Space Lens, All Tags and AI Agents, which were not redesigned for narrow windows.
-- Checked in a test build at 720 points: every page from the sidebar, the five folder views, two panes, the inspector and search keep the window's width, and the header fits down to 703 points. With the sidebar, two panes and the inspector all open, each pane is about 100 points wide and cuts off its icons.
+- The four pages that needed more width keep their arrangement for as long as it fits, and change below that:
+  - **Installed** lists a package on two lines, with the tool, the reason and the date under the name. Its filters wrap, and the search field and buttons go below the title. It needs 362 points instead of 829.
+  - **Space Lens** shows the chart above the list; the two scroll together between the bars at the top and bottom. 374 points instead of 713.
+  - **All Tags** puts the filter and New Tag below the title. 380 points instead of 550.
+  - **AI Agents** puts the usage above the local servers. Under 300 points instead of 510.
+- The buttons beside the title of Free Up Space, Tidy, Synchronization, Installed and AI Agents go below it when there is no room beside it.
+- A page that still needs more width than the window leaves it scrolls sideways. Before, such a page pushed the header and the sidebar out of the window; Installed did so with the sidebar at its widest, and now shows its two-line rows there instead.
+- Checked in a test build against the build before: at 1080 and 1400 points wide, and with 779 points for the page, the four pages and the three others with a title are the same pixel for pixel, apart from the free space that changed between the two runs. At 720 points every page from the sidebar, the five folder views, two panes, the inspector and search keep the window's width, also with the sidebar at its widest, and the header fits down to 703 points. With the sidebar, two panes and the inspector all open, each pane is about 100 points wide and cuts off its icons.
 
 ## Review of 30 December 2026
 

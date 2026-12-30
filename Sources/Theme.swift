@@ -1292,18 +1292,38 @@ struct ToolPageHeader: View {
     var trailing: AnyView?
 
     var body: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(L10n.ui(title, locale))
-                    .font(.system(size: 22, weight: .bold))
-                    .foregroundStyle(Theme.text)
-                Text(L10n.ui(subtitle, locale))
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+        if let trailing {
+            // In a narrow window the buttons go below the title, where they have the whole width.
+            WideWhileItFits {
+                HStack(alignment: .top) {
+                    titles.frame(minWidth: 260, alignment: .leading)
+                    Spacer(minLength: 12)
+                    trailing.fixedSize()
+                }
+            } otherwise: {
+                VStack(alignment: .leading, spacing: 10) {
+                    titles
+                    trailing
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Spacer(minLength: 12)
-            if let trailing { trailing }
+        } else {
+            HStack(alignment: .top) {
+                titles
+                Spacer(minLength: 12)
+            }
+        }
+    }
+
+    private var titles: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(L10n.ui(title, locale))
+                .font(.system(size: 22, weight: .bold))
+                .foregroundStyle(Theme.text)
+            Text(L10n.ui(subtitle, locale))
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

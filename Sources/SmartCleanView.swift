@@ -445,7 +445,7 @@ struct SmartCleanView: View {
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(Theme.secondary)
                         }
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 14)], spacing: 14) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.cardMinWidth), spacing: 14)], spacing: 14) {
                             ForEach(safeItems) { categoryCard($0) }
                         }
                     }
@@ -458,7 +458,7 @@ struct SmartCleanView: View {
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(Theme.secondary)
                         }
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 14)], spacing: 14) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.cardMinWidth), spacing: 14)], spacing: 14) {
                             ForEach(yourCall) { categoryCard($0) }
                         }
                     }
@@ -493,6 +493,9 @@ struct SmartCleanView: View {
             if let disk = await DiskSpace.read() { diskTotal = disk.total; diskFree = disk.free }
         }
     }
+
+    /// Room for the size, Inspect and the pill on one line in every language; German needs the most, 331.
+    private static let cardMinWidth: CGFloat = 332
 
     private func categoryCard(_ cat: CleanCategory) -> some View {
         let isSelected = selected.contains(cat.id)
@@ -534,6 +537,7 @@ struct SmartCleanView: View {
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(Theme.accentText)
                 StatusPill(text: cat.safe ? "Safe to clear" : "Your call", color: cat.safe ? Theme.green : Theme.orange)
+                    .lineLimit(1)
             }
         }
         .padding(14)

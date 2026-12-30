@@ -88,49 +88,26 @@ struct AllTagsView: View {
         let order = order
         let tags = shown(sort.apply(order, colors: store.tagColors, descending: descending))
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                Image(systemName: "tag.fill").font(.system(size: 22)).foregroundStyle(Theme.accentText)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("All Tags").font(.system(size: 23, weight: .bold)).foregroundStyle(Theme.text)
-                    Text("\(catalog.tags.count) tags on this Mac")
-                        .font(.system(size: 12)).foregroundStyle(Theme.secondary)
+            // In one row while it fits, with the field at its narrowest if need be.
+            // In less, the filter and New Tag go below the title.
+            WideWhileItFits {
+                HStack(spacing: 12) {
+                    titles
+                    Spacer(minLength: 0)
+                    modePicker
+                    sortMenu
+                    filterAndNewTag
                 }
-                .lineLimit(1)
-                .fixedSize()
-                Spacer(minLength: 0)
-                HStack(spacing: 2) {
-                    ForEach(AllTagsViewMode.allCases) { choice in
-                        HeaderButton(symbol: choice.symbol, title: choice.label, active: mode == choice) { mode = choice }
+            } otherwise: {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 12) {
+                        titles
+                        Spacer(minLength: 0)
+                        modePicker
+                        sortMenu
                     }
+                    filterAndNewTag
                 }
-                .padding(2)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
-                HeaderMenu(symbol: "arrow.up.arrow.down", title: "Sort by", active: sort != .custom) {
-                    ForEach(AllTagsSort.allCases) { choice in
-                        Toggle(L10n.ui(choice.label), isOn: Binding(get: { sort == choice }, set: { _ in sort = choice }))
-                    }
-                    Divider()
-                    Group {
-                        Toggle("Sort Ascending", isOn: Binding(get: { !descending }, set: { _ in descending = false }))
-                        Toggle("Sort Descending", isOn: Binding(get: { descending }, set: { _ in descending = true }))
-                    }
-                    .disabled(sort == .custom)
-                }
-                // The field takes the height of the button next to it.
-                HStack(spacing: 8) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "magnifyingglass").font(.system(size: 10.5)).foregroundStyle(Theme.tertiary)
-                        TextField("Filter tags", text: $filter).textFieldStyle(.plain).font(.system(size: 11.5))
-                    }
-                    .padding(.horizontal, 10)
-                    // In a narrow window the field gives way, not the title.
-                    .frame(minWidth: 60, maxWidth: 170)
-                    .frame(maxHeight: .infinity)
-                    .background(Capsule().fill(Theme.subtleFill))
-                    .overlay(Capsule().strokeBorder(Theme.stroke, lineWidth: 1))
-                    FileOSPillButton(title: "New Tag", symbol: "plus", prominent: true) { showAddTag = true }
-                }
-                .fixedSize(horizontal: false, vertical: true)
             }
             .padding(20)
             Divider().overlay(Theme.hairline)
@@ -173,6 +150,59 @@ struct AllTagsView: View {
         .sheet(isPresented: $showAddTag) {
             NewTagSheet().environmentObject(store)
         }
+    }
+
+    @ViewBuilder private var titles: some View {
+        Image(systemName: "tag.fill").font(.system(size: 22)).foregroundStyle(Theme.accentText)
+        VStack(alignment: .leading, spacing: 3) {
+            Text("All Tags").font(.system(size: 23, weight: .bold)).foregroundStyle(Theme.text)
+            Text("\(catalog.tags.count) tags on this Mac")
+                .font(.system(size: 12)).foregroundStyle(Theme.secondary)
+        }
+        .lineLimit(1)
+        .fixedSize()
+    }
+
+    private var modePicker: some View {
+        HStack(spacing: 2) {
+            ForEach(AllTagsViewMode.allCases) { choice in
+                HeaderButton(symbol: choice.symbol, title: choice.label, active: mode == choice) { mode = choice }
+            }
+        }
+        .padding(2)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
+    }
+
+    private var sortMenu: some View {
+        HeaderMenu(symbol: "arrow.up.arrow.down", title: "Sort by", active: sort != .custom) {
+            ForEach(AllTagsSort.allCases) { choice in
+                Toggle(L10n.ui(choice.label), isOn: Binding(get: { sort == choice }, set: { _ in sort = choice }))
+            }
+            Divider()
+            Group {
+                Toggle("Sort Ascending", isOn: Binding(get: { !descending }, set: { _ in descending = false }))
+                Toggle("Sort Descending", isOn: Binding(get: { descending }, set: { _ in descending = true }))
+            }
+            .disabled(sort == .custom)
+        }
+    }
+
+    /// The field takes the height of the button next to it.
+    private var filterAndNewTag: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 5) {
+                Image(systemName: "magnifyingglass").font(.system(size: 10.5)).foregroundStyle(Theme.tertiary)
+                TextField("Filter tags", text: $filter).textFieldStyle(.plain).font(.system(size: 11.5))
+            }
+            .padding(.horizontal, 10)
+            // In a narrow window the field gives way, not the title.
+            .frame(minWidth: 60, maxWidth: 170)
+            .frame(maxHeight: .infinity)
+            .background(Capsule().fill(Theme.subtleFill))
+            .overlay(Capsule().strokeBorder(Theme.stroke, lineWidth: 1))
+            FileOSPillButton(title: "New Tag", symbol: "plus", prominent: true) { showAddTag = true }
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     /// Tags can be dragged only while their own order shows.

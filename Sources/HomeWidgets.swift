@@ -756,6 +756,8 @@ struct LocalServersWidget: View {
 /// Places views in rows, starting a new row when the next one does not fit.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 6
+    /// Centers the views of a row on each other, as a horizontal stack does.
+    var centersRows = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         arrange(subviews, width: proposal.width ?? .infinity).size
@@ -772,10 +774,17 @@ struct FlowLayout: Layout {
     private func arrange(_ subviews: Subviews, width: CGFloat) -> (frames: [CGRect], size: CGSize) {
         var frames: [CGRect] = []
         var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, widest: CGFloat = 0
+        var rowStart = 0
+        func centerRow() {
+            guard centersRows else { return }
+            for index in rowStart..<frames.count { frames[index].origin.y += (rowHeight - frames[index].height) / 2 }
+        }
         for subview in subviews {
             var size = subview.sizeThatFits(.unspecified)
             size.width = min(size.width, width)
             if x > 0, x + size.width > width {
+                centerRow()
+                rowStart = frames.count
                 x = 0
                 y += rowHeight + spacing
                 rowHeight = 0
@@ -785,6 +794,41 @@ struct FlowLayout: Layout {
             x += size.width + spacing
             rowHeight = max(rowHeight, size.height)
         }
+        centerRow()
         return (frames, CGSize(width: widest, height: y + rowHeight))
+    }
+}
+
+/// The first arrangement for as long as it can be squeezed into the width there is,
+/// and the second in less. `ViewThatFits` alone would give up the first as soon as it
+/// no longer gets all the width it would like, so with any text that could still wrap.
+struct WideWhileItFits<Wide: View, Narrow: View>: View {
+    private let wide: Wide
+    private let narrow: Narrow
+
+    init(@ViewBuilder _ wide: () -> Wide, @ViewBuilder otherwise narrow: () -> Narrow) {
+        self.wide = wide()
+        self.narrow = narrow()
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            NarrowestAsIdeal { wide }
+            narrow
+        }
+    }
+}
+
+/// Asked for the width it would like, answers with the least it can take.
+private struct NarrowestAsIdeal: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let content = subviews.first else { return .zero }
+        guard proposal.width == nil else { return content.sizeThatFits(proposal) }
+        let narrowest = content.sizeThatFits(ProposedViewSize(width: 0, height: proposal.height)).width
+        return content.sizeThatFits(ProposedViewSize(width: narrowest, height: proposal.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }

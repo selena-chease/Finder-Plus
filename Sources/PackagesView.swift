@@ -273,7 +273,7 @@ struct PackagesView: View {
             title: "Installed Packages",
             subtitle: "What Homebrew, npm, pip, Cargo and Go installed, in one list. Cleanup commands are copied, never run.",
             trailing: AnyView(
-                HStack(spacing: 8) {
+                FlowLayout(spacing: 8, centersRows: true) {
                     if scanning { ProgressView().controlSize(.small) }
                     HStack(spacing: 5) {
                         Image(systemName: "magnifyingglass").font(.system(size: 10.5)).foregroundStyle(Theme.tertiary)
@@ -307,14 +307,14 @@ struct PackagesView: View {
 
             if !toolSegments.isEmpty {
                 SegmentedStorageBar(segments: toolSegments, total: toolSegments.reduce(0) { $0 + $1.value }, height: 14, showLegend: false)
-                HStack(spacing: 8) {
+                FlowLayout(spacing: 8, centersRows: true) {
                     ForEach(toolSegments) { seg in
                         Chip(label: seg.label, active: toolFilter == seg.label, color: seg.color) {
                             toolFilter = toolFilter == seg.label ? nil : seg.label
                         }
                     }
-                    Spacer()
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -326,18 +326,18 @@ struct PackagesView: View {
             ("You installed", entries.filter { $0.reason == .explicit }.count),
             ("Came with others", entries.filter { $0.reason == .dependency }.count),
         ]
-        return HStack(spacing: 6) {
+        return FlowLayout(spacing: 6, centersRows: true) {
             ForEach(options, id: \.0) { label, count in
                 Chip(label: label, count: count, active: reasonFilter == label) {
                     reasonFilter = label
                 }
             }
-            Spacer()
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var tidyUpRow: some View {
-        HStack(spacing: 8) {
+        FlowLayout(spacing: 8, centersRows: true) {
             Text("Tidy up")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(Theme.tertiary)
@@ -355,8 +355,8 @@ struct PackagesView: View {
             Chip(label: "Not run lately", active: reasonFilter == "Not run lately", color: Theme.yellow) {
                 reasonFilter = reasonFilter == "Not run lately" ? "All" : "Not run lately"
             }
-            Spacer()
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
@@ -369,87 +369,127 @@ struct PackagesView: View {
             }
         } else {
             let maxSz = max(shown.first?.size ?? 1, 1)
-            VStack(spacing: 4) {
-                ForEach(shown.prefix(200)) { entry in
-                    packageRow(entry, maxSz: maxSz)
+            let rows = Array(shown.prefix(200))
+            // One decision for the whole list, so that the rows stay alike.
+            WideWhileItFits {
+                VStack(spacing: 4) {
+                    ForEach(rows) { packageRow($0, maxSz: maxSz, stacked: false) }
+                }
+            } otherwise: {
+                VStack(spacing: 4) {
+                    ForEach(rows) { packageRow($0, maxSz: maxSz, stacked: true) }
                 }
             }
         }
     }
 
-    private func packageRow(_ entry: PackageEntry, maxSz: Int64) -> some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(entry.name)
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(Theme.text)
-                    if !entry.version.isEmpty {
-                        Text(entry.version)
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(Theme.tertiary)
-                            .lineLimit(1)
+    /// In one line, or with the tool, the reason and the date on a line of their own.
+    private func packageRow(_ entry: PackageEntry, maxSz: Int64, stacked: Bool) -> some View {
+        Group {
+            if stacked {
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack(spacing: 12) {
+                        packageTitle(entry).frame(minWidth: 120, alignment: .leading)
+                        Spacer(minLength: 0)
+                        packageSize(entry, maxSz: maxSz)
+                        copyButton(entry)
+                    }
+                    HStack(spacing: 8) {
+                        toolPill(entry)
+                        reasonPill(entry)
+                        Spacer(minLength: 0)
+                        packageDate(entry)
                     }
                 }
-                if !entry.description.isEmpty {
-                    Text(L10n.ui(entry.description))
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.secondary)
-                        .lineLimit(1)
+            } else {
+                HStack(spacing: 12) {
+                    packageTitle(entry).frame(minWidth: 220, alignment: .leading)
+                    Spacer()
+                    toolPill(entry).frame(width: 96, alignment: .leading)
+                    reasonPill(entry).frame(width: 145, alignment: .leading)
+                    packageDate(entry).frame(width: 82, alignment: .trailing)
+                    packageSize(entry, maxSz: maxSz)
+                    copyButton(entry)
                 }
             }
-            .frame(minWidth: 220, alignment: .leading)
-
-            Spacer()
-
-            StatusPill(text: entry.tool, color: PackageScanner.toolColor(entry.tool))
-                .frame(width: 96, alignment: .leading)
-
-            StatusPill(
-                text: entry.reasonText,
-                color: entry.reason == .app ? Theme.blue : entry.reason == .explicit ? Theme.accent : Theme.tertiary
-            )
-            .frame(width: 145, alignment: .leading)
-
-            Text(RelativeDate.string(entry.date))
-                .font(.system(size: 11))
-                .foregroundStyle(Theme.tertiary)
-                .frame(width: 82, alignment: .trailing)
-
-            HStack(spacing: 6) {
-                if entry.size > 0 {
-                    GeometryReader { geo in
-                        Capsule().fill(Theme.subtleFill)
-                            .overlay(alignment: .leading) {
-                                Capsule()
-                                    .fill(Theme.accent)
-                                    .frame(width: max(3, geo.size.width * CGFloat(Double(entry.size) / Double(maxSz))))
-                            }
-                    }
-                    .frame(width: 48, height: 4)
-                }
-                Text(entry.size > 0 ? Formatters.amount(entry.size) : "")
-                    .font(.system(size: 11).monospacedDigit())
-                    .foregroundStyle(Theme.text)
-                    .frame(width: 64, alignment: .trailing)
-            }
-
-            Button {
-                copyCommand(entry.cleanup, label: L("Copied “\(entry.cleanup)”"))
-            } label: {
-                Image(systemName: "doc.on.doc")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.secondary)
-                    .frame(minWidth: 20, minHeight: 20)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help("Copy cleanup command: \(entry.cleanup)")
-            .accessibilityLabel("Copy cleanup command: \(entry.cleanup)")
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .fileOSCard()
+    }
+
+    private func packageTitle(_ entry: PackageEntry) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text(entry.name)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                if !entry.version.isEmpty {
+                    Text(entry.version)
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(Theme.tertiary)
+                        .lineLimit(1)
+                }
+            }
+            if !entry.description.isEmpty {
+                Text(L10n.ui(entry.description))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.secondary)
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    private func toolPill(_ entry: PackageEntry) -> some View {
+        StatusPill(text: entry.tool, color: PackageScanner.toolColor(entry.tool))
+    }
+
+    private func reasonPill(_ entry: PackageEntry) -> some View {
+        StatusPill(
+            text: entry.reasonText,
+            color: entry.reason == .app ? Theme.blue : entry.reason == .explicit ? Theme.accent : Theme.tertiary
+        )
+    }
+
+    private func packageDate(_ entry: PackageEntry) -> some View {
+        Text(RelativeDate.string(entry.date))
+            .font(.system(size: 11))
+            .foregroundStyle(Theme.tertiary)
+    }
+
+    private func packageSize(_ entry: PackageEntry, maxSz: Int64) -> some View {
+        HStack(spacing: 6) {
+            if entry.size > 0 {
+                GeometryReader { geo in
+                    Capsule().fill(Theme.subtleFill)
+                        .overlay(alignment: .leading) {
+                            Capsule()
+                                .fill(Theme.accent)
+                                .frame(width: max(3, geo.size.width * CGFloat(Double(entry.size) / Double(maxSz))))
+                        }
+                }
+                .frame(width: 48, height: 4)
+            }
+            Text(entry.size > 0 ? Formatters.amount(entry.size) : "")
+                .font(.system(size: 11).monospacedDigit())
+                .foregroundStyle(Theme.text)
+                .frame(width: 64, alignment: .trailing)
+        }
+    }
+
+    private func copyButton(_ entry: PackageEntry) -> some View {
+        Button {
+            copyCommand(entry.cleanup, label: L("Copied “\(entry.cleanup)”"))
+        } label: {
+            Image(systemName: "doc.on.doc")
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.secondary)
+                .frame(minWidth: 20, minHeight: 20)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Copy cleanup command: \(entry.cleanup)")
+        .accessibilityLabel("Copy cleanup command: \(entry.cleanup)")
     }
 
     private func copyCommand(_ cmd: String, label: String) {

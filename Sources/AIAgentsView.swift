@@ -275,6 +275,170 @@ struct AIAgentsView: View {
     private var grandTotal: Int64 { claudeTotal + codexTotal }
     private var estCost: Double { Double(grandTotal) / 1_000_000.0 * 4.2 }
 
+    private var usageCard: some View {
+        PanelCard(padding: 16) {
+            HStack {
+                Label("Usage", systemImage: "chart.bar.fill")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                Spacer()
+                HStack(spacing: 1) {
+                    ForEach(UsageRange.allCases) { r in
+                        Button(L10n.ui(r.rawValue)) {
+                            range = r
+                            refreshUsage()
+                        }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 10.5, weight: range == r ? .semibold : .medium))
+                        .foregroundStyle(range == r ? Theme.text : Theme.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(range == r ? Theme.strongFill : Color.clear))
+                    }
+                }
+                .padding(2)
+                .background(Capsule().fill(Theme.subtleFill))
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(AgentScanner.formatTokens(grandTotal))
+                        .font(.system(size: 26, weight: .bold, design: .rounded))
+                        .foregroundStyle(Theme.text)
+                    Text("tokens in the last \(range.days) day\(L10n.s(range.days))")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.secondary)
+                }
+                Text("About $\(String(format: "%.0f", estCost)) at API prices")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.tertiary)
+            }
+
+            // Stacked bar chart
+            let maxVal = max(buckets.map(\.total).max() ?? 1, 1)
+            HStack(alignment: .bottom, spacing: 8) {
+                ForEach(buckets) { bucket in
+                    VStack(spacing: 4) {
+                        ZStack(alignment: .bottom) {
+                            RoundedRectangle(cornerRadius: 4)
+                                .fill(Theme.subtleFill)
+                                .frame(height: 92)
+                            VStack(spacing: 1) {
+                                if bucket.codex > 0 {
+                                    RoundedRectangle(cornerRadius: 3)
+                                        .fill(Theme.orange)
+                                        .frame(height: max(3, CGFloat(Double(bucket.codex) / Double(maxVal)) * 90))
+                                }
+                                if bucket.claude > 0 {
+                                    RoundedRectangle(cornerRadius: 3)
+                                        .fill(Theme.accent)
+                                        .frame(height: max(3, CGFloat(Double(bucket.claude) / Double(maxVal)) * 90))
+                                }
+                            }
+                        }
+                        Text(L10n.ui(bucket.label))
+                            .font(.system(size: 9.5))
+                            .foregroundStyle(Theme.tertiary)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.top, 4)
+
+            HStack(spacing: 12) {
+                HStack(spacing: 5) {
+                    Circle().fill(Theme.accent).frame(width: 7, height: 7)
+                    Text("Claude Code").font(.system(size: 10.5)).foregroundStyle(Theme.secondary)
+                    Text(AgentScanner.formatTokens(claudeTotal)).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Theme.text)
+                }
+                HStack(spacing: 5) {
+                    Circle().fill(Theme.orange).frame(width: 7, height: 7)
+                    Text("Codex").font(.system(size: 10.5)).foregroundStyle(Theme.secondary)
+                    Text(AgentScanner.formatTokens(codexTotal)).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Theme.text)
+                }
+            }
+        }
+    }
+
+    private var localhostCard: some View {
+        PanelCard(padding: 16) {
+            HStack {
+                Label("On localhost", systemImage: "dot.radiowaves.left.and.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                Text("\(servers.count) server\(L10n.s(servers.count))")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.tertiary)
+                Spacer()
+            }
+
+            if servers.isEmpty {
+                Text("No listening TCP servers detected.")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.tertiary)
+                    .padding(.vertical, 36)
+            } else {
+                // About eight rows at a time; the rest can be scrolled to.
+                ScrollView {
+                    VStack(spacing: 6) {
+                        ForEach(servers) { srv in
+                            HStack(spacing: 8) {
+                                Text(":\(srv.port)")
+                                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(Theme.greenText)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(RoundedRectangle(cornerRadius: 4).fill(Theme.green.opacity(0.14)))
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(srv.command)
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(Theme.text)
+                                        .lineLimit(1)
+                                    Text(srv.cwd.isEmpty ? "PID \(srv.pid)" : URL(fileURLWithPath: srv.cwd).displayName)
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(Theme.tertiary)
+                                        .lineLimit(1)
+                                }
+                                Spacer()
+                                Button {
+                                    if let url = URL(string: "http://localhost:\(srv.port)") {
+                                        NSWorkspace.shared.openInBackground(url)
+                                    }
+                                } label: {
+                                    Image(systemName: "arrow.up.right.square")
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(Theme.secondary)
+                                        .frame(minWidth: 20, minHeight: 20)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .help("Open in browser")
+                                .accessibilityLabel("Open in browser")
+                                Button {
+                                    serverToStop = srv
+                                } label: {
+                                    Image(systemName: "stop.fill")
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(Theme.secondary)
+                                        .frame(minWidth: 20, minHeight: 20)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .help("Stop server (SIGTERM)")
+                                .accessibilityLabel("Stop server (SIGTERM)")
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 6)
+                            .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
+                        }
+                    }
+                }
+                .frame(maxHeight: 340)
+                .fixedSize(horizontal: false, vertical: servers.count <= 8)
+            }
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
@@ -290,169 +454,17 @@ struct AIAgentsView: View {
                     )
                 )
 
-                // Top 2-column dashboard: Usage + On localhost
-                HStack(alignment: .top, spacing: 14) {
-                    PanelCard(padding: 16) {
-                        HStack {
-                            Label("Usage", systemImage: "chart.bar.fill")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(Theme.text)
-                            Spacer()
-                            HStack(spacing: 1) {
-                                ForEach(UsageRange.allCases) { r in
-                                    Button(L10n.ui(r.rawValue)) {
-                                        range = r
-                                        refreshUsage()
-                                    }
-                                    .buttonStyle(.plain)
-                                    .font(.system(size: 10.5, weight: range == r ? .semibold : .medium))
-                                    .foregroundStyle(range == r ? Theme.text : Theme.secondary)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 3)
-                                    .background(Capsule().fill(range == r ? Theme.strongFill : Color.clear))
-                                }
-                            }
-                            .padding(2)
-                            .background(Capsule().fill(Theme.subtleFill))
-                        }
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                Text(AgentScanner.formatTokens(grandTotal))
-                                    .font(.system(size: 26, weight: .bold, design: .rounded))
-                                    .foregroundStyle(Theme.text)
-                                Text("tokens in the last \(range.days) day\(L10n.s(range.days))")
-                                    .font(.system(size: 11.5))
-                                    .foregroundStyle(Theme.secondary)
-                            }
-                            Text("About $\(String(format: "%.0f", estCost)) at API prices")
-                                .font(.system(size: 11))
-                                .foregroundStyle(Theme.tertiary)
-                        }
-
-                        // Stacked bar chart
-                        let maxVal = max(buckets.map(\.total).max() ?? 1, 1)
-                        HStack(alignment: .bottom, spacing: 8) {
-                            ForEach(buckets) { bucket in
-                                VStack(spacing: 4) {
-                                    ZStack(alignment: .bottom) {
-                                        RoundedRectangle(cornerRadius: 4)
-                                            .fill(Theme.subtleFill)
-                                            .frame(height: 92)
-                                        VStack(spacing: 1) {
-                                            if bucket.codex > 0 {
-                                                RoundedRectangle(cornerRadius: 3)
-                                                    .fill(Theme.orange)
-                                                    .frame(height: max(3, CGFloat(Double(bucket.codex) / Double(maxVal)) * 90))
-                                            }
-                                            if bucket.claude > 0 {
-                                                RoundedRectangle(cornerRadius: 3)
-                                                    .fill(Theme.accent)
-                                                    .frame(height: max(3, CGFloat(Double(bucket.claude) / Double(maxVal)) * 90))
-                                            }
-                                        }
-                                    }
-                                    Text(L10n.ui(bucket.label))
-                                        .font(.system(size: 9.5))
-                                        .foregroundStyle(Theme.tertiary)
-                                }
-                                .frame(maxWidth: .infinity)
-                            }
-                        }
-                        .padding(.top, 4)
-
-                        HStack(spacing: 12) {
-                            HStack(spacing: 5) {
-                                Circle().fill(Theme.accent).frame(width: 7, height: 7)
-                                Text("Claude Code").font(.system(size: 10.5)).foregroundStyle(Theme.secondary)
-                                Text(AgentScanner.formatTokens(claudeTotal)).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Theme.text)
-                            }
-                            HStack(spacing: 5) {
-                                Circle().fill(Theme.orange).frame(width: 7, height: 7)
-                                Text("Codex").font(.system(size: 10.5)).foregroundStyle(Theme.secondary)
-                                Text(AgentScanner.formatTokens(codexTotal)).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Theme.text)
-                            }
-                        }
+                // Usage beside the local servers, or above them in a narrow window.
+                WideWhileItFits {
+                    HStack(alignment: .top, spacing: 14) {
+                        usageCard.frame(minWidth: 300, maxWidth: .infinity)
+                        localhostCard.frame(width: 320)
                     }
-                    .frame(maxWidth: .infinity)
-
-                    PanelCard(padding: 16) {
-                        HStack {
-                            Label("On localhost", systemImage: "dot.radiowaves.left.and.right")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(Theme.text)
-                            Text("\(servers.count) server\(L10n.s(servers.count))")
-                                .font(.system(size: 11))
-                                .foregroundStyle(Theme.tertiary)
-                            Spacer()
-                        }
-
-                        if servers.isEmpty {
-                            Text("No listening TCP servers detected.")
-                                .font(.system(size: 11.5))
-                                .foregroundStyle(Theme.tertiary)
-                                .padding(.vertical, 36)
-                        } else {
-                            // About eight rows at a time; the rest can be scrolled to.
-                            ScrollView {
-                                VStack(spacing: 6) {
-                                    ForEach(servers) { srv in
-                                        HStack(spacing: 8) {
-                                            Text(":\(srv.port)")
-                                                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                                                .foregroundStyle(Theme.greenText)
-                                                .padding(.horizontal, 6)
-                                                .padding(.vertical, 2)
-                                                .background(RoundedRectangle(cornerRadius: 4).fill(Theme.green.opacity(0.14)))
-                                            VStack(alignment: .leading, spacing: 1) {
-                                                Text(srv.command)
-                                                    .font(.system(size: 12, weight: .semibold))
-                                                    .foregroundStyle(Theme.text)
-                                                    .lineLimit(1)
-                                                Text(srv.cwd.isEmpty ? "PID \(srv.pid)" : URL(fileURLWithPath: srv.cwd).displayName)
-                                                    .font(.system(size: 10))
-                                                    .foregroundStyle(Theme.tertiary)
-                                                    .lineLimit(1)
-                                            }
-                                            Spacer()
-                                            Button {
-                                                if let url = URL(string: "http://localhost:\(srv.port)") {
-                                                    NSWorkspace.shared.openInBackground(url)
-                                                }
-                                            } label: {
-                                                Image(systemName: "arrow.up.right.square")
-                                                    .font(.system(size: 12))
-                                                    .foregroundStyle(Theme.secondary)
-                                                    .frame(minWidth: 20, minHeight: 20)
-                                                    .contentShape(Rectangle())
-                                            }
-                                            .buttonStyle(.plain)
-                                            .help("Open in browser")
-                                            .accessibilityLabel("Open in browser")
-                                            Button {
-                                                serverToStop = srv
-                                            } label: {
-                                                Image(systemName: "stop.fill")
-                                                    .font(.system(size: 10))
-                                                    .foregroundStyle(Theme.secondary)
-                                                    .frame(minWidth: 20, minHeight: 20)
-                                                    .contentShape(Rectangle())
-                                            }
-                                            .buttonStyle(.plain)
-                                            .help("Stop server (SIGTERM)")
-                                            .accessibilityLabel("Stop server (SIGTERM)")
-                                        }
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 6)
-                                        .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
-                                    }
-                                }
-                            }
-                            .frame(maxHeight: 340)
-                            .fixedSize(horizontal: false, vertical: servers.count <= 8)
-                        }
+                } otherwise: {
+                    VStack(spacing: 14) {
+                        usageCard.frame(maxWidth: .infinity)
+                        localhostCard.frame(maxWidth: .infinity)
                     }
-                    .frame(width: 320)
                 }
 
                 // Projects section
