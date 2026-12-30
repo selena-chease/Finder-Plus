@@ -850,6 +850,8 @@ struct FileThumbnail: View {
     var size: CGFloat = 120
     var corner: CGFloat = 8
     var previews = FilePreviewStyle.filled
+    /// For a picture made at once, which can't wait for the thumbnail to load.
+    var still = false
     @State private var image: NSImage?
     @State private var loadedRequest: Request?
     @State private var aliasInfo: ThumbnailCache.AliasInfo?
@@ -865,6 +867,10 @@ struct FileThumbnail: View {
     private var effectiveURL: URL { resolvedAlias?.target ?? url }
     private var isAlias: Bool { resolvedAlias?.isAlias == true }
     private var style: FileThumbnailStyle { FileThumbnailStyle.forURL(effectiveURL) }
+    private var shown: NSImage? {
+        if loadedRequest == request { return image }
+        return still ? ThumbnailCache.shared.image(for: effectiveURL, size: size, style: previews) : nil
+    }
 
     var body: some View {
         Group {
@@ -875,7 +881,7 @@ struct FileThumbnail: View {
             } else if let info = resolvedAlias, info.isAlias, info.targetIsFolder, let target = info.target {
                 FolderIcon(url: target, width: size)
                     .overlay { AliasBadgeOverlay(size: size) }
-            } else if style != .nativeIcon, loadedRequest == request, let image {
+            } else if style != .nativeIcon, let image = shown {
                 Group {
                     if style == .media, previews == .filled {
                         Image(nsImage: image)

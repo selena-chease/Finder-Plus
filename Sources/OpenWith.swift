@@ -97,9 +97,12 @@ extension WindowState {
     /// Opens files in the given app this once; their default app stays the same.
     func open(_ urls: [URL], with app: URL) {
         guard !urls.isEmpty else { return }
+        let configuration = NSWorkspace.OpenConfiguration()
+        // The error is shown here; macOS's own alert would blame the file when the app is gone.
+        configuration.promptsUserIfNeeded = false
         Task {
             do {
-                _ = try await NSWorkspace.shared.open(urls, withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+                _ = try await NSWorkspace.shared.open(urls, withApplicationAt: app, configuration: configuration)
                 for url in urls { store?.addRecent(url) }
             } catch {
                 errorMessage = error.localizedDescription

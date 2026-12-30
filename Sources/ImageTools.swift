@@ -5,6 +5,7 @@ import ImageIO
 import PDFKit
 import Quartz
 import UniformTypeIdentifiers
+import Vision
 
 enum ImageFormat: String, CaseIterable, Identifiable, Sendable {
     case jpg, png, heic
@@ -20,7 +21,7 @@ enum ImageFormat: String, CaseIterable, Identifiable, Sendable {
 }
 
 enum ImageToolError: Error, Equatable {
-    case unreadable, unwritable, cannotReachSize, protectedPDF
+    case unreadable, unwritable, cannotReachSize, protectedPDF, noSubject
 }
 
 struct FileToolResult: Sendable {
@@ -34,8 +35,9 @@ struct FileToolResult: Sendable {
     var bytesAfter: Int64 = 0
 }
 
-/// Converts and shrinks pictures with the frameworks built into macOS.
-/// Results are always new files beside the originals.
+/// Converts, shrinks and edits pictures with the frameworks built into macOS.
+/// Results are new files beside the originals; only turning replaces a picture,
+/// and its original goes to the Trash.
 enum ImageTools {
     private static let readableExtensions: Set<String> = {
         let identifiers = CGImageSourceCopyTypeIdentifiers() as? [String] ?? []
@@ -137,18 +139,25 @@ enum ImageTools {
     private static func run(_ urls: [URL], trashOriginals: Bool, cancelFlag: CancellationFlag?,
                             onProgress: ((Int, Int, String) -> Void)?,
                             process: (URL) throws -> (Data, String)?) -> FileToolResult {
+        each(urls, cancelFlag: cancelFlag, onProgress: onProgress) { url, result in
+            guard let (data, name) = try process(url) else { result.skipped.append(url); return }
+            let output = try write(data, named: name, beside: url)
+            result.journal.append(FileJournalEntry(from: url, to: output, kind: .copied))
+            result.bytesBefore += Int64(fileSize(url))
+            result.bytesAfter += Int64(data.count)
+            if trashOriginals { result.journal += try FileOps.trash([url]) }
+        }
+    }
+
+    private static func each(_ urls: [URL], cancelFlag: CancellationFlag?, onProgress: ((Int, Int, String) -> Void)?,
+                             body: (URL, inout FileToolResult) throws -> Void) -> FileToolResult {
         var result = FileToolResult()
         for (index, url) in urls.enumerated() {
             if cancelFlag?.isCancelled == true { result.cancelled = true; break }
             onProgress?(index + 1, urls.count, url.lastPathComponent)
             autoreleasepool {
                 do {
-                    guard let (data, name) = try process(url) else { result.skipped.append(url); return }
-                    let output = try write(data, named: name, beside: url)
-                    result.journal.append(FileJournalEntry(from: url, to: output, kind: .copied))
-                    result.bytesBefore += Int64(fileSize(url))
-                    result.bytesAfter += Int64(data.count)
-                    if trashOriginals { result.journal += try FileOps.trash([url]) }
+                    try body(url, &result)
                 } catch let error as TrashBatchError {
                     result.failures.append((url, error.cause))
                 } catch {
@@ -184,6 +193,95 @@ enum ImageTools {
               let data = document.dataRepresentation(options: [PDFDocumentWriteOption(rawValue: "QuartzFilter"): filter]),
               PDFDocument(data: data)?.pageCount == document.pageCount else { throw ImageToolError.unwritable }
         return data
+    }
+
+    // MARK: Finder's Quick Actions
+
+    /// Formats whose orientation can be changed without compressing the picture again.
+    static func canRotate(_ url: URL) -> Bool {
+        url.isFileURL && ["jpg", "jpeg", "heic", "png", "tif", "tiff"].contains(url.pathExtension.lowercased())
+    }
+
+    /// Turns pictures a quarter to the left under their own name. The originals
+    /// go to the Trash, from where Undo brings them back.
+    static func rotateLeft(_ urls: [URL], cancelFlag: CancellationFlag? = nil,
+                           onProgress: ((Int, Int, String) -> Void)? = nil,
+                           trash: ([URL]) throws -> [FileJournalEntry] = { try FileOps.trash($0) }) -> FileToolResult {
+        each(urls, cancelFlag: cancelFlag, onProgress: onProgress) { link, result in
+            // Turn the picture itself, not a link to it.
+            let url = link.resolvingSymlinksInPath()
+            let data = try rotatedLeft(url)
+            let stage = url.deletingLastPathComponent().appendingPathComponent(".finderplus-image-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: stage) }
+            // A copy keeps the tags, permissions and creation date.
+            try FileManager.default.copyItem(at: url, to: stage)
+            try FileOps.explainingLock(of: url) { try data.write(to: stage) }
+            let trashed = try trash([url])
+            do { try FileManager.default.moveItem(at: stage, to: url) } catch {
+                for entry in trashed { try? FileManager.default.moveItem(at: entry.to, to: entry.from) }
+                throw error
+            }
+            result.journal += trashed + [FileJournalEntry(from: url, to: url, kind: .copied)]
+        }
+    }
+
+    private static func rotatedLeft(_ url: URL) throws -> Data {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), let type = CGImageSourceGetType(source) else { throw ImageToolError.unreadable }
+        let index = CGImageSourceGetPrimaryImageIndex(source)
+        let found = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any] ?? [:]
+        let turned = [1: 8, 8: 3, 3: 6, 6: 1, 2: 5, 5: 4, 4: 7, 7: 2][found[kCGImagePropertyOrientation] as? Int ?? 1] ?? 8
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(data, type, CGImageSourceGetCount(source), nil),
+              CGImageDestinationCopyImageSource(destination, source, [kCGImageDestinationOrientation: turned] as CFDictionary, nil) else {
+            throw ImageToolError.unwritable
+        }
+        return data as Data
+    }
+
+    /// Joins pictures and PDFs, in the given order, into one PDF beside the first.
+    static func createPDF(_ urls: [URL], cancelFlag: CancellationFlag? = nil,
+                          onProgress: ((Int, Int, String) -> Void)? = nil) -> FileToolResult {
+        let joined = PDFDocument()
+        // The pages belong to their documents, which must stay until the end.
+        var sources: [PDFDocument] = []
+        var result = each(urls, cancelFlag: cancelFlag, onProgress: onProgress) { url, _ in
+            if url.pathExtension.lowercased() == "pdf" {
+                guard let document = PDFDocument(url: url), !document.isLocked else { throw ImageToolError.unreadable }
+                sources.append(document)
+                for index in 0..<document.pageCount {
+                    guard let page = document.page(at: index)?.copy() as? PDFPage else { throw ImageToolError.unreadable }
+                    joined.insert(page, at: joined.pageCount)
+                }
+            } else {
+                guard let image = NSImage(contentsOf: url), let page = PDFPage(image: image) else { throw ImageToolError.unreadable }
+                joined.insert(page, at: joined.pageCount)
+            }
+        }
+        // A PDF with pages missing would look complete.
+        guard let first = urls.first, !result.cancelled, result.failures.isEmpty else { return result }
+        do {
+            guard joined.pageCount > 0, let data = joined.dataRepresentation() else { throw ImageToolError.unwritable }
+            let output = try write(data, named: first.deletingPathExtension().lastPathComponent + ".pdf", beside: first)
+            result.journal.append(FileJournalEntry(from: first, to: output, kind: .copied))
+        } catch {
+            result.failures.append((first, error))
+        }
+        return result
+    }
+
+    /// Saves what stands out in each picture as a PNG with a clear background.
+    static func removeBackground(_ urls: [URL], suffix: String, cancelFlag: CancellationFlag? = nil,
+                                 onProgress: ((Int, Int, String) -> Void)? = nil) -> FileToolResult {
+        run(urls, trashOriginals: false, cancelFlag: cancelFlag, onProgress: onProgress) { url in
+            let handler = VNImageRequestHandler(cgImage: try Picture(url).image)
+            let request = VNGenerateForegroundInstanceMaskRequest()
+            try handler.perform([request])
+            guard let found = request.results?.first, !found.allInstances.isEmpty else { throw ImageToolError.noSubject }
+            let cut = CIImage(cvPixelBuffer: try found.generateMaskedImage(ofInstances: found.allInstances, from: handler, croppedToInstancesExtent: false))
+            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+                  let data = CIContext().pngRepresentation(of: cut, format: .RGBA8, colorSpace: space) else { throw ImageToolError.unwritable }
+            return (data, "\(url.deletingPathExtension().lastPathComponent) \(suffix).png")
+        }
     }
 
     // MARK: One picture

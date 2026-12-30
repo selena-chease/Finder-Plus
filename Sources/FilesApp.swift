@@ -118,7 +118,7 @@ struct RootView: View {
         // the keyboard, such as on Home, after a dialog or on a tool's page.
         .focusedSceneObject(window)
         .focusedSceneObject(store)
-        .focusedSceneObject(window.focusedBrowser)
+        .focusedSceneObject(window.shownBrowser)
         .tint(Theme.accent)
         .environment(\.locale, store.locale)
         .onAppear {
@@ -143,7 +143,7 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             // Finder may have changed a file's tags while this app was inactive.
             switch window.selection {
-            case .folder, .location, .trash, .network:
+            case .folder, .location, .trash, .network, .tag:
                 Task { await window.reloadAllPanes() }
             default:
                 break

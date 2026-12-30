@@ -58,6 +58,7 @@ enum EditCommand {
         let key = NSApp.keyWindow
         guard !(key?.firstResponder is NSText), key?.attachedSheet == nil, key?.sheetParent == nil,
               let window, window.handlesFileCommands, window.isBrowsingFolder || self == .undo || self == .redo
+                || self == .selectAll && window.showsTag
                 || (self == .cut || self == .copy) && !window.selectedFiles.isEmpty else {
             NSApp.sendAction(textAction, to: nil, from: nil)
             return
@@ -68,12 +69,32 @@ enum EditCommand {
         case .cut: window.cutSelection()
         case .copy: window.copySelection()
         case .paste: window.paste()
-        case .selectAll: window.focusedBrowser.selectAll()
+        case .selectAll: window.shownBrowser.selectAll()
         }
     }
 }
 
 extension BrowserModel {
+    /// Selects as a click on an icon does: `⌘` adds or removes it, `⇧` adds everything up to it.
+    func click(_ item: FileItem, flags: NSEvent.ModifierFlags) {
+        let shown = flags.contains(.shift) ? visibleItems : []
+        if flags.contains(.command) {
+            if selection.contains(item.url) {
+                selection.remove(item.url)
+            } else {
+                selection.insert(item.url)
+            }
+        } else if flags.contains(.shift), let anchor,
+                  let i = shown.firstIndex(of: item),
+                  let j = shown.firstIndex(where: { $0.url == anchor }) {
+            selection.formUnion(shown[min(i, j)...max(i, j)].map(\.url))
+        } else {
+            selection = [item.url]
+        }
+        anchor = item.url
+        cursor = (item.url, 0)
+    }
+
     /// What a command on an item applies to: the whole selection when the item
     /// is part of it, otherwise that item alone. In the order shown.
     func targets(clicked url: URL) -> [URL] {
@@ -130,14 +151,14 @@ extension WindowState {
     /// Whether file commands act on a folder the user can see.
     var handlesFileCommands: Bool { !showSearch && peekState == nil }
 
-    /// The selection of the folder on screen; empty when another page is shown.
+    /// The selection of the folder or tag on screen; empty when another page is shown.
     var selectedFiles: [URL] {
         guard handlesFileCommands else { return [] }
         // The tree and the columns of the computer page reach into the drives.
         // File commands act on what is in there, never on a drive.
         if selection == .computer { return focusedBrowser.drives.selectedFilesInDrives }
-        guard isBrowsingFolder else { return [] }
-        let browser = focusedBrowser
+        guard isBrowsingFolder || showsTag else { return [] }
+        let browser = shownBrowser
         return browser.selection.first.map(browser.targets(clicked:)) ?? []
     }
 
@@ -175,8 +196,9 @@ extension WindowState {
                 await reloadAllPanes()
                 // Compared by path: a listing writes folders with a trailing slash.
                 let paths = Set(select(journal).map(\.standardizedFileURL.path))
-                let made = paths.isEmpty ? [] : focusedBrowser.visibleItems.map(\.url).filter { paths.contains($0.standardizedFileURL.path) }
-                if !made.isEmpty { focusedBrowser.selection = Set(made) }
+                let listing = showsTag ? tagged : focusedBrowser
+                let made = paths.isEmpty ? [] : listing.visibleItems.map(\.url).filter { paths.contains($0.standardizedFileURL.path) }
+                if !made.isEmpty { listing.selection = Set(made) }
                 then(made)
             case .failure(let error):
                 let finished = (error as? TransferBatchError)?.journal ?? (error as? TrashBatchError)?.journal ?? []
@@ -374,15 +396,17 @@ struct TrashBar: View {
 /// SwiftUI's `draggable` carries one item. This starts a system drag with every
 /// selected file, so Finder, Mail and other apps receive all of them.
 private struct FileDragSource: ViewModifier {
-    let url: URL
+    let item: FileItem
     let browser: BrowserModel
     let hitArea: IconHitArea?
+    let look: DragLook
     let select: () -> Void
     @State private var source = DragSourceView()
+    private var url: URL { item.url }
 
     func body(content: Content) -> some View {
         content
-            .background(DragSourceHost(view: source, url: url, browser: browser, hitArea: hitArea))
+            .background(DragSourceHost(view: source, item: item, browser: browser, hitArea: hitArea, look: look))
             .simultaneousGesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { [source] value in
@@ -418,8 +442,10 @@ private struct FileDragSource: ViewModifier {
 extension View {
     /// Makes an item of a folder view selectable and draggable. `hitArea` is the
     /// part a dragged selection rectangle has to touch; without it, all of the item.
-    func fileDragSource(_ url: URL, in browser: BrowserModel, hitArea: IconHitArea? = nil, select: @escaping () -> Void) -> some View {
-        modifier(FileDragSource(url: url, browser: browser, hitArea: hitArea, select: select))
+    /// `look` is where the item's icon is, so that it can be dragged as it is drawn.
+    func fileDragSource(_ item: FileItem, in browser: BrowserModel, hitArea: IconHitArea? = nil, look: DragLook,
+                        select: @escaping () -> Void) -> some View {
+        modifier(FileDragSource(item: item, browser: browser, hitArea: hitArea, look: look, select: select))
     }
 
     /// Lets a folder's cell in a table take files. Beside a folder, also on a
@@ -442,16 +468,93 @@ extension View {
     }
 }
 
+/// Where an item's icon is in its cell, and how large.
+struct DragLook {
+    let width: CGFloat
+    /// From the top of the cell to the icon, which is centred. Not used in a row.
+    var top: CGFloat = 0
+    /// From the left edge of a row to the icon, which has the name next to it.
+    var leading: CGFloat?
+    var nameSize: CGFloat = 12
+    var corner: CGFloat = 8
+    /// The colour of a folder; without one, it depends on what the folder holds.
+    var tint: Color?
+
+    /// In the strip of the gallery, where a folder sits in the middle of a taller frame.
+    static func gallery(_ item: FileItem, tint: Color? = Theme.accent) -> DragLook {
+        item.isBrowsable ? DragLook(width: 58, top: 10, nameSize: 10.5, tint: tint)
+            : DragLook(width: 54, top: 6, nameSize: 10.5, corner: 7)
+    }
+
+    /// The icon in a cell of this size, measured from its top left corner.
+    func iconFrame(in size: CGSize, isFolder: Bool) -> CGRect {
+        // A folder is 0.72 as high as it is wide.
+        let height = isFolder ? width * 0.72 : width
+        if let leading { return CGRect(x: leading, y: (size.height - height) / 2, width: width, height: height) }
+        return CGRect(x: (size.width - width) / 2, y: top, width: width, height: height)
+    }
+}
+
+/// An item while it is dragged: the icon as large as in the view, with its name.
+private struct DragPicture: View {
+    /// Room for the shadow of a folder and the edge of the name's background.
+    static let margin: CGFloat = 8
+    let item: FileItem
+    let look: DragLook
+    let stat: FolderStats.Stat?
+    let previews: FilePreviewStyle
+
+    var body: some View {
+        Group {
+            if look.leading != nil {
+                HStack(spacing: 10) { icon; name.lineLimit(1).fixedSize() }
+            } else {
+                VStack(spacing: 8) { icon; name.lineLimit(2).frame(maxWidth: look.width + 24) }
+            }
+        }
+        .padding(Self.margin)
+    }
+
+    @ViewBuilder private var icon: some View {
+        if !item.isBrowsable {
+            FileThumbnail(url: item.url, size: look.width, corner: look.corner, previews: previews, still: true)
+        } else if look.width < 20 {
+            FolderGlyph(url: item.url, size: look.width * 0.84).frame(width: look.width, height: look.width * 0.72)
+        } else {
+            let measured = look.tint == nil && look.leading == nil ? stat : nil
+            FolderIcon(url: item.url, color: look.tint ?? measured?.dominant.color ?? Theme.accent,
+                       symbol: measured?.symbol ?? "folder.fill",
+                       countText: measured.flatMap { $0.readable ? L("\($0.count) items") : nil },
+                       sizeText: measured.flatMap { $0.readable ? $0.sizeText : nil }, width: look.width)
+        }
+    }
+
+    private var name: some View {
+        Text(item.name)
+            .font(.system(size: look.nameSize, weight: .medium))
+            .multilineTextAlignment(.center)
+            .selectedNameHighlight(true)
+    }
+}
+
 private struct DragSourceHost: NSViewRepresentable {
     let view: DragSourceView
-    let url: URL
+    let item: FileItem
     let browser: BrowserModel
     let hitArea: IconHitArea?
+    let look: DragLook
+    @EnvironmentObject var store: AppStore
+    @EnvironmentObject var folderStats: FolderStats
+
     func makeNSView(context: Context) -> DragSourceView { view }
     func updateNSView(_ view: DragSourceView, context: Context) {
-        view.url = url
+        view.url = item.url
         view.browser = browser
         view.hitArea = hitArea
+        let (item, look, previews, stat) = (item, look, store.filePreviewStyle, folderStats.stats[item.url])
+        view.iconFrame = { look.iconFrame(in: $0, isFolder: item.isBrowsable) }
+        view.isRow = look.leading != nil
+        view.picture = { AnyView(DragPicture(item: item, look: look, stat: stat, previews: previews)) }
     }
 }
 
@@ -461,6 +564,9 @@ final class DragSourceView: NSView, NSDraggingSource {
     var url: URL?
     weak var browser: BrowserModel?
     var hitArea: IconHitArea?
+    fileprivate var iconFrame: ((CGSize) -> CGRect)?
+    fileprivate var isRow = false
+    fileprivate var picture: (() -> AnyView)?
     var pressTime: TimeInterval = 0
     var dragging = false
     var selectsOnRelease = false
@@ -479,17 +585,59 @@ final class DragSourceView: NSView, NSDraggingSource {
               event.type == .leftMouseDragged || event.type == .leftMouseDown else { ended(); return }
         self.ended = ended
         let start = convert(window.mouseLocationOutsideOfEventStream, from: nil)
-        let items = urls.enumerated().map { index, url in
-            let item = NSDraggingItem(pasteboardWriter: url as NSURL)
-            // Only the first few are drawn; the badge shows how many there are.
-            let offset = CGFloat(min(index, 4)) * 4
-            let frame = NSRect(x: start.x - 24 + offset, y: start.y - 24 - offset, width: 48, height: 48)
-            item.setDraggingFrame(frame, contents: index < 5 ? NSWorkspace.shared.icon(forFile: url.path) : nil)
-            return item
-        }
-        let session = beginDraggingSession(with: items, event: event, source: self)
+        let session = beginDraggingSession(with: draggingItems(urls, from: start), event: event, source: self)
         session.draggingFormation = .none
         session.animatesToStartingPositionsOnCancelOrFail = true
+    }
+
+    /// How many items are drawn; the badge shows how many there are.
+    static let mostDrawn = 40
+
+    /// Every item lifts off from where it is in the view, as large as it is there.
+    /// Those out of sight travel along without a picture.
+    func draggingItems(_ urls: [URL], from start: CGPoint) -> [NSDraggingItem] {
+        let dragged = Set(urls)
+        var sources: [URL: DragSourceView] = [:]
+        for view in Self.live.allObjects where view.browser === browser && view.window === window {
+            // Under Tags an item can be listed twice; the one that was pressed counts.
+            guard let url = view.url, dragged.contains(url), sources[url] !== self else { continue }
+            sources[url] = view
+        }
+        func distance(_ view: DragSourceView) -> CGFloat {
+            let frame = view.convert(view.bounds, to: self)
+            return hypot(frame.midX - start.x, frame.midY - start.y)
+        }
+        if sources.count > Self.mostDrawn {
+            let near = sources.map { ($0.key, $0.value, distance($0.value)) }.sorted { $0.2 < $1.2 }.prefix(Self.mostDrawn)
+            sources = Dictionary(uniqueKeysWithValues: near.map { ($0.0, $0.1) })
+        }
+        return urls.map { url in
+            let item = NSDraggingItem(pasteboardWriter: url as NSURL)
+            if let view = sources[url], let (image, frame) = view.dragPicture() {
+                item.setDraggingFrame(view.convert(frame, to: self), contents: image)
+            } else {
+                item.setDraggingFrame(NSRect(x: start.x - 1, y: start.y - 1, width: 2, height: 2), contents: nil)
+            }
+            return item
+        }
+    }
+
+    /// The picture of this item and its place in this view.
+    private func dragPicture() -> (NSImage, NSRect)? {
+        guard let window, let picture, let icon = iconFrame?(bounds.size) else { return nil }
+        let dark = window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let renderer = ImageRenderer(content: picture()
+            .environment(\.colorScheme, dark ? .dark : .light)
+            .environment(\.controlActiveState, .key))
+        renderer.scale = window.backingScaleFactor
+        var image: NSImage?
+        window.effectiveAppearance.performAsCurrentDrawingAppearance { image = renderer.nsImage }
+        guard let image else { return nil }
+        let size = image.size
+        let x = isRow ? icon.minX - DragPicture.margin : icon.midX - size.width / 2
+        let y = isRow ? icon.midY - size.height / 2 : icon.minY - DragPicture.margin
+        // Measured from the top so far, while this view counts from the bottom.
+        return (image, NSRect(x: x, y: bounds.height - y - size.height, width: size.width, height: size.height))
     }
 
     func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {

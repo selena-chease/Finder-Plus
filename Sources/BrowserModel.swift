@@ -25,6 +25,13 @@ final class BrowserModel: ObservableObject {
     @Published var showsComputer = false
     /// Whether this lists the Mac's drives rather than a folder.
     let listsDrives: Bool
+    /// Whether this lists the items with a tag, wherever they are, rather than a folder.
+    let listsTagged: Bool
+    /// The tag whose items are listed.
+    private(set) var tagName: String?
+    /// Everything that had the tag since its page was opened. Each reload checks
+    /// them, so that an item is back as soon as Undo restores it.
+    private var tagCandidates: Set<URL> = []
     private var drivesModel: BrowserModel?
     /// The Computer page of this pane, with a view, order and selection of its own.
     var drives: BrowserModel {
@@ -103,8 +110,9 @@ final class BrowserModel: ObservableObject {
     private var hasLoadedOnce = false
     weak var store: AppStore? { didSet { drivesModel?.store = store } }
 
-    init(directory: URL, autoLoad: Bool = true, listsDrives: Bool = false) {
+    init(directory: URL, autoLoad: Bool = true, listsDrives: Bool = false, listsTagged: Bool = false) {
         self.directory = directory
+        self.listsTagged = listsTagged
         self.listsDrives = listsDrives
         if listsDrives { grouping = .kind }
         if autoLoad {
@@ -136,6 +144,7 @@ final class BrowserModel: ObservableObject {
     }
 
     var title: String {
+        if let tagName { return tagName }
         if showsComputer || listsDrives { return store?.sidebarLabel("drives", "computer", default: ComputerInfo.displayName) ?? ComputerInfo.displayName }
         return directory.locationName ?? directory.lastPathComponent
     }
@@ -428,6 +437,45 @@ final class BrowserModel: ObservableObject {
         navigate(to: directory.deletingLastPathComponent())
     }
 
+    /// Lists what was found for a tag; more can be added for the same one later.
+    func showTagged(_ tag: String, _ urls: [URL]) {
+        if tagName != tag {
+            tagName = tag
+            tagCandidates = []
+            rawItems = []
+            preparation?.cancel()
+            listing = Listing()
+            selection = []
+            anchor = nil
+            cursor = nil
+        }
+        tagCandidates.formUnion(urls)
+        Task { await reload() }
+    }
+
+    /// Files that were just made or moved can have the tag too; the search takes a while to find them.
+    func noteTagged(_ journal: [FileJournalEntry]) {
+        guard tagName != nil else { return }
+        for entry in journal {
+            tagCandidates.insert(entry.from)
+            if entry.kind != .trashed, entry.kind != .staged { tagCandidates.insert(entry.to) }
+        }
+    }
+
+    /// Those of the items that exist and have the tag, each once.
+    nonisolated private static func tagged(_ tag: String, among urls: Set<URL>) -> [FileItem] {
+        var seen = Set<String>()
+        return urls.compactMap { url in
+            guard !Task.isCancelled else { return nil }
+            let path = url.standardizedFileURL.path
+            guard seen.insert(path).inserted, let item = DirectoryLoader.item(URL(fileURLWithPath: path)) else { return nil }
+            // Spotlight can still list an item that has lost the tag. For a Photos library
+            // its answer counts, since reading that makes macOS ask for permission.
+            if item.url.pathExtension.lowercased() != "photoslibrary", let raw = try? FinderTag.rawTags(on: item.url), !raw.contains(where: { FinderTag.decode($0).name == tag }) { return nil }
+            return item
+        }
+    }
+
     /// The columns of the list and the tree here.
     var listColumns: ListColumns { listsDrives ? .drives : .files }
 
@@ -463,8 +511,10 @@ final class BrowserModel: ObservableObject {
         // A sort already under way is left alone: `resort` replaces it if the
         // listing turns out to have changed.
         let volumes = listsDrives ? store?.volumes ?? [] : nil, network = store?.showNetwork ?? true
+        let tag = listsTagged ? tagName ?? "" : nil, candidates = tagCandidates
         let task = Task.detached(priority: .userInitiated) {
-            volumes.map { ComputerVolumeItem.listing(volumes: $0, network: network) }
+            if let tag { return Self.tagged(tag, among: candidates) }
+            return volumes.map { ComputerVolumeItem.listing(volumes: $0, network: network) }
                 ?? DirectoryLoader.load(url, showHidden: hidden, details: details)
         }
         scan = task
@@ -481,7 +531,7 @@ final class BrowserModel: ObservableObject {
             }
         }
         let loaded = fresh
-        let found = loaded.isEmpty ? await Task.detached(priority: .userInitiated) { DirectoryLoader.obstacle(url) }.value : nil
+        let found = loaded.isEmpty && !listsTagged ? await Task.detached(priority: .userInitiated) { DirectoryLoader.obstacle(url) }.value : nil
         guard token == loadToken else { return }
         if obstacle != found { obstacle = found }
         // Coming back to the app and most folder events change nothing here.
@@ -522,6 +572,13 @@ final class BrowserModel: ObservableObject {
         guard !listsDrives else { return }
         if !unchanged {
             await FinderTagCatalog.shared.register(loaded) { self.loadToken == token }
+        }
+        if listsTagged {
+            // The catalog still names those that lost the tag or are gone.
+            let present = Set(loaded.map(\.url.path))
+            let gone = candidates.filter { !present.contains($0.standardizedFileURL.path) }
+            if !gone.isEmpty { await FinderTagCatalog.shared.registerURLs(Array(gone)) }
+            guard token == loadToken else { return }
         }
         await readDeferredTags(of: loaded, token: token)
     }
@@ -633,7 +690,7 @@ final class BrowserModel: ObservableObject {
         let source = matches.isEmpty ? rawItems : rawItems.filter { !matches.contains($0.url) }, key = sortKey, ascending = sortAscending
         let term = filter.trimmingCharacters(in: .whitespaces)
         let group = grouping, isTree = viewMode == .tree
-        let mixed = grouping == .none && viewMode == .icons
+        let mixed = grouping == .none && viewMode == .icons && !listsTagged
         let children = treeChildren, expanded = expandedFolders
         let task = Task.detached(priority: .userInitiated) { () -> Listing? in
             guard !Task.isCancelled else { return nil }

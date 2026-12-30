@@ -323,6 +323,8 @@ final class WindowState: ObservableObject {
     @Published var peekState: PeekState?
     /// The item selected on a tag page and those listed with it, for Quick Look in the menu bar.
     @Published var tagSelection: PeekState?
+    /// The items on the tag page, with a view, order and selection like a folder's.
+    let tagged = BrowserModel(directory: URL(fileURLWithPath: "/", isDirectory: true), autoLoad: false, listsTagged: true)
     /// The same for the drives on the computer page.
     @Published var driveSelection: PeekState?
     /// Whether a table, and not the pane around it, had the keyboard when Peek opened.
@@ -527,6 +529,7 @@ final class WindowState: ObservableObject {
         showPreview = store.showPreviewByDefault
         for tab in tabs { configureTab(tab) }
         fallbackBrowser.store = store
+        tagged.store = store
         restoreTabsIfNeeded()
         driveMoves = store.driveMoves.sink { [weak self] in self?.followDrive(from: $0.from, to: $0.to) }
         // A day-old copy made for the clipboard is no longer needed.
@@ -645,6 +648,12 @@ final class WindowState: ObservableObject {
     /// Whether the panes of the active tab are on screen. One of them can be at the
     /// computer page, which fills the window when the tab has no other pane.
     var showsPanes: Bool { isBrowsingFolder || selection == .computer }
+
+    /// Whether the page of a tag is open.
+    var showsTag: Bool {
+        if case .tag = selection { return true }
+        return false
+    }
 
     /// Whether files can be copied to the next pane. The computer page is not a folder.
     var canUseOtherPane: Bool { paneLayout != .single && !otherBrowser.showsComputer }
@@ -975,6 +984,33 @@ final class WindowState: ObservableObject {
         store?.addRecent(url)
     }
 
+    /// The tab a new pane goes to. A tag has a tab to itself, without panes.
+    private var panelTab: TabModel? { activeTab?.isTagTab == true ? tabs.first { !$0.isTagTab } : activeTab }
+
+    /// Whether the tab has room for this many more panes.
+    func canAddPanels(_ count: Int) -> Bool { (panelTab?.paneLayout ?? .single).paneCount + count <= PaneLayout.four.paneCount }
+
+    /// Opens a folder in a pane added to the tab, leaving the other panes as they are.
+    func openInNewPanel(_ url: URL) {
+        if activeTab?.isTagTab == true {
+            guard let tab = panelTab else { openFolder(url); return }
+            activateTab(tab.id)
+        }
+        let next: PaneLayout
+        switch paneLayout {
+        case .single: next = .dualHorizontal
+        case .dualHorizontal, .dualVertical: next = .three
+        case .three: next = .four
+        case .four: return
+        }
+        let index = paneLayout.paneCount
+        // Place the pane before it is shown, so that it doesn't load another folder first.
+        browser(at: index).start(at: url)
+        setPaneLayout(next, placing: false)
+        focusedPaneIndex = index
+        store?.addRecent(url)
+    }
+
     func openMarkdown(_ url: URL) {
         if case .markdown = selection {
             // keep existing previousSelection
@@ -1074,8 +1110,12 @@ final class WindowState: ObservableObject {
     /// when a file inside a drive is selected there.
     var selectedDrive: URL? { selection == .computer && selectedFiles.isEmpty ? visiblePageSelection?.url : nil }
 
-    /// What the view commands act on: the folder of the active pane, or its drives on the computer page.
-    var shownBrowser: BrowserModel { selection == .computer ? focusedBrowser.drives : focusedBrowser }
+    /// What the view commands act on: the folder of the active pane, its drives on the
+    /// computer page, or the items of a tag.
+    var shownBrowser: BrowserModel {
+        if showsTag { return tagged }
+        return selection == .computer ? focusedBrowser.drives : focusedBrowser
+    }
 
     /// The computer page shows no folder, so commands must not fall back to the
     /// one in the tab behind it.
@@ -1086,6 +1126,7 @@ final class WindowState: ObservableObject {
 
     func refresh() {
         if selection == .computer { store?.refreshSystemLocations() }
+        else if showsTag { Task { await tagged.reload() } }
         else { Task { await focusedBrowser.reload() } }
         // Reloading doesn't notice what changed inside subfolders.
         comparison?.compare()
@@ -1186,6 +1227,9 @@ final class WindowState: ObservableObject {
     var currentToolFolder: URL {
         if let selectedDrive { return selectedDrive }
         if selection == .computer { return focusedBrowser.drives.toolFolder }
+        if showsTag {
+            return Self.toolFolder(selection: Set(selectedFiles), directory: focusedBrowser.directory) { tagged.item(for: $0)?.isBrowsable == true }
+        }
         let browser = focusedBrowser
         return isBrowsingFolder && !showSearch ? browser.toolFolder : browser.directory
     }
@@ -1268,6 +1312,7 @@ final class WindowState: ObservableObject {
     func recordUndo(_ journal: [FileJournalEntry], message: String? = nil) {
         guard !journal.isEmpty else { return }
         undoSteps.append(journal)
+        tagged.noteTagged(journal)
         recordings += 1
         if undoSteps.count > Self.undoLimit { undoSteps.removeFirst(undoSteps.count - Self.undoLimit) }
         // A new operation starts a new history from here.
@@ -1312,6 +1357,7 @@ final class WindowState: ObservableObject {
                 journal = try FileOps.redo(step)
                 await MainActor.run {
                     self.moveNotes(journal)
+                    self.tagged.noteTagged(journal)
                     self.undoSteps.append(journal)
                     self.isReplaying = false
                 }
@@ -1503,9 +1549,11 @@ final class WindowState: ObservableObject {
         for tab in tabs {
             for browser in [tab.browser] + tab.extraPanes { browser.languageChanged() }
         }
+        if showsTag { Task { await tagged.reload() } }
     }
 
     func reloadAllPanes() async {
+        if showsTag { await tagged.reload() }
         guard let tab = activeTab else { return }
         let browsers = [tab.browser] + Array(tab.extraPanes.prefix(tab.paneLayout.paneCount - 1))
         for browser in browsers {

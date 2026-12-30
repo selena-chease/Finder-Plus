@@ -216,12 +216,15 @@ struct AppHeaderBar: View {
         }
     }
 
-    /// What the tag and delete buttons act on: the selection of the folder shown.
+    /// What the tag and delete buttons act on: the selection of the folder or tag shown.
     private var selectedURLs: [URL] {
-        window.isBrowsingFolder && !window.showSearch ? browser.shareTargets : []
+        guard !window.showSearch else { return [] }
+        if window.showsTag { return window.tagged.shareTargets }
+        return window.isBrowsingFolder ? browser.shareTargets : []
     }
 
     private var isInTrash: Bool {
+        guard window.isBrowsingFolder else { return false }
         let trash = store.trashURL.standardizedFileURL.path
         let path = browser.directory.standardizedFileURL.path
         return path == trash || path.hasPrefix(trash + "/")
@@ -297,7 +300,7 @@ struct AppHeaderBar: View {
                     if window.selection != .computer {
                         HStack(spacing: 2) {
                             HeaderMenu(symbol: "tag", title: "Tags") {
-                                FinderTagMenuItems(urls: selectedURLs, browser: browser)
+                                FinderTagMenuItems(urls: selectedURLs, browser: window.shownBrowser)
                             }
                             .disabled(selectedURLs.isEmpty)
                             let shared = FileShareTargets.toolbar(in: window)
@@ -505,7 +508,7 @@ struct HeaderActions: View {
     private var onComputer: Bool { !window.canUseFolderBehind }
 
     private var favoriteTargets: [URL] {
-        if onComputer { return window.favoriteTargets }
+        if onComputer || window.showsTag { return window.favoriteTargets }
         return window.isBrowsingFolder && !browser.selection.isEmpty ? Array(browser.selection) : [browser.directory]
     }
 
@@ -545,8 +548,8 @@ struct HeaderActions: View {
                 active: browser.showHidden) { browser.showHidden.toggle() }
     }
     private var refresh: Command {
-        Command(symbol: "arrow.clockwise", title: onComputer ? "Refresh" : L("Refresh \(browser.title)")) {
-            if onComputer { window.refresh() } else { Task { await browser.reload() } }
+        Command(symbol: "arrow.clockwise", title: onComputer || window.showsTag ? "Refresh" : L("Refresh \(browser.title)")) {
+            if onComputer || window.showsTag { window.refresh() } else { Task { await browser.reload() } }
         }
     }
 
@@ -1694,25 +1697,7 @@ struct BrowserPane: View {
     }
 
     private func select(_ item: FileItem) {
-        let flags = NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags
-        let shown = flags.contains(.shift) ? browser.visibleItems : []
-        if flags.contains(.command) {
-            if browser.selection.contains(item.url) {
-                browser.selection.remove(item.url)
-            } else {
-                browser.selection.insert(item.url)
-            }
-        } else if flags.contains(.shift),
-                  let anchor = browser.anchor,
-                  let i = shown.firstIndex(of: item),
-                  let j = shown.firstIndex(where: { $0.url == anchor }) {
-            let range = min(i, j)...max(i, j)
-            browser.selection.formUnion(shown[range].map(\.url))
-        } else {
-            browser.selection = [item.url]
-        }
-        browser.anchor = item.url
-        browser.cursor = (item.url, 0)
+        browser.click(item, flags: NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags)
         if !isFocused { window.focusedPaneIndex = paneIndex }
         if !hasKeyboard { hasKeyboard = true }
     }
@@ -1768,7 +1753,7 @@ struct ColumnBrowserView: View {
                                         .onTapGesture(count: 2) { window.open([item.url], in: browser) }
                                         // Keeps a click from reaching the empty space behind.
                                         .onTapGesture {}
-                                        .fileDragSource(item.url, in: browser) {
+                                        .fileDragSource(item, in: browser, look: DragLook(width: 15, leading: 15)) {
                                             select(item, atColumn: idx)
                                             if item.isBrowsable {
                                                 withAnimation(Theme.motion(.easeOut(duration: 0.15))) {
@@ -1946,7 +1931,8 @@ private struct IconCell: View, Equatable {
             // The name field is wider than the icon, so it gets the whole card.
             .contentShape(renaming ? AnyShape(Rectangle()) : AnyShape(hitArea))
             .onTapGesture(count: 2) { window.open([item.url], in: browser) }
-            .fileDragSource(item.url, in: browser, hitArea: hitArea) { if !renaming { select() } }
+            .fileDragSource(item, in: browser, hitArea: hitArea,
+                            look: DragLook(width: width, top: IconHitArea.verticalPadding + hitArea.topGap)) { if !renaming { select() } }
             .contextMenu { SelectionContextMenu(url: item.url, browser: browser) }
     }
 
@@ -1968,7 +1954,7 @@ private struct IconCell: View, Equatable {
 }
 
 /// The menu of an item, always for the selection as it is now.
-private struct SelectionContextMenu: View {
+struct SelectionContextMenu: View {
     let url: URL
     @ObservedObject var browser: BrowserModel
 
@@ -2442,6 +2428,11 @@ struct ItemContextMenu: View {
         }
     }
 
+    /// Unlike Open With, folders have Quick Actions too.
+    private var hasQuickActions: Bool {
+        !urls.isEmpty && !urls.contains { ProtectedArchive.isProtected($0) || window.isTrash($0.deletingLastPathComponent()) }
+    }
+
     var body: some View {
         let drives = browser?.listsDrives == true ? urls.compactMap(item).filter { $0.drive != nil } : []
         if drives.isEmpty { fileItems } else { DriveMenuItems(items: drives) }
@@ -2450,7 +2441,13 @@ struct ItemContextMenu: View {
     @ViewBuilder private var fileItems: some View {
         let shareURLs = shareURLs
         let scripts = urls.filter(ScriptRunner.isScript)
+        let inTrash = urls.allSatisfy { window.isTrash($0.deletingLastPathComponent()) }
         Button(L10n.ui(store.runScriptsOnOpen && !scripts.isEmpty && scripts.count == urls.count ? "Run in Terminal" : "Open", store.locale)) { window.open(urls, in: browser) }
+        if !urls.isEmpty, urls.allSatisfy(isFolder) {
+            Button("Open in New Tab") { urls.forEach(window.openInNewTab) }
+            Button(store.t("Open in New Panel")) { urls.forEach(window.openInNewPanel) }
+                .disabled(!window.canAddPanels(urls.count))
+        }
         if canOpenWith {
             Menu("Open With") { OpenWithMenuItems(urls: urls) }
         }
@@ -2462,25 +2459,17 @@ struct ItemContextMenu: View {
             if let url = urls.first { window.peek(url: url, in: browser ?? window.focusedBrowser) }
         }
         Button("Quick Look") { if let url = urls.first { window.quickLook(url, in: browser) } }
-        FileShareMenuItem(urls: shareURLs, title: store.t("browser.share"))
         if urls.contains(where: ProtectedArchive.isProtected) {
             Button("Unlock Protected Items…") { window.unlock(urls.filter(ProtectedArchive.isProtected)) }
-        }
-        if urls.contains(where: { !ProtectedArchive.isProtected($0) }) {
-            Button("Password Protect…") { window.protect(urls) }
         }
         Divider()
         Button("Copy") { window.copyToClipboard(urls: urls, cut: false) }
         Button("Cut") { window.copyToClipboard(urls: urls, cut: true) }
         FolderSetMenuItems(urls: urls, isFolder: isFolder)
-        Button("Paste into Folder") { window.paste(into: urls.first) }
-            .disabled(urls.first.map(isFolder) != true)
-        if urls.allSatisfy({ window.isTrash($0.deletingLastPathComponent()) }) {
+        if inTrash {
             Button("Put Back") { window.putBack(urls) }
         } else {
             Button("Duplicate") { window.duplicate(urls) }
-            Button("Make Alias") { window.makeAliases(urls) }
-            Button("New Folder with Selection…") { window.newFolderWithSelection(urls) }
             Button("Move to Trash") { window.trash(urls: urls) }
         }
         Button("Get Info") { window.showInfo(urls) }
@@ -2519,9 +2508,6 @@ struct ItemContextMenu: View {
             }
             if isFolder(url) {
                 Button(store.isPinned(url) ? "Unpin from Home" : "Pin to Home") { store.togglePin(url) }
-                Button("Tidy This Folder…") { window.tidyFolder(url) }
-                Button("Open in Terminal") { window.openInTerminal(directory: url) }
-                Button("Open in Editor") { window.openInEditor(directory: url) }
             }
             Button("Copy Path") {
                 NSPasteboard.general.clearContents()
@@ -2538,7 +2524,9 @@ struct ItemContextMenu: View {
                 }
             }
         }
-        // Like Share, these act on the whole selection when it was right-clicked.
+        advancedItems(inTrash: inTrash)
+        // These act on the whole selection when it was right-clicked.
+        if hasQuickActions { Menu(store.t("Quick Actions")) { QuickActionMenuItems(urls: shareURLs) } }
         FileToolMenuItems(urls: shareURLs, window: window, store: store)
         Button("Compress") { window.compress(urls: urls) }
         let archives = urls.filter(ArchiveFormat.isArchive)
@@ -2549,6 +2537,26 @@ struct ItemContextMenu: View {
         Divider()
         Button("Show in Finder") {
             NSWorkspace.shared.activateFileViewerSelecting(urls)
+        }
+        if let tag = browser?.tagName { TagPageMenuItems(urls: urls, tagName: tag) }
+    }
+
+    @ViewBuilder private func advancedItems(inTrash: Bool) -> some View {
+        let single = urls.count == 1 ? urls.first.flatMap { isFolder($0) ? $0 : nil } : nil
+        let unprotected = urls.contains { !ProtectedArchive.isProtected($0) }
+        if unprotected || !inTrash {
+            Menu(store.t("Advanced Operations")) {
+                if urls.contains(where: isFolder) {
+                    Button("Flat Copy (Files Only)") { window.copyFolderSet(.flat, of: urls) }
+                }
+                if let single { Button("Paste into Folder") { window.paste(into: single) } }
+                if !inTrash {
+                    Button("Make Alias") { window.makeAliases(urls) }
+                    Button("New Folder with Selection…") { window.newFolderWithSelection(urls) }
+                }
+                if let single { Button("Tidy This Folder…") { window.tidyFolder(single) } }
+                if unprotected { Button("Password Protect…") { window.protect(urls) } }
+            }
         }
     }
 }

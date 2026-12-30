@@ -81,7 +81,7 @@ Az új lap alapesetben az aktív panel másolata: ugyanaz a mappa, ugyanazzal a 
 | Oszlopok | ⌘4 | Mélyen egymásba ágyazott mappák |
 | Fa | ⌘5 | A mappák helyben nyílnak ki a → és ← billentyűvel; a program megjegyzi, melyik volt nyitva |
 
-Ikonnézetben az üres területről indított húzás minden elemet kijelöl, amelyet a téglalap érint. Üres területnek számít a kártyákon az ikon és a név körüli margó is. A **Hagyományos Finder** mappaikonokkal a kijelölés is olyan, mint a Finderben: szürke lap az ikon és színes sáv a név mögött. A **⇧** megtartja a korábbi kijelölést, a **⌘** megfordítja az érintett elemekét; a nézet szélénél a mappa magától gördül.
+Ikonnézetben az üres területről indított húzás minden elemet kijelöl, amelyet a téglalap érint. A húzott elem ikonja akkora marad, mint a nézetben, és több elem az egymáshoz képesti helyét is megtartja. Üres területnek számít a kártyákon az ikon és a név körüli margó is. A **Hagyományos Finder** mappaikonokkal a kijelölés is olyan, mint a Finderben: szürke lap az ikon és színes sáv a név mögött. A **⇧** megtartja a korábbi kijelölést, a **⌘** megfordítja az érintett elemekét; a nézet szélénél a mappa magától gördül.
 
 A kijelölés billentyűzettel is mozgatható, és a nézet követi:
 
@@ -269,7 +269,7 @@ Az eredeti mappák nem változnak. Ha nincs eredmény, a vágólap is a régi ma
 | Metszet | Ami minden kijelölt mappában azonosan megvan. A példány az első mappából származik. | 2 vagy több |
 | Unió | Minden. Az azonos fájl egyszer szerepel; az azonos nevű, de eltérő tartalmúból mindkét változat megmarad („név 2.txt”). | 2 vagy több |
 | Különbség | Ami a megnevezett mappában megvan, de a másikban nincs, vagy ott más a tartalma. Mindkét irányban kérhető. | Pontosan 2 |
-| Lapos másolás | Minden fájl bármilyen mélységből, mappák nélkül egy szintre rendezve. Az ütköző nevek sorszámot kapnak. | 1 vagy több |
+| Lapos másolás (a **Speciális műveletek** menüben) | Minden fájl bármilyen mélységből, mappák nélkül egy szintre rendezve. Az ütköző nevek sorszámot kapnak. | 1 vagy több |
 
 ### Példa
 
@@ -366,6 +366,25 @@ A **Tömörítés** ZIP-et készít; több elem egy közös archívumba kerül. 
 
 Jobb kattintás egy vagy több fájlra, majd **Megnyitás ezzel**. Elöl az alapértelmezett alkalmazás áll, utána azok, amelyek az összes kijelölt fájlt meg tudják nyitni; az **Egyéb…** paranccsal bármelyik másikat kiválaszthatja. A választás csak erre az egy megnyitásra szól, az alapértelmezett alkalmazás nem változik. Mappáknál, védett elemeknél és a Kukában a parancs nem jelenik meg.
 
+### Mappa megnyitása új lapon vagy panelen
+
+Jobb kattintás a mappára, majd **Megnyitás új lapon** vagy **Megnyitás új panelen**. Az új panel a meglévők mellé kerül; négy panelnél több nem fér el egy lapon.
+
+### Gyorsműveletek
+
+Jobb kattintás a fájlra, majd **Gyorsműveletek**:
+
+- **Forgatás balra:** a kép a saját nevén fordul el, az eredeti a Kukába kerül, ezért a **⌘Z** visszahozza.
+- **PDF létrehozása:** a kijelölt képekből és PDF-ekből egyetlen PDF készül az első fájl mellé.
+- **Háttér eltávolítása:** a kép főszereplője átlátszó hátterű PNG-be kerül, az eredeti megmarad.
+- Alattuk az Automatorban készített saját gyorsműveletei állnak, ha a kijelölt fájlokkal használhatók.
+
+Amit a macOS beállításaiban a Finderhez kikapcsolt, az itt sem jelenik meg. A Finder kép- és PDF-jelölője, a vágás és a Parancsok appban készített műveletek nem szerepelnek a menüben.
+
+### Speciális műveletek
+
+A helyi menü **Speciális műveletek** pontjában található a lapos másolás, a beillesztés a mappába, az alias létrehozása, az új mappa a kijelölt elemekkel, a mappa rendbetétele és a jelszavas védelem.
+
 ### Infó megjelenítése
 
 A **⌘I** a méretet, a dátumokat, a címkéket és a megnyitó alkalmazást mutatja, több elemre összesítve is. Itt zárolhat egy elemet, módosíthatja a jogosultságokat, és kiszámíthatja egy fájl SHA-256 ellenőrző összegét, amellyel két fájl vagy egy letöltés azonossága igazolható. Zárat és jogosultságot csak az elem tulajdonosa módosíthat.
@@ -455,7 +474,7 @@ Mappára kattintva beljebb lép, fájlra kattintva kijelöli azt. Az **Áttekint
 
 ## Mappák rendbetétele
 
-A **Rendrakás** (**⌥⌘T**) egy mappa különálló fájljait típus szerinti almappákba helyezi. A Letöltésekhez készült, de bármelyik mappán működik: jobb kattintás, majd **A mappa rendbetétele…**.
+A **Rendrakás** (**⌥⌘T**) egy mappa különálló fájljait típus szerinti almappákba helyezi. A Letöltésekhez készült, de bármelyik mappán működik: jobb kattintás, majd **Speciális műveletek → A mappa rendbetétele…**.
 
 A besorolás kizárólag a kiterjesztés alapján történik, a program nem olvas bele a fájlokba. Az almappák neve a lemezen angol:
 
@@ -500,7 +519,8 @@ A Finder Plus a macOS saját címkéit használja, ezért a Finderben adott cím
 
 - Új címkét az oldalsáv **Címkék** fejlécén vagy az **Összes címke** oldalon hozhat létre, fájl kijelölése nélkül is. A Finderben akkor jelenik meg, ha hozzáadja egy fájlhoz vagy mappához.
 - Címkét a fájl helyi menüjében, a **Címkék** pontban vagy az infópanelen adhat vagy vehet el. Több kijelölt fájlnál a pipa azt jelzi, hogy mindegyiken rajta van a címke, a vonal azt, hogy csak némelyiken.
-- Az oldalsáv címkéjére kattintva a program minden ilyen fájlt felsorol. Ehhez a Spotlight indexét használja. A nyilak, a Home és az End, a **Szóköz**, a **⌘Y** és a **⌘↓** itt is ugyanúgy működnek, mint egy mappában.
+- Az oldalsáv címkéjére kattintva a program minden ilyen fájlt felsorol. Ehhez a Spotlight indexét használja. Az elemek mellett minden címkéjük színes köre látszik.
+- A címke oldalán ugyanúgy dolgozhat a fájlokkal, mint egy mappában: a **⌘**, a **⇧** vagy egy húzott téglalap több elemet jelöl ki, az üres területre kattintás megszünteti a kijelölést, és ugyanaz a húzás, a másolás, a kivágás, az átnevezés, a helyi menü és a billentyűk (nyilak, Home, End, **Szóköz**, **⌘A**, **⌘Y**, **⌘↓**) is. A helyi menü végén két további pont van: **Megjelenítés a mappában** és a címke eltávolítása. Beilleszteni csak egy ott felsorolt mappába lehet, mert az oldal maga nem mappa.
 - Az **Összes címke** oldalon az oldalsávról elrejtett címkék is megvannak. A címkéket itt és a Kezdőlapon is átrendezheti húzással; a sorrend közös az oldalsávéval.
 - Az átnevezés és a törlés minden érintett fájlon végigmegy. A törlés csak a címkét veszi le, a fájl megmarad.
 
@@ -549,7 +569,7 @@ A védelem titkosított `.finderlock` másolatot készít egy fájlról vagy map
 
 1. Állítson be mesterjelszót: Beállítások → Védelem.
 2. Mentse el a helyreállítási rekordot egy másik eszközre.
-3. Jobb kattintás a fájlra, majd **Jelszavas védelem…**.
+3. Jobb kattintás a fájlra, majd **Speciális műveletek → Jelszavas védelem…**.
 4. Feloldáshoz nyissa meg a `.finderlock` fájlt, és adja meg a jelszót. A program feloldott másolatot készít, a titkosított fájl megmarad.
 
 ### Hogyan működik?

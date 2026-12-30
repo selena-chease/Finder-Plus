@@ -4,7 +4,7 @@ import SwiftUI
 
 extension WindowState {
     /// Items in the order the folder shows them; anything else goes last by name.
-    private func shownOrder(_ urls: [URL]) -> [URL] {
+    func shownOrder(_ urls: [URL]) -> [URL] {
         let positions = Dictionary(focusedBrowser.items.enumerated().map { ($1.url, $0) }, uniquingKeysWith: { first, _ in first })
         return urls.sorted { a, b in
             let x = positions[a] ?? .max, y = positions[b] ?? .max
@@ -99,6 +99,7 @@ extension WindowState {
         case .unwritable: return store.t("The file can’t be saved in this format.")
         case .cannotReachSize: return store.t("The picture can’t be made that small.")
         case .protectedPDF: return store.t("Password-protected PDFs can’t be reduced.")
+        case .noSubject: return store.t("Nothing stands out from the background.")
         case nil: return error.localizedDescription
         }
     }

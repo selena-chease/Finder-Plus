@@ -450,11 +450,35 @@ No case here sends anything to the Trash.
 | OW-04 | Open With menu of a text file | Default app first, with its icon; Other… last | ✓ |
 | OW-05 | …of a folder, a file and a folder, a protected file, a file in the Trash | No Open With | ✓ |
 | OW-06 | Open a file with an app that is gone | Error shown; not in the recents | ✓ |
+| QK-01 | Installed Automator workflows: for any file, folders and pictures, for text, for Safari, of another kind, turned off in both ways, twice by the same name, damaged | Only those that take files in Finder and are on, by name, each once | ✓ |
+| QK-02 | Which of them take a text file, a file without extension, a folder, two pictures, a picture and a folder | Those that take every item | ✓ |
+| QK-03 | Finder's own actions for a picture, a picture and a PDF, a PDF, a text file, a folder, nothing, and with Rotate turned off for Finder | Rotate Left, Create PDF and Remove Background where they fit | ✓ |
+| QK-04 | Rotate Left on PNG, JPEG, TIFF and HEIC in all eight orientations, then Undo | A quarter to the left, tag kept; Undo restores the original byte for byte | ✓ |
+| QK-05 | Rotate Left on a broken picture, and when the original can't go to the Trash | Reported; nothing changed or left behind | ✓ |
+| QK-06 | Create PDF from a picture, from two pictures and a PDF, and with a broken picture | One page; three pages; no PDF | ✓ |
+| QK-07 | The Quick Actions menu of a picture and a folder, a protected file, a file in the Trash | There for the first two only | ✓ |
+| QK-08 | Run a workflow that starts, and one that doesn't | Gets the files; an error is shown | ✓ |
+| CM-01 | Context menu of a folder, two folders, a file, a folder and a file | Open in New Tab and Open in New Panel after Open, for folders only | ✓ |
+| CM-02 | The same menus: Share, Open in Terminal and in Editor, and what moved to Advanced Operations | Not in the main menu | ✓ |
+| CM-03 | Advanced Operations of the same items | Paste into Folder and Tidy only for one folder; Flat Copy only with a folder | ✓ |
+| CM-04 | Open in New Panel with one, two and four panes, with new panes set to the computer page | The folder in an added, focused pane; the others stay; off with four | ✓ |
+| CM-05 | Open in New Tab | A new tab at the folder with one pane | ✓ |
 | TV-01 | Arrow keys and End on a tag page, in each of its five views | The selection moves as in a folder view | ✓ |
 | TV-02 | Space on a tag page | Peek opens the selected item and can step through the others | ✓ |
 | TV-03 | Space with Quick Look chosen in Settings, Space again, then the menu command | Opens, closes, opens | ✓ |
 | TV-04 | The Quick Look menu command after leaving the tag page | Off | ✓ |
 | TV-05 | Down and Space while the table of the detailed list has the keyboard | The next item is previewed | ✓ |
+| TV-06 | A tag page with a folder and files from two folders, one with two tags | All listed, folders first; every tag of an item is known | ✓ |
+| TV-07 | Click, `⇧`-click, `⌘`-click on and off, plain click | The selection changes as in a folder, and the file commands act on all of it | ✓ |
+| TV-08 | `⇧↓`, Esc, a typed letter, Select All, Return | Extends; clears and turns the file commands off; selects by name; selects all; renames all | ✓ |
+| TV-09 | Share with several items selected, and during a search | All of them; none | ✓ |
+| TV-10 | Rename, Undo, duplicate a tagged and an untagged file | The page follows at once and selects the result; the untagged copy stays out | ✓ |
+| TV-11 | Context menu of a file, a folder and two items, on the page and in a folder | The same, with Show in Folder (one item) and Remove Tag added | ✓ |
+| TV-12 | Remove Tag on two items | Both leave the page and keep their other tags | ✓ |
+| TV-13 | Open in New Panel from a tag page | A second pane in a folder tab; the tag keeps its own tab | ✓ |
+| TV-14 | Leave the page | Nothing stays selected | ✓ |
+| DR-01 | Drag pictures of a folder, a picture, a text file and an item out of sight, in four views | As large as the icon, over their own cell; the last one without a picture | ✓ |
+| DR-02 | Place of the icon of a file, a folder and a row | Centred; 0.72 high; at the left edge | ✓ |
 | TG-05 | …a file that is no database, and none | Empty; nothing created | ✓ |
 | CP-01…03 | Drives of every kind, grouped by kind and by size, sorted by kind | Sections in a fixed order; Network last | ✓ |
 | CP-04 | The view, order and grouping of the computer page | Its own, apart from the folder behind it; back in icons it is grouped by kind again; a copied pane takes them over | ✓ |

@@ -334,7 +334,7 @@ In `Sets`, select `qa-One` and `qa-Two`, right-click → Set Operations. Paste e
 1. **Union.** → `sub/same.txt` once, both `only-` files, both versions of `differs.txt` (one named `differs 2.txt`).
 2. **Intersection.** → Only `sub/same.txt`.
 3. **Difference: Only in “qa-One”.** → `only-One.txt` and `differs.txt` with the content `One`.
-4. **Flat Copy.** → Six files side by side, no folders. Equal files are kept too: `same.txt` and `same 2.txt`.
+4. **Advanced Operations → Flat Copy.** → Six files side by side, no folders. Equal files are kept too: `same.txt` and `same 2.txt`.
 5. After every operation: → `qa-One` and `qa-Two` are unchanged.
 
 ### US-23 Trash (P0)
@@ -375,7 +375,9 @@ The app shows the test home's Trash. The setup script put `qa-returning.txt` the
 1. Select `qa-IMG_0001.jpg` and show the inspector. → Information lists the exact size, dates, dimensions, owner and permissions.
 2. Add the tag `qa-tag` in the inspector, then remove it. Check with `xattr -p com.apple.metadata:_kMDItemUserTags`. → Written, then gone.
 3. Select `Alpha`. → Its folders and its files are listed; clicking a file opens Peek.
-4. Turn off each switch in Settings → Features. → The section leaves the sidebar; Network also takes Connect to Server… out of the Go menu. Turn it on again: saved items are still there.
+4. Drag one item, then three selected ones, from the icon view to the desktop with `⌥` held. → The icons keep the size they have in the window and their places next to each other; a badge shows the number.
+5. Open a tag's page and do the same. Drop a file on a folder there. → As in a folder.
+6. Turn off each switch in Settings → Features. → The section leaves the sidebar; Network also takes Connect to Server… out of the Go menu. Turn it on again: saved items are still there.
 
 ## 5. Execution order
 

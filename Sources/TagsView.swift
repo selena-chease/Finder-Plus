@@ -359,16 +359,16 @@ final class FinderTagCatalog: NSObject, ObservableObject {
 
 @MainActor
 final class TagQueryModel: NSObject, ObservableObject {
-    @Published var results: [URL] = []
     @Published var isSearching = false
+    /// Gets the items found so far, also each time one of them changes.
+    var onFound: ((String, [URL]) -> Void)?
     private var query: NSMetadataQuery?
     private var currentTag = ""
-    private var sorting: Task<Void, Never>?
 
     func start(tag: String) {
         stop()
         currentTag = tag
-        results = FinderTagCatalog.shared.registeredURLs(for: tag)
+        onFound?(tag, FinderTagCatalog.shared.registeredURLs(for: tag))
         let q = NSMetadataQuery()
         q.predicate = NSPredicate(format: "kMDItemUserTags == %@", tag)
         // The default scope includes all indexed locations. Setting the local-computer
@@ -388,9 +388,7 @@ final class TagQueryModel: NSObject, ObservableObject {
         isSearching = true
         query = q
         if !q.start() {
-            let local = results
             stop()
-            results = local
             return
         }
         // Spotlight does not always report the end of gathering.
@@ -409,9 +407,7 @@ final class TagQueryModel: NSObject, ObservableObject {
             if q.isStarted && !q.isStopped { q.stop() }
         }
         query = nil
-        sorting?.cancel()
         isSearching = false
-        results = []
     }
 
     @objc private func gather(_ note: Notification) {
@@ -425,15 +421,7 @@ final class TagQueryModel: NSObject, ObservableObject {
             }
         }
         q.enableUpdates()
-        let found = Set(urls + FinderTagCatalog.shared.registeredURLs(for: currentTag))
-        sorting?.cancel()
-        sorting = Task { [weak self] in
-            let sorted = await Task.detached(priority: .userInitiated) {
-                found.map { ($0, $0.displayName) }
-                    .sorted { $0.1.localizedStandardCompare($1.1) == .orderedAscending }.map(\.0)
-            }.value
-            if !Task.isCancelled { self?.results = sorted }
-        }
+        onFound?(currentTag, urls + FinderTagCatalog.shared.registeredURLs(for: currentTag))
         if note.name == .NSMetadataQueryDidFinishGathering { isSearching = false }
     }
 }
@@ -466,74 +454,38 @@ enum TagViewMode: String, CaseIterable, Identifiable {
         case .gallery: return "Gallery"
         }
     }
-}
 
-struct TagResultItem: Identifiable, Hashable {
-    let url: URL
-    let name: String
-    let isDirectory: Bool
-    let isPackage: Bool
-    let size: Int64
-    let modified: Date?
-    let kind: String
-    /// The file's own tag colours, read with the rest of its metadata.
-    var tagColors: [String: Int] = [:]
-
-    var id: String { url.path }
-    var isBrowsable: Bool { isDirectory && !isPackage }
-
-    static func build(from url: URL) -> TagResultItem {
-        let rv = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .fileSizeKey, .totalFileAllocatedSizeKey, .contentModificationDateKey, .localizedTypeDescriptionKey])
-        let isDir = rv?.isDirectory ?? false
-        let isPkg = rv?.isPackage ?? false
-        let kind: String
-        if isDir && !isPkg { kind = "Folder" }
-        else if let desc = rv?.localizedTypeDescription, !desc.isEmpty { kind = desc }
-        else { kind = url.pathExtension.isEmpty ? "Document" : url.pathExtension.uppercased() }
-        return TagResultItem(
-            url: url,
-            name: url.displayName,
-            isDirectory: isDir,
-            isPackage: isPkg,
-            size: Int64(rv?.totalFileAllocatedSize ?? rv?.fileSize ?? 0),
-            modified: rv?.contentModificationDate,
-            kind: kind,
-            tagColors: isDir && !isPkg ? FinderTag.colorIndices(on: url) : [:]
-        )
-    }
-
-    var fileItem: FileItem {
-        FileItem(
-            url: url,
-            name: name,
-            isDirectory: isDirectory,
-            isPackage: isPackage,
-            isHidden: false,
-            size: size,
-            modified: modified,
-            created: nil,
-            kind: kind,
-            tags: []
-        )
+    /// The view of a folder that takes the same keys.
+    var browserMode: ViewMode {
+        switch self {
+        case .standardIcons, .icons: return .icons
+        case .list, .detailedList: return .list
+        case .gallery: return .gallery
+        }
     }
 }
 
+/// The page of a tag. Its items behave like those of a folder, wherever they are.
 struct TagResultsView: View {
     let tagName: String
+    @EnvironmentObject var window: WindowState
+
+    var body: some View { TagPage(tagName: tagName, browser: window.tagged) }
+}
+
+private struct TagPage: View {
+    let tagName: String
+    @ObservedObject var browser: BrowserModel
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
     @StateObject private var model = TagQueryModel()
     @ObservedObject private var tagCatalog = FinderTagCatalog.shared
     @AppStorage("tagResultsViewMode") private var viewModeRaw = TagViewMode.list.rawValue
-    @State private var sortKey: SortKey = .name
-    @State private var sortAscending = true
-    @State private var selectedURL: URL?
-    /// Set by the keyboard, to scroll to the item it reached.
-    @State private var reveal: RevealRequest?
     @State private var contentWidth: CGFloat = 0
+    @State private var marquee = Marquee()
+    @State private var renamingURL: URL?
+    @State private var renameText = ""
     @FocusState private var hasKeyboard: Bool
-    // File metadata for the results, read off the main thread when they change.
-    @State private var builtItems: [TagResultItem] = []
 
     private var viewMode: TagViewMode {
         TagViewMode(rawValue: viewModeRaw) ?? .list
@@ -545,45 +497,14 @@ struct TagResultsView: View {
 
     private static let sortKeys: [SortKey] = [.name, .kind, .date, .size, .ext]
 
-    private var sortedItems: [TagResultItem] {
-        let items = builtItems
-        let sorted = items.sorted { a, b in
-            if a.isBrowsable != b.isBrowsable { return a.isBrowsable }
-            let result: ComparisonResult
-            switch sortKey {
-            case .name:
-                result = a.name.localizedStandardCompare(b.name)
-            case .kind:
-                result = a.kind.localizedStandardCompare(b.kind)
-                if result == .orderedSame { return a.name.localizedStandardCompare(b.name) == .orderedAscending }
-            case .date:
-                let da = a.modified ?? .distantPast
-                let db = b.modified ?? .distantPast
-                result = da.compare(db)
-                if result == .orderedSame { return a.name.localizedStandardCompare(b.name) == .orderedAscending }
-            case .size:
-                if a.size == b.size { return a.name.localizedStandardCompare(b.name) == .orderedAscending }
-                result = a.size < b.size ? .orderedAscending : .orderedDescending
-            case .ext:
-                result = a.url.pathExtension.localizedStandardCompare(b.url.pathExtension)
-                if result == .orderedSame { return a.name.localizedStandardCompare(b.name) == .orderedAscending }
-            case .created, .opened, .added, .version, .comments, .tags:
-                return false // Not offered here: see `sortKeys`.
-            }
-            return result == .orderedAscending
-        }
-        return sortAscending ? sorted : sorted.reversed()
-    }
-
     var body: some View {
-        let items = sortedItems
-        return VStack(spacing: 0) {
+        VStack(spacing: 0) {
             headerBar
             Divider().overlay(Theme.stroke)
-            if model.results.isEmpty && !model.isSearching {
+            if browser.items.isEmpty && !model.isSearching && !browser.isLoading {
                 emptyState
             } else {
-                contentBody(items)
+                contentBody
             }
         }
         .background(Theme.windowBG)
@@ -592,87 +513,119 @@ struct TagResultsView: View {
         .focusEffectDisabled()
         .onAppear(perform: takeKeyboard)
         .onChange(of: tagName) { _, _ in takeKeyboard() }
-        // The table takes the keyboard with it when another view replaces it.
-        .onChange(of: viewModeRaw) { _, _ in takeKeyboardBack() }
+        .onChange(of: viewModeRaw, initial: true) { old, new in
+            browser.viewMode = viewMode.browserMode
+            renamingURL = nil
+            // The table takes the keyboard with it when another view replaces it.
+            if old != new { takeKeyboardBack() }
+        }
         .onChange(of: window.peekState == nil) { _, closed in if closed, !window.peekOpenedFromTable { takeKeyboardBack() } }
+        .onChange(of: renamingURL == nil) { _, ended in if ended { takeKeyboardBack() } }
         .onKeyPress(phases: [.down, .repeat], action: navigate)
         .onKeyPress(.space) {
-            let items = sortedItems
-            guard window.peekState == nil, let item = current(in: items) else { return .ignored }
-            window.quickPreview(url: item.url, among: items.map(\.url))
+            guard acceptsKeys else { return .ignored }
+            // A space can be part of a name being typed.
+            if browser.continuesTyping(with: " ", among: browser.visibleItems) {
+                browser.typeSelect(" ")
+                return .handled
+            }
+            guard let current else { return .ignored }
+            window.quickPreview(url: current.url, in: browser)
+            return .handled
+        }
+        .onKeyPress(.return) {
+            guard acceptsKeys else { return .ignored }
+            let selected = browser.selectedItems
+            if selected.count > 1 {
+                window.batchRename(selected.map(\.url))
+                return .handled
+            }
+            guard let item = selected.first else { return .ignored }
+            if viewMode == .standardIcons {
+                // The name on the disk: the one shown can hide the extension.
+                renameText = item.url.lastPathComponent
+                renamingURL = item.url
+            } else {
+                window.sheet = .rename(item)
+            }
             return .handled
         }
         .onKeyPress(.escape) {
-            guard window.peekState == nil, selectedURL != nil else { return .ignored }
-            selectedURL = nil
+            guard window.peekState == nil else { return .ignored }
+            if renamingURL != nil {
+                renamingURL = nil
+                return .handled
+            }
+            guard !browser.selection.isEmpty else { return .ignored }
+            browser.selection = []
             return .handled
         }
-        .onChange(of: shownSelection(in: items), initial: true) { _, shown in
+        .onKeyPress(keys: BrowserPane.deleteKeys) { press in
+            guard acceptsKeys, press.modifiers.contains(.command), !browser.selection.isEmpty else { return .ignored }
+            window.trash(urls: browser.inOrder(browser.selection))
+            return .handled
+        }
+        .onChange(of: shownSelection, initial: true) { _, shown in
             window.tagSelection = shown.url.map { PeekState(urls: shown.urls, index: shown.urls.firstIndex(of: $0) ?? 0) }
         }
-        .task(id: model.results) {
-            let urls = model.results
-            let built = await Task.detached(priority: .userInitiated) {
-                urls.filter { FileManager.default.fileExists(atPath: $0.path) }.map(TagResultItem.build(from:))
-             }.value
-            if !Task.isCancelled { builtItems = built }
-        }
         .task(id: tagName) {
-            selectedURL = nil
+            browser.selection = []
+            model.onFound = { [weak browser] tag, urls in browser?.showTagged(tag, urls) }
             model.start(tag: tagName)
         }
         .onDisappear {
             model.stop()
+            browser.selection = []
             window.tagSelection = nil
         }
     }
 
+    /// The whole selection is part of it, so that the menus follow each change.
     private struct ShownSelection: Equatable {
         let url: URL?
         let urls: [URL]
+        let selection: Set<URL>
     }
 
-    private func shownSelection(in items: [TagResultItem]) -> ShownSelection {
-        let url = current(in: items)?.url
-        return ShownSelection(url: url, urls: url == nil ? [] : items.map(\.url))
+    private var shownSelection: ShownSelection {
+        let url = current?.url
+        return ShownSelection(url: url, urls: url == nil ? [] : browser.visibleItems.map(\.url), selection: browser.selection)
     }
 
-    /// The selected item. The gallery always shows one, the first until another is chosen.
-    private func current(in items: [TagResultItem]) -> TagResultItem? {
-        items.first { $0.url == selectedURL } ?? (viewMode == .gallery ? items.first : nil)
+    /// The first selected item. The gallery always shows one, the first until another is chosen.
+    private var current: FileItem? {
+        browser.selectedItems.first ?? (viewMode == .gallery ? browser.items.first : nil)
     }
 
-    /// Arrows, Home, End and `⌘↓`.
+    // MARK: Keyboard
+
+    private var acceptsKeys: Bool { window.peekState == nil && !window.showSearch && renamingURL == nil }
+
+    /// Arrows, Home, End, `⌘↓` and typing a name.
     private func navigate(_ press: KeyPress) -> KeyPress.Result {
-        guard window.peekState == nil else { return .ignored }
+        guard acceptsKeys else { return .ignored }
         let modifiers = press.modifiers.intersection([.command, .option, .control])
-        let items = sortedItems
-        if press.key == .downArrow, modifiers == .command, let item = current(in: items) {
-            openItem(item)
+        if press.key == .downArrow, modifiers == .command, let current {
+            window.open(browser.selection.isEmpty ? [current.url] : browser.inOrder(browser.selection), in: browser)
             return .handled
         }
-        guard modifiers.isEmpty, let move = KeyMove(press.key), !items.isEmpty else { return .ignored }
-        switch (viewMode, move) {
-        case (.list, .left), (.list, .right), (.detailedList, .left), (.detailedList, .right),
-             (.gallery, .up), (.gallery, .down): return .ignored
-        default: break
+        guard modifiers.isEmpty else { return .ignored }
+        if let move = KeyMove(press.key) {
+            // The gallery already shows the first item, so the keys go on from there.
+            if browser.selection.isEmpty, let current, move == .left || move == .right { browser.selection = [current.url] }
+            return browser.moveSelection(move, extend: press.modifiers.contains(.shift), columns: columnCount) ? .handled : .ignored
         }
-        let index: Int
-        if let shown = current(in: items), let start = items.firstIndex(of: shown) {
-            index = GridNavigation.target(from: GridPosition(section: 0, index: start), move, counts: [items.count], columns: columnCount).index
-        } else {
-            index = move.isBackward && move != .first || move == .last ? items.count - 1 : 0
-        }
-        selectedURL = items[index].url
-        reveal = RevealRequest(url: items[index].url)
+        // Space, Return, Tab and function keys have their own meaning.
+        let typable = CharacterSet.alphanumerics.union(.punctuationCharacters).union(.symbols)
+        guard !press.characters.isEmpty, press.characters.unicodeScalars.allSatisfy(typable.contains) else { return .ignored }
+        browser.typeSelect(press.characters)
         return .handled
     }
 
     private var columnCount: Int {
-        let width = contentWidth - 2 * Self.contentPadding
         switch viewMode {
-        case .standardIcons: return GridNavigation.columns(width: width, minimum: store.iconGridMin, spacing: store.iconGridSpacing)
-        case .icons: return GridNavigation.columns(width: width, minimum: Self.cardMinimum, spacing: Self.cardSpacing)
+        case .standardIcons: return GridNavigation.columns(width: browser.gridWidth, minimum: store.iconGridMin, spacing: store.iconGridSpacing)
+        case .icons: return GridNavigation.columns(width: contentWidth - 2 * Self.contentPadding, minimum: Self.cardMinimum, spacing: Self.cardSpacing)
         case .list, .detailedList, .gallery: return 1
         }
     }
@@ -697,10 +650,28 @@ struct TagResultsView: View {
         }
     }
 
-    private func select(_ item: TagResultItem) {
-        selectedURL = item.url
-        hasKeyboard = true
+    // MARK: Selection
+
+    private func select(_ item: FileItem) {
+        browser.click(item, flags: NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags)
+        if !hasKeyboard { hasKeyboard = true }
     }
+
+    private func pressEmptySpace(keepSelection: Bool) {
+        if renamingURL != nil { commitRename() }
+        if !keepSelection, !browser.selection.isEmpty { browser.selection = [] }
+        if !hasKeyboard { hasKeyboard = true }
+    }
+
+    private func commitRename() {
+        guard let url = renamingURL else { return }
+        let newName = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
+        renamingURL = nil
+        guard !newName.isEmpty, newName != url.lastPathComponent else { return }
+        window.rename(url, to: newName)
+    }
+
+    // MARK: Header
 
     private var headerBar: some View {
         HStack(spacing: 10) {
@@ -711,7 +682,7 @@ struct TagResultsView: View {
                 .font(.system(size: 20, weight: .bold))
                 .foregroundStyle(Theme.text)
             if model.isSearching { ProgressView().controlSize(.small) }
-            Text("\(model.results.count) items")
+            Text("\(browser.items.count) items")
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.secondary)
             Spacer()
@@ -731,14 +702,14 @@ struct TagResultsView: View {
             Menu {
                 ForEach(Self.sortKeys) { key in
                     Button {
-                        sortKey = key
+                        browser.sortKey = key
                     } label: {
-                        if sortKey == key { Label(L10n.ui(key.label), systemImage: "checkmark") }
+                        if browser.sortKey == key { Label(L10n.ui(key.label), systemImage: "checkmark") }
                         else { Text(L10n.ui(key.label)) }
                     }
                 }
             } label: {
-                Label(L10n.ui(sortKey.label), systemImage: "arrow.up.arrow.down")
+                Label(L10n.ui(browser.sortKey.label), systemImage: "arrow.up.arrow.down")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(Theme.secondary)
             }
@@ -746,9 +717,9 @@ struct TagResultsView: View {
             .fixedSize()
             .help("Sort by")
 
-            HeaderButton(symbol: sortAscending ? "arrow.up" : "arrow.down",
-                         title: sortAscending ? "Sort Descending" : "Sort Ascending") {
-                sortAscending.toggle()
+            HeaderButton(symbol: browser.sortAscending ? "arrow.up" : "arrow.down",
+                         title: browser.sortAscending ? "Sort Descending" : "Sort Ascending") {
+                browser.sortAscending.toggle()
             }
         }
         .padding(.horizontal, 18)
@@ -770,74 +741,64 @@ struct TagResultsView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func contentBody(_ items: [TagResultItem]) -> some View {
+    // MARK: Views
+
+    private var contentBody: some View {
         ScrollViewReader { proxy in
-            content(items)
+            content
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
-                .onChange(of: reveal) { _, request in if let request { proxy.scrollTo(request.url.path) } }
+                .onChange(of: browser.reveal) { _, request in if let request { proxy.reveal(row: request.url) } }
         }
     }
 
-    @ViewBuilder
-    private func content(_ items: [TagResultItem]) -> some View {
+    @ViewBuilder private var content: some View {
         switch viewMode {
         case .standardIcons:
-            standardIconsView(items)
-        case .icons:
-            iconsView(items)
-        case .list:
-            listView(items)
-        case .detailedList:
-            detailedListView(items)
-        case .gallery:
-            galleryView(items)
+            CardGridView(browser: browser, select: select, pressEmptySpace: pressEmptySpace,
+                         renamingURL: $renamingURL, renameText: $renameText, commitRename: commitRename)
+        case .icons: cardsView
+        case .list: listView
+        case .detailedList: detailedListView
+        case .gallery: galleryView
         }
     }
 
-    private func standardIconsView(_ items: [TagResultItem]) -> some View {
-        let px = store.iconPx
-        let spacing = store.iconGridSpacing
-        return ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: store.iconGridMin), spacing: spacing)], spacing: spacing) {
-                ForEach(items) { item in
-                    let isSelected = selectedURL == item.url
-                    VStack(spacing: 8) {
-                        Group {
-                            if item.isBrowsable {
-                                FolderIcon(url: item.url, width: px)
-                            } else {
-                                FileThumbnail(url: item.url, size: px, corner: 8)
-                            }
-                        }
-                        .finderIconPlate(selected: isSelected)
-                        Text(item.name)
-                            .font(.system(size: 12, weight: .medium))
-                            .lineLimit(2)
-                            .multilineTextAlignment(.center)
-                            .selectedNameHighlight(isSelected && (FinderSelection.isOn || !store.showItemCards))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(10)
-                    .fileOSCard(selected: isSelected && !FinderSelection.isOn, chrome: store.showItemCards)
-                    .contentShape(Rectangle())
-                    .onClick(select: { select(item) }, open: { openItem(item) })
-                    .contextMenu { itemContextMenu(item) }
-                }
+    /// What an item does in every view: select, open, drag, take files as a folder, and show its menu.
+    @ViewBuilder private func active(_ item: FileItem, look: DragLook, @ViewBuilder _ cell: () -> some View) -> some View {
+        let base = cell()
+            .contentShape(Rectangle())
+            .onTapGesture(count: 2) { window.open([item.url], in: browser) }
+            .fileDragSource(item, in: browser, look: look) {
+                if viewMode == .gallery { browser.selection = [item.url]; hasKeyboard = true } else { select(item) }
             }
-            .padding(Self.contentPadding)
+            .contextMenu { SelectionContextMenu(url: item.url, browser: browser) }
+        if item.isBrowsable, viewMode != .gallery {
+            base.dropDestination(for: URL.self) { urls, _ in
+                window.drop(urls, onto: item.url, copy: NSEvent.modifierFlags.contains(.option))
+                return true
+            }
+        } else { base }
+    }
+
+    /// Around the cells, a click clears the selection and a drag selects what it touches.
+    private func scrolling(@ViewBuilder _ cells: @escaping () -> some View) -> some View {
+        GeometryReader { viewport in
+            ScrollView {
+                cells()
+                    .padding(Self.contentPadding)
+                    .frame(maxWidth: .infinity, minHeight: viewport.size.height, alignment: .topLeading)
+                    .background(MarqueeArea(marquee: marquee, browser: browser, press: pressEmptySpace))
+                    .overlay(alignment: .topLeading) { MarqueeOverlay(marquee: marquee) }
+            }
         }
     }
 
-    private func detailedListView(_ items: [TagResultItem]) -> some View {
-        let tableSelection = Binding<Set<TagResultItem.ID>>(
-            get: { selectedURL.map { [$0.path] } ?? [] },
-            set: { ids in selectedURL = items.first { ids.contains($0.id) }?.url }
-        )
-        return Table(items, selection: tableSelection) {
+    private var detailedListView: some View {
+        Table(of: FileItem.self, selection: $browser.selection) {
             TableColumn(store.t("browser.name")) { item in
-                NameCell(item: item.fileItem)
+                NameCell(item: item)
+                    .frame(height: 18)
+                    .folderDrop(item, in: window)
             }
             .width(min: 180, ideal: 260)
             TableColumn(L("Location")) { item in
@@ -869,17 +830,31 @@ struct TagResultsView: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .width(min: 64, ideal: 84)
+        } rows: {
+            // Dragging a selected row takes the whole selection along.
+            ForEach(browser.items) { item in
+                TableRow(item).itemProvider { NSItemProvider(object: item.url as NSURL) }
+            }
         }
         .tableStyle(.inset)
         .scrollContentBackground(.hidden)
         .background(Theme.windowBG)
-        .contextMenu(forSelectionType: TagResultItem.ID.self) { ids in
-            if let id = ids.first, let item = items.first(where: { $0.id == id }) {
-                itemContextMenu(item)
-            }
-        } primaryAction: { ids in
-            if let id = ids.first, let item = items.first(where: { $0.id == id }) {
-                openItem(item)
+        .contextMenu(forSelectionType: URL.self) { urls in
+            if !urls.isEmpty { ItemContextMenu(urls: browser.inOrder(urls), browser: browser) }
+        } primaryAction: { urls in
+            window.open(browser.inOrder(urls), in: browser)
+        }
+    }
+
+    private var cardsView: some View {
+        scrolling {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.cardMinimum), spacing: Self.cardSpacing)], spacing: Self.cardSpacing) {
+                ForEach(browser.items) { item in
+                    // A folder is 0.72 as high as it is wide and sits in the middle of the 68 of a file.
+                    let look = item.isBrowsable ? DragLook(width: folderWidth, top: 10 + (68 - folderWidth * 0.72) / 2, tint: tagColor)
+                        : DragLook(width: 68, top: 10, corner: 9)
+                    active(item, look: look) { card(item, selected: browser.selection.contains(item.url)) }
+                }
             }
         }
     }
@@ -887,128 +862,120 @@ struct TagResultsView: View {
     /// As wide as a file with Finder's icons, so both have the same plate when selected.
     private var folderWidth: CGFloat { FinderSelection.isOn ? 68 : 76 }
 
-    private func iconsView(_ items: [TagResultItem]) -> some View {
-        ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.cardMinimum), spacing: Self.cardSpacing)], spacing: Self.cardSpacing) {
-                ForEach(items) { item in
-                    let isSelected = selectedURL == item.url
-                    let highlightsCard = isSelected && !FinderSelection.isOn
-                    VStack(spacing: 8) {
-                        Group {
-                            if item.isBrowsable {
-                                FolderIcon(url: item.url, color: tagColor, width: folderWidth)
-                                    .frame(height: 68)
-                            } else {
-                                FileThumbnail(url: item.url, size: 68, corner: 9)
-                            }
-                        }
-                        .finderIconPlate(selected: isSelected)
-                        VStack(spacing: 2) {
-                            Text(item.name)
-                                .font(.system(size: 12, weight: .medium))
-                                .lineLimit(2)
-                                .multilineTextAlignment(.center)
-                                .selectedNameHighlight(isSelected && FinderSelection.isOn)
-                            Text(item.url.deletingLastPathComponent().displayName)
-                                .font(.system(size: 10))
-                                .foregroundStyle(Theme.secondary)
-                                .lineLimit(1)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 132)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 10)
-                    .background(
-                        RoundedRectangle(cornerRadius: 11)
-                            .fill(highlightsCard ? Theme.accentSoft : Theme.card)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 11)
-                            .strokeBorder(highlightsCard ? Theme.accent : Theme.stroke, lineWidth: highlightsCard ? 1.5 : 1)
-                    )
-                    .contentShape(Rectangle())
-                    .onClick(select: { select(item) }, open: { openItem(item) })
-                    .contextMenu { itemContextMenu(item) }
+    private func card(_ item: FileItem, selected: Bool) -> some View {
+        let highlighted = selected && !FinderSelection.isOn
+        return VStack(spacing: 8) {
+            Group {
+                if item.isBrowsable {
+                    FolderIcon(url: item.url, color: tagColor, width: folderWidth)
+                        .frame(height: 68)
+                } else {
+                    FileThumbnail(url: item.url, size: 68, corner: 9)
                 }
             }
-            .padding(Self.contentPadding)
+            .finderIconPlate(selected: selected)
+            VStack(spacing: 2) {
+                CardName(item: item, selected: selected)
+                Text(item.url.deletingLastPathComponent().displayName)
+                    .font(.system(size: 10))
+                    .foregroundStyle(Theme.secondary)
+                    .lineLimit(1)
+            }
         }
+        .frame(maxWidth: .infinity, minHeight: 132, alignment: .top)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 10)
+        .background(
+            RoundedRectangle(cornerRadius: 11)
+                .fill(highlighted ? Theme.accentSoft : Theme.card)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 11)
+                .strokeBorder(highlighted ? Theme.accent : Theme.stroke, lineWidth: highlighted ? 1.5 : 1)
+        )
     }
 
-    private func listView(_ items: [TagResultItem]) -> some View {
-        ScrollView {
+    private var listView: some View {
+        scrolling {
             LazyVStack(spacing: 5) {
-                ForEach(items) { item in
-                    let isSelected = selectedURL == item.url
-                    HStack(spacing: 10) {
-                        if item.isBrowsable {
-                            FolderIcon(url: item.url, color: tagColor, width: 28)
-                        } else {
-                            FileThumbnail(url: item.url, size: 28, corner: 5)
-                        }
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(item.name)
-                                .font(.system(size: 12.5, weight: .medium))
-                                .foregroundStyle(Theme.text)
-                                .lineLimit(1)
-                            Text(item.url.deletingLastPathComponent().shortPath)
-                                .font(.system(size: 10.5))
-                                .foregroundStyle(Theme.secondary)
-                                .lineLimit(1)
-                        }
-                        Spacer()
-                        if !item.isBrowsable {
-                            Text(Formatters.size(item.size))
-                                .font(.system(size: 11))
-                                .foregroundStyle(Theme.tertiary)
-                                .frame(width: 64, alignment: .trailing)
-                        }
-                        if let mod = item.modified {
-                            Text(RelativeDate.string(mod))
-                                .font(.system(size: 11))
-                                .foregroundStyle(Theme.tertiary)
-                                .frame(width: 96, alignment: .trailing)
-                        }
-                        Button("Show") { showInFolder(item) }
-                            .buttonStyle(.plain)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(Theme.accentText)
+                ForEach(browser.items) { item in
+                    active(item, look: DragLook(width: 28, leading: 12, nameSize: 12.5, corner: 5, tint: tagColor)) {
+                        row(item, selected: browser.selection.contains(item.url))
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(
-                        RoundedRectangle(cornerRadius: 10)
-                            .fill(isSelected ? Theme.accentSoft : Theme.card)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10)
-                            .strokeBorder(isSelected ? Theme.accent : Theme.stroke, lineWidth: isSelected ? 1.5 : 1)
-                    )
-                    .contentShape(Rectangle())
-                    .onClick(select: { select(item) }, open: { openItem(item) })
-                    .contextMenu { itemContextMenu(item) }
                 }
             }
-            .padding(Self.contentPadding)
         }
     }
 
-    private func galleryView(_ items: [TagResultItem]) -> some View {
-        let current = current(in: items)
+    private func row(_ item: FileItem, selected: Bool) -> some View {
+        HStack(spacing: 10) {
+            if item.isBrowsable {
+                FolderIcon(url: item.url, color: tagColor, width: 28)
+            } else {
+                FileThumbnail(url: item.url, size: 28, corner: 5)
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 6) {
+                    Text(item.name)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(1)
+                    if !item.tags.isEmpty { NativeTagDots(item: item, size: 8) }
+                }
+                Text(item.url.deletingLastPathComponent().shortPath)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Theme.secondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            if !item.isBrowsable {
+                Text(Formatters.size(item.size))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.tertiary)
+                    .frame(width: 64, alignment: .trailing)
+            }
+            if let modified = item.modified {
+                Text(RelativeDate.string(modified))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.tertiary)
+                    .frame(width: 96, alignment: .trailing)
+            }
+            Button("Show") { window.showInFolder(item.url, isFolder: item.isBrowsable) }
+                .buttonStyle(.plain)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Theme.accentText)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 10)
+                .fill(selected ? Theme.accentSoft : Theme.card)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10)
+                .strokeBorder(selected ? Theme.accent : Theme.stroke, lineWidth: selected ? 1.5 : 1)
+        )
+    }
+
+    private var galleryView: some View {
+        let current = current
         return VStack(spacing: 0) {
             if let current {
                 VStack(spacing: 0) {
-                    PreviewContent(item: current.fileItem, resizable: true)
+                    PreviewContent(item: current, resizable: true)
                         .id(current.url)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Theme.windowBG)
                     Divider().overlay(Theme.hairline)
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(current.name)
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(Theme.text)
-                                .lineLimit(1)
+                            HStack(spacing: 6) {
+                                Text(current.name)
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(Theme.text)
+                                    .lineLimit(1)
+                                if !current.tags.isEmpty { NativeTagDots(item: current, size: 8) }
+                            }
                             Text([L10n.ui(current.kind), current.isBrowsable ? "" : Formatters.size(current.size), current.url.deletingLastPathComponent().shortPath]
                                 .filter { !$0.isEmpty }.joined(separator: " · "))
                                 .font(.system(size: 11))
@@ -1016,13 +983,13 @@ struct TagResultsView: View {
                                 .lineLimit(1)
                         }
                         Spacer()
-                        Button("Quick Look") { window.quickLook(current.url, among: items.map(\.url)) }
+                        Button("Quick Look") { window.quickLook(current.url, in: browser) }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
-                        Button("Show in Folder") { showInFolder(current) }
+                        Button("Show in Folder") { window.showInFolder(current.url, isFolder: current.isBrowsable) }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
-                        Button("Open") { openItem(current) }
+                        Button("Open") { window.open([current.url], in: browser) }
                             .buttonStyle(.borderedProminent)
                             .controlSize(.small)
                     }
@@ -1036,33 +1003,10 @@ struct TagResultsView: View {
             Divider().overlay(Theme.stroke)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 10) {
-                    ForEach(items) { item in
-                        let isSelected = current?.url == item.url
-                        VStack(spacing: 5) {
-                            if item.isBrowsable {
-                                FolderIcon(url: item.url, color: tagColor, width: 58)
-                                    .frame(width: 64, height: 50)
-                            } else {
-                                FileThumbnail(url: item.url, size: 54, corner: 7)
-                            }
-                            Text(item.name)
-                                .font(.system(size: 10.5, weight: isSelected ? .semibold : .regular))
-                                .foregroundStyle(isSelected ? Theme.text : Theme.secondary)
-                                .lineLimit(1)
-                                .frame(width: 78)
+                    ForEach(browser.items) { item in
+                        active(item, look: .gallery(item, tint: tagColor)) {
+                            thumbnail(item, selected: browser.selection.contains(item.url) || current?.url == item.url)
                         }
-                        .padding(6)
-                        .background(
-                            RoundedRectangle(cornerRadius: 9)
-                                .fill(isSelected ? Theme.accentSoft : Color.clear)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 9)
-                                .strokeBorder(isSelected ? Theme.accent.opacity(0.8) : Color.clear, lineWidth: 1.5)
-                        )
-                        .contentShape(Rectangle())
-                        .onClick(select: { select(item) }, open: { openItem(item) })
-                        .contextMenu { itemContextMenu(item) }
                     }
                 }
                 .padding(.horizontal, 14)
@@ -1073,43 +1017,67 @@ struct TagResultsView: View {
         }
     }
 
-    private func openItem(_ item: TagResultItem) {
-        if item.isBrowsable {
-            window.openFolder(item.url)
-        } else {
-            window.open([item.url])
+    private func thumbnail(_ item: FileItem, selected: Bool) -> some View {
+        VStack(spacing: 5) {
+            if item.isBrowsable {
+                FolderIcon(url: item.url, color: tagColor, width: 58)
+                    .frame(width: 64, height: 50)
+            } else {
+                FileThumbnail(url: item.url, size: 54, corner: 7)
+            }
+            HStack(spacing: 3) {
+                if !item.tags.isEmpty { NativeTagDots(item: item, size: 6) }
+                Text(item.name)
+                    .font(.system(size: 10.5, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(selected ? Theme.text : Theme.secondary)
+                    .lineLimit(1)
+            }
+            .frame(width: 78)
         }
+        .padding(6)
+        .background(
+            RoundedRectangle(cornerRadius: 9)
+                .fill(selected ? Theme.accentSoft : Color.clear)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 9)
+                .strokeBorder(selected ? Theme.accent.opacity(0.8) : Color.clear, lineWidth: 1.5)
+        )
     }
+}
 
-    private func showInFolder(_ item: TagResultItem) {
-        if item.isBrowsable {
-            window.openFolder(item.url)
-        } else {
-            window.openFolder(item.url.deletingLastPathComponent())
-            window.focusedBrowser.selection = [item.url]
-        }
-    }
+/// What the menu of an item offers on the page of a tag, after what it offers everywhere.
+struct TagPageMenuItems: View {
+    let urls: [URL]
+    let tagName: String
+    @EnvironmentObject var window: WindowState
 
-    @ViewBuilder
-    private func itemContextMenu(_ item: TagResultItem) -> some View {
-        Button("Open") { openItem(item) }
-        Button("Quick Look") { window.quickLook(item.url, among: sortedItems.map(\.url)) }
-        FileShareMenuItem(urls: [item.url], title: store.t("browser.share"))
-        Button("Show in Folder") { showInFolder(item) }
-        Divider()
-        Button("Remove “\(tagName)” Tag") {
-            let def = tagCatalog.tags.first { $0.name == tagName } ?? FinderTagDefinition(name: tagName, colorIndex: nil)
-            let url = item.url, itemName = item.name
-            window.perform {
-                try FinderTag.set(def, enabled: false, on: url)
-                // Refresh only after the tag is really gone, and drop the item
-                // from the catalog's own record so it leaves the list.
-                await FinderTagCatalog.shared.registerURLs([url])
-                await MainActor.run { model.start(tag: tagName) }
-                return L("Removed “\(tagName)” from \(itemName)")
+    var body: some View {
+        if urls.count == 1, let url = urls.first {
+            Button("Show in Folder") {
+                window.showInFolder(url, isFolder: window.tagged.item(for: url)?.isBrowsable ?? url.isBrowsableDirectory)
             }
         }
-        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
+        Button("Remove “\(tagName)” Tag") {
+            let tag = FinderTagCatalog.shared.tags.first { $0.name == tagName } ?? FinderTagDefinition(name: tagName, colorIndex: nil)
+            let urls = urls, name = tagName
+            window.perform {
+                for url in urls { try FinderTag.set(tag, enabled: false, on: url) }
+                return urls.count == 1 ? L("Removed “\(name)” from \(urls[0].displayName)")
+                    : L("Updated tags on \(urls.count) item\(L10n.s(urls.count))")
+            }
+        }
+    }
+}
+
+extension WindowState {
+    func showInFolder(_ url: URL, isFolder: Bool) {
+        if isFolder {
+            openFolder(url)
+        } else {
+            openFolder(url.deletingLastPathComponent())
+            focusedBrowser.selection = [url]
+        }
     }
 }
 

@@ -33,8 +33,8 @@ enum FileShareTargets {
         if case .markdown(let url) = window.selection {
             return files([url])
         }
-        guard window.isBrowsingFolder, window.activeTab != nil else { return [] }
-        let focused = window.focusedBrowser
+        guard window.isBrowsingFolder || window.showsTag, window.activeTab != nil else { return [] }
+        let focused = window.shownBrowser
         guard browser == nil || browser === focused else { return [] }
         return focused.shareTargets
     }

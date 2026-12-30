@@ -321,12 +321,12 @@ enum DirectoryLoader {
                 } else { result = a.kind.localizedStandardCompare(b.kind) }
             case .date: result = (a.modified ?? .distantPast).compare(b.modified ?? .distantPast)
             case .created: result = (a.created ?? .distantPast).compare(b.created ?? .distantPast)
-            case .opened: result = (a.opened ?? .distantPast).compare(b.opened ?? .distantPast)
             case .added: result = (a.added ?? .distantPast).compare(b.added ?? .distantPast)
-            case .size:
-                if a.size != b.size { result = a.size < b.size ? .orderedAscending : .orderedDescending }
+            case .opened: result = (a.opened ?? .distantPast).compare(b.opened ?? .distantPast)
             case .version: result = (a.version ?? "").localizedStandardCompare(b.version ?? "")
             case .comments: result = (a.comments ?? "").localizedStandardCompare(b.comments ?? "")
+            case .size:
+                if a.size != b.size { result = a.size < b.size ? .orderedAscending : .orderedDescending }
             case .ext: result = a.ext.localizedStandardCompare(b.ext)
             case .tags:
                 // Items without tags come after the tagged ones.

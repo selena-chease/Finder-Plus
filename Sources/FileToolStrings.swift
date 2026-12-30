@@ -14,6 +14,20 @@ enum FileToolStrings {
 
     // hu, de, es, fr, it, pt, pl, ja, zh
     private static let table: [String: [String]] = [
+        "Quick Actions": ["Gyorsműveletek", "Schnellaktionen", "Acciones rápidas", "Actions rapides", "Azioni rapide", "Ações rápidas", "Szybkie czynności", "クイックアクション", "快速操作"],
+        "No Quick Actions": ["Nincs gyorsművelet", "Keine Schnellaktionen", "Sin acciones rápidas", "Aucune action rapide", "Nessuna azione rapida", "Sem ações rápidas", "Brak szybkich czynności", "クイックアクションなし", "无快速操作"],
+        "Open in New Panel": ["Megnyitás új panelen", "In neuem Bereich öffnen", "Abrir en un panel nuevo", "Ouvrir dans un nouveau volet", "Apri in un nuovo riquadro", "Abrir em novo painel", "Otwórz w nowym panelu", "新規ペインで開く", "在新窗格中打开"],
+        "Advanced Operations": ["Speciális műveletek", "Erweiterte Aktionen", "Operaciones avanzadas", "Opérations avancées", "Operazioni avanzate", "Operações avançadas", "Operacje zaawansowane", "高度な操作", "高级操作"],
+        "Rotate Left": ["Forgatás balra", "Nach links drehen", "Girar a la izquierda", "Faire pivoter à gauche", "Ruota a sinistra", "Rodar para a esquerda", "Obróć w lewo", "左に回転", "向左旋转"],
+        "Create PDF": ["PDF létrehozása", "PDF erstellen", "Crear PDF", "Créer un PDF", "Crea PDF", "Criar PDF", "Utwórz PDF", "PDFを作成", "创建 PDF"],
+        "Remove Background": ["Háttér eltávolítása", "Hintergrund entfernen", "Eliminar fondo", "Supprimer l’arrière-plan", "Rimuovi sfondo", "Remover fundo", "Usuń tło", "背景を削除", "移除背景"],
+        "background removed": ["háttér nélkül", "ohne Hintergrund", "sin fondo", "sans arrière-plan", "senza sfondo", "sem fundo", "bez tła", "背景なし", "无背景"],
+        "Rotated pictures: %d": ["Elforgatott képek: %d", "Gedrehte Bilder: %d", "Imágenes giradas: %d", "Images pivotées : %d", "Immagini ruotate: %d", "Imagens rodadas: %d", "Obrócone obrazy: %d", "回転した画像: %d", "已旋转图片：%d"],
+        "Created PDFs: %d": ["Létrehozott PDF-ek: %d", "Erstellte PDFs: %d", "PDF creados: %d", "PDF créés : %d", "PDF creati: %d", "PDF criados: %d", "Utworzone pliki PDF: %d", "作成したPDF: %d", "已创建 PDF：%d"],
+        "Backgrounds removed: %d": ["Eltávolított hátterek: %d", "Entfernte Hintergründe: %d", "Fondos eliminados: %d", "Arrière-plans supprimés : %d", "Sfondi rimossi: %d", "Fundos removidos: %d", "Usunięte tła: %d", "削除した背景: %d", "已移除背景：%d"],
+        "Nothing stands out from the background.": ["Semmi sem emelkedik ki a háttérből.", "Nichts hebt sich vom Hintergrund ab.", "Nada destaca sobre el fondo.", "Rien ne se détache de l’arrière-plan.", "Nulla risalta sullo sfondo.", "Nada se destaca do fundo.", "Nic nie wyróżnia się z tła.", "背景から際立つものがありません。", "没有从背景中突出的内容。"],
+        "Started “%@”": ["Elindítva: „%@”", "„%@“ gestartet", "“%@” iniciado", "« %@ » lancé", "“%@” avviato", "“%@” iniciado", "Uruchomiono „%@”", "“%@”を開始しました", "已启动“%@”"],
+        "“%@” could not be started.": ["A(z) „%@” nem indítható el.", "„%@“ konnte nicht gestartet werden.", "No se ha podido iniciar “%@”.", "Impossible de lancer « %@ ».", "Impossibile avviare “%@”.", "Não foi possível iniciar “%@”.", "Nie udało się uruchomić „%@”.", "“%@”を開始できませんでした。", "无法启动“%@”。"],
         "Rename %d Items…": ["%d elem átnevezése…", "%d Objekte umbenennen…", "Renombrar %d ítems…", "Renommer %d éléments…", "Rinomina %d elementi…", "Renomear %d itens…", "Zmień nazwy (%d)…", "%d項目の名前を変更…", "重命名 %d 个项目…"],
         "Convert Images…": ["Képek konvertálása…", "Bilder konvertieren…", "Convertir imágenes…", "Convertir des images…", "Converti immagini…", "Converter imagens…", "Konwertuj obrazy…", "画像を変換…", "转换图片…"],
         "Reduce File Size…": ["Fájlméret csökkentése…", "Dateigröße reduzieren…", "Reducir tamaño de archivo…", "Réduire la taille du fichier…", "Riduci dimensioni file…", "Reduzir tamanho do ficheiro…", "Zmniejsz rozmiar pliku…", "ファイルサイズを縮小…", "减小文件大小…"],

@@ -1,6 +1,9 @@
 import AppKit
 import CryptoKit
+import ImageIO
+import PDFKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Window actions, Space Lens, search, previews, sync state and helpers. Case IDs: Tests/Plans/1-unit-testing.md
 @main struct FeatureUnitTests {
@@ -63,7 +66,11 @@ import SwiftUI
         try tags(in: folder("tags", in: root))
         try await tagMenu(store, in: folder("tagmenu", in: root))
         try await openWith(store, in: folder("openwith", in: root))
+        try await quickActions(store, in: folder("quickactions", in: root))
+        try await contextMenu(store, in: folder("contextmenu", in: root))
         try await tagPage(store, in: folder("tagpage", in: root))
+        try await tagFiles(store, in: folder("tagfiles", in: root))
+        try await dragPictures(store, in: folder("drag", in: root))
         try await tools(in: folder("tools", in: root))
         try agents()
         gallerySize()
@@ -1439,6 +1446,159 @@ import SwiftUI
         Unit.check("TV-04", !w.canQuickLook)
     }
 
+    /// A tag page in a window that is never shown.
+    @MainActor static func tagPanel(_ tag: String, _ mode: TagViewMode, _ w: WindowState, _ store: AppStore) async -> NSWindow {
+        UserDefaults.standard.set(mode.rawValue, forKey: "tagResultsViewMode")
+        w.selection = .tag(tag)
+        let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.contentView = NSHostingView(rootView: TagResultsView(tagName: tag)
+            .environmentObject(w).environmentObject(store).environmentObject(FolderStats()))
+        panel.contentView?.layoutSubtreeIfNeeded()
+        _ = await Unit.settle { !w.tagged.items.isEmpty }
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        return panel
+    }
+
+    /// Selecting and changing the files of a tag page, as in a folder.
+    @MainActor static func tagFiles(_ store: AppStore, in root: URL) async throws {
+        let tag = "fp-\(UUID().uuidString)", second = "fp-second-\(UUID().uuidString)"
+        let one = try folder("one", in: root), two = try folder("two", in: root)
+        let sub = try folder("sub", in: one), a = try file("a.txt", in: one), b = try file("b.txt", in: two), c = try file("c.txt", in: two)
+        let plain = try file("plain.txt", in: one)
+        for url in [sub, a, b, c] { try FinderTag.set(FinderTagDefinition(name: tag, colorIndex: nil), enabled: true, on: url) }
+        try FinderTag.set(FinderTagDefinition(name: second, colorIndex: 3), enabled: true, on: a)
+        await FinderTagCatalog.shared.registerURLs([sub, a, b, c])
+        let w = await window(store, at: one)
+        defer { UserDefaults.standard.removeObject(forKey: "tagResultsViewMode") }
+        let panel = await tagPanel(tag, .list, w, store)
+        let page = w.tagged
+        func names(_ urls: [URL]) -> [String] { urls.map(\.lastPathComponent) }
+        func listed() -> [String] { page.items.map(\.url.lastPathComponent) }
+        func item(_ name: String) -> FileItem { page.items.first { $0.url.lastPathComponent == name }! }
+        Unit.check("TV-06", listed() == ["sub", "a.txt", "b.txt", "c.txt"] && Set(item("a.txt").tags) == [tag, second] && item("b.txt").tags == [tag],
+                   [listed(), page.items.map(\.tags)] as [Any])
+
+        page.click(item("a.txt"), flags: [])
+        page.click(item("c.txt"), flags: .shift)
+        let range = names(w.selectedFiles)
+        page.click(item("b.txt"), flags: .command)
+        let removed = names(w.selectedFiles)
+        page.click(item("sub"), flags: .command)
+        let added = names(w.selectedFiles)
+        page.click(item("b.txt"), flags: [])
+        let alone = names(w.selectedFiles)
+        Unit.check("TV-07", range == ["a.txt", "b.txt", "c.txt"] && removed == ["a.txt", "c.txt"] && added == ["sub", "a.txt", "c.txt"] && alone == ["b.txt"],
+                   [range, removed, added, alone])
+
+        func press(_ text: String, _ code: UInt16, _ modifiers: NSEvent.ModifierFlags = []) async {
+            panel.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
+                                             windowNumber: panel.windowNumber, context: nil, characters: text, charactersIgnoringModifiers: text,
+                                             isARepeat: false, keyCode: code)!)
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        await press("\u{F701}", 125, .shift)
+        let extended = names(w.selectedFiles)
+        await press("\u{1B}", 53)
+        let cleared = w.selectedFiles.isEmpty && w.tagSelection == nil && !FileCommandState(w).actOnFiles
+        await press("a", 0)
+        let typed = names(w.selectedFiles)
+        EditCommand.selectAll.run(w)
+        try? await Task.sleep(nanoseconds: 100_000_000)
+        let all = names(w.selectedFiles), can = FileCommandState(w)
+        await press("\r", 36)
+        var batch = false
+        if case .batchRename(let urls) = w.sheet { batch = urls.count == 4 }
+        w.sheet = nil
+        Unit.check("TV-08", extended == ["b.txt", "c.txt"] && cleared && typed == ["a.txt"] && all == listed() && can.actOnFiles && !can.changeFolder && batch,
+                   [extended, cleared, typed, all, batch] as [Any])
+        let share = FileShareTargets.toolbar(in: w)
+        w.showSearch = true
+        let hidden = w.selectedFiles.isEmpty && FileShareTargets.toolbar(in: w).isEmpty
+        w.showSearch = false
+        Unit.check("TV-09", share.count == 4 && hidden, [share, hidden] as [Any])
+
+        // The page follows renaming and copying at once, without waiting for Spotlight.
+        w.rename(b, to: "z.txt")
+        let renamed = await Unit.settle { listed() == ["sub", "a.txt", "c.txt", "z.txt"] && names(w.selectedFiles) == ["z.txt"] }
+        w.undoLast()
+        let undone = await Unit.settle { listed() == ["sub", "a.txt", "b.txt", "c.txt"] }
+        w.duplicate([a])
+        let copied = await Unit.settle { listed().count == 5 && w.selectedFiles.count == 1 && w.selectedFiles[0].lastPathComponent != "a.txt" }
+        w.duplicate([plain])
+        try? await Task.sleep(nanoseconds: 500_000_000)
+        Unit.check("TV-10", renamed && undone && copied && listed().count == 5, [renamed, undone, copied, listed()] as [Any])
+
+        if #available(macOS 14.4, *) {
+            func menu(_ urls: [URL], _ browser: BrowserModel) -> NSMenu {
+                let menu = NSHostingMenu(rootView: ItemContextMenu(urls: urls, browser: browser).environmentObject(w).environmentObject(store))
+                menu.update()
+                return menu
+            }
+            func same(_ urls: [URL], _ extra: [String]) -> Bool {
+                let folder = menu(urls, w.focusedBrowser).items.map(\.title), tagged = menu(urls, page).items.map(\.title)
+                return tagged == folder + extra
+            }
+            let remove = "Remove “\(tag)” Tag"
+            Unit.check("TV-11", same([a], ["Show in Folder", remove]) && same([sub], ["Show in Folder", remove]) && same([a, b], [remove]),
+                       menu([a], page).items.map(\.title))
+            let shown = menu([a, b], page)
+            if let index = shown.items.firstIndex(where: { $0.title == remove }) { shown.performActionForItem(at: index) }
+            let left = await Unit.settle { !listed().contains("a.txt") && !listed().contains("b.txt") }
+            Unit.check("TV-12", left && listed().count == 3 && FinderTag.names(on: a) == [second] && FinderTag.names(on: b).isEmpty, [listed(), FinderTag.names(on: a)] as [Any])
+        }
+
+        w.openInNewPanel(sub)
+        Unit.check("TV-13", w.isBrowsingFolder && w.activeTab?.isTagTab == false && w.paneLayout.paneCount == 2 && w.focusedBrowser.directory.lastPathComponent == "sub",
+                   [w.paneLayout, w.focusedBrowser.directory])
+        panel.contentView = nil
+        w.selection = .home
+        Unit.check("TV-14", w.selectedFiles.isEmpty && w.tagged.selection.isEmpty)
+    }
+
+    /// Dragged items keep the size and place of their icon.
+    @MainActor static func dragPictures(_ store: AppStore, in root: URL) async throws {
+        let tag = "fp-\(UUID().uuidString)"
+        let sub = try folder("Folder", in: root), text = try file("Text.txt", in: root), image = try picture("Picture.png", in: root)
+        let urls = [sub, image, text]
+        for url in urls { try FinderTag.set(FinderTagDefinition(name: tag, colorIndex: nil), enabled: true, on: url) }
+        await FinderTagCatalog.shared.registerURLs(urls)
+        let w = await window(store, at: root)
+        defer { UserDefaults.standard.removeObject(forKey: "tagResultsViewMode") }
+        for (mode, wide) in [(TagViewMode.standardIcons, store.iconPx), (.icons, 68), (.list, 28), (.gallery, 54)] {
+            let panel = await tagPanel(tag, mode, w, store)
+            let views = DragSourceView.live.allObjects.filter { $0.window === panel }
+            let listed = w.tagged.items.map(\.url)
+            guard views.count == 3, let source = views.first(where: { $0.url == listed[2] }) else {
+                Unit.check("DR-01 \(mode.rawValue)", false, views.count); panel.contentView = nil; continue
+            }
+            let items = source.draggingItems(listed + [root.appendingPathComponent("gone")], from: .zero)
+            var fits: [Bool] = []
+            for (url, item) in zip(listed, items) {
+                let view = views.first { $0.url == url }!, cell = view.convert(view.bounds, to: source), frame = item.draggingFrame
+                // As wide as the icon at least, drawn, and over its own cell.
+                let drawn = (item.imageComponents?.first?.contents as? NSImage).map { abs($0.size.width - frame.width) < 1 && abs($0.size.height - frame.height) < 1 && $0.tiffRepresentation != nil } ?? false
+                let place = mode == .list ? abs(frame.midY - cell.midY) < 1 : abs(frame.midX - cell.midX) < 1
+                fits.append(drawn && place && frame.width >= wide && frame.height >= (mode == .list ? wide : wide * 0.72) && cell.intersects(frame))
+            }
+            Unit.check("DR-01 \(mode.rawValue)", fits == [true, true, true] && items[3].draggingFrame.width == 2, [fits, items.map(\.draggingFrame)] as [Any])
+            if let out = ProcessInfo.processInfo.environment["FP_DRAG_PICTURES"] {
+                for (index, item) in items.enumerated() {
+                    guard let image = item.imageComponents?.first?.contents as? NSImage, let data = image.tiffRepresentation else { continue }
+                    try? data.write(to: URL(fileURLWithPath: out).appendingPathComponent("\(mode.rawValue)-\(index).tiff"))
+                }
+            }
+            panel.contentView = nil
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        w.selection = .home
+        let file = DragLook(width: 100, top: 12).iconFrame(in: CGSize(width: 160, height: 180), isFolder: false)
+        let folder = DragLook(width: 100, top: 26).iconFrame(in: CGSize(width: 160, height: 180), isFolder: true)
+        let row = DragLook(width: 20, leading: 12).iconFrame(in: CGSize(width: 400, height: 40), isFolder: false)
+        Unit.check("DR-02", file == CGRect(x: 30, y: 12, width: 100, height: 100) && folder == CGRect(x: 30, y: 26, width: 100, height: 72)
+            && row == CGRect(x: 12, y: 10, width: 20, height: 20), [file, folder, row])
+    }
+
     static func tags(in root: URL) throws {
         let url = try file("t", in: root)
         for tag in ["One\n6", "Two"] { try FinderTag.set(FinderTag.decode(tag), enabled: true, on: url) }
@@ -1533,6 +1693,179 @@ import SwiftUI
         let told = await Unit.settle { w.errorMessage != nil }
         Unit.check("OW-06", told && !store.recentPaths.contains(text.path))
         w.errorMessage = nil
+    }
+
+    // MARK: Quick Actions
+
+    @available(macOS 14.4, *)
+    @MainActor static func itemMenu(_ urls: [URL], _ w: WindowState, _ store: AppStore) -> NSMenu {
+        let menu = NSHostingMenu(rootView: ItemContextMenu(urls: urls, browser: w.focusedBrowser).environmentObject(w).environmentObject(store))
+        menu.update()
+        return menu
+    }
+    @MainActor static func submenu(_ name: String, of menu: NSMenu) -> NSMenu? {
+        let found = menu.items.first { $0.title == name }?.submenu
+        found?.update()
+        return found
+    }
+    @MainActor static func titles(_ menu: NSMenu?) -> [String] { menu?.items.filter { !$0.isSeparatorItem }.map(\.title) ?? [] }
+
+    /// A picture 40 × 20 whose left half is red and right half blue, stored with an orientation.
+    static func picture(_ name: String, in parent: URL, type: UTType = .png, orientation: Int = 1) throws -> URL {
+        let url = parent.appendingPathComponent(name)
+        let context = CGContext(data: nil, width: 40, height: 20, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        context.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1)); context.fill(CGRect(x: 0, y: 0, width: 20, height: 20))
+        context.setFillColor(CGColor(red: 0, green: 0, blue: 1, alpha: 1)); context.fill(CGRect(x: 20, y: 0, width: 20, height: 20))
+        context.setFillColor(CGColor(red: 0, green: 1, blue: 0, alpha: 1)); context.fill(CGRect(x: 0, y: 10, width: 10, height: 10))
+        let destination = CGImageDestinationCreateWithURL(url as CFURL, type.identifier as CFString, 1, nil)!
+        CGImageDestinationAddImage(destination, context.makeImage()!, [kCGImagePropertyOrientation: orientation, kCGImageDestinationLossyCompressionQuality: 1] as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { throw ImageToolError.unwritable }
+        return url
+    }
+
+    /// The colours of a picture as it is shown, sampled in a 4 × 4 grid from the top left.
+    static func colours(_ url: URL) -> [[Character]] {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 40] as CFDictionary) else { return [] }
+        let bitmap = NSBitmapImageRep(cgImage: image)
+        return (0..<4).map { row in (0..<4).map { column in
+            guard let colour = bitmap.colorAt(x: (2 * column + 1) * image.width / 8, y: (2 * row + 1) * image.height / 8) else { return "?" }
+            let parts = [colour.redComponent, colour.greenComponent, colour.blueComponent]
+            return Array("rgb")[parts.firstIndex(of: parts.max()!)!]
+        } }
+    }
+    static func turnedLeft(_ grid: [[Character]]) -> [[Character]] { (0..<4).map { row in (0..<4).map { grid[$0][3 - row] } } }
+
+    @MainActor static func quickActions(_ store: AppStore, in root: URL) async throws {
+        // Workflows as Automator installs them.
+        let services = try folder("Services", in: root), shared = try folder("Shared", in: root)
+        func workflow(_ file: String, _ name: String, in parent: URL? = nil, message: String = "runWorkflowAsService", types: [String]? = ["public.item"], app: String? = nil) throws {
+            let contents = try folder("\(file).workflow/Contents", in: parent ?? services)
+            var service: [String: Any] = ["NSMenuItem": ["default": name], "NSMessage": message]
+            service["NSSendFileTypes"] = types
+            if types == nil { service["NSSendTypes"] = ["public.utf8-plain-text"] }
+            if let app { service["NSRequiredContext"] = ["NSApplicationIdentifier": app] }
+            try PropertyListSerialization.data(fromPropertyList: ["NSServices": [service]], format: .xml, options: 0).write(to: contents.appendingPathComponent("Info.plist"))
+        }
+        try workflow("b", "Any File"); try workflow("a", "Folders", types: ["public.folder"], app: "com.apple.finder")
+        try workflow("c", "Pictures", types: ["public.image", "com.adobe.pdf"]); try workflow("d", "Text", types: nil)
+        try workflow("e", "Safari Only", app: "com.apple.Safari"); try workflow("f", "Not a Workflow", message: "other")
+        try workflow("g", "Off"); try workflow("h", "Old Off"); try workflow("i", "Menu Off, Preview On")
+        try workflow("j", "Any File", in: shared); try folder("broken.workflow", in: services)
+        let status: [String: Any] = [
+            "(null) - Off - runWorkflowAsService": ["presentation_modes": ["ContextMenu": false, "FinderPreview": false, "ServicesMenu": true]],
+            "(null) - Old Off - runWorkflowAsService": ["enabled_context_menu": false],
+            "(null) - Menu Off, Preview On - runWorkflowAsService": ["presentation_modes": ["ContextMenu": false, "FinderPreview": true]],
+        ]
+        let found = WorkflowAction.installed(in: [services, shared, root.appendingPathComponent("none")], status: status)
+        Unit.check("QK-01", found.map(\.title) == ["Any File", "Folders", "Menu Off, Preview On", "Pictures"], found.map(\.title))
+        let text = try file("note.txt", in: root), plain = try file("plain", in: root), sub = try folder("sub", in: root)
+        let photo = try picture("photo.png", in: root), second = try picture("second.jpg", in: root, type: .jpeg)
+        func takers(_ urls: [URL]) -> [String] { found.filter { $0.takes(WorkflowAction.kinds(of: urls)) }.map(\.service) }
+        let any = ["Any File", "Menu Off, Preview On"]
+        let taken = [takers([text]), takers([plain, text]), takers([sub]), takers([photo, second]), takers([photo, sub])]
+        Unit.check("QK-02", taken == [any, any, ["Any File", "Folders", "Menu Off, Preview On"], any + ["Pictures"], any], taken)
+
+        let pdf = root.appendingPathComponent("doc.pdf")
+        func builtIn(_ urls: [URL], _ active: [String: Any] = [:]) -> [String] { BuiltInQuickAction.available(for: urls, active: active).map(\.rawValue) }
+        let offered = [builtIn([photo]), builtIn([photo, pdf]), builtIn([pdf]), builtIn([text]), builtIn([photo, text]), builtIn([sub]), builtIn([]),
+                       builtIn([photo], ["APPEXTENSION-com.apple.finder.RotateQuickAction": false, "is.workflow.actions.image.removebackground": true])]
+        Unit.check("QK-03", offered == [["Rotate Left", "Create PDF", "Remove Background"], ["Create PDF"], [], [], [], [], [], ["Create PDF", "Remove Background"]], offered)
+
+        // Turning keeps the tags and is undone from the Trash.
+        let trash = try folder("trash", in: root), turning = try folder("turning", in: root)
+        let bin: (URL) throws -> URL = { url in
+            let to = trash.appendingPathComponent(UUID().uuidString + "-" + url.lastPathComponent)
+            try fm.moveItem(at: url, to: to)
+            return to
+        }
+        var wrong: [String] = []
+        for (type, ext) in [(UTType.png, "png"), (.jpeg, "jpg"), (.tiff, "tiff"), (.heic, "heic")] {
+            for orientation in 1...8 {
+                let url = try picture("\(orientation).\(ext)", in: turning, type: type, orientation: orientation)
+                try FinderTag.set(FinderTagDefinition(name: "QA keep", colorIndex: 4), enabled: true, on: url)
+                let before = colours(url), original = try Data(contentsOf: url)
+                let result = ImageTools.rotateLeft([url], trash: { try FileOps.trash($0, moveToTrash: bin) })
+                let turned = colours(url) == turnedLeft(before) && FinderTag.names(on: url) == ["QA keep"] && result.failures.isEmpty
+                try FileOps.undo(result.journal, moveToTrash: bin)
+                if !turned || (try? Data(contentsOf: url)) != original { wrong.append(url.lastPathComponent) }
+            }
+        }
+        let kept = try fm.contentsOfDirectory(atPath: turning.path).count
+        Unit.check("QK-04", wrong.isEmpty && kept == 32, wrong)
+        let fake = try file("fake.png", in: root)
+        let failed = ImageTools.rotateLeft([fake], trash: { try FileOps.trash($0, moveToTrash: bin) })
+        let stuck = ImageTools.rotateLeft([photo], trash: { _ in throw CocoaError(.fileWriteNoPermission) })
+        let left = try fm.contentsOfDirectory(atPath: root.path), untouched = try String(contentsOf: fake, encoding: .utf8) == "x"
+        Unit.check("QK-05", failed.failures.count == 1 && failed.journal.isEmpty && untouched
+            && stuck.failures.count == 1 && exists("photo.png", in: root) && !left.contains { $0.hasPrefix(".finderplus") })
+
+        let one = ImageTools.createPDF([photo]), made = one.journal.first?.to
+        let both = ImageTools.createPDF([second, made ?? photo, photo]), joined = both.journal.first?.to
+        let bad = ImageTools.createPDF([second, fake])
+        Unit.check("QK-06", made?.lastPathComponent == "photo.pdf" && made.flatMap(PDFDocument.init)?.pageCount == 1
+            && joined?.lastPathComponent == "second.pdf" && joined.flatMap(PDFDocument.init)?.pageCount == 3
+            && bad.failures.count == 1 && bad.journal.isEmpty && !exists("second 2.pdf", in: root), [one.journal, both.journal, bad.journal])
+
+        guard #available(macOS 14.4, *) else { return }
+        let w = await window(store, at: root)
+        let locked = try file("secret.txt.finderlock", in: root)
+        let shown = titles(submenu("Quick Actions", of: itemMenu([photo], w, store)))
+        let without = [[locked], [store.trashURL.appendingPathComponent("gone.txt")]].map { titles(itemMenu($0, w, store)).contains("Quick Actions") }
+        Unit.check("QK-07", Array(shown.prefix(3)) == ["Rotate Left", "Create PDF", "Remove Background"] && without == [false, false]
+            && titles(submenu("Quick Actions", of: itemMenu([sub], w, store))).isEmpty == false, [shown])
+        let real = WorkflowAction.run
+        var sent: [String] = [], accepts = true
+        WorkflowAction.run = { action, urls in sent += [action.service] + urls.map(\.lastPathComponent); return accepts }
+        w.errorMessage = nil
+        w.run(found[0], on: [text, photo], store: store)
+        let told = w.statusMessage == "Started “Any File”" && w.errorMessage == nil
+        accepts = false
+        w.run(found[0], on: [text], store: store)
+        Unit.check("QK-08", told && sent == ["Any File", "note.txt", "photo.png", "Any File", "note.txt"] && w.errorMessage == "“Any File” could not be started.", sent)
+        w.errorMessage = nil
+        WorkflowAction.run = real
+    }
+
+    // MARK: Context menu
+
+    @MainActor static func contextMenu(_ store: AppStore, in root: URL) async throws {
+        guard #available(macOS 14.4, *) else { return }
+        let a = try folder("a", in: root), b = try folder("b", in: root), text = try file("note.txt", in: root)
+        let w = await window(store, at: root)
+        let moved = ["Flat Copy (Files Only)", "Paste into Folder", "Make Alias", "New Folder with Selection…", "Tidy This Folder…", "Password Protect…"]
+        let removed = ["Share", "Share…", store.t("browser.share"), "Open in Terminal", "Open in Editor"]
+        func check(_ urls: [URL]) -> (top: [String], advanced: [String]) {
+            let menu = itemMenu(urls, w, store)
+            return (titles(menu), titles(submenu("Advanced Operations", of: menu)))
+        }
+        let one = check([a]), two = check([a, b]), single = check([text]), mixed = check([a, text])
+        Unit.check("CM-01", Array(one.top.prefix(3)) == ["Open", "Open in New Tab", "Open in New Panel"] && two.top.contains("Open in New Tab")
+            && !single.top.contains("Open in New Tab") && !mixed.top.contains("Open in New Panel"), [one.top, single.top])
+        Unit.check("CM-02", [one, two, single, mixed].allSatisfy { Set($0.top).isDisjoint(with: moved + removed) }, [one.top, two.top])
+        Unit.check("CM-03", one.advanced == moved && two.advanced == [moved[0], moved[2], moved[3], moved[5]]
+            && single.advanced == [moved[2], moved[3], moved[5]] && mixed.advanced == two.advanced, [one.advanced, two.advanced, single.advanced, mixed.advanced])
+
+        func choose(_ name: String, _ urls: [URL]) {
+            let menu = itemMenu(urls, w, store)
+            if let index = menu.items.firstIndex(where: { $0.title == name }) { menu.performActionForItem(at: index) }
+        }
+        func shown() -> [String] { (0..<w.paneLayout.paneCount).map { path(w.browser(at: $0).directory) } }
+        let place = store.newPaneLocation
+        store.newPaneLocation = .drives
+        w.setPaneLayout(.single)
+        choose("Open in New Panel", [a])
+        let first = shown() == [path(root), path(a)] && w.focusedPaneIndex == 1 && !w.browser(at: 1).showsComputer
+        choose("Open in New Panel", [b, a])
+        let full = shown() == [path(root), path(a), path(b), path(a)] && w.paneLayout == .four && w.focusedPaneIndex == 3
+        let item = itemMenu([b], w, store).items.first { $0.title == "Open in New Panel" }
+        w.openInNewPanel(b)
+        Unit.check("CM-04", first && full && item?.isEnabled == false && shown().count == 4 && shown()[3] == path(a), [first, full, shown()])
+        store.newPaneLocation = place
+        let tabs = w.tabs.count
+        choose("Open in New Tab", [a])
+        Unit.check("CM-05", w.tabs.count == tabs + 1 && path(w.focusedBrowser.directory) == path(a) && w.paneLayout == .single)
     }
 
     // MARK: Shell, Git, disk

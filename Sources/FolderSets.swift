@@ -340,11 +340,7 @@ struct FolderSetMenuItems: View {
                     Button("Difference: Only in “\(names[0])”") { window.copyFolderSet(.difference, of: urls) }
                     Button("Difference: Only in “\(names[1])”") { window.copyFolderSet(.difference, of: urls.reversed()) }
                 }
-                Divider()
-                Button("Flat Copy (Files Only)") { window.copyFolderSet(.flat, of: urls) }
             }
-        } else if !folders.isEmpty {
-            Button("Flat Copy (Files Only)") { window.copyFolderSet(.flat, of: urls) }
         }
     }
 
