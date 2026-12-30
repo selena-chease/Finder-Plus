@@ -1106,6 +1106,8 @@ struct Chip: View {
             .overlay(
                 Capsule().strokeBorder(active ? color.opacity(0.6) : Theme.stroke, lineWidth: 1)
             )
+            .contentShape(Capsule())
+            .hoverFill()
         }
         .buttonStyle(.plain)
     }
@@ -1155,6 +1157,7 @@ struct FileOSPillButton: View {
                 Capsule().strokeBorder(prominent ? color.opacity(0.4) : Theme.stroke, lineWidth: 1)
             )
             .contentShape(Capsule())
+            .hoverFill()
         }
         .buttonStyle(.plain)
     }
@@ -1167,6 +1170,7 @@ struct SectionPillTab: View {
     let active: Bool
     var color: Color = Theme.accent
     let action: () -> Void
+    @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
@@ -1174,7 +1178,7 @@ struct SectionPillTab: View {
                 HStack(spacing: 5) {
                     Text(L10n.ui(title, locale))
                         .font(.system(size: 12.5, weight: active ? .semibold : .medium))
-                        .foregroundStyle(active ? Theme.text : Theme.secondary)
+                        .foregroundStyle(active || hovering ? Theme.text : Theme.secondary)
                     if let count {
                         Text("\(count)")
                             .font(.system(size: 10.5, weight: .medium))
@@ -1185,11 +1189,13 @@ struct SectionPillTab: View {
                     }
                 }
                 Rectangle()
-                    .fill(active ? color : Color.clear)
+                    .fill(active ? color : hovering ? Theme.stroke : Color.clear)
                     .frame(height: 2)
             }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { hovering = $0 }
     }
 }
 

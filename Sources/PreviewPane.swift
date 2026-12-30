@@ -322,16 +322,18 @@ struct FolderGlanceView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Button {
                                     if !node.children.isEmpty {
-                                        if expanded.contains(node.id) { expanded.remove(node.id) }
-                                        else { expanded.insert(node.id) }
+                                        withAnimation(Theme.motion(.easeInOut(duration: 0.18))) {
+                                            _ = expanded.formSymmetricDifference([node.id])
+                                        }
                                     } else {
                                         window.openFolder(node.url)
                                     }
                                 } label: {
                                     HStack(spacing: 6) {
-                                        Image(systemName: node.children.isEmpty ? "circle" : (expanded.contains(node.id) ? "chevron.down" : "chevron.right"))
+                                        Image(systemName: node.children.isEmpty ? "circle" : "chevron.right")
                                             .font(.system(size: node.children.isEmpty ? 4 : 8, weight: .bold))
                                             .foregroundStyle(Theme.tertiary)
+                                            .rotationEffect(.degrees(expanded.contains(node.id) ? 90 : 0))
                                             .frame(width: 10)
                                         FolderGlyph(url: node.url, size: 12)
                                         Text(node.name)

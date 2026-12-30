@@ -237,6 +237,7 @@ struct SidebarView: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
                 .contentShape(Rectangle())
+                .hoverFill(Rectangle())
             }
             .buttonStyle(.plain)
             .help("Open About This Mac")
@@ -246,6 +247,7 @@ struct SidebarView: View {
                     .foregroundStyle(Theme.secondary)
                     .frame(width: 34, height: 34)
                     .contentShape(Rectangle())
+                    .hoverFill(RoundedRectangle(cornerRadius: 8))
             }
             .buttonStyle(.plain)
             .help(store.t("settings.title"))
@@ -298,13 +300,21 @@ struct SidebarView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             tagCatalog.refreshPreferences()
+            Task { await readDisk() }
         }
+        // What was just copied or trashed changes the free space.
+        .onChange(of: window.transferProgress == nil) { _, done in if done { Task { await readDisk() } } }
+        .onChange(of: store.volumeScans) { Task { await readDisk() } }
         .task {
             iphone.start()
             tagCatalog.start()
             await tagCatalog.registerURLs(store.tagSeedPaths.map { URL(fileURLWithPath: $0) })
-            if let disk = await DiskSpace.read() { diskTotal = disk.total; diskFree = disk.free }
+            await readDisk()
         }
+    }
+
+    private func readDisk() async {
+        if let disk = await DiskSpace.read() { diskTotal = disk.total; diskFree = disk.free }
     }
 
     private func visible(_ group: String, _ ids: [String]) -> [String] {
@@ -506,7 +516,12 @@ struct SidebarView: View {
         default:
             if id.hasPrefix("drive:") {
                 let path = String(id.dropFirst(6))
-                nav(.folder(path)) { SidebarLabel(name, symbol: path == "/" ? "internaldrive" : "externaldrive") }
+                HStack(spacing: 6) {
+                    nav(.folder(path)) { SidebarLabel(name, symbol: path == "/" ? "internaldrive" : "externaldrive") }
+                    if store.ejectableVolumes.contains(path) {
+                        SidebarEjectButton(title: "Eject") { window.eject(URL(fileURLWithPath: path), named: name) }
+                    }
+                }
             } else if id.hasPrefix("user:") {
                 let url = URL(fileURLWithPath: String(id.dropFirst(5)))
                 nav(.folder(url.path)) { SidebarLabel(name, symbol: symbol(for: url)) }
@@ -817,6 +832,7 @@ struct SidebarTabRow: View {
                     Image(systemName: "xmark")
                         .font(.system(size: 8, weight: .bold))
                         .foregroundStyle(Theme.tertiary)
+                        .hoverFill(Circle().inset(by: -5))
                         .frame(width: 24, height: 24).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).help("Close Tab")
@@ -827,6 +843,26 @@ struct SidebarTabRow: View {
         .contentShape(Rectangle())
         .accessibilityAddTraits(isActive ? .isSelected : [])
         .modifier(TabContextMenu(tab: tab))
+    }
+}
+
+/// At the end of a drive or a connected server, as in Finder's sidebar.
+private struct SidebarEjectButton: View {
+    let title: LocalizedStringKey
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "eject.fill")
+                .font(.system(size: 9))
+                .foregroundStyle(Theme.tertiary)
+                .frame(width: 20, height: 20)
+                .contentShape(Rectangle())
+                .hoverFill(RoundedRectangle(cornerRadius: 5))
+        }
+        .buttonStyle(.plain)
+        .help(title)
+        .accessibilityLabel(title)
     }
 }
 
@@ -854,18 +890,7 @@ struct NetworkServerRow: View {
                         window.openFolder(URL(fileURLWithPath: mount)); window.selection = .network(server.id)
                     }, label: SidebarLabel(server.name, symbol: "externaldrive.connected.to.line.below"))
                     Spacer(minLength: 0)
-                    Button {
-                        disconnect(mount: mount)
-                    } label: {
-                        Image(systemName: "eject.fill")
-                            .font(.system(size: 9))
-                            .foregroundStyle(Theme.tertiary)
-                            .frame(minWidth: 20, minHeight: 20)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help("Disconnect")
-                    .accessibilityLabel("Disconnect")
+                    SidebarEjectButton(title: "Disconnect") { disconnect(mount: mount) }
                 }
             }
             .task(id: mount) {

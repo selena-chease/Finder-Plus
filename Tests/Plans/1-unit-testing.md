@@ -391,10 +391,12 @@ No case here sends anything to the Trash.
 | SH-01 | Press the default button of the New Folder sheet | The folder is made; no crash | ✓ |
 | SH-02 | The same for New Folder with Selection | Both files are inside | ✓ |
 | SH-03 | The same for Rename | No crash | ✓ |
+| SH-04 | New Folder where “untitled folder” is taken | “untitled folder 2” is proposed and made | ✓ |
 | RN-01 | Part of a name selected first: `a.txt`, folder `Trip v1.2`, `.zshrc`, `é.tar.gz` | `a`, all, all, `é.tar` | ✓ |
 | RN-02 | Return on a selected icon | The name can be typed at once, without the extension | ✓ |
 | RN-03 | Type a name, Return | Renamed on disk | ✓ |
 | RN-04 | Type a name, Esc | Unchanged, and typing has ended | ✓ |
+| RN-05 | Rename from a menu, in the icon view and in the list | The name is edited in place; the list asks in a sheet | ✓ |
 | TD-01 | Rename a file, then sort the folder by kind | Both are in the Undo history; only the second counts as a sort | ✓ |
 | TD-02 | Undo once after sorting | The files are back; the rename stays | ✓ |
 | TD-03 | Sort when a name was taken after planning | Stops, overwrites nothing, and the finished part can be undone | ✓ |
@@ -411,7 +413,8 @@ No case here sends anything to the Trash.
 | TB-06 | The computer page in one of two panes: focus, commands, copy to it, Swap Panes, open a drive, Up, Back, one pane again, restore, a saved layout | Only that pane is at the page; nothing acts on the folder behind it; it is kept by swapping, restoring and saved layouts | ✓ |
 | TB-07 | New Tab with each choice of New tabs show; Open in New Tab; a layout chosen with no tab open | The active pane's folder with its view; the computer page; the folder asked for; a folder | ✓ |
 | TS-01 | Files held over a tab, over it only briefly, and from one tab to the next | Opens after the delay; passing over opens nothing; the last tab counts | ✓ |
-| TS-02 | A file and a tab dragged over the real tab bar, in its three styles | The file opens the tab and stays where it is; the tab changes places | ✓ |
+| TS-02 | A file and a tab dragged over the real tab bar, in its three styles | The file opens the tab and stays where it is; the tab goes behind the one it is dropped on | ✓ |
+| TS-03 | Other text dropped on a tab after a tab was dragged | No tab moves | ✓ |
 | PL-01 | Add a favorite by two spellings of its path, and a web link | Held once; removed by either spelling | ✓ |
 | PL-02 | Add a location: folder, same folder, file, missing, web link | Only the folder, once | ✓ |
 | PL-03 | `sidebarItem` for an added location, the Trash, any folder | `.location`, `.trash`, `.folder` | ✓ |

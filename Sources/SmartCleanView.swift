@@ -476,8 +476,13 @@ struct SmartCleanView: View {
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 18))
                         .foregroundStyle(isSelected ? Theme.accentText : Theme.tertiary)
+                        // Easier to hit in the corner of the card, which looks as before.
+                        .padding(6)
+                        .contentShape(Rectangle())
+                        .padding(-6)
                 }
                 .buttonStyle(.plain)
+                .help(isSelected ? "Deselect" : "Select")
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(L10n.ui(cat.name))

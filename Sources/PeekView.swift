@@ -157,8 +157,13 @@ struct PeekView: View {
                 Image(systemName: "xmark")
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(Theme.secondary)
+                    .frame(width: 24, height: 24)
+                    .contentShape(Rectangle())
+                    .hoverFill(Circle())
             }
             .buttonStyle(.plain)
+            .help("Close")
+            .accessibilityLabel("Close")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
@@ -241,9 +246,12 @@ struct PeekView: View {
                     .foregroundStyle(Theme.secondary)
                     .frame(width: 22, height: 22)
                     .background(Circle().fill(Theme.strongFill))
+                    .contentShape(Circle())
+                    .hoverFill(Circle())
             }
             .buttonStyle(.plain)
             .disabled(state.index == 0)
+            .help("Previous")
             .accessibilityLabel("Previous")
             Text("\(state.index + 1) of \(state.urls.count)")
                 .font(.system(size: 11, weight: .medium))
@@ -254,9 +262,12 @@ struct PeekView: View {
                     .foregroundStyle(Theme.secondary)
                     .frame(width: 22, height: 22)
                     .background(Circle().fill(Theme.strongFill))
+                    .contentShape(Circle())
+                    .hoverFill(Circle())
             }
             .buttonStyle(.plain)
             .disabled(state.index >= state.urls.count - 1)
+            .help("Next")
             .accessibilityLabel("Next")
             Spacer()
 

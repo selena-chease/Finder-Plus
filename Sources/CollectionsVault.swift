@@ -478,10 +478,12 @@ private struct VaultLibrary: View {
                     Button { save(vault.entries.map { var v = $0; if v.id == item.id { v.starred.toggle() }; return v }) } label: {
                         Image(systemName: item.starred ? "star.fill" : "star")
                     }
+                    .help("Favorite")
                     .accessibilityLabel("Favorite")
                     .accessibilityAddTraits(item.starred ? .isSelected : [])
                     Button("Edit") { draft = item }
                     Button { deleting = item } label: { Image(systemName: "trash") }
+                        .help("Delete")
                         .accessibilityLabel("Delete")
                 }
                 if !item.tags.isEmpty { Text(item.tags).foregroundStyle(Theme.accentText) }

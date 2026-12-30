@@ -63,6 +63,10 @@ final class BrowserModel: ObservableObject {
     var cursor: (url: URL, section: Int)?
     var typing = TypeSelect()
     @Published var reveal: RevealRequest?
+    /// An item whose name the view on screen should let the user edit in its place.
+    @Published var renameRequest: URL?
+    /// Whether the tag page shows the icons whose names can be edited in place.
+    var tagNamesEditable = false
     /// Width of the icon view's content.
     var gridWidth: CGFloat = 0
     @Published var viewMode: ViewMode = .icons {

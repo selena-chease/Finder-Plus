@@ -985,9 +985,13 @@ struct SpaceListRow: View {
                 Image(systemName: selected ? "checkmark.square.fill" : "square")
                     .font(.system(size: 14))
                     .foregroundStyle(selected ? Color(hex: 0xFF4FB8) : Color.white.opacity(0.55))
+                    .padding(5)
+                    .contentShape(Rectangle())
+                    .padding(-5)
             }
             .buttonStyle(.plain)
             .disabled(entry.skipped)
+            .help(selected ? "Deselect" : "Select")
             .accessibilityLabel(entry.name)
             .accessibilityAddTraits(selected ? .isSelected : [])
 
@@ -1059,8 +1063,8 @@ struct SpaceLensReviewSheet: View {
             HStack {
                 Spacer()
                 Button("Cancel", action: onCancel).keyboardShortcut(.cancelAction)
+                // Not the default button: Return must not move files to the Trash.
                 Button("Move to Trash") { onConfirm(entries) }
-                    .keyboardShortcut(.defaultAction)
                     .tint(Color(hex: 0xD6288F))
             }
         }

@@ -139,6 +139,7 @@ struct HomeView: View {
                                             ))
                                     }
                                 }
+                                .animation(Theme.motion(.easeInOut(duration: 0.2)), value: visibleWidgets)
                                 if editingWidgets {
                                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                                         Text(store.t("home.add"))
@@ -186,6 +187,8 @@ struct HomeView: View {
                                     .padding(.vertical, 5.5)
                                     .background(Capsule().fill(Theme.card.opacity(0.92)))
                                     .overlay(Capsule().strokeBorder(Theme.stroke))
+                                    .contentShape(Capsule())
+                                    .hoverFill()
                             }
                             .buttonStyle(.plain)
                             .popover(isPresented: $showBackdropPicker) {
@@ -260,6 +263,8 @@ struct HomeView: View {
             .padding(.vertical, 5)
             .background(Capsule().fill(hasWallpaper ? Color.white.opacity(0.11) : Theme.subtleFill))
             .overlay(Capsule().strokeBorder(hasWallpaper ? Color.white.opacity(0.15) : Theme.stroke, lineWidth: 1))
+            .contentShape(Capsule())
+            .hoverFill()
         }
         .buttonStyle(.plain)
     }
@@ -302,8 +307,7 @@ struct HomeView: View {
                                 }
                                 .padding(10)
                                 .frame(width: 180, height: 58)
-                                .background(RoundedRectangle(cornerRadius: 10).fill(hasWallpaper ? Theme.card.opacity(0.9) : Theme.card))
-                                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.stroke))
+                                .hoverCard(RoundedRectangle(cornerRadius: 10), opacity: hasWallpaper ? 0.9 : 1)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -441,8 +445,11 @@ struct HomeView: View {
                             .font(.system(size: 15))
                             .foregroundStyle(Theme.redText)
                             .background(Circle().fill(Theme.card))
+                            .contentShape(Circle().inset(by: -4))
                     }
                     .buttonStyle(.plain)
+                    .help("Remove")
+                    .accessibilityLabel("Remove")
                 }
                 .padding(6)
             }
@@ -741,6 +748,7 @@ struct HomeView: View {
                                 Image(systemName: "chevron.up")
                                     .font(.system(size: 9, weight: .bold))
                                     .foregroundStyle(idx > 0 ? Theme.secondary : Theme.tertiary.opacity(0.35))
+                                    .listButtonArea()
                             }
                             .buttonStyle(.plain)
                             .disabled(idx == 0)
@@ -752,6 +760,7 @@ struct HomeView: View {
                                 Image(systemName: "chevron.down")
                                     .font(.system(size: 9, weight: .bold))
                                     .foregroundStyle(idx + 1 < store.clockCities.count ? Theme.secondary : Theme.tertiary.opacity(0.35))
+                                    .listButtonArea()
                             }
                             .buttonStyle(.plain)
                             .disabled(idx + 1 >= store.clockCities.count)
@@ -762,8 +771,11 @@ struct HomeView: View {
                                 Image(systemName: "xmark")
                                     .font(.system(size: 9, weight: .bold))
                                     .foregroundStyle(Theme.tertiary)
+                                    .listButtonArea()
                             }
                             .buttonStyle(.plain)
+                            .help("Remove")
+                            .accessibilityLabel("Remove")
                         }
                         .padding(.horizontal, 8)
                         .padding(.vertical, 5)
@@ -1008,6 +1020,16 @@ struct WidgetCard<Content: View>: View {
     }
 }
 
+private extension View {
+    /// Room to hit a small icon in a row, without making the row higher.
+    func listButtonArea() -> some View {
+        frame(width: 20, height: 20)
+            .contentShape(Rectangle())
+            .hoverFill(RoundedRectangle(cornerRadius: 5))
+            .padding(.vertical, -4)
+    }
+}
+
 /// A part of the Home page under a heading that folds it away.
 private struct HomeSection<Accessory: View, Content: View>: View {
     let id: String
@@ -1026,8 +1048,9 @@ private struct HomeSection<Accessory: View, Content: View>: View {
             HStack {
                 Button { store.collapsedHomeSections.formSymmetricDifference([id]) } label: {
                     HStack(spacing: 7) {
-                        Image(systemName: collapsed ? "chevron.right" : "chevron.down")
+                        Image(systemName: "chevron.right")
                             .font(.system(size: 10, weight: .semibold))
+                            .rotationEffect(.degrees(collapsed ? 0 : 90))
                             .frame(width: 11)
                         Text(L10n.ui(title, store.locale)).font(.system(size: 12, weight: .semibold))
                         Text("\(count)").font(.system(size: 10, weight: .medium)).opacity(0.7)
@@ -1095,8 +1118,7 @@ private struct HomeTagsSection: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
-            .background(Capsule().fill(Theme.card))
-            .overlay(Capsule().strokeBorder(Theme.stroke))
+            .hoverCard(Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -1155,8 +1177,7 @@ private struct HomeDrivesSection: View {
                             }
                         }
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
-                        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.stroke).allowsHitTesting(false))
+                        .hoverCard()
                         .contentShape(Rectangle())
                     }.buttonStyle(.plain)
                 }
@@ -1208,11 +1229,10 @@ private struct HomeWorkspacesSection: View {
                                     Spacer(minLength: 0)
                                 }
                                 .padding(12).frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
-                                .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
-                                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.stroke).allowsHitTesting(false))
+                                .hoverCard()
                                 .contentShape(Rectangle())
                             }.buttonStyle(.plain)
-                            .dropDestination(for: URL.self) { urls, _ in urls.map { store.addWorkspaceURL($0, to: workspace.id) }.contains(true) }
+                            .takesFiles { urls in urls.map { store.addWorkspaceURL($0, to: workspace.id) }.contains(true) }
                         }
                     }
                 }

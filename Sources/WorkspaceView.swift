@@ -220,7 +220,7 @@ struct WorkspaceView: View {
                 }
             }
             .background(Theme.windowBG)
-            .dropDestination(for: URL.self) { urls, _ in
+            .takesFiles(Rectangle(), filled: false) { urls in
                 let added = urls.filter { store.addWorkspaceURL($0, to: ws.id) }.count
                 if added > 0 { window.statusMessage = L("Added \(added) item\(L10n.s(added)) to \(ws.name)") }
                 return added > 0
