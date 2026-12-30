@@ -36,6 +36,13 @@ enum FilePreviewStyle: String, CaseIterable {
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.generation += 1 }
         }
+        // Folders follow the colors chosen in System Settings.
+        NotificationCenter.default.addObserver(forName: NSColor.systemColorsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                ThumbnailCache.shared.forgetIcons()
+                self?.generation += 1
+            }
+        }
     }
 }
 
@@ -43,6 +50,7 @@ enum FilePreviewStyle: String, CaseIterable {
 struct IconRequest: Equatable {
     let url: URL?
     let generation: Int
+    var modified: Date? = nil
 }
 
 /// Window background palette options for Dark and Light modes.
@@ -403,10 +411,14 @@ enum FileKindGroup: String, CaseIterable, Identifiable {
 // MARK: - Folder icons
 
 /// The macOS folder icon. With a URL it is that folder's own icon, including
-/// the Downloads or Pictures emblem and custom icons set in Finder.
+/// the Downloads or Pictures emblem, custom icons set in Finder, and the sheet
+/// of paper in a folder that is not empty.
 struct FinderFolderImage: View {
     var url: URL?
     let size: CGFloat
+    /// The folder's date of change where the caller knows it: the icon then
+    /// follows a folder that is filled or emptied while it is in view.
+    var modified: Date? = nil
     @State private var loaded: (URL, NSImage)?
 
     private static let generic = NSWorkspace.shared.icon(for: .folder)
@@ -430,7 +442,7 @@ struct FinderFolderImage: View {
             .resizable()
             .aspectRatio(contentMode: .fit)
             .frame(width: size, height: size)
-            .task(id: IconRequest(url: url, generation: IconRefresh.shared.generation)) {
+            .task(id: IconRequest(url: url, generation: IconRefresh.shared.generation, modified: modified)) {
                 guard let url else { return }
                 let icon = await ThumbnailCache.shared.nativeIcon(for: url)
                 if !Task.isCancelled { loaded = (url, icon) }
@@ -473,6 +485,7 @@ struct FolderIcon: View {
     var sizeText: String?
     var infoAction: (() -> Void)?
     var width: CGFloat = 150
+    var modified: Date? = nil
 
     var body: some View {
         if FolderIconSettings.shared.style == .finder {
@@ -485,7 +498,7 @@ struct FolderIcon: View {
 
     // Same footprint as the glass folder, so layouts don't move.
     private var finderIcon: some View {
-        FinderFolderImage(url: url, size: width)
+        FinderFolderImage(url: url, size: width, modified: modified)
             .overlay {
                 if url == nil, symbol != "folder.fill" {
                     Image(systemName: symbol)
@@ -677,12 +690,15 @@ final class ThumbnailCache {
     /// The last icon shown for a file; `nativeIcon` finds out whether it is still current.
     func cachedIcon(for url: URL) -> NSImage? { icons.object(forKey: url as NSURL)?.image }
 
+    func forgetIcons() { icons.removeAllObjects() }
+
     func nativeIcon(for url: URL) async -> NSImage {
         let hit = icons.object(forKey: url as NSURL)
         let known = hit?.stamp
         let (stamp, icon) = await Task.detached(priority: .utility) { () -> (Date?, NSImage?) in
             let stamp = NativeFileIcon.changed(url)
-            return (stamp, stamp != nil && stamp == known ? nil : NativeFileIcon.resolveIcon(for: url))
+            if stamp != nil, stamp == known { return (stamp, nil) }
+            return (stamp, await FolderLook.icon(for: url) ?? NativeFileIcon.resolveIcon(for: url))
         }.value
         guard let icon else { return hit?.image ?? NSWorkspace.shared.icon(forFile: url.path) }
         icons.setObject(CachedIcon(icon, stamp: stamp), forKey: url as NSURL)

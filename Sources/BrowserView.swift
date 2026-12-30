@@ -201,6 +201,8 @@ struct AppHeaderBar: View {
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
     @State private var titlebarHeight: CGFloat = 28
+    /// The window is too narrow for the tightest arrangement and the usual search field.
+    @State private var narrow = false
 
     private var currentLocationTitle: String {
         if window.showSearch { return store.t("sidebar.search") }
@@ -328,7 +330,7 @@ struct AppHeaderBar: View {
                 Spacer(minLength: 0).layoutPriority(-1)
 
                 UniversalSearchField(compact: true, receivesShortcut: true)
-                    .frame(minWidth: 190, maxWidth: 300)
+                    .frame(minWidth: narrow ? 130 : 190, maxWidth: 300)
             }
             .padding(.leading, 10)
             .padding(.trailing, 14)
@@ -339,6 +341,8 @@ struct AppHeaderBar: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(Theme.stroke).frame(height: 1)
         }
+        // Only the search field gives way, and only once the menus no longer do.
+        .onGeometryChange(for: Bool.self) { $0.size.width < 770 } action: { narrow = $0 }
     }
 }
 
@@ -2233,7 +2237,8 @@ struct FolderCard: View {
                 countText: stat.flatMap { $0.readable ? L("\($0.count) items") : nil },
                 sizeText: stat.flatMap { $0.readable ? $0.sizeText : nil },
                 infoAction: store.showFolderInfoButton ? showInfo : nil,
-                width: width
+                width: width,
+                modified: item.modified
             )
             .frame(height: tall ? width : nil)
             .finderIconPlate(selected: selected)

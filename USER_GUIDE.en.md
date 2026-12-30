@@ -90,7 +90,9 @@ The sidebar groups are Home, Locations, Drives, Workspaces, Collections, Favorit
 
 ### Header and status bar
 
-The header shows the name of the current location in the middle, with the buttons for the sidebar and for going back and forward on the left. On the right are the actions for the folder, such as sharing, AirDrop, a new folder, tidying, Terminal, the editor, favorites, hidden files and refresh, next to the search field. As the window gets narrower, labels turn into icons and related buttons move into menus.
+The header shows the name of the current location in the middle, with the buttons for the sidebar and for going back and forward on the left. On the right are the actions for the folder, such as sharing, AirDrop, a new folder, tidying, Terminal, the editor, favorites, hidden files and refresh, next to the search field. As the window gets narrower, labels turn into icons and related buttons move into menus; at the narrowest the search field gets shorter as well.
+
+The window can be made as narrow as 720 points, so it fits on half of a MacBook screen. A page that needs more room than is left beside the sidebar, such as Installed or Space Lens, then scrolls sideways; hiding the sidebar (**⌥⌘S**) gives it more.
 
 The status bar at the bottom shows the path on the left; click any part of it to go there. Cloud folders appear under their usual names, such as iCloud Drive or Google Drive, and the startup disk under its own name instead of `/`. On the right are the number of items, the size of the selection and the free space on the disk.
 

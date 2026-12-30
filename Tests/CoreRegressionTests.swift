@@ -434,6 +434,39 @@ struct FinderPlusRegressions {
         precondition(shown.redComponent > 0.9 && shown.greenComponent < 0.1, "a replaced icon must be shown")
         precondition(NativeFileIcon.changed(dir.appendingPathComponent("missing")) == nil)
 
+        // As in Finder, a folder shows a sheet of paper once it holds something. A
+        // hidden file doesn't count, and a folder with its own icon has no paper.
+        func hasPaper(_ icon: NSImage) -> Bool {
+            (4..<24).contains { y in
+                let color = pixel(icon, 32, y)
+                return color.alphaComponent > 0.9 && min(color.redComponent, color.greenComponent, color.blueComponent) > 0.9
+            }
+        }
+        let papers = dir.appendingPathComponent("Papers", isDirectory: true), sheet = papers.appendingPathComponent("a.txt")
+        try FileManager.default.createDirectory(at: papers, withIntermediateDirectories: false)
+        try Data().write(to: papers.appendingPathComponent(".hidden"))
+        precondition(!hasPaper(await ThumbnailCache.shared.nativeIcon(for: papers)), "an empty folder has no paper")
+        try Data().write(to: sheet)
+        precondition(hasPaper(await ThumbnailCache.shared.nativeIcon(for: papers)), "a filled folder shows paper")
+        let alike = await FolderLook.icon(for: papers), other = await FolderLook.icon(for: dir)
+        precondition(alike != nil && alike === other, "folders that look the same share one picture")
+        try FileManager.default.removeItem(at: sheet)
+        precondition(!hasPaper(await ThumbnailCache.shared.nativeIcon(for: papers)), "an emptied folder loses its paper")
+        precondition(NSWorkspace.shared.setIcon(red, forFile: papers.path))
+        let own = pixel(await ThumbnailCache.shared.nativeIcon(for: papers), 32, 32)
+        precondition(own.redComponent > 0.9 && own.greenComponent < 0.1, "a folder's own icon must be shown")
+        for other in [exampleApp, sheet, URL(fileURLWithPath: "/")] {
+            let look = await FolderLook.icon(for: other)
+            precondition(look == nil, "\(other.path) is not a plain folder")
+        }
+
+        // The folder an app has in iCloud Drive carries the app's icon.
+        precondition(FolderLook.bundleIDs(ofContainer: "com~apple~Keynote") == ["com.apple.Keynote", "apple.Keynote"])
+        precondition(FolderLook.bundleIDs(ofContainer: "iCloud~md~obsidian").last == "md.obsidian")
+        let container = CloudDrive.folder.deletingLastPathComponent().appendingPathComponent("com~apple~TextEdit/Documents", isDirectory: true)
+        precondition(FolderLook.app(of: container)?.lastPathComponent == "TextEdit.app")
+        precondition(FolderLook.app(of: container.appendingPathComponent("Letters")) == nil && FolderLook.app(of: papers) == nil)
+
         precondition(FileThumbnailStyle.forURL(dir.appendingPathComponent("Example.prefPane")) == .nativeIcon)
         precondition(FileThumbnailStyle.forURL(dir.appendingPathComponent("photo.jpg")) == .media)
         precondition(FileThumbnailStyle.forURL(dir.appendingPathComponent("video.mp4")) == .media)

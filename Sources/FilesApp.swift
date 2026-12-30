@@ -26,7 +26,7 @@ struct FilesApp: App {
                     .environmentObject(folderStats)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(minWidth: 1080, minHeight: 640)
+            .frame(minWidth: 720, minHeight: 640)
         }
         .windowStyle(.hiddenTitleBar)
         .commands { FilesCommands() }
@@ -314,55 +314,13 @@ struct DetailView: View {
     var body: some View {
         Group {
             if window.showSearch && window.selection != .home {
-                InlineSearchView(embedded: false)
+                PageWidthKeeper { InlineSearchView(embedded: false) }
                     .transition(.opacity)
-            } else {
-                switch window.selection ?? .home {
+            } else if window.showsPanes {
                 // Folders and the computer page, so that the panes stay when the active one changes.
-                case _ where window.showsPanes:
-                    BrowserContainerView()
-                case .home:
-                    HomeView()
-                case .smartDownloads:
-                    SmartDownloadsView(targetFolder: window.tidyTargetURL ?? store.downloadsURL)
-                        .id((window.tidyTargetURL ?? store.downloadsURL).path)
-                case .smartClean:
-                    SmartCleanView()
-                case .packages:
-                    PackagesView()
-                case .aiAgents:
-                    AIAgentsView()
-                case .spaceLens:
-                    SpaceLensView(model: window.spaceLens)
-                case .sync:
-                    SyncView()
-                case .aboutMac:
-                    AboutMacView()
-                case .allTags:
-                    AllTagsView()
-                case .tag(let name):
-                    VStack(spacing: 0) {
-                        if store.tabBarPosition != "side" {
-                            BrowserTabBar()
-                            Divider().overlay(Theme.stroke)
-                        }
-                        TagResultsView(tagName: name)
-                    }
-                case .vault(let id):
-                    if let collection = store.collections.first(where: { $0.id == id }) {
-                        if collection.isMemories { MemoriesView(collectionID: id).id(id) }
-                        else { CollectionsVaultView(collection: collection).id(id) }
-                    }
-                case .workspace(let id):
-                    WorkspaceView(workspaceID: id)
-                case .iphone:
-                    IPhoneView()
-                case .markdown(let url):
-                    MarkdownPageView(url: url, onBack: { window.closeMarkdown() })
-                        .id(url)
-                case .folder, .location, .trash, .network, .computer:
-                    EmptyView() // Shown by the first case.
-                }
+                BrowserContainerView()
+            } else {
+                PageWidthKeeper { page }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -379,6 +337,85 @@ struct DetailView: View {
                 window.selection = window.sidebarItem(for: window.focusedBrowser.directory)
             }
         }
+    }
+
+    /// Every page that is not a folder.
+    @ViewBuilder private var page: some View {
+        switch window.selection ?? .home {
+        case .home:
+            HomeView()
+        case .smartDownloads:
+            SmartDownloadsView(targetFolder: window.tidyTargetURL ?? store.downloadsURL)
+                .id((window.tidyTargetURL ?? store.downloadsURL).path)
+        case .smartClean:
+            SmartCleanView()
+        case .packages:
+            PackagesView()
+        case .aiAgents:
+            AIAgentsView()
+        case .spaceLens:
+            SpaceLensView(model: window.spaceLens)
+        case .sync:
+            SyncView()
+        case .aboutMac:
+            AboutMacView()
+        case .allTags:
+            AllTagsView()
+        case .tag(let name):
+            VStack(spacing: 0) {
+                if store.tabBarPosition != "side" {
+                    BrowserTabBar()
+                    Divider().overlay(Theme.stroke)
+                }
+                TagResultsView(tagName: name)
+            }
+        case .vault(let id):
+            if let collection = store.collections.first(where: { $0.id == id }) {
+                if collection.isMemories { MemoriesView(collectionID: id).id(id) }
+                else { CollectionsVaultView(collection: collection).id(id) }
+            }
+        case .workspace(let id):
+            WorkspaceView(workspaceID: id)
+        case .iphone:
+            IPhoneView()
+        case .markdown(let url):
+            MarkdownPageView(url: url, onBack: { window.closeMarkdown() })
+                .id(url)
+        case .folder, .location, .trash, .network, .computer:
+            EmptyView() // Shown as panes.
+        }
+    }
+}
+
+/// Keeps a page at the width it needs when the window is narrower than that. The
+/// page then scrolls sideways, rather than pushing the sidebar out of the window.
+struct PageWidthKeeper<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        GeometryReader { geometry in
+            ScrollView(.horizontal) {
+                NeededWidth(available: geometry.size.width) { content }
+                    .frame(height: geometry.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        }
+    }
+}
+
+/// As wide as the space there is, or as its content at its narrowest when that is more.
+private struct NeededWidth: Layout {
+    let available: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let height = proposal.height ?? 0
+        let needed = subviews.map { $0.sizeThatFits(ProposedViewSize(width: 0, height: height)).width }.max() ?? 0
+        return CGSize(width: max(available, needed), height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let center = CGPoint(x: bounds.midX, y: bounds.midY)
+        for subview in subviews { subview.place(at: center, anchor: .center, proposal: ProposedViewSize(bounds.size)) }
     }
 }
 

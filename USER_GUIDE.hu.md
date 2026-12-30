@@ -90,7 +90,9 @@ Az oldalsáv csoportjai: Kezdőlap, Helyek, Meghajtók, Munkaterületek, Gyűjte
 
 ### Fejléc és állapotsor
 
-A fejléc közepén az aktuális hely neve áll, bal oldalon az oldalsáv, valamint a vissza- és előrelépés gombjai. Jobb oldalon, a keresőmező mellett a mappa műveletei vannak: például a megosztás, az AirDrop, az új mappa, a rendrakás, a Terminal, a szerkesztő, a kedvencek, a rejtett fájlok és a frissítés. Ha az ablak keskenyebb lesz, a feliratok ikonokká alakulnak, az összetartozó gombok pedig menükbe kerülnek.
+A fejléc közepén az aktuális hely neve áll, bal oldalon az oldalsáv, valamint a vissza- és előrelépés gombjai. Jobb oldalon, a keresőmező mellett a mappa műveletei vannak: például a megosztás, az AirDrop, az új mappa, a rendrakás, a Terminal, a szerkesztő, a kedvencek, a rejtett fájlok és a frissítés. Ha az ablak keskenyebb lesz, a feliratok ikonokká alakulnak, az összetartozó gombok pedig menükbe kerülnek; a legkeskenyebb ablakban a keresőmező is rövidebb lesz.
+
+Az ablak 720 pont szélesre húzható össze, így egy MacBook képernyőjének felén is elfér. Az az oldal, amelynek az oldalsáv mellett maradó helynél több kell (például a Telepítve vagy a Tárhelylencse), ilyenkor oldalra görgethető; az oldalsáv elrejtésével (**⌥⌘S**) több helyet kap.
 
 Az alsó állapotsor bal oldalán az útvonal látszik; bármelyik részére kattintva oda léphet. A felhőmappák a megszokott nevükön szerepelnek (például iCloud Drive vagy Google Drive), az indítólemez pedig `/` helyett a saját nevén. Jobb oldalon az elemek száma, a kijelölés mérete és a lemez szabad helye áll.
 

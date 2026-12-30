@@ -179,7 +179,7 @@ Refresh the list first: `grep -nE 'withAnimation|\.animation\(|\.transition\(' S
 
 ### 6.1 Screenshot matrix
 
-Capture each screen at 1080×640 (the minimum) and about 1440×900, in **Light and Dark**:
+Capture each screen at 720×640 (the minimum) and about 1440×900, in **Light and Dark**:
 
 Home · Icons · List · Tree · Columns · Gallery · dual pane with inspector · four panes · search results · Peek · conflict sheet, with and without Merge · Get Info · archive contents · Trash with its bar · batch rename · Smart Clean · Space Lens (both charts) · Sync · Packages · AI Agents · Tags · Memories · Vault · Workspace · About This Mac · all seven Settings sections
 

@@ -15,14 +15,19 @@ enum CloudFolderIcon {
             NSGraphicsContext.saveGraphicsState()
             NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
             NSGraphicsContext.current?.imageInterpolation = .high
-            let size = CGFloat(px), side = size * 0.52
-            folder.draw(in: NSRect(x: 0, y: 0, width: size, height: size))
-            // The middle of the front panel, which is below the middle of the picture.
-            app.draw(in: NSRect(x: (size - side) / 2, y: size * 0.434 - side / 2, width: side, height: side))
+            draw(app, on: folder, size: CGFloat(px))
             NSGraphicsContext.restoreGraphicsState()
             icon.addRepresentation(rep)
         }
         return icon
+    }
+
+    /// Draws an app's icon on the front of a folder.
+    static func draw(_ app: NSImage, on folder: NSImage, size: CGFloat) {
+        let side = size * 0.52
+        folder.draw(in: NSRect(x: 0, y: 0, width: size, height: size))
+        // The middle of the front panel, which is below the middle of the picture.
+        app.draw(in: NSRect(x: (size - side) / 2, y: size * 0.434 - side / 2, width: side, height: side))
     }
 
     /// Whether the folder has an icon of its own: the file that holds it, and the mark that it counts.

@@ -1,5 +1,12 @@
 # Changes
 
+## Narrower window, 30 December 2026
+
+- The window can be made 720 points wide instead of 1080, so it fits on half of a MacBook screen.
+- At that width the header's search field gets shorter (130 points instead of 190) once the buttons are already in menus.
+- A page that needs more width than the window leaves it now scrolls sideways. Before, such a page pushed the header and the sidebar out of the window; Installed did so with the sidebar at its widest. At 720 points with the sidebar shown this applies to Installed, Space Lens, All Tags and AI Agents, which were not redesigned for narrow windows.
+- Checked in a test build at 720 points: every page from the sidebar, the five folder views, two panes, the inspector and search keep the window's width, and the header fits down to 703 points. With the sidebar, two panes and the inspector all open, each pane is about 100 points wide and cuts off its icons.
+
 ## Review of 30 December 2026
 
 The whole app was read for bugs, missing basic functions, usage problems and slow spots, on top of commit `0e6684c`. This lists what was found and changed, what was found and left, and how the result was checked. Nothing here adds a feature of its own: every entry is a fault that was there before.
