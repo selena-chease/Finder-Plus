@@ -73,6 +73,7 @@ import UniformTypeIdentifiers
         try await contextMenu(store, in: folder("contextmenu", in: root))
         try await tagPage(store, in: folder("tagpage", in: root))
         try await tagFiles(store, in: folder("tagfiles", in: root))
+        try await tagDrops(store, in: folder("tagdrops", in: root))
         try await dragPictures(store, in: folder("drag", in: root))
         try await tools(in: folder("tools", in: root))
         try agents()
@@ -1754,6 +1755,67 @@ import UniformTypeIdentifiers
         Unit.check("TV-14", w.selectedFiles.isEmpty && w.tagged.selection.isEmpty)
     }
 
+    /// Files dropped on the page of a tag get it, those dropped on a folder there go into that.
+    @MainActor static func tagDrops(_ store: AppStore, in root: URL) async throws {
+        let tag = "fp-\(UUID().uuidString)", source = try folder("source", in: root), w = await window(store, at: root), page = w.tagged
+        defer { UserDefaults.standard.removeObject(forKey: "tagResultsViewMode"); w.selection = .home }
+        func names() -> [String] { page.items.map(\.url.lastPathComponent) }
+        func drop(_ file: URL, _ panel: NSWindow, _ x: CGFloat, _ y: CGFloat) async -> Bool {
+            let info = FakeDrag(file as NSURL, in: panel)
+            info.draggingLocation = NSPoint(x: x, y: panel.contentView!.bounds.height - y)
+            func find(_ view: NSView) -> NSView? {
+                guard !view.isHidden, view.convert(view.bounds, to: nil).contains(info.draggingLocation) else { return nil }
+                return view.subviews.reversed().lazy.compactMap(find).first ?? (view.registeredDraggedTypes.isEmpty ? nil : view)
+            }
+            guard let view = panel.contentView.flatMap(find) else { return false }
+            _ = view.draggingEntered(info)
+            guard !view.draggingUpdated(info).isEmpty, view.prepareForDragOperation(info) else { return false }
+            let taken = view.performDragOperation(info)
+            view.concludeDragOperation(info)
+            return taken
+        }
+        // The first one goes to an empty page.
+        w.selection = .tag(tag)
+        var panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.contentView = NSHostingView(rootView: TagResultsView(tagName: tag)
+            .environmentObject(w).environmentObject(store).environmentObject(FolderStats()))
+        panel.contentView?.layoutSubtreeIfNeeded()
+        // The page is empty once its search ends.
+        try? await Task.sleep(for: .seconds(1))
+        let first = try file("0.txt", in: source), taken = await drop(first, panel, 350, 500)
+        let shown = await Unit.settle(3) { names() == ["0.txt"] }
+        Unit.check("TV-16 empty", taken && shown && FinderTag.names(on: first) == [tag] && exists("0.txt", in: source), [taken, shown, names()] as [Any])
+        panel.contentView = nil
+        for (index, mode) in TagViewMode.allCases.enumerated() {
+            panel = await tagPanel(tag, mode, w, store)
+            let next = try file("\(index + 1).txt", in: source)
+            let taken = await drop(next, panel, 350, 560), listed = await Unit.settle(3) { names().contains(next.lastPathComponent) }
+            Unit.check("TV-16 \(mode.rawValue)", taken && listed && FinderTag.names(on: next) == [tag] && exists(next.lastPathComponent, in: source), [taken, listed, names()] as [Any])
+            panel.contentView = nil
+        }
+        let sub = try folder("A folder", in: root)
+        w.addTag(tag, to: [sub])
+        _ = await Unit.settle(3) { FinderTag.names(on: sub) == [tag] }
+        panel = await tagPanel(tag, .list, w, store)
+        _ = await Unit.settle(3) { names().first == "A folder" }
+        // Its row is drawn a moment after it is listed.
+        try? await Task.sleep(for: .milliseconds(300))
+        // The list doesn't always start at the same height.
+        let row = DragSourceView.live.allObjects.first { $0.window === panel && $0.url?.lastPathComponent == "A folder" }
+        let spot = row.map { $0.convert($0.bounds, to: nil) } ?? .zero
+        let inner = try file("inner.txt", in: source), given = await drop(inner, panel, spot.midX, panel.contentView!.bounds.height - spot.midY)
+        let moved = await Unit.settle(3) { exists("inner.txt", in: sub) }
+        Unit.check("TV-17", given && moved && FinderTag.names(on: sub.appendingPathComponent("inner.txt")).isEmpty, [given, moved, names()] as [Any])
+        // One that can't be changed is reported and doesn't stop the rest.
+        let last = try file("last.txt", in: source)
+        w.addTag(tag, to: [source.appendingPathComponent("gone"), first, last])
+        let rest = await Unit.settle(3) { w.errorMessage != nil && FinderTag.names(on: last) == [tag] }
+        w.errorMessage = nil
+        Unit.check("TV-18", rest && FinderTag.names(on: first) == [tag], [rest, FinderTag.names(on: first)] as [Any])
+        panel.contentView = nil
+    }
+
     /// Dragged items keep the size and place of their icon.
     @MainActor static func dragPictures(_ store: AppStore, in root: URL) async throws {
         let tag = "fp-\(UUID().uuidString)"
@@ -2239,7 +2301,26 @@ import UniformTypeIdentifiers
         let last = try await drop("d.txt", row: favorites + 4, lower: true)
         let end = await Unit.settle(3) { order() == ["c.txt", "One", "b.txt", "Two", "d.txt"] }
         let stays = ["b.txt", "c.txt", "d.txt"].allSatisfy { exists($0, in: source) }
+        defer { w.selection = .home }
         Unit.check("TS-06", added && between && first && top && last && end && stays, [added, between, first, top, last, end, stays, order()] as [Any])
+
+        // The first tag, below the five favorites and its header.
+        let tag = "fp-\(UUID().uuidString)", row = favorites + 5 + 2
+        store.createTag(tag, color: nil)
+        store.sidebarGroupOrders["tags"] = [tag]
+        try? await Task.sleep(for: .milliseconds(500))
+        let given = try await drop("e.txt", row: row), e = source.appendingPathComponent("e.txt")
+        let tagged = await Unit.settle(3) { FinderTag.names(on: e) == [tag] }
+        Unit.check("TS-07", given && tagged && exists("e.txt", in: source) && w.selection != .tag(tag), [given, tagged, w.selection as Any] as [Any])
+        WindowState.springDelay = .milliseconds(250)
+        let info = FakeDrag(e as NSURL, in: panel), area = table.rect(ofRow: row)
+        info.draggingLocation = table.convert(NSPoint(x: area.midX, y: area.midY), to: nil)
+        _ = table.draggingEntered(info)
+        try? await Task.sleep(for: .milliseconds(100))
+        let waits = w.selection != .tag(tag)
+        let opens = await Unit.settle(3) { w.selection == .tag(tag) }
+        table.draggingExited(info)
+        Unit.check("TS-08", waits && opens, [waits, opens])
     }
 
     /// Files held over a folder or a drive open it, in the real views.

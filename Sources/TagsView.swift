@@ -508,6 +508,11 @@ private struct TagPage: View {
             }
         }
         .background(Theme.windowBG)
+        // Beside the folders listed here, which take files themselves.
+        .takesFiles(Rectangle(), filled: false) { urls in
+            window.addTag(tagName, to: urls)
+            return true
+        }
         .focusable()
         .focused($hasKeyboard)
         .focusEffectDisabled()
@@ -1083,6 +1088,30 @@ struct TagPageMenuItems: View {
 }
 
 extension WindowState {
+    /// Puts a tag on files that were dropped on it. They stay where they are.
+    func addTag(_ name: String, to urls: [URL]) {
+        let urls = urls.filter(\.isFileURL), page = tagged
+        guard !urls.isEmpty else { return }
+        let tag = FinderTagCatalog.shared.tags.first { $0.name == name } ?? FinderTagDefinition(name: name, colorIndex: nil)
+        perform {
+            var added = 0
+            var failure: Error?
+            for url in urls {
+                // One that can't be changed doesn't keep the others from getting the tag.
+                do {
+                    guard try !FinderTag.rawTags(on: url).contains(where: { FinderTag.decode($0).name == name }) else { continue }
+                    try FinderTag.set(tag, enabled: true, on: url)
+                    added += 1
+                } catch { failure = error }
+            }
+            await FinderTagCatalog.shared.registerURLs(urls)
+            // Spotlight takes a while to find them.
+            await MainActor.run { if page.tagName == name { page.showTagged(name, urls) } }
+            if let failure { throw failure }
+            return added > 0 ? L("Added \(added) to “\(name)”") : L("Already in “\(name)”")
+        }
+    }
+
     func showInFolder(_ url: URL, isFolder: Bool) {
         if isFolder {
             openFolder(url)

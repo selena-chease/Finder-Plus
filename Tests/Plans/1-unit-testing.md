@@ -440,6 +440,8 @@ No case here sends anything to the Trash.
 | TS-04 | The list's own mark on the sidebar row under a drag | Off: the rows and the line show the target | ✓ |
 | TS-05 | A file dropped on an added location in the real sidebar | It moves into that folder; the favorites stay as they are | ✓ |
 | TS-06 | Files dropped on a favorite folder, on the header and below the last favorite | Added there to the favorites; the files stay where they are | ✓ |
+| TS-07 | A file dropped on a tag in the real sidebar | Gets the tag and stays where it is; the page doesn't open | ✓ |
+| TS-08 | A file held over a tag | Its page opens after the delay | ✓ |
 | SL-01 | Files held over a folder in icon view, and over it only briefly | Opens after the delay; passing over opens nothing | ✓ |
 | SL-02 | The pointer rests over a folder in what just opened, then moves | Opens only after it moves | ✓ |
 | SL-03 | Drop on a folder inside the opened one | The file moves there | ✓ |
@@ -530,6 +532,9 @@ No case here sends anything to the Trash.
 | TV-13 | Open in New Panel from a tag page | A second pane in the same tab; Back returns to the tag | ✓ |
 | TV-14 | Leave the page | Nothing stays selected | ✓ |
 | TV-15 | Rename a folder that holds tagged files | The files inside it stay on the page, in order | ✓ |
+| TV-16 | A file dropped on an empty tag page, and beside the items in each view | Gets the tag, is listed at once, stays where it is | ✓ |
+| TV-17 | A file dropped on a folder on the page | Moves into the folder, without the tag | ✓ |
+| TV-18 | Tag a missing file, one that has the tag, and one without | An error; the last one gets the tag, the other keeps it once | ✓ |
 | DR-01 | Drag pictures of a folder, a picture, a text file and an item out of sight, in four views | As large as the icon, over their own cell; the last one without a picture | ✓ |
 | DR-02 | Place of the icon of a file, a folder and a row | Centred; 0.72 high; at the left edge | ✓ |
 | TG-05 | …a file that is no database, and none | Empty; nothing created | ✓ |

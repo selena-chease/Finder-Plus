@@ -152,7 +152,7 @@ struct SidebarView: View {
                                     Text(tag.name).font(.system(size: 12)).lineLimit(1)
                                 }
                             }
-                            .modifier(reorderRow(group: "tags", id: id, order: order))
+                            .modifier(tagDrop(id, order: order))
                             .contextMenu {
                                 Button(store.t("sidebar.open")) { window.selection = .tag(tag.name) }
                                 Divider()
@@ -453,6 +453,12 @@ struct SidebarView: View {
         if id == "computer" { return SpringTarget(url: nil) { handleSelection(.computer) } }
         guard let url = locationURL(id) else { return nil }
         return SpringTarget(url: url) { handleSelection(id.hasPrefix("custom:") ? .location(url.path) : .folder(url.path)) }
+    }
+
+    /// Files dropped on a tag get it; held over it, they open its page.
+    private func tagDrop(_ name: String, order: [String]) -> SidebarReorderRow {
+        reorderRow(group: "tags", id: name, order: order, files: { window.addTag(name, to: $0) },
+                   opens: SpringTarget(url: nil) { handleSelection(.tag(name)) })
     }
 
     /// Files dropped on a location go into its folder, or to the Trash.
