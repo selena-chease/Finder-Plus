@@ -4,7 +4,7 @@ Based on `main` at `51fce32`. macOS 27.2, built-in display.
 
 Small refinements to how the app answers the pointer, moves and names things, following Finder and the macOS guidelines. The look, the colors, the layout and the available settings are the same. Accessibility was left out of scope.
 
-- **Suites on the final code:** 483 checks in six suites, 0 failures. Two are new: SH-04 and RN-05.
+- **Suites on the final code:** 483 checks in six suites, 0 failures. Two are new: SH-04 and RN-05. After merging with version 1.6: 507 checks, 0 failures. Files held over a tab open it, and a dragged tab shows its line; TS-02 now drags as the app does, and TS-03 is new.
 - **Also checked:** in the running test copy (**app**), in the real window drawn off-screen (**frames**), or by a unit test (**test**). Changes marked **not checked** are built, but nobody has seen them work yet.
 - **Hover:** a pointer can't be simulated in the background. How each effect looks was checked in a build with all of them switched on (**look**); that they come and go with the pointer was not.
 
