@@ -330,6 +330,10 @@ A **Tömörítés** ZIP-et készít; több elem egy közös archívumba kerül. 
 - A visszahelyezés a program saját feljegyzéséből vagy a Finder adataiból tudja az eredeti helyet, ezért a Finderben törölt fájloknál is működik. Ha az eredeti mappa már nincs meg, hibát jelez.
 - **⇧⌘⌫** véglegesen üríti a Kukát, a csatlakoztatott meghajtókét is. Megerősítést kér, és utána nincs visszavonás.
 
+### Megnyitás másik alkalmazással
+
+Jobb kattintás egy vagy több fájlra, majd **Megnyitás ezzel**. Elöl az alapértelmezett alkalmazás áll, utána azok, amelyek az összes kijelölt fájlt meg tudják nyitni; az **Egyéb…** paranccsal bármelyik másikat kiválaszthatja. A választás csak erre az egy megnyitásra szól, az alapértelmezett alkalmazás nem változik. Mappáknál, védett elemeknél és a Kukában a parancs nem jelenik meg.
+
 ### Infó megjelenítése
 
 A **⌘I** a méretet, a dátumokat, a címkéket és a megnyitó alkalmazást mutatja, több elemre összesítve is. Itt zárolhat egy elemet, módosíthatja a jogosultságokat, és kiszámíthatja egy fájl SHA-256 ellenőrző összegét, amellyel két fájl vagy egy letöltés azonossága igazolható. Zárat és jogosultságot csak az elem tulajdonosa módosíthat.
