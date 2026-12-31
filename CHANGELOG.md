@@ -1,5 +1,9 @@
 # Changes
 
+## Finder Dark icon, 31 December 2026
+
+- The **Finder Dark** app icon has the colors of Finder's own dark icon: a dark left half with a blue eye, a bright blue right half with a black one, and a smile that changes color between them.
+
 ## Free Up Space cards, 30 December 2026
 
 - The cards are at least 332 points wide instead of 250, so “Safe to clear” stays on one line in every language.

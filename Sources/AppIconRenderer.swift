@@ -55,11 +55,16 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
         case .finderDark:
             drawFinderVariant(
                 px: px,
-                leftTop: NSColor(srgbRed: 0.14, green: 0.48, blue: 0.94, alpha: 1),
-                leftBottom: NSColor(srgbRed: 0.06, green: 0.27, blue: 0.68, alpha: 1),
-                rightTop: NSColor(srgbRed: 0.22, green: 0.23, blue: 0.26, alpha: 1),
-                rightBottom: NSColor(srgbRed: 0.10, green: 0.11, blue: 0.13, alpha: 1),
-                feature: NSColor(srgbRed: 0.84, green: 0.92, blue: 1.00, alpha: 0.95)
+                // The colors of Finder's own dark icon: a dark left half with blue
+                // features, a blue right half with black ones.
+                leftTop: NSColor(srgbRed: 0.130, green: 0.130, blue: 0.130, alpha: 1),
+                leftBottom: NSColor(srgbRed: 0.052, green: 0.052, blue: 0.052, alpha: 1),
+                rightTop: NSColor(srgbRed: 0.000, green: 0.780, blue: 1.000, alpha: 1),
+                rightBottom: NSColor(srgbRed: 0.000, green: 0.535, blue: 0.855, alpha: 1),
+                feature: NSColor(srgbRed: 0.000, green: 0.745, blue: 0.990, alpha: 1),
+                rightFeature: .black,
+                sheen: 0,
+                rim: 0.16
             )
         case .midnightFinder:
             drawFinderVariant(
@@ -117,7 +122,10 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
         leftBottom: NSColor,
         rightTop: NSColor,
         rightBottom: NSColor,
-        feature: NSColor
+        feature: NSColor,
+        rightFeature: NSColor? = nil,
+        sheen sheenAlpha: CGFloat = 0.24,
+        rim rimAlpha: CGFloat = 0.32
     ) {
         let ctx = NSGraphicsContext.current!.cgContext
         let s = CGFloat(px) / 1024.0
@@ -165,11 +173,12 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
 
         NSGradient(colors: [leftTop, leftBottom])!.draw(in: leftFace, angle: -90)
 
-        let sheen = NSGradient(colors: [NSColor.white.withAlphaComponent(0.24), NSColor.white.withAlphaComponent(0)])!
+        let sheen = NSGradient(colors: [NSColor.white.withAlphaComponent(sheenAlpha), NSColor.white.withAlphaComponent(0)])!
         sheen.draw(in: rc(100, 740, 824, 184), angle: -90)
 
         feature.setFill()
         NSBezierPath(roundedRect: rc(306, 566, 52, 120), xRadius: 26 * s, yRadius: 26 * s).fill()
+        (rightFeature ?? feature).setFill()
         NSBezierPath(roundedRect: rc(666, 566, 52, 120), xRadius: 26 * s, yRadius: 26 * s).fill()
 
         let smile = NSBezierPath()
@@ -177,12 +186,26 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
         smile.curve(to: pt(756, 356), controlPoint1: pt(390, 212), controlPoint2: pt(634, 212))
         smile.lineWidth = 46 * s
         smile.lineCapStyle = .round
-        feature.setStroke()
-        smile.stroke()
+        if let rightFeature {
+            // The smile changes color where it crosses from one half to the other.
+            let rightFace = NSBezierPath(rect: iconRect)
+            rightFace.append(leftFace)
+            rightFace.windingRule = .evenOdd
+            for (half, color) in [(leftFace, feature), (rightFace, rightFeature)] {
+                NSGraphicsContext.saveGraphicsState()
+                half.addClip()
+                color.setStroke()
+                smile.stroke()
+                NSGraphicsContext.restoreGraphicsState()
+            }
+        } else {
+            feature.setStroke()
+            smile.stroke()
+        }
 
         NSGraphicsContext.restoreGraphicsState()
 
-        NSColor.white.withAlphaComponent(0.32).setStroke()
+        NSColor.white.withAlphaComponent(rimAlpha).setStroke()
         squircle.lineWidth = max(1, 4 * s)
         squircle.stroke()
     }
