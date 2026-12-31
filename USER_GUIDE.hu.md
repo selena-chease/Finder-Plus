@@ -720,7 +720,7 @@ Az oldalsáv Ejtőpolcán egy fájlra kattintva a program a vágólapra másolja
 
 ## Előnézet és megosztás
 
-A **Szóköz** a Bepillantást, a **⌘Y** a macOS Gyorsnézetét nyitja meg. A ← és → mindkettőben a fájlok között lép, és a kijelölés is követi. A beállításokban választhatja, hogy a Szóköz is a Gyorsnézetet nyissa meg.
+A **Szóköz** a Bepillantást, a **⌘Y** a macOS Gyorsnézetét nyitja meg. A ← és → mindkettőben az előző és a következő fájlra lép, ahogy a ↑ és ↓ is; Ikonok nézetben ezek egy sort lépnek. A kijelölés is követi. Oszlopok nézetben ugyanannak az oszlopnak a fájljai között lép. Ha a Gyorsnézet közben másik fájlt jelöl ki az ablakban, azt mutatja. A beállításokban választhatja, hogy a Szóköz is a Gyorsnézetet nyissa meg.
 
 A Bepillantás a fájl adatait is mutatja. Innen megoszthatja, másik alkalmazással megnyithatja, vagy munkaterülethez adhatja a fájlt.
 

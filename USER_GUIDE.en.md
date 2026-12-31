@@ -720,7 +720,7 @@ On the Drop Shelf in the sidebar, click a file to copy it to the clipboard, or c
 
 ## Previews and sharing
 
-**Space** opens Peek, and **⌘Y** opens the Quick Look of macOS. In both, ← and → move between the files, and the selection follows. In Settings you can choose to have Space open Quick Look as well.
+**Space** opens Peek, and **⌘Y** opens the Quick Look of macOS. In both, ← and → move to the previous and the next file, and so do ↑ and ↓; in Icons these move by a row. The selection follows. In Columns you move through the files of the same column. If you select another file in the window while Quick Look is open, it shows that one. In Settings you can choose to have Space open Quick Look as well.
 
 Peek also shows the details of the file. From there you can share it, open it with another application or add it to a workspace.
 

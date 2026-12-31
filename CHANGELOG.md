@@ -1,5 +1,11 @@
 # Changes
 
+## Arrow keys in Peek and Quick Look, 31 December 2026
+
+- **↑** and **↓** work in Peek and Quick Look too. They go to the previous and the next file, and in **Icons** a row up or down. In a text or PDF you clicked in Peek they still scroll.
+- In **Columns** the arrow keys did nothing in the preview of a file in a deeper column. They now move through that column.
+- While Quick Look is open it shows the file you select in the window, with the keyboard or a click. Until now it stayed on the first one.
+
 ## Schedules and filters for synchronization, 31 December 2026
 
 - A sync can run by itself **daily**, **weekly** or **monthly**, at the time you choose, while Finder Plus is open. A missed one runs at the next start, or as soon as its drive is connected. Its card says when it runs next.

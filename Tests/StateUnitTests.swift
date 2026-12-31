@@ -627,6 +627,17 @@ import Foundation
         let reopened = await Unit.settle { browser.selection == [folderB.url] && chain.folders.count == 2 && chain.items(1, of: browser).count == 3 }
         Unit.check("KN-10", asked && closed && reopened, [asked, closed, reopened])
 
+        // A preview of an item in a deeper column steps through that column.
+        browser.columns = chain
+        _ = chain.move(.right, extend: false, in: browser)
+        let inner = chain.items(1, of: browser).map(\.url)
+        let around = browser.previewURLs(around: inner[0]), above = browser.previewURLs(around: folderB.url)
+        browser.followPreview(to: inner[1])
+        Unit.check("KN-12", inner.count == 3 && around == inner && above == browser.items.map(\.url) && browser.selection == [inner[1]],
+                   [listed(Set(around)), listed(Set(above)), listed(browser.selection)])
+        chain.follow(folderB.url, in: browser)
+        _ = await Unit.settle { chain.folders.count == 2 && chain.items(1, of: browser).count == 3 }
+
         // A refresh keeps what is selected in a deeper column, unless it is gone.
         _ = chain.move(.right, extend: false, in: browser)
         _ = chain.move(.last, extend: false, in: browser)
@@ -948,7 +959,26 @@ import Foundation
         follow.quickPreview(url: files[2], in: pane)
         went = [-1, -1, -1, 1].map { follow.stepPeek($0); return names(pane.selection) }
         Unit.check("AS-26 Peek", went == [["f2"], ["f1"], ["f1"], ["f2"]] && follow.peekState?.index == 1, went)
+        went = [KeyMove.up, .up, .down, .down, .down].map { follow.stepPeek($0); return names(pane.selection) }
+        Unit.check("AS-35 Peek", went == [["f1"], ["f1"], ["f2"], ["f3"], ["f3"]] && follow.peekState?.index == 2, went)
         follow.peekState = nil
+        // Among the icons they move by a row: here of two.
+        pane.viewMode = .icons
+        pane.gridWidth = store.iconGridMin * 2 + store.iconGridSpacing
+        follow.quickLook(files[0], in: pane)
+        went = [KeyMove.down, .down, .up].map { follow.stepQuickLook($0); return names(pane.selection) }
+        Unit.check("AS-35 Quick Look", went == [["f3"], ["f3"], ["f1"]] && follow.quickLookURL == files[0], went)
+        // The open panel shows what is selected in the window; several items leave it as it is.
+        pane.selection = [files[1]]
+        let followsSelection = await Unit.settle { follow.quickLookURL == files[1] }
+        pane.selection = [files[0], files[2]]
+        try await Task.sleep(nanoseconds: 100_000_000)
+        let staysPut = follow.quickLookURL == files[1]
+        follow.quickLookURL = nil
+        pane.selection = [files[2]]
+        try await Task.sleep(nanoseconds: 100_000_000)
+        Unit.check("AS-36", followsSelection && staysPut && follow.quickLookURL == nil, [followsSelection, staysPut])
+        pane.viewMode = .list
         pane.selection = [files[0], files[1]]
         follow.quickLook(files[0], in: pane)
         follow.quickLookMoved(to: files[2])

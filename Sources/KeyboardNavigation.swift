@@ -216,9 +216,32 @@ extension BrowserModel {
     /// Several selected items stay selected.
     func followPreview(to url: URL) {
         guard selection.count < 2 else { return }
-        // The column view selects by itself, since only it knows the open columns.
-        if viewMode == .columns { reveal = RevealRequest(url: url) }
-        else if item(for: url) != nil { selectFromKeyboard(url) }
+        if viewMode == .columns {
+            columns?.follow(url, in: self)
+            reveal = RevealRequest(url: url)
+        } else if item(for: url) != nil { selectFromKeyboard(url) }
+    }
+
+    /// Where up or down leads in a preview: a row further among the icons, as in the
+    /// view itself, and otherwise the item before or after. `nil` at the edges.
+    func previewStep(from url: URL, _ move: KeyMove, among urls: [URL], columns: Int) -> URL? {
+        guard viewMode == .icons else { return Self.neighbor(of: url, move, in: urls) }
+        let sections = keySections.filter { !$0.isEmpty }
+        // Under Tags an item can be in several sections; the one last reached counts.
+        let near = cursor.flatMap { $0.url == url && sections.indices.contains($0.section) ? $0.section : nil }
+        for section in [near].compactMap({ $0 }) + sections.indices {
+            guard let index = sections[section].firstIndex(where: { $0.url == url }) else { continue }
+            let target = GridNavigation.target(from: GridPosition(section: section, index: index), move, counts: sections.map(\.count), columns: columns)
+            let next = sections[target.section][target.index].url
+            return next != url && urls.contains(next) ? next : nil
+        }
+        return Self.neighbor(of: url, move, in: urls)
+    }
+
+    static func neighbor(of url: URL, _ move: KeyMove, in urls: [URL]) -> URL? {
+        guard let index = urls.firstIndex(of: url) else { return nil }
+        let next = index + (move.isBackward ? -1 : 1)
+        return urls.indices.contains(next) ? urls[next] : nil
     }
 
     /// Typing part of a name selects that item.
@@ -374,6 +397,11 @@ final class ColumnChain: ObservableObject {
             close(after: column)
         }
         return true
+    }
+
+    /// The column this item is in, the deepest one first. `nil` if none shows it.
+    func items(beside url: URL, in browser: BrowserModel) -> [FileItem]? {
+        folders.indices.reversed().lazy.map { self.items($0, of: browser) }.first { $0.contains { $0.url == url } }
     }
 
     /// The items typing chooses from: those of the column with the selection.

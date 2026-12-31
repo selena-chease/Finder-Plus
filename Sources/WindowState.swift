@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import QuickLookUI
 import SwiftUI
 import AppKit
 
@@ -256,6 +257,23 @@ enum BrowserSheet: Identifiable {
     }
 }
 
+/// Takes up and down in the Quick Look panel for as long as it exists.
+@MainActor
+private final class QuickLookKeys {
+    private let monitor: Any?
+
+    init(step: @escaping @MainActor (KeyMove) -> Void) {
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard event.window is QLPreviewPanel, [125, 126].contains(event.keyCode),
+                  event.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift]) else { return event }
+            MainActor.assumeIsolated { step(event.keyCode == 126 ? .up : .down) }
+            return nil
+        }
+    }
+
+    deinit { if let monitor { NSEvent.removeMonitor(monitor) } }
+}
+
 struct PeekState {
     var urls: [URL]
     var index: Int
@@ -353,11 +371,23 @@ final class WindowState: ObservableObject {
     @Published var showConnectServer = false
     @Published var showSaveLayout = false
     @Published var sheet: BrowserSheet?
-    @Published var quickLookURL: URL? { didSet { if quickLookURL == nil { quickLookBrowser = nil } } }
+    @Published var quickLookURL: URL? {
+        didSet {
+            if quickLookURL == nil { quickLookBrowser = nil; quickLookKeys = nil }
+            else if quickLookKeys == nil { quickLookKeys = QuickLookKeys { [weak self] in self?.stepQuickLook($0) } }
+        }
+    }
     /// Items the Quick Look panel can step through with the arrow keys.
     @Published var quickLookItems: [URL] = []
     /// The listing those items come from, whose selection follows the panel.
-    private weak var quickLookBrowser: BrowserModel?
+    private weak var quickLookBrowser: BrowserModel? {
+        didSet {
+            quickLookFollowing = quickLookBrowser?.$selection.dropFirst().receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in self?.quickLookFollowSelection() }
+        }
+    }
+    private var quickLookFollowing: AnyCancellable?
+    private var quickLookKeys: QuickLookKeys?
     @Published var peekState: PeekState?
     /// The item selected on a tag page and those listed with it, for Quick Look in the menu bar.
     @Published var tagSelection: PeekState?
@@ -1256,7 +1286,7 @@ final class WindowState: ObservableObject {
 
     func quickLookSelection() {
         if let shown = visiblePageSelection, let url = shown.url { toggleQuickLook(url, among: shown.urls, in: shownBrowser) }
-        else if let url = selectedFiles.first { toggleQuickLook(url, among: BrowserModel.previewable(focusedBrowser.visibleItems), in: focusedBrowser) }
+        else if let url = selectedFiles.first { toggleQuickLook(url, among: focusedBrowser.previewURLs(around: url), in: focusedBrowser) }
     }
 
     var canQuickLook: Bool { !selectedFiles.isEmpty || visiblePageSelection?.url != nil }
@@ -1311,7 +1341,7 @@ final class WindowState: ObservableObject {
     /// Opens the native macOS Quick Look panel. With a browser, the panel can
     /// step through that folder's other (unprotected) items.
     func quickLook(_ url: URL, in browser: BrowserModel? = nil) {
-        quickLook(url, among: browser.map { BrowserModel.previewable($0.visibleItems) } ?? [], in: browser)
+        quickLook(url, among: browser?.previewURLs(around: url) ?? [], in: browser)
     }
 
     func quickLook(_ url: URL, among listed: [URL], in browser: BrowserModel? = nil) {
@@ -1335,6 +1365,37 @@ final class WindowState: ObservableObject {
         if let url { quickLookBrowser?.followPreview(to: url) }
     }
 
+    /// As in Finder, the open panel shows what is selected in the window behind it.
+    /// It keeps its item while several are selected, or none.
+    private func quickLookFollowSelection() {
+        guard let quickLookURL, let browser = quickLookBrowser, browser.selection.count == 1,
+              let url = browser.selection.first, url != quickLookURL, !ProtectedArchive.isProtected(url) else { return }
+        let listed = browser.previewURLs(around: url).filter { !ProtectedArchive.isProtected($0) }
+        guard listed.contains(url) else { return }
+        quickLookItems = listed
+        self.quickLookURL = url
+    }
+
+    /// Up and down in the Quick Look panel, which itself only knows left and right.
+    func stepQuickLook(_ move: KeyMove) {
+        guard let url = quickLookURL else { return }
+        if let next = previewStep(from: url, move, among: quickLookItems, in: quickLookBrowser) { quickLookMoved(to: next) }
+    }
+
+    /// Up and down in Peek.
+    func stepPeek(_ move: KeyMove) {
+        guard let state = peekState, let url = state.url,
+              let next = previewStep(from: url, move, among: state.urls, in: state.browser),
+              let index = state.urls.firstIndex(of: next) else { return }
+        stepPeek(index - state.index)
+    }
+
+    private func previewStep(from url: URL, _ move: KeyMove, among urls: [URL], in browser: BrowserModel?) -> URL? {
+        guard let browser, let store else { return BrowserModel.neighbor(of: url, move, in: urls) }
+        let columns = GridNavigation.columns(width: browser.gridWidth, minimum: store.iconGridMin, spacing: store.iconGridSpacing)
+        return browser.previewStep(from: url, move, among: urls, columns: columns)
+    }
+
     /// Shows the next or previous item in Peek.
     func stepPeek(_ delta: Int) {
         guard var state = peekState, state.urls.indices.contains(state.index + delta) else { return }
@@ -1352,7 +1413,7 @@ final class WindowState: ObservableObject {
 
     /// Space bar preview, routed by the "Quick preview" setting.
     func quickPreview(url: URL, in browser: BrowserModel) {
-        if store?.nativeQuickPreview == true { toggleQuickLook(url, among: BrowserModel.previewable(browser.visibleItems), in: browser) }
+        if store?.nativeQuickPreview == true { toggleQuickLook(url, among: browser.previewURLs(around: url), in: browser) }
         else { peek(url: url, in: browser) }
     }
 
@@ -1362,7 +1423,7 @@ final class WindowState: ObservableObject {
     }
 
     func peek(url: URL, in browser: BrowserModel) {
-        peek(url: url, among: BrowserModel.previewable(browser.visibleItems), in: browser)
+        peek(url: url, among: browser.previewURLs(around: url), in: browser)
     }
 
     private func peek(url: URL, among urls: [URL], in browser: BrowserModel?) {

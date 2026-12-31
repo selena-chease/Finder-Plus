@@ -231,9 +231,9 @@ Priority: **P0** data safety and core use, **P1** main features, **P2** secondar
 7. Search in `Large` for `qa-file`. → Matches stop at 300 of 1,000, and the app says that there are more.
 
 ### US-08 Preview and Markdown (P1)
-1. Select an image, press Space. → Peek opens; `→` and `←` step; Space or Esc closes.
+1. Select an image, press Space. → Peek opens; `→` and `←` step, `↓` and `↑` too, by a row in Icons; Space or Esc closes. In Columns the same works for a file in a deeper column.
 2. Peek a PDF, a text file and a folder. → Each shows a suitable preview.
-3. Settings → Window & Tabs: choose the macOS preview for Space. → Space opens Quick Look. Set it back.
+3. Settings → Window & Tabs: choose the macOS preview for Space. → Space opens Quick Look, and the arrow keys step as in Peek. Click another file in the window: the panel shows it. Set it back.
 4. Open `qa-readme.md`, tick `first`, save. → The file on disk contains `- [x] first`.
 5. Edit, then Revert. → Disk unchanged.
 6. Edit without saving, then go Back. → Record whether the app warns. **Silent loss is a FAIL.**

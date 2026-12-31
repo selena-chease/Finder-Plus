@@ -243,6 +243,15 @@ final class BrowserModel: ObservableObject {
     /// What Peek and Quick Look can step through.
     static func previewable(_ items: [FileItem]) -> [URL] { items.filter { !$0.isNetwork }.map(\.url) }
 
+    /// The open columns, set by the column view while it shows this listing.
+    weak var columns: ColumnChain?
+
+    /// What a preview of this item can step through: in the column view, its own column.
+    func previewURLs(around url: URL) -> [URL] {
+        let column = viewMode == .columns ? columns?.items(beside: url, in: self) : nil
+        return Self.previewable(column ?? visibleItems)
+    }
+
     var folders: [FileItem] { listing.folders }
     var files: [FileItem] { listing.files }
     var dateGroups: [(label: String, items: [FileItem])] { listing.dateGroups }

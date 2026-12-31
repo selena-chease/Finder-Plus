@@ -272,6 +272,8 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | AS-32 | Rename an added location that has a name, an icon and a place of its own; its new path was listed before | The row keeps all three, and is listed once | ✓ |
 | AS-33 | `applyAppIcon` again with the same icon, then another one chosen | Not drawn again; drawn | ✓ |
 | AS-34 | `saveIcon` on an app: the usual icon, others, the same again, after an update removed it, the usual one again | Written only when the app doesn't have it | ✓ |
+| AS-35 | Up and down in Peek from a list, and in Quick Look from icons in rows of two | The item before or after; a row up or down; nothing at the edges | ✓ |
+| AS-36 | With Quick Look open, select another item in the window, then two, then close it and select again | It shows the other item, stays there, and stays closed | ✓ |
 | CS-01 | Change the store with sync off | Nothing in iCloud Drive | ✓ |
 | CS-02 | Turn it on | One file with the shared items; paths as `~/…`; no recents or servers | ✓ |
 | CS-03 | Turn it on on a second Mac with its own items, note and settings | Settings taken over, items of both kept, both notes joined | ✓ |
@@ -342,6 +344,7 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | KN-07 | `IconHitArea.area` for a file card, a folder in a tall card, an icon wider than the card | The icon and the name without the margins; never outside the card | ✓ |
 | KN-11 | The gallery with nothing selected: right, left, `⇧` right, last | Goes on from the first item, which is the one shown | ✓ |
 | KN-10 | Column view: a preview steps from an open folder to a file, and back | The file is selected and the deeper column closes; the folder opens again | ✓ |
+| KN-12 | Column view: a preview of a file in a deeper column, and of the folder it is in | Each steps through its own column, and the selection follows | ✓ |
 | BM-01 | Back, forward, then navigate elsewhere | Forward history cleared | ✓ |
 | BM-02 | `goUp` from a subfolder, and at `/` | Parent; no change | ✓ |
 | BM-03 | Navigate A → B → C quickly, before A loads | Items belong to C only | ✓ |

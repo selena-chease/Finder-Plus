@@ -2000,6 +2000,7 @@ struct ColumnBrowserView: View {
             }
         }
         .onAppear {
+            browser.columns = chain
             chain.reset(to: browser.directory)
             // Coming back from another tab, Home or Search, the columns start again
             // at the first one. What was selected in a deeper one is no longer on

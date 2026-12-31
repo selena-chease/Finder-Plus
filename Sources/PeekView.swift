@@ -61,6 +61,11 @@ struct PeekView: View {
             case 53, 49: window.peekState = nil; return true
             case 123: window.stepPeek(-1); return true
             case 124: window.stepPeek(1); return true
+            // A text or PDF that was clicked scrolls with these.
+            case 125, 126:
+                guard !PeekKeyMonitor.scrollsPreview(NSApp.keyWindow?.firstResponder) else { return false }
+                window.stepPeek(code == 126 ? KeyMove.up : .down)
+                return true
             default: return false
             }
         }))
@@ -355,6 +360,10 @@ private struct PeekKeyMonitor: NSViewRepresentable {
             super.viewDidMoveToWindow()
             if let window { entered?(window) }
         }
+    }
+    static func scrollsPreview(_ responder: NSResponder?) -> Bool {
+        if let text = responder as? NSText { return text.enclosingScrollView != nil }
+        return sequence(first: responder as? NSView, next: { $0?.superview }).prefix { $0 != nil }.contains { $0 is PDFView }
     }
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeNSView(context: Context) -> NSView {
