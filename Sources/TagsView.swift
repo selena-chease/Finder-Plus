@@ -472,6 +472,10 @@ private struct TagPage: View {
     }
 
     var body: some View {
+        lifecycleView(keyboardView(observedView(baseView)))
+    }
+
+    private var baseView: some View {
         VStack(spacing: 0) {
             headerBar
             Divider().overlay(Theme.stroke)
@@ -494,98 +498,118 @@ private struct TagPage: View {
         .focused($hasKeyboard)
         .focusEffectDisabled()
         .onAppear(perform: takeKeyboard)
-        // Reached with Tab, it can be used from the keyboard at once.
-        .onChange(of: isFocused) { _, _ in if NSApp.currentEvent?.type == .keyDown { takeKeyboard() } }
-        .onChange(of: tagName) { _, _ in
-            columns.reset(to: browser.directory)
-            browser.deeperSelection = []
-            browser.columnFolder = nil
-            takeKeyboard()
-        }
-        .onChange(of: savedView, initial: true) { _, saved in
-            let mode = ViewMode(savedForTags: saved)
-            if browser.viewMode != mode { browser.viewMode = mode }
-        }
-        // Chosen in the bar at the top or in the View menu.
-        .onChange(of: browser.viewMode) { _, mode in
-            savedView = mode.rawValue
-            renamingURL = nil
-            // The table takes the keyboard with it when another view replaces it.
-            if !Keyboard.isTyping { takeKeyboardBack() }
-        }
-        .onChange(of: browser.selection) { _, selection in
-            // The tables take the keyboard by themselves, and the icons on a click.
-            guard acceptsKeys, !selection.isEmpty, browser.viewMode == .columns || browser.viewMode == .gallery else { return }
-            hasKeyboard = true
-        }
-        .onChange(of: window.peekState == nil) { _, closed in if closed, !window.peekOpenedFromTable { takeKeyboardBack() } }
-        .onChange(of: renamingURL == nil) { _, ended in if ended { takeKeyboardBack() } }
-        .onChange(of: browser.renameRequest) { _, request in
-            guard let request else { return }
-            browser.renameRequest = nil
-            browser.selection = [request]
-            renameText = request.lastPathComponent
-            renamingURL = request
-        }
-        .onKeyPress(phases: [.down, .repeat], action: navigate)
-        .onKeyPress(.space) {
-            guard acceptsKeys else { return .ignored }
-            // A space can be part of a name being typed.
-            if browser.continuesTyping(with: " ", among: shownItems) {
-                type(" ")
-                return .handled
+    }
+
+    private func observedView<Content: View>(_ content: Content) -> some View {
+        content
+            // Reached with Tab, it can be used from the keyboard at once.
+            .onChange(of: isFocused) { _, _ in if NSApp.currentEvent?.type == .keyDown { takeKeyboard() } }
+            .onChange(of: tagName) { _, _ in
+                columns.reset(to: browser.directory)
+                browser.deeperSelection = []
+                browser.columnFolder = nil
+                takeKeyboard()
             }
-            guard let current else { return .ignored }
-            window.quickPreview(url: current.url, among: shownItems.map(\.url), in: browser)
-            return .handled
-        }
-        .onKeyPress(.return) {
-            guard acceptsKeys else { return .ignored }
-            let selected = browser.selectedItems
-            if selected.count > 1 {
-                window.batchRename(selected.map(\.url))
-                return .handled
+            .onChange(of: savedView, initial: true) { _, saved in
+                let mode = ViewMode(savedForTags: saved)
+                if browser.viewMode != mode { browser.viewMode = mode }
             }
-            guard let item = selected.first else { return .ignored }
-            if browser.viewMode == .icons {
-                // The name on the disk: the one shown can hide the extension.
-                renameText = item.url.lastPathComponent
-                renamingURL = item.url
-            } else {
-                window.sheet = .rename(item)
-            }
-            return .handled
-        }
-        .onKeyPress(.escape) {
-            guard window.peekState == nil, renamingURL != nil || !Keyboard.isTyping else { return .ignored }
-            if renamingURL != nil {
+            // Chosen in the bar at the top or in the View menu.
+            .onChange(of: browser.viewMode) { _, mode in
+                savedView = mode.rawValue
                 renamingURL = nil
-                return .handled
+                // The table takes the keyboard with it when another view replaces it.
+                if !Keyboard.isTyping { takeKeyboardBack() }
             }
-            guard !browser.selection.isEmpty else { return .ignored }
-            browser.selection = []
+            .onChange(of: browser.selection) { _, selection in
+                // The tables take the keyboard by themselves, and the icons on a click.
+                guard acceptsKeys, !selection.isEmpty, browser.viewMode == .columns || browser.viewMode == .gallery else { return }
+                hasKeyboard = true
+            }
+            .onChange(of: window.peekState == nil) { _, closed in if closed, !window.peekOpenedFromTable { takeKeyboardBack() } }
+            .onChange(of: renamingURL == nil) { _, ended in if ended { takeKeyboardBack() } }
+            .onChange(of: browser.renameRequest) { _, request in
+                guard let request else { return }
+                browser.renameRequest = nil
+                browser.selection = [request]
+                renameText = request.lastPathComponent
+                renamingURL = request
+            }
+    }
+
+    private func keyboardView<Content: View>(_ content: Content) -> some View {
+        content
+            .onKeyPress(phases: [.down, .repeat], action: navigate)
+            .onKeyPress(.space, action: handleSpaceKey)
+            .onKeyPress(.return, action: handleReturnKey)
+            .onKeyPress(.escape, action: handleEscapeKey)
+            .onKeyPress(keys: BrowserPane.deleteKeys, action: handleDeleteKey)
+    }
+
+    private func lifecycleView<Content: View>(_ content: Content) -> some View {
+        content
+            .onChange(of: shownSelection, initial: true) { _, shown in
+                window.tagSelection = shown.url.map { PeekState(urls: shown.urls, index: shown.urls.firstIndex(of: $0) ?? 0) }
+            }
+            .task(id: tagName) {
+                // Another arrangement of the panes keeps what is selected.
+                if browser.tagName != tagName { browser.selection = [] }
+                model.onFound = { [weak browser = browser] tag, urls in browser?.showTagged(tag, urls) }
+                model.start(tag: tagName)
+            }
+            .onDisappear {
+                model.stop()
+                guard window.tagPaneIndex == nil else { return }
+                browser.selection = []
+                window.tagSelection = nil
+            }
+    }
+
+    private func handleSpaceKey() -> KeyPress.Result {
+        guard acceptsKeys else { return .ignored }
+        // A space can be part of a name being typed.
+        if browser.continuesTyping(with: " ", among: shownItems) {
+            type(" ")
             return .handled
         }
-        .onKeyPress(keys: BrowserPane.deleteKeys) { press in
-            guard acceptsKeys, press.modifiers.contains(.command), !browser.selection.isEmpty else { return .ignored }
-            window.trash(urls: browser.inOrder(browser.selection))
+        guard let current else { return .ignored }
+        window.quickPreview(url: current.url, among: shownItems.map(\.url), in: browser)
+        return .handled
+    }
+
+    private func handleReturnKey() -> KeyPress.Result {
+        guard acceptsKeys else { return .ignored }
+        let selected = browser.selectedItems
+        if selected.count > 1 {
+            window.batchRename(selected.map(\.url))
             return .handled
         }
-        .onChange(of: shownSelection, initial: true) { _, shown in
-            window.tagSelection = shown.url.map { PeekState(urls: shown.urls, index: shown.urls.firstIndex(of: $0) ?? 0) }
+        guard let item = selected.first else { return .ignored }
+        if browser.viewMode == .icons {
+            // The name on the disk: the one shown can hide the extension.
+            renameText = item.url.lastPathComponent
+            renamingURL = item.url
+        } else {
+            window.sheet = .rename(item)
         }
-        .task(id: tagName) {
-            // Another arrangement of the panes keeps what is selected.
-            if browser.tagName != tagName { browser.selection = [] }
-            model.onFound = { [weak browser = browser] tag, urls in browser?.showTagged(tag, urls) }
-            model.start(tag: tagName)
+        return .handled
+    }
+
+    private func handleEscapeKey() -> KeyPress.Result {
+        guard window.peekState == nil, renamingURL != nil || !Keyboard.isTyping else { return .ignored }
+        if renamingURL != nil {
+            renamingURL = nil
+            return .handled
         }
-        .onDisappear {
-            model.stop()
-            guard window.tagPaneIndex == nil else { return }
-            browser.selection = []
-            window.tagSelection = nil
-        }
+        guard !browser.selection.isEmpty else { return .ignored }
+        browser.selection = []
+        return .handled
+    }
+
+    private func handleDeleteKey(_ press: KeyPress) -> KeyPress.Result {
+        guard acceptsKeys, press.modifiers.contains(.command), !browser.selection.isEmpty else { return .ignored }
+        window.trash(urls: browser.inOrder(browser.selection))
+        return .handled
     }
 
     /// The whole selection is part of it, so that the menus follow each change.
