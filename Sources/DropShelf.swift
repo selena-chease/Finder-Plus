@@ -67,6 +67,9 @@ final class ShelfController: NSObject, ObservableObject {
     @Published private(set) var expanded = true
 
     nonisolated static let drawerWidth: CGFloat = 540
+    /// Room for the drawer with everything in it.
+    nonisolated static let panelHeight: CGFloat = 340
+    private var drawerHeight: CGFloat = 0
     private var panel: DrawerPanel?
     private var isOpen = false
     /// Counts openings and closings, so that an interrupted one doesn't finish later.
@@ -133,7 +136,8 @@ final class ShelfController: NSObject, ObservableObject {
         leaving = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, self.isOpen, let panel = self.panel else { return }
-                let inside = panel.frame.insetBy(dx: -12, dy: -12).contains(NSEvent.mouseLocation)
+                let drawer = NSRect(x: panel.frame.minX, y: panel.frame.maxY - self.drawerHeight, width: panel.frame.width, height: self.drawerHeight)
+                let inside = drawer.insetBy(dx: -12, dy: -12).contains(NSEvent.mouseLocation)
                 outside = inside || NSEvent.pressedMouseButtons != 0 ? 0 : outside + 1
                 if outside >= 4 { self.close() }
             }
@@ -168,8 +172,7 @@ final class ShelfController: NSObject, ObservableObject {
         if !closing, let screen = wanted ?? NSScreen.main ?? NSScreen.screens.first {
             notch = Self.notchSize(of: screen)
             panel.coversMenuBar = notch != nil
-            let height = panel.contentView?.fittingSize.height ?? 0
-            panel.setFrame(Self.drawerFrame(on: screen.frame, height: height), display: true)
+            panel.setFrame(Self.drawerFrame(on: screen.frame, height: Self.panelHeight), display: true)
         }
         guard notch != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             expanded = true
@@ -195,7 +198,7 @@ final class ShelfController: NSObject, ObservableObject {
 
     private func makePanel(store: AppStore) -> DrawerPanel {
         let p = DrawerPanel(
-            contentRect: NSRect(x: 0, y: 0, width: Self.drawerWidth, height: 200),
+            contentRect: NSRect(x: 0, y: 0, width: Self.drawerWidth, height: Self.panelHeight),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -209,22 +212,24 @@ final class ShelfController: NSObject, ObservableObject {
         p.isReleasedWhenClosed = false
         // The drawer moves by itself, not with the window animation of macOS.
         p.animationBehavior = .none
+        // SwiftUI must not size this window: over the menu bar the two went on
+        // correcting each other until macOS ended the app.
         let view = NSHostingView(rootView: ShelfView().environmentObject(self).environmentObject(store))
-        view.sizingOptions = [.intrinsicContentSize]
-        p.contentView = view
+        view.sizingOptions = []
+        view.safeAreaRegions = []
+        view.autoresizingMask = [.width, .height]
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: Self.drawerWidth, height: Self.panelHeight))
+        view.frame = container.bounds
+        container.addSubview(view)
+        p.contentView = container
         return p
     }
 
-    /// The window is as high as what is in it, and stays at the top of the screen.
+    /// The drawer is as high as what is in it; the window below it is clear and
+    /// lets clicks through.
     func fit(height: CGFloat) {
-        DispatchQueue.main.async {
-            guard let panel = self.panel, panel.isVisible, height > 0, panel.frame.height != height else { return }
-            var frame = panel.frame
-            frame.origin.y = frame.maxY - height
-            frame.size.height = height
-            panel.setFrame(frame, display: true)
-            panel.invalidateShadow()
-        }
+        drawerHeight = height
+        DispatchQueue.main.async { self.panel?.invalidateShadow() }
     }
 
     /// Centered at the top edge of the screen.
@@ -432,7 +437,6 @@ struct ShelfView: View {
         .clipShape(shape)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shelf.fit(height: $0) }
         .frame(maxHeight: .infinity, alignment: .top)
-        .ignoresSafeArea()
         .onKeyPress(.escape) {
             shelf.toggle()
             return .handled
