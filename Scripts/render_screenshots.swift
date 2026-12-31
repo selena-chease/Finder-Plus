@@ -1711,11 +1711,12 @@ struct SyncMock: View {
             syncCard(
                 name: "Projects Backup",
                 status: "18 files copied · 4m ago",
-                sourceName: "Projektek",
-                sourcePath: "~/Code/Projektek",
+                sourceName: "Projects",
+                sourcePath: "~/Code/Projects",
                 targetName: "Backups",
                 targetPath: "/Volumes/Samsung X5 SSD/Backups",
-                options: "Skips .git, node_modules, .build · Keeps newer files in target"
+                options: "Skips .git, node_modules, .build · Keeps newer files in target",
+                schedule: "Daily, 9:00 AM · Next: Fri, Jan 1 at 9:00 AM"
             )
             syncCard(
                 name: "Photos Archive",
@@ -1724,7 +1725,8 @@ struct SyncMock: View {
                 sourcePath: "~/Pictures/Camera Imports",
                 targetName: "Photos",
                 targetPath: "/Volumes/NAS-Home/Photos",
-                options: "Contents only · Keeps newer files in target"
+                options: "Name matches \\.(jpg|heic)$ · Tagged Family, Travel · Contents only",
+                schedule: "Weekly, Sunday, 8:00 PM · Next: Sun, Jan 3 at 8:00 PM"
             )
             syncCard(
                 name: "Client Deliverables",
@@ -1740,12 +1742,15 @@ struct SyncMock: View {
         .padding(22)
     }
 
-    private func syncCard(name: String, status: String, sourceName: String, sourcePath: String, targetName: String, targetPath: String, options: String) -> some View {
+    private func syncCard(name: String, status: String, sourceName: String, sourcePath: String, targetName: String, targetPath: String, options: String, schedule: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(name).font(.system(size: 14.5, weight: .semibold)).foregroundStyle(.white)
                     Text(status).font(.system(size: 11.5)).foregroundStyle(Color(hex: 0x9A9AA5))
+                    if let schedule {
+                        Label(schedule, systemImage: "calendar").font(.system(size: 11.5)).foregroundStyle(Color(hex: 0x9A9AA5))
+                    }
                 }
                 Spacer()
                 FileOSPillButton(title: "Edit", symbol: "slider.horizontal.3") {}

@@ -570,19 +570,32 @@ A meglévő almappákat, a rejtett fájlokat és a folyamatban lévő letöltés
 
 ## Szinkronizálás
 
-A szinkronizálás egyirányú: a forrásmappa új és megváltozott fájljait átmásolja a célba, de a célból soha nem töröl. Csak akkor fut, ha Ön elindítja; időzítés nincs.
+A szinkronizálás egyirányú: a forrásmappa új és megváltozott fájljait átmásolja a célba, de a célból soha nem töröl. Akkor fut, ha Ön elindítja, vagy a saját [ütemezése](#ütemezett-szinkronok) szerint.
 
 1. Eszközök → Szinkronizálás → **Új szinkron**.
-2. Adjon nevet, majd válassza ki a forrást és a célt.
+2. Adjon nevet, majd válassza ki a forrást és a célt. A **Szűrők**, a **Beállítások** és az **Ütemezés** rész kezdetben zárva van, kattintásra nyílik. Zárva is látszik, mi van beállítva benne.
 3. Mentse, és kattintson a **Szinkronizálás most** gombra. A Kezdőlap widgetjéből is indítható.
 
 A háttérben a macOS beépített `rsync` programja fut, `rsync -a` formában. Egy fájlt akkor másol át újra, ha a mérete vagy a módosítási ideje eltér a célban lévőtől. A FAT és exFAT meghajtókon, amelyek az időt kevésbé pontosan tárolják, egy másodperc eltérés nem számít.
 
 Ha a forrásban mappa van ott, ahol a célban egy ugyanilyen nevű fájl, a szinkron még a másolás előtt megáll, és megnevezi az elemet: a mappa létrehozása törölné a fájlt. Nevezze át vagy helyezze át az egyiket. Ha a célban egy mappa valójában másik helyre mutató hivatkozás, a fájlok oda kerülnek.
 
+A **Szűrők** azt döntik el, mely fájlokat másolja. Egy fájlnak minden beállított szűrőnek meg kell felelnie.
+
+| Szűrő | Hatása |
+| --- | --- |
+| Kihagyás | A kihagyandó fájlok és mappák: vesszővel elválasztott minták, bármilyen mélységben. Alapértéke `.git`. |
+| Név | A fájlnévben keresett [reguláris kifejezés](https://developer.apple.com/documentation/foundation/nsregularexpression); a kis- és nagybetű nem számít. A `\.(jpg\|png)$` csak képeket másol, a `^2026` a 2026-tal kezdődő nevűeket. |
+| Módosítva | Az elmúlt 24 órában, 7 napban, 30 napban vagy 12 hónapban módosított fájlok. |
+| Méret | Legfeljebb 10 MB-os, 100 MB-os, 1 GB-os vagy 4 GB-os fájlok. |
+| Címkék | Fájlok, amelyeken a kiválasztott Finder-címkék közül legalább egy rajta van. A forrásban egy címkézett mappa mindennel együtt számít, ami benne van. |
+
+Megfelelő fájl nélküli mappa nem jön létre a célban. Egy csomagot, például egy programot, egyetlen fájlként bírál el és másol. A korábban átmásolt fájl akkor is a célban marad, ha már nem felel meg a szűrőknek.
+
+A **Beállítások** azt döntik el, hogyan másolja őket.
+
 | Beállítás | Hatása |
 | --- | --- |
-| Kihagyás | Vesszővel elválasztott minták, bármilyen mélységben. Alapértéke `.git`. |
 | Csak a tartalom másolása | Bekapcsolva a fájlok közvetlenül a célba kerülnek; kikapcsolva a célban létrejön a forrásmappa. |
 | A célban újabb fájlok megtartása | A célban frissebb fájlt nem írja felül. |
 | A Finder-címkék másolása is | Alapesetben ki van kapcsolva. Bekapcsolva minden másolat pontosan az eredeti címkéit kapja meg, akkor is, ha csak a címke változott. A csak a célban módosított címkék elvesznek; a célban megtartott újabb fájlok címkéi nem változnak. |
@@ -590,6 +603,17 @@ Ha a forrásban mappa van ott, ahol a célban egy ugyanilyen nevű fájl, a szin
 A megváltozott fájl felülírja a célban lévő régit, és ez nem vonható vissza. Ha a célban is dolgozik, kapcsolja be az újabb fájlok megtartását. A forrásból törölt fájl a célban megmarad, ezért ez biztonsági másolatnak jó, tükrözésnek nem.
 
 A program nem indítja el a szinkront, ha a forrás hiányzik, a célmeghajtó nincs csatlakoztatva, vagy a cél a forráson belül van.
+
+### Ütemezett szinkronok
+
+Nyissa meg a szinkron ablakában az **Ütemezés** részt, és válassza a **Naponta**, **Hetente** vagy **Havonta** lehetőséget, a nappal és az időponttal. A szinkron kártyáján látszik, mikor fut legközelebb.
+
+- A Finder Plusnak nyitva kell lennie. Ha egy szinkron azért maradt ki, mert a program be volt zárva vagy a Mac aludt, a következő indításkor vagy ébredés után egyszer lefut.
+- Ha a forrás vagy a cél abban az időpontban nem érhető el, például mert egy meghajtó nincs csatlakoztatva, a szinkron vár, és akkor fut le, amikor újra elérhető.
+- Ha az időpont után kézzel futtatja a szinkront, az beleszámít.
+- A 29., 30. vagy 31. napra állított havi szinkron a rövidebb hónapokban az utolsó napon fut.
+
+Az ütemezett szinkron kérdés nélkül felülírja a célban lévő régebbi másolatokat, ahogy a kézzel indított is.
 
 ## Címkék
 

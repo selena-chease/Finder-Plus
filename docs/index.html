@@ -108,7 +108,7 @@ section{scroll-margin-top:64px}
 .shelf .center{text-align:center}
 section.shelf{scroll-margin-top:112px}
 .shelf .specs{margin-top:clamp(56px,7vw,96px);grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}
-@media (max-width:560px){.shelf .seg{display:grid;grid-template-columns:1fr 1fr}.shelf .seg[hidden]{display:none}}
+@media (max-width:560px){.shelf .seg{display:grid;grid-template-columns:1fr 1fr}.shelf .seg[hidden]{display:none}#sync .seg:not([hidden]){grid-template-columns:repeat(3,1fr)}#sync .seg button{padding-inline:4px}}
 
 /* Tool index */
 .index{display:grid;gap:clamp(32px,5vw,72px);margin-top:64px}
@@ -199,6 +199,7 @@ footer a:hover{color:var(--text)}
     <a class="brand" href="#top"><img src="assets/app-icon.png" alt="" width="26" height="26">Finder Plus</a>
     <a class="hide" href="#tour">Tour</a>
     <a class="hide" href="#drop-shelf">Drop Shelf</a>
+    <a class="hide" href="#sync">Sync</a>
     <a class="hide" href="#space-lens">Space Lens</a>
     <a class="hide" href="#customize">Customize</a>
     <a class="hide" href="#tools">Tools</a>
@@ -307,16 +308,6 @@ footer a:hover{color:var(--text)}
           </ul>
           <img class="shot" loading="lazy" src="assets/smart-clean.png" width="1920" height="1216" alt="Smart Clean with a storage bar and cleanup suggestion cards">
         </article>
-        <article class="step">
-          <h3>Sync folders in one click</h3>
-          <p>Saved one-way syncs, powered by the <code>rsync</code> built into macOS.</p>
-          <ul>
-            <li>Skip patterns and keep-newer protection</li>
-            <li>Run from Tools or straight from Home</li>
-            <li>Nothing is deleted from the target; changed files replace older copies without Undo</li>
-          </ul>
-          <img class="shot" loading="lazy" src="assets/sync.png" width="1920" height="1216" alt="Saved folder synchronizations">
-        </article>
       </div>
       <div class="pin" aria-hidden="true"></div>
     </div>
@@ -359,6 +350,41 @@ footer a:hover{color:var(--text)}
       <div><dt>Move or copy</dt><dd>A pinned folder on the same drive takes the files themselves, one on another drive gets copies. Hold <kbd>⌥</kbd> to always copy.</dd></div>
       <div><dt>Copy with a click</dt><dd>In the sidebar, click a held file to copy it to the clipboard, or click beside the files to copy them all.</dd></div>
       <div><dt>Works without a notch</dt><dd>On other Macs and displays, <kbd>⌥Space</kbd> opens the same shelf below the menu bar.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section id="sync" class="chapter shelf" style="padding-top:0">
+  <div class="wrap">
+    <div class="head">
+      <span class="new">New</span>
+      <h2>Backups that run themselves.</h2>
+      <p class="big">Save a sync once, then run it with a click or let it run daily, weekly or monthly. Only new and changed files are copied.</p>
+    </div>
+    <div data-tabs>
+      <div class="center"><div class="seg" role="tablist" aria-label="Synchronization" hidden>
+        <button role="tab" id="t-sy-all" aria-controls="p-sy-all">Your syncs</button>
+        <button role="tab" id="t-sy-schedule" aria-controls="p-sy-schedule">Schedule</button>
+        <button role="tab" id="t-sy-filters" aria-controls="p-sy-filters">Filters</button>
+      </div></div>
+      <figure role="tabpanel" id="p-sy-all" aria-labelledby="t-sy-all">
+        <img class="shot" loading="lazy" src="assets/sync.png" width="1920" height="1216" alt="Three saved syncs with their source and target folders, last results and next scheduled runs">
+        <figcaption>Each sync shows where files go, how the last run went and when the next one is due.</figcaption>
+      </figure>
+      <figure role="tabpanel" id="p-sy-schedule" aria-labelledby="t-sy-schedule">
+        <img class="shot" loading="lazy" src="assets/sync-schedule.png" width="1920" height="1216" alt="Edit Sync with the Schedule section open, set to weekly on Sunday at 8:00 PM">
+        <figcaption>Pick a day and a time. Syncs run while Finder Plus is open, and a missed one is made up for later.</figcaption>
+      </figure>
+      <figure role="tabpanel" id="p-sy-filters" aria-labelledby="t-sy-filters">
+        <img class="shot" loading="lazy" src="assets/sync-filters.png" width="1920" height="1216" alt="Edit Sync with the Filters section open: skipped items, a name pattern, date, size and two chosen Finder tags">
+        <figcaption>Copy only what you need: match names with a regular expression, or choose by tag, date and size.</figcaption>
+      </figure>
+    </div>
+    <dl class="specs">
+      <div><dt>Nothing is deleted</dt><dd>Files you remove from the source stay in the target. Changed files replace older copies without Undo; turn on <em>Keep files that are newer in the target</em> if you also work there.</dd></div>
+      <div><dt>Waits for your drive</dt><dd>If the backup drive or server isn't connected when a sync is due, it runs as soon as the drive is back.</dd></div>
+      <div><dt>Tags come along</dt><dd>Turn on <em>Also copy Finder tags</em> and every copy gets the tags of its original.</dd></div>
+      <div><dt>Built on macOS</dt><dd>Copying is done by the <code>rsync</code> built into your Mac. You can also start a sync from its widget on Home.</dd></div>
     </dl>
   </div>
 </section>

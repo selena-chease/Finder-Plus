@@ -36,7 +36,7 @@ Finder Plus keeps the familiarity of Finder and puts the tools you usually need 
 - **Home:** search, recent files and 18 widgets you can rearrange
 - **Smart Clean and Space Lens:** find what takes the space and remove it, Trash first
 - **Batch tools:** rename with a live preview, convert images, and shrink photos and PDFs on your Mac
-- **Folder sync:** one-click, one-way syncs that never delete from the target
+- **Folder sync:** one-way syncs that never delete from the target, with one click or daily, weekly or monthly, with filters by name, tag, date and size
 - **Sync between your Macs:** share favorites, tag settings, workspaces, layouts, the appearance and Home through your own iCloud Drive
 - **Collections:** photo and trip timelines, and an encrypted Private Vault
 - **Password protection:** AES-256-GCM encrypted archives
@@ -78,6 +78,10 @@ These images are illustrations with sample data, so details can differ from the 
 ### Synchronization
 
 ![Saved folder syncs](Screenshots/sync.png)
+
+![A weekly schedule for a sync](Screenshots/sync-schedule.png)
+
+![Filters by name, date, size and tag](Screenshots/sync-filters.png)
 
 ### Settings
 

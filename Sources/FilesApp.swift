@@ -148,6 +148,7 @@ struct RootView: View {
             store.applyAppIcon()
             window.attach(store: store)
             ShelfController.shared.attach(store: store)
+            SyncRunner.shared.startSchedule(store: store)
             Task.detached(priority: .utility) { Unfinished.sweep() }
         }
         .onChange(of: store.language) { window.languageChanged() }

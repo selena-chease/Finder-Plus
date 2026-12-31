@@ -288,6 +288,9 @@ Use only the made-up password `qa-Test-1234`.
 3. Choose a target inside the source. → Refused with a reason.
 4. Delete the target folder, sync. → Clear error; no folder created elsewhere.
 5. Quit and relaunch. → Sync and last result kept.
+6. Edit it. → Filters and Options are closed and say what is set.
+7. Open Filters, enter the name `(`. → Warning; Save is off, also with Filters closed again.
+8. Set a daily schedule two minutes ahead and save. → The card says when it runs next, and it runs then.
 
 ### US-16 Home, shelf, notes and workspaces (P1)
 1. Edit Home: turn a widget off and reorder two. Relaunch. → Kept.

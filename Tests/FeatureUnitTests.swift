@@ -1175,6 +1175,15 @@ import UniformTypeIdentifiers
         store.tagRenamed("New", to: nil)
         Unit.check("PL-06", store.tagColors.isEmpty && store.sidebarGroupOrders["tags"] == ["A"] && store.hiddenSidebarItems.isEmpty
             && Set(store.deletedTags) == ["Old", "New"], store.deletedTags)
+
+        // The filter of a sync follows a new name, and keeps a deleted tag: without it everything would be copied.
+        store.syncAutomations = [SyncAutomation(name: "n", source: "/a", target: "/b", filter: SyncFilter(tags: ["One", "Two"]))]
+        store.tagRenamed("One", to: "Three")
+        let followed = store.syncAutomations[0].filter.tags
+        store.tagRenamed("Three", to: "Two")
+        store.tagRenamed("Two", to: nil)
+        Unit.check("PL-07", followed == ["Three", "Two"] && store.syncAutomations[0].filter.tags == ["Two"], [followed, store.syncAutomations[0].filter.tags])
+        store.syncAutomations = []
     }
 
     // MARK: Space Lens
@@ -1342,6 +1351,24 @@ import UniformTypeIdentifiers
         let results = store.syncAutomations.map(\.lastResult)
         Unit.check("SY-08", running && done && results[0]?.copied == 2 && results[0]?.error == nil && results[0]?.tagged == nil && exists("source/2", in: target), results)
         Unit.check("SY-09", results[1]?.copied == 0 && results[1]?.error?.contains("gone") == true, results[1] as Any)
+
+        // By the clock: "owed" and "away" have missed a time, the schedule of "fresh" was only just set up.
+        let missed = SyncSchedule(since: .distantPast), later = SyncSchedule()
+        let owed = SyncAutomation(name: "owed", source: source.path, target: target.path, schedule: missed)
+        let away = SyncAutomation(name: "away", source: source.path, target: root.path + "/drive", contentsOnly: true, schedule: missed)
+        let fresh = SyncAutomation(name: "fresh", source: source.path, target: target.path, schedule: later)
+        store.syncAutomations = [owed, away, fresh, good]
+        await runner.runDue(store: store)
+        let only = runner.isRunning(owed.id) && ![away, fresh, good].contains { runner.isRunning($0.id) } && runner.waiting == [away.id]
+        _ = await Unit.settle { !runner.isRunning(owed.id) }
+        await runner.runDue(store: store)
+        Unit.check("SY-24", only && !runner.isRunning(owed.id) && store.syncAutomations[0].lastResult?.error == nil && store.syncAutomations[0].lastResult != nil
+            && store.syncAutomations[1...].allSatisfy { $0.lastResult == nil }, store.syncAutomations.map(\.lastResult))
+        let drive = try folder("drive", in: root)
+        await runner.runDue(store: store)
+        let resumed = runner.isRunning(away.id) && runner.waiting.isEmpty
+        _ = await Unit.settle { !runner.isRunning(away.id) }
+        Unit.check("SY-25", resumed && exists("2", in: drive) && store.syncAutomations[1].lastResult?.copied == 2, store.syncAutomations[1].lastResult as Any)
         store.syncAutomations = []
 
         let job = SyncJob()

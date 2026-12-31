@@ -570,19 +570,32 @@ It does not move existing subfolders, hidden files or downloads in progress (.do
 
 ## Synchronization
 
-Synchronization is one-way: it copies new and changed files from the source folder to the target but never deletes anything from the target. It runs only when you start it; there is no schedule.
+Synchronization is one-way: it copies new and changed files from the source folder to the target but never deletes anything from the target. It runs when you start it, or on a [schedule](#scheduled-syncs) of its own.
 
 1. Go to Tools → Synchronization → **New Sync**.
-2. Give it a name, then choose the source and the target.
+2. Give it a name, then choose the source and the target. **Filters**, **Options** and **Schedule** are closed at first; click one to open it. Closed, it says what is set in it.
 3. Save it and click **Sync Now**. You can also start it from the widget on Home.
 
 In the background it runs `rsync -a`, which is built into macOS. A file is copied again if its size or modification time differs from the one in the target. On FAT and exFAT drives, which keep times less exactly, a difference of one second does not count.
 
 If the source has a folder where the target has a file of the same name, the sync stops before it copies anything and names the item: making the folder would delete the file. Rename or move one of the two. A folder in the target that is a link to another place is filled there.
 
+**Filters** decide which files are copied. A file has to meet every filter that is set.
+
+| Filter | Effect |
+| --- | --- |
+| Skip | Files and folders to leave out: patterns separated by commas, at any depth. The default is `.git`. |
+| Name | A [regular expression](https://developer.apple.com/documentation/foundation/nsregularexpression) to be found in the file name; upper and lower case are the same. `\.(jpg\|png)$` copies pictures only, `^2026` names that start with 2026. |
+| Modified | Files changed in the last 24 hours, 7 days, 30 days or 12 months. |
+| Size | Files up to 10 MB, 100 MB, 1 GB or 4 GB. |
+| Tags | Files with at least one of the chosen Finder tags. A tagged folder in the source counts with everything in it. |
+
+Folders without a matching file are not made in the target. A package, such as an app, is judged and copied as one file. A file copied earlier stays in the target when it no longer meets the filters.
+
+**Options** decide how they are copied.
+
 | Option | Effect |
 | --- | --- |
-| Skip | Patterns separated by commas, at any depth. The default is `.git`. |
 | Copy only the contents, not the source folder itself | When on, the files go directly into the target; when off, the source folder is created in the target. |
 | Keep files that are newer in the target | Does not overwrite a file that is newer in the target. |
 | Also copy Finder tags | Off by default. When on, every copy gets exactly the tags of its original, even if only the tags changed. Tags changed only in the target are lost; the tags of newer files kept in the target do not change. |
@@ -590,6 +603,17 @@ If the source has a folder where the target has a file of the same name, the syn
 A changed file overwrites the old one in the target, and this can't be undone. If you also work in the target, turn on the option to keep newer files. A file deleted from the source stays in the target, so this is good for backups but not for mirroring.
 
 The app does not start a sync if the source is missing, the target drive is not connected, or the target is inside the source.
+
+### Scheduled syncs
+
+Open **Schedule** in the popup of a sync and choose **Daily**, **Weekly** or **Monthly**, with the day and the time. The card of the sync says when it runs next.
+
+- Finder Plus has to be open. A sync missed because the app was closed or the Mac was asleep runs once at the next start or after waking.
+- If the source or the target is not available at that time, for example because a drive is not connected, the sync waits and runs when it is back.
+- Running a sync by hand after its time counts as that run.
+- A monthly sync on day 29, 30 or 31 runs on the last day of shorter months.
+
+A scheduled sync overwrites older copies in the target without asking, as one started by hand does.
 
 ## Tags
 

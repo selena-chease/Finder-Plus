@@ -173,7 +173,7 @@ These extend the existing image conversion, size reduction and Peek tools. Editi
 - [ ] **Cloud file status** (M). Show whether iCloud items are downloaded, with Download Now and Remove Download.
 - [ ] **Sync preview** (S). List what Sync Now will add or replace before it runs.
 - [ ] **Undo for sync** (M). **Gap:** changed files replace older copies with no way back. Keep replaced versions in a dated folder.
-- [ ] **Automatic sync** (M). Run a saved sync on a schedule or when its drive connects, while the app is open. Build Undo for sync first.
+- [ ] **Sync when a drive connects** (S). Scheduled syncs already wait for their drive; offer the same without a schedule.
 - [ ] **Sync history** (S). **Gap:** only the last result is kept. Record past runs with copied files, skipped files and errors.
 - [ ] **Verify a backup** (M). Compare a sync's source and target by checksum and report anything missing or damaged.
 - [ ] **Mirror mode** (M). Optionally remove files from the target that are gone from the source, moving them to the dated folder first. Build Undo for sync first.

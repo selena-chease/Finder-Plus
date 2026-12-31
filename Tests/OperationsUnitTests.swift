@@ -50,6 +50,8 @@ import Foundation
         try batchRename(in: folder("rename", in: root))
         try sync(in: folder("sync", in: root))
         try syncTags(in: folder("sync-tags", in: root))
+        try syncFilters(in: folder("sync-filters", in: root))
+        syncSchedule()
         try fm.removeItem(at: root)
         Unit.finish()
     }
@@ -465,6 +467,125 @@ import Foundation
         let old = try JSONDecoder().decode(SyncAutomation.self, from: JSONSerialization.data(withJSONObject: saved))
         let again = try JSONDecoder().decode(SyncAutomation.self, from: JSONEncoder().encode(job))
         Unit.check("SY-07", !old.copyTags && old.contentsOnly && old.source == job.source && again == job, old)
+    }
+
+    static func syncFilters(in root: URL) throws {
+        let source = try folder("src", in: root), target = try folder("target", in: root)
+        let sub = try folder("sub", in: source), deep = try folder("deep", in: sub), modules = try folder("node_modules", in: source)
+        _ = try folder("empty", in: source)
+        let odd = "#odd\n[1] *.JPG"
+        for (name, place) in [("a.jpg", source), (odd, sub), ("e\u{301}.jpg", deep), ("b.txt", deep), ("c.jpg", modules), ("z.txt", source)] { try file(name, in: place, "12345") }
+        try fm.createSymbolicLink(atPath: source.path + "/gone.jpg", withDestinationPath: "nowhere")
+        var job = SyncAutomation(name: "n", source: source.path, target: target.path, excludes: ["node_modules"])
+        /// Copies into an empty target and returns the paths of what is there then, without folders that have content.
+        func copies(_ filter: SyncFilter) throws -> [String] {
+            for name in names(target) { try fm.removeItem(at: target.appendingPathComponent(name)) }
+            job.filter = filter
+            _ = try SyncJob().run(job)
+            let all = fm.enumerator(atPath: target.path)!.compactMap { $0 as? String }
+            return all.filter { path in !all.contains { $0.hasPrefix(path + "/") } }.map(\.precomposedStringWithCanonicalMapping).sorted()
+        }
+
+        let pictures = try copies(SyncFilter(name: "^(a|é|#odd\\n.*|gone)\\.jpg$|\\*\\.jpg$"))
+        let again = SyncJob()
+        Unit.check("SY-12", try pictures == ["src/a.jpg", "src/gone.jpg", "src/sub/" + odd, "src/sub/deep/é.jpg"].sorted()
+            && again.run(job) == 0 && again.matched == 4, pictures)
+
+        let red = FinderTagDefinition(name: "Red", colorIndex: 6)
+        try FinderTag.set(red, enabled: true, on: source.appendingPathComponent("z.txt"))
+        try FinderTag.set(red, enabled: true, on: deep)
+        let tagged = try copies(SyncFilter(tags: ["Other", "Red"])), both = try copies(SyncFilter(name: "txt", tags: ["Red"]))
+        let none = try copies(SyncFilter(tags: ["Other"])), unmatched = SyncJob()
+        Unit.check("SY-13", try tagged == ["src/sub/deep/b.txt", "src/sub/deep/é.jpg", "src/z.txt"] && both == ["src/sub/deep/b.txt", "src/z.txt"]
+            && none.isEmpty && unmatched.run(job) == 0 && unmatched.matched == 0, [tagged, both, none])
+
+        let big = try file("big.txt", in: source, String(repeating: "x", count: 100))
+        try fm.setAttributes([.modificationDate: Date().addingTimeInterval(-3 * 86_400)], ofItemAtPath: source.appendingPathComponent("z.txt").path)
+        let small = try copies(SyncFilter(name: "txt", maxBytes: 5)), recent = try copies(SyncFilter(name: "txt", days: 1)), week = try copies(SyncFilter(name: "txt", days: 7, maxBytes: 99))
+        Unit.check("SY-14", small == ["src/sub/deep/b.txt", "src/z.txt"] && recent == ["src/big.txt", "src/sub/deep/b.txt"]
+            && week == ["src/sub/deep/b.txt", "src/z.txt"], [small, recent, week])
+        try fm.removeItem(at: big)
+
+        let app = try folder("Contents", in: folder("My.app", in: sub))
+        for name in ["one.txt", "two.jpg"] { try file(name, in: app, "12345") }
+        job.contentsOnly = true
+        let whole = try copies(SyncFilter(name: "\\.app$", maxBytes: 10)), over = try copies(SyncFilter(name: "\\.app$", maxBytes: 9)), text = try copies(SyncFilter(name: "^one"))
+        Unit.check("SY-15", whole == ["sub/My.app/Contents/one.txt", "sub/My.app/Contents/two.jpg"] && over.isEmpty && text.isEmpty, [whole, over, text])
+
+        let invalid = Unit.error { _ = try copies(SyncFilter(name: "(")) } as? SyncError
+        Unit.check("SY-16", invalid?.message.contains("regular expression") == true && names(target).isEmpty, invalid as Any)
+
+        let shut = try folder("shut", in: source), locked = try file("locked.txt", in: source)
+        chmod(locked.path, 0)
+        let quiet = try copies(SyncFilter(name: "^a"))
+        chmod(shut.path, 0)
+        defer { chmod(shut.path, 0o755); chmod(locked.path, 0o644) }
+        let partly = Unit.error { _ = try copies(SyncFilter(name: "^a")) } as? SyncError
+        Unit.check("SY-17", quiet == ["a.jpg"] && partly?.message == "Some files were not copied: shut: Permission denied" && names(target) == ["a.jpg"], [quiet, partly as Any])
+        chmod(shut.path, 0o755)
+
+        _ = try copies(SyncFilter(name: "nothing"))
+        let mine = try file("sub", in: target, "mine")
+        job.filter = SyncFilter(name: "^b")
+        let clash = Unit.error { _ = try SyncJob().run(job) } as? SyncError
+        job.filter = SyncFilter(name: "^a")
+        Unit.check("SY-18", try clash?.message.contains("“sub”") == true && SyncJob().run(job) == 1 && String(contentsOf: mine, encoding: .utf8) == "mine", clash as Any)
+
+        job.filter = SyncFilter(name: "x", tags: ["Red"], days: 7, maxBytes: 1)
+        var saved = try JSONSerialization.jsonObject(with: JSONEncoder().encode(job)) as! [String: Any]
+        let same = try JSONDecoder().decode(SyncAutomation.self, from: JSONEncoder().encode(job))
+        saved["filter"] = nil
+        let old = try JSONDecoder().decode(SyncAutomation.self, from: JSONSerialization.data(withJSONObject: saved))
+        Unit.check("SY-19", same == job && !old.filter.isActive && old.source == job.source, old)
+
+        job.schedule = SyncSchedule(interval: .weekly, hour: 7, minute: 30, weekday: 6)
+        var timed = try JSONSerialization.jsonObject(with: JSONEncoder().encode(job)) as! [String: Any]
+        let kept = try JSONDecoder().decode(SyncAutomation.self, from: JSONEncoder().encode(job))
+        timed["schedule"] = nil
+        let untimed = try JSONDecoder().decode(SyncAutomation.self, from: JSONSerialization.data(withJSONObject: timed))
+        Unit.check("SY-23", kept.schedule?.matches(job.schedule!) == true && kept.schedule?.weekday == 6 && untimed.schedule == nil && untimed.source == job.source, kept)
+
+        // Names long enough for a second run of rsync.
+        let many = try folder("many", in: source), long = String(repeating: "n", count: 200)
+        for index in 0..<1300 { try file("\(index)" + long, in: many) }
+        try FinderTag.set(red, enabled: true, on: many.appendingPathComponent("1299" + long))
+        try fm.removeItem(at: mine)
+        job.copyTags = true
+        job.filter = SyncFilter(name: "nnn")
+        let runs = SyncJob.batches((0..<1300).map { "many/\($0)" + long }).count
+        let copied = try SyncJob().run(job)
+        Unit.check("SY-20", runs == 2 && copied == 1300 && FinderTag.names(on: target.appendingPathComponent("many/1299" + long)) == ["Red"], [runs, copied])
+    }
+
+    static func syncSchedule() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Budapest")!
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX"); format.timeZone = calendar.timeZone; format.dateFormat = "yyyy-MM-dd HH:mm"
+        func date(_ text: String) -> Date { format.date(from: text)! }
+        func around(_ schedule: SyncSchedule, _ text: String) -> [String] {
+            let times = schedule.times(around: date(text), calendar: calendar)
+            return [times.last, times.next].map(format.string)
+        }
+        let daily = SyncSchedule(interval: .daily, hour: 9, minute: 5), friday = SyncSchedule(interval: .weekly, hour: 9, weekday: 6)
+        let sunday = SyncSchedule(interval: .weekly, hour: 9, weekday: 1), end = SyncSchedule(interval: .monthly, hour: 9, day: 31)
+        let night = SyncSchedule(interval: .daily, hour: 2, minute: 30)
+        // 31 December 2026 is a Thursday.
+        let got = [around(daily, "2026-12-31 09:04"), around(daily, "2026-12-31 09:05"), around(friday, "2026-12-31 12:00"), around(sunday, "2026-12-31 12:00"),
+                   around(friday, "2027-01-01 08:59"), around(end, "2027-02-10 12:00"), around(end, "2027-02-28 09:00"), around(end, "2026-12-31 10:00")]
+        let expected = [["2026-12-30 09:05", "2026-12-31 09:05"], ["2026-12-31 09:05", "2027-01-01 09:05"], ["2026-12-25 09:00", "2027-01-01 09:00"],
+                        ["2026-12-27 09:00", "2027-01-03 09:00"], ["2026-12-25 09:00", "2027-01-01 09:00"], ["2027-01-31 09:00", "2027-02-28 09:00"],
+                        ["2027-02-28 09:00", "2027-03-31 09:00"], ["2026-12-31 09:00", "2027-01-31 09:00"]]
+        // On 28 March 2027 the clocks go from 2:00 to 3:00.
+        let changed = night.times(around: date("2027-03-28 12:00"), calendar: calendar)
+        Unit.check("SY-21", got == expected && calendar.isDate(changed.last, inSameDayAs: date("2027-03-28 12:00")) && format.string(from: changed.next) == "2027-03-29 02:30", [got, changed] as [Any])
+
+        var schedule = daily
+        schedule.since = date("2026-12-31 15:00")
+        func due(_ lastRun: String?, _ now: String) -> Bool { schedule.isDue(lastRun: lastRun.map(date), now: date(now), calendar: calendar) }
+        let answers = [due(nil, "2026-12-31 15:01"), due(nil, "2027-01-01 09:04"), due(nil, "2027-01-01 09:05"), due("2027-01-01 08:00", "2027-01-01 09:05"),
+                       due("2027-01-01 09:06", "2027-01-01 20:00"), due("2027-01-01 09:06", "2028-01-01 08:00")]
+        Unit.check("SY-22", answers == [false, false, true, true, false, true], answers)
     }
 
     static func batchRename(in root: URL) throws {

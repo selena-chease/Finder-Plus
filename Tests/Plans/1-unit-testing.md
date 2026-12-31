@@ -221,6 +221,18 @@ Source: `Sources/FileOperations.swift`, `FileCopier.swift`, `Archives.swift`, `B
 | SY-05 | Remove a tag in the source; tag a newer file in the target and keep newer | Tag removed from the copy; the newer file keeps its own tags | ✓ |
 | SY-06 | Contents only, tags on, target folder has its own tag | The target folder keeps its tag; its contents get theirs | ✓ |
 | SY-07 | Decode a sync saved before the tag option existed | `copyTags` is off, everything else kept | ✓ |
+| SY-12 | Filter by name, with odd names, a broken link, an accented name and skipped folders | Only the matches are copied, no empty folders; nothing the second time | ✓ |
+| SY-13 | Filter by tag: a tagged file, a tagged folder, a tag that nothing has | The file and all in the folder; none, and `matched` is 0 | ✓ |
+| SY-14 | Filter by size and date, also together with a name | Only files that meet all of them | ✓ |
+| SY-15 | A package, by name and size; contents only | Copied whole or not at all | ✓ |
+| SY-16 | An expression that is not valid | Refused, nothing copied | ✓ |
+| SY-17 | A folder that can't be read; a file that can't be read and doesn't match | Error that names the folder, the rest copied; the file is not mentioned | ✓ |
+| SY-18 | A file in the target in place of a folder, with and without a match in that folder | Refused; copied | ✓ |
+| SY-19 | Decode a sync saved before filters existed; save and load one with filters | No filters; unchanged | ✓ |
+| SY-20 | Many matches, more than one run of rsync takes | All copied; tags too | ✓ |
+| SY-21 | Times around a date: daily, weekly, monthly on day 31 in February, over the end of a year, in an hour the clocks leave out | The last one before and the first after | ✓ |
+| SY-22 | `isDue` for a new schedule, after its time, after a run, after a year away | No; yes; no; yes | ✓ |
+| SY-23 | Decode a sync saved before schedules existed; save and load one with a schedule | None; unchanged | ✓ |
 
 ### 5.2 `Tests/StateUnitTests.swift`: settings, window and navigation
 
@@ -465,6 +477,7 @@ No case here sends anything to the Trash.
 | PL-04 | `downloadsURL` with and without a chosen folder | Chosen folder; `~/Downloads` | ✓ |
 | PL-05 | Rename a tag to one that exists | Joined; the existing colour stays, hidden state carries over | ✓ |
 | PL-06 | Delete a tag | Colour, place and hidden state removed | ✓ |
+| PL-07 | Rename, join and delete a tag that a sync filters by | The filter follows; the deleted tag stays in it | ✓ |
 | SM-01 | Measure a Photos library and a link | Skipped; 0 bytes | ✓ |
 | SM-02 | Scan a folder | Every item, largest first | ✓ |
 | SM-03 | Select all, folders, files, none; toggle one | Skipped items never selected | ✓ |
@@ -489,6 +502,8 @@ No case here sends anything to the Trash.
 | SY-09 | Run a sync whose source is gone | Error saved with the sync | ✓ |
 | SY-10 | Cancel a job before it starts | `CancellationError`, nothing copied | ✓ |
 | SY-11 | `listedPath` for files, folders, odd bytes, links, short lines | Paths; `nil` for the last two kinds | ✓ |
+| SY-24 | Run what is due: one due, one not, one by hand, one with its target away | Only the first runs, once; the last one waits | ✓ |
+| SY-25 | The missing target comes back | It runs and no longer waits | ✓ |
 | PR-01 | Unlock without a master password; create an empty one | `noMaster`; `emptyPassword` | ✓ |
 | PR-02 | Back up the record onto itself | Refused, unchanged; readable by the owner only | ✓ |
 | PR-03 | Records with too few or too many rounds, or another version | Refused at once | ✓ |

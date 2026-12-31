@@ -925,6 +925,14 @@ final class AppStore: ObservableObject {
             createdTags.removeAll { $0 == old }
             if let new, !createdTags.contains(new) { createdTags.append(new) }
         }
+        // A deleted tag stays in the filter of a sync: without it all files would be copied.
+        if let new, syncAutomations.contains(where: { $0.filter.tags.contains(old) }) {
+            syncAutomations = syncAutomations.map { sync in
+                var sync = sync, seen = Set<String>()
+                sync.filter.tags = sync.filter.tags.map { $0 == old ? new : $0 }.filter { seen.insert($0).inserted }
+                return sync
+            }
+        }
         if let new {
             restoreTag(new)
             if let color, tagColors[new] == nil { tagColors[new] = color }

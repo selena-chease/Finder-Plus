@@ -1,4 +1,12 @@
 # Changes
+
+## Schedules and filters for synchronization, 31 December 2026
+
+- A sync can run by itself **daily**, **weekly** or **monthly**, at the time you choose, while Finder Plus is open. A missed one runs at the next start, or as soon as its drive is connected. Its card says when it runs next.
+- A sync can copy only some of the files: by **name** (a regular expression), **tags**, the time they were **modified** and their **size**. A file has to meet every filter that is set. A tagged folder counts with everything in it, and a package such as an app is judged and copied as one file.
+- **Filters**, **Options** and **Schedule** in the popup of a sync are closed at first and open with a click. Closed, they say what is set in them. **Skip** is now among the filters.
+- A sync says so when no file matches its filters. When a tag is renamed in Finder Plus, the filters follow.
+
 ## Drop Shelf comes out of the notch, 31 December 2026
 
 - On a Mac with a notch the **Drop Shelf** grows out of the notch when it opens and goes back into it when it closes. With **Reduce Motion** on, and on screens without a notch, it appears at once as before.
