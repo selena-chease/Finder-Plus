@@ -1,5 +1,9 @@
 # Changes
 
+## The size of the window is remembered, 31 December 2026
+
+- A new window opens at the size of the window used last, also after the app is restarted. Until now **New Window** always used the original size, and the next start then used that one too. Full screen doesn't count as a size.
+
 ## Panes and the inspector on tag pages, 31 December 2026
 
 - The bar at the top has the **pane layout** and the **inspector** on tag pages too, as do **⌘D** and **⇧⌘P**.

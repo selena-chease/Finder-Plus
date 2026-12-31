@@ -27,8 +27,14 @@ struct FilesApp: App {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .frame(minWidth: 720, minHeight: 640)
+            .background(WindowSizeRecorder())
         }
         .windowStyle(.hiddenTitleBar)
+        // Otherwise SwiftUI opens every further window at its default size, and then
+        // remembers that one for the next launch.
+        .defaultWindowPlacement { _, context in
+            WindowPlacement(size: WindowSize.saved.map { WindowSize.fit($0, in: context.defaultDisplay.visibleRect.size) })
+        }
         .commands { FilesCommands() }
         Settings {
             SettingsScene()
@@ -247,6 +253,72 @@ enum SidebarWidth {
         get { (UserDefaults.standard.object(forKey: key) as? Double).map { clamp($0) } ?? standard }
         set { UserDefaults.standard.set(Double(newValue), forKey: key) }
     }
+}
+
+/// The size of the main window used last, which the next one opens with.
+enum WindowSize {
+    private static let key = "mainWindowSize"
+
+    static func fit(_ size: CGSize, in screen: CGSize) -> CGSize {
+        CGSize(width: min(size.width, screen.width), height: min(size.height, screen.height))
+    }
+
+    static func moved(_ frame: CGRect, into screen: CGRect) -> CGRect {
+        CGRect(x: max(screen.minX, min(frame.minX, screen.maxX - frame.width)),
+               y: max(screen.minY, min(frame.minY, screen.maxY - frame.height)),
+               width: frame.width, height: frame.height)
+    }
+
+    static var saved: CGSize? {
+        get {
+            guard let sides = UserDefaults.standard.array(forKey: key) as? [Double], sides.count == 2,
+                  sides[0] > 0, sides[1] > 0 else { return nil }
+            return CGSize(width: sides[0], height: sides[1])
+        }
+        set { UserDefaults.standard.set(newValue.map { [Double($0.width), Double($0.height)] }, forKey: key) }
+    }
+}
+
+/// Saves the size of its window when it is resized or becomes the main one. In full
+/// screen the size is that of the screen, so the one from before is kept.
+private struct WindowSizeRecorder: NSViewRepresentable {
+    final class Probe: NSView {
+        private static var isFirstWindow = true
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            let center = NotificationCenter.default
+            center.removeObserver(self)
+            guard let window else { return }
+            if Self.isFirstWindow {
+                Self.isFirstWindow = false
+                restoreSize(of: window)
+            }
+            for name in [NSWindow.didResizeNotification, NSWindow.didEndLiveResizeNotification,
+                         NSWindow.didBecomeMainNotification] {
+                center.addObserver(self, selector: #selector(save), name: name, object: window)
+            }
+        }
+
+        /// SwiftUI opens the first window with the frame of the one closed last, which
+        /// need not be the one used last. The top left corner stays where it is.
+        private func restoreSize(of window: NSWindow) {
+            guard let saved = WindowSize.saved, let screen = window.screen ?? NSScreen.main else { return }
+            let size = WindowSize.fit(saved, in: screen.visibleFrame.size)
+            guard size != window.frame.size else { return }
+            let frame = NSRect(x: window.frame.minX, y: window.frame.maxY - size.height, width: size.width, height: size.height)
+            window.setFrame(WindowSize.moved(frame, into: screen.visibleFrame), display: false)
+        }
+
+        @objc private func save() {
+            // While the edge is dragged, only the size at the end counts.
+            guard let window, !window.inLiveResize, !window.styleMask.contains(.fullScreen) else { return }
+            WindowSize.saved = window.frame.size
+        }
+    }
+
+    func makeNSView(context: Context) -> Probe { Probe() }
+    func updateNSView(_ view: Probe, context: Context) {}
 }
 
 private extension AnyTransition {
