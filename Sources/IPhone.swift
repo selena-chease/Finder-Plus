@@ -51,6 +51,29 @@ final class IPhoneManager: NSObject, ObservableObject, ICDeviceBrowserDelegate, 
         browser = b
     }
 
+    /// Stops watching, and lets go of a connected phone.
+    func stop() {
+        guard started else { return }
+        started = false
+        wantsMedia = false
+        browser?.stop()
+        browser?.delegate = nil
+        browser = nil
+        device?.requestCloseSession()
+        catalogRebuild?.cancel()
+        forgetDevice()
+    }
+
+    private func forgetDevice() {
+        device = nil
+        deviceName = nil
+        batteryLevel = nil
+        mediaItems = []
+        thumbnails = [:]
+        isLoading = false
+        abandonDownloads()
+    }
+
     /// Reads the photos of the connected phone, now or when one is connected.
     func openMedia() {
         start()
@@ -71,7 +94,8 @@ final class IPhoneManager: NSObject, ObservableObject, ICDeviceBrowserDelegate, 
         // A memory card reports itself as a camera too; it is listed under Drives.
         guard let cam = device as? ICCameraDevice, cam.transportType != ICDeviceTransport.transportTypeMassStorage.rawValue else { return }
         Task { @MainActor in
-            if self.device == nil {
+            // It can still be reported just after watching was stopped.
+            if self.started, self.device == nil {
                 self.device = cam
                 self.deviceName = cam.name ?? "iPhone"
                 cam.delegate = self
@@ -83,13 +107,7 @@ final class IPhoneManager: NSObject, ObservableObject, ICDeviceBrowserDelegate, 
     nonisolated func deviceBrowser(_ browser: ICDeviceBrowser, didRemove device: ICDevice, moreGoing: Bool) {
         Task { @MainActor in
             if self.device === device {
-                self.device = nil
-                self.deviceName = nil
-                self.batteryLevel = nil
-                self.mediaItems = []
-                self.thumbnails = [:]
-                self.isLoading = false
-                self.abandonDownloads()
+                self.forgetDevice()
             }
         }
     }
@@ -529,7 +547,7 @@ struct IPhoneView: View {
             }
         }
         .background(Theme.windowBG)
-        .onAppear { manager.openMedia() }
+        .onAppear { if store.detectIPhone { manager.openMedia() } }
     }
 
     private func phoneCell(_ item: PhoneMediaItem) -> some View {

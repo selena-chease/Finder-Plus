@@ -137,6 +137,9 @@ struct FinderPlusRegressions {
         let browser = BrowserModel(directory: dir, autoLoad: false)
         await browser.reload()
         precondition(browser.alternateRows == [browser.items[1].url])
+        precondition(browser.dateGroups.isEmpty, "dates are not grouped while nobody asks for it")
+        browser.grouping = .date
+        for _ in 0..<100 where browser.dateGroups.isEmpty { try? await Task.sleep(nanoseconds: 20_000_000) }
         precondition(browser.files.count == 2 && browser.dateGroups.flatMap(\.items).count == 2)
         browser.filter = "missing"
         browser.filter = "untagged"

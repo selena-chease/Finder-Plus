@@ -126,9 +126,9 @@ By default, a new tab is a copy of the active pane: the same folder in the same 
 | View | Key | What is it good for? |
 | --- | --- | --- |
 | Icons | ⌘1 | An overview with thumbnails; the only view with grouping |
-| List | ⌘2 | Many files, with columns |
+| List | ⌘2 | Many files with small thumbnails, and with columns |
 | Gallery | ⌘3 | Pictures and documents with a large preview, folders and apps as a single large icon. The preview fills the available space; drag the bar below it to change its height, which the app remembers |
-| Columns | ⌘4 | Deeply nested folders |
+| Columns | ⌘4 | Deeply nested folders. A selected file is previewed on the right, unless the inspector is open. Drag the line after a column to set its width, which the app remembers; double-click it to return to the usual width |
 | Tree | ⌘5 | Folders expand in place with → and ←; the app remembers which ones were open |
 
 In icon view, dragging from empty space selects every item the rectangle touches. The icon you drag keeps its size, and several items keep their positions relative to each other. The margin around the icon and name on a card also counts as empty space. With **Traditional Finder** folder icons, the selection looks like Finder's too: a gray plate behind the icon and a colored bar behind the name. **⇧** keeps the previous selection, and **⌘** inverts the items touched. The folder scrolls by itself at the edge of the view.
@@ -598,6 +598,7 @@ Finder Plus uses the tags of macOS, so a tag you add in Finder also appears here
 - Click a tag in the sidebar to list every file that has it. The tag opens in the selected tab, and **Back** returns to the previous folder; a tag chosen on Home gets its own tab. The app uses the Spotlight index to find the files. The colored circles of all their tags are shown next to the items.
 - On a tag page you can work with files as you do in a folder. **⌘**, **⇧** or a dragged rectangle selects several items, and clicking empty space clears the selection. Dragging, copying, cutting, renaming, the context menu and the keys (arrow keys, Home, End, **Space**, **⌘A**, **⌘Y**, **⌘↓**) also work the same way. The context menu has two more commands at the end: **Show in Folder** and one that removes the tag. You can paste only into a folder listed there, because the page itself is not a folder.
 - A tag page has the same five views as a folder, chosen in the bar at the top or with **⌘1**–**⌘5**; tag pages remember theirs together. In Tree, a tagged file inside an open tagged folder is shown in that folder only. The bar also sorts and groups the items. In Gallery, the bar under the preview shows where the file is.
+- The bar has the pane layout and the inspector too. In a split tab a tag takes the active pane and the folders stay beside it, so **F5** and **F6** copy or move files from the tag to the next pane. A tab shows one tag at a time.
 - In the **Icons** view, the slider at the right end of the status bar changes the icon size, here and in folders alike.
 - To tag files by dragging, drop them on a tag in the sidebar or on its page. They stay where they are. Hold them over the tag in the sidebar for a moment to open its page. Files dropped on a folder listed there go into that folder instead and do not get the tag.
 - The **All Tags** page also has the tags that are hidden from the sidebar. Drag tags to reorder them here or on Home; the order is shared with the sidebar. The buttons at the top switch between **Cards**, **Compact** (only the names, for many tags) and **List**. The arrows next to them sort the page by name or color, ascending or descending; the sidebar, Home and the menus keep your own order. You can drag tags only while **Custom Order** is chosen.
@@ -675,7 +676,7 @@ The app creates a random 256-bit master key and encrypts with it (AES-256-GCM). 
 
 ### Your iPhone
 
-Connect the phone with a USB cable and unlock it. The app reads the contents of the phone only when you open it. It shows photos and videos by day, and it only copies: nothing changes on the phone. You can copy several items at once and undo the copy. The destination is the Pictures folder by default.
+Connect the phone with a USB cable and unlock it. The app reads the contents of the phone only when you open it. If you never connect one, turn off **Settings → Features → iPhone**, and the app does not look for it. It shows photos and videos by day, and it only copies: nothing changes on the phone. You can copy several items at once and undo the copy. The destination is the Pictures folder by default.
 
 - **Not on Mac yet:** shows what you have not copied with this app. It does not recognize pictures imported into Photos or in another way.
 - **Screenshots:** every PNG, plus anything with “screenshot” in its name.
@@ -754,6 +755,7 @@ Settings (**⌘,**) has seven pages: General, Appearance, Window & Tabs, Feature
 | File previews | Appearance | In icon view, filled or as Finder draws them; also under **File Previews** in the View menu |
 | Item backgrounds | Appearance | A card with a border behind each item in icon view |
 | Info button and type labels | Appearance | In icon view, the “i” button on folders, which opens the inspector, and the type label on files (such as TXT) |
+| Folder sizes | Appearance | Measures the folders on screen. When off, only their items are counted, which is faster on slow and network drives; Get Info and Space Lens still measure |
 | Restoring tabs and the folder at startup | Window & Tabs |  |
 | Show Inspector by default | Window & Tabs |  |
 | Quick Preview | Window & Tabs | Whether Space opens Peek or the Quick Look of macOS |
@@ -763,6 +765,7 @@ Settings (**⌘,**) has seven pages: General, Appearance, Window & Tabs, Feature
 | New panes show | Window & Tabs | What the added panes show when you split a tab |
 | Tab bar position and Tab style | Window & Tabs | At the top or in the sidebar; tabs at the top have a Liquid Glass, Finder or Legacy (macOS Sequoia) style |
 | Workspaces, Collections, Favorites, Network | Features | When off, they disappear from the sidebar and the menus; saved items are kept |
+| iPhone | Features | Looks for a connected iPhone and shows it in the sidebar |
 
 ### Sync between your Macs
 

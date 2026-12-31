@@ -308,8 +308,15 @@ struct SidebarView: View {
         // What was just copied or trashed changes the free space.
         .onChange(of: window.transferProgress == nil) { _, done in if done { Task { await readDisk() } } }
         .onChange(of: store.volumeScans) { Task { await readDisk() } }
+        .onChange(of: store.detectIPhone) { _, detect in
+            if detect { iphone.start() }
+            else {
+                iphone.stop()
+                if window.selection == .iphone { window.selection = .home }
+            }
+        }
         .task {
-            iphone.start()
+            if store.detectIPhone { iphone.start() }
             tagCatalog.start()
             await tagCatalog.registerURLs(store.tagSeedPaths.map { URL(fileURLWithPath: $0) })
             await readDisk()
@@ -853,7 +860,7 @@ struct SidebarTabRow: View {
     private var isActive: Bool { window.activeTabID == tab.id }
     private var tint: Color {
         TabColor.color(tab.colorName)
-            ?? tab.tagName.flatMap { FinderTag.color(for: $0) }
+            ?? tab.leadingTag.flatMap { FinderTag.color(for: $0) }
             ?? Theme.accent
     }
 
@@ -925,6 +932,7 @@ struct NetworkServerRow: View {
     @EnvironmentObject var store: AppStore
     @EnvironmentObject var window: WindowState
     @State private var shares: [URL] = []
+    @State private var expanded = false
 
     private var mounted: Bool {
         store.isConnected(server)
@@ -932,7 +940,7 @@ struct NetworkServerRow: View {
 
     var body: some View {
         if mounted, let mount = server.mountPath {
-            DisclosureGroup {
+            DisclosureGroup(isExpanded: $expanded) {
                 ForEach(shares, id: \.path) { share in
                     SidebarNavigationButton(item: .folder(share.path), action: { window.openFolder(share) },
                                             label: SidebarLabel(share.labelName, symbol: "folder"))
@@ -946,7 +954,9 @@ struct NetworkServerRow: View {
                     SidebarEjectButton(title: "Disconnect") { disconnect(mount: mount) }
                 }
             }
-            .task(id: mount) {
+            // Only while they show: a server can take long to answer.
+            .task(id: expanded ? mount : nil) {
+                guard expanded else { return }
                 let url = URL(fileURLWithPath: mount)
                 shares = await Task.detached(priority: .utility) {
                     ((try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: [.isDirectoryKey])) ?? [])

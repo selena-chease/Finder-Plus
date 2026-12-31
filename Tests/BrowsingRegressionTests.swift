@@ -738,6 +738,48 @@ struct FinderPlusBrowsingRegressions {
         stats.request(missing)
         await settle { stats.stats[missing] != nil }
         precondition(stats.stats[missing]?.count == 0 && stats.stats[missing]?.size == 0)
+
+        // Leaving a folder gives up those that wait: only what is on screen is measured.
+        let left = FolderStats()
+        // Nothing starts meanwhile: a small folder could be measured before its view goes.
+        left.maxConcurrent = 0
+        let views = folders.map { folder in Task { await left.measure(folder) } }
+        await Task.yield()
+        views.forEach { $0.cancel() }
+        for view in views { await view.value }
+        left.maxConcurrent = 2
+        let shown = Task { await left.measure(folders[5]) }
+        await shown.value
+        await settle { left.stats[folders[5]] != nil }
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        precondition(left.stats[folders[5]]!.size == stats.stats[folders[5]]!.size, "asked for again, it is measured in full")
+        precondition(left.stats.count == 1, "measured although nobody waits: \(left.stats.count)")
+        // One view leaving doesn't stop what another still waits for.
+        let first1 = Task { await left.measure(folders[4]) }, second = Task { await left.measure(folders[4]) }
+        await Task.yield()
+        first1.cancel()
+        await second.value
+        await settle { left.stats[folders[4]] != nil }
+        precondition(left.stats[folders[4]] != nil)
+
+        // Without sizes only the items are counted; turned on again, the size comes back.
+        left.measuresSizes = false
+        precondition(left.stats[folders[5]]!.size == 0 && left.stats[folders[5]]!.count == 6)
+        await left.measure(folders[3])
+        await settle { left.stats[folders[3]] != nil }
+        precondition(left.stats[folders[3]]!.count == 4 && left.stats[folders[3]]!.size == 0 && !left.stats[folders[3]]!.summary.contains("·"))
+        left.measuresSizes = true
+        await left.measure(folders[3])
+        await settle { left.stats[folders[3]]?.size ?? 0 > 0 }
+        precondition(left.stats[folders[3]]!.size > 0)
+        // Changed while it is measured: done anew, the other way.
+        let turned = Task { await left.measure(folders[2]) }
+        await Task.yield()
+        left.measuresSizes = false
+        await turned.value
+        await settle { left.stats[folders[2]] != nil }
+        precondition(left.stats[folders[2]]!.count == 3 && left.stats[folders[2]]!.size == 0)
+        print("PASS: folder sizes given up when their view goes, and turned off and on")
         print("PASS: folder sizes measured in the background, item counts, main file kind, re-measure on change, protected folders, drives and unreadable folders")
     }
 

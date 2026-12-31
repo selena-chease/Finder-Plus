@@ -126,9 +126,9 @@ Az új lap alapesetben az aktív panel másolata: ugyanaz a mappa, ugyanazzal a 
 | Nézet | Billentyű | Mire jó? |
 | --- | --- | --- |
 | Ikonok | ⌘1 | Áttekintés előnézeti képekkel; csak itt lehet csoportosítani |
-| Lista | ⌘2 | Sok fájl, oszlopokkal |
+| Lista | ⌘2 | Sok fájl kis előnézeti képekkel és oszlopokkal |
 | Galéria | ⌘3 | Képek és dokumentumok nagy előnézettel, a mappák és az alkalmazások egyetlen nagy ikonnal; az előnézet kitölti a helyét, magassága az alatta lévő sávval húzható, és a program megjegyzi |
-| Oszlopok | ⌘4 | Mélyen egymásba ágyazott mappák |
+| Oszlopok | ⌘4 | Mélyen egymásba ágyazott mappák. A kijelölt fájl előnézete jobb oldalon látszik, ha az infópanel nincs nyitva. Az oszlop utáni vonal húzásával állítható a szélesség, amelyet a program megjegyez; dupla kattintásra visszaáll az eredeti |
 | Fa | ⌘5 | A mappák helyben nyílnak ki a → és ← billentyűvel; a program megjegyzi, melyik volt nyitva |
 
 Ikonnézetben az üres területről indított húzás minden elemet kijelöl, amelyet a téglalap érint. A húzott elem ikonja akkora marad, mint a nézetben, és több elem az egymáshoz képesti helyét is megtartja. Üres területnek számít a kártyákon az ikon és a név körüli margó is. A **Hagyományos Finder** mappaikonokkal a kijelölés is olyan, mint a Finderben: szürke lap az ikon és színes sáv a név mögött. A **⇧** megtartja a korábbi kijelölést, a **⌘** megfordítja az érintett elemekét; a nézet szélénél a mappa magától gördül.
@@ -598,6 +598,7 @@ A Finder Plus a macOS saját címkéit használja, ezért a Finderben adott cím
 - Az oldalsáv címkéjére kattintva a program minden ilyen fájlt felsorol. A címke a kiválasztott lapon nyílik meg, a **Vissza** a korábbi mappához visz; a Kezdőlapon választott címke saját lapot kap. A kereséshez a program a Spotlight indexét használja. Az elemek mellett minden címkéjük színes köre látszik.
 - A címke oldalán ugyanúgy dolgozhat a fájlokkal, mint egy mappában: a **⌘**, a **⇧** vagy egy húzott téglalap több elemet jelöl ki, az üres területre kattintás megszünteti a kijelölést, és ugyanaz a húzás, a másolás, a kivágás, az átnevezés, a helyi menü és a billentyűk (nyilak, Home, End, **Szóköz**, **⌘A**, **⌘Y**, **⌘↓**) is. A helyi menü végén két további pont van: **Megjelenítés a mappában** és a címke eltávolítása. Beilleszteni csak egy ott felsorolt mappába lehet, mert az oldal maga nem mappa.
 - A címke oldalán ugyanaz az öt nézet van, mint egy mappában; a felső sávon vagy a **⌘1**–**⌘5** billentyűkkel választható, és a címkék oldalai közösen jegyzik meg. Fanézetben a megnyitott címkézett mappában lévő címkézett fájl csak a mappán belül látszik. A felső sávon rendezni és csoportosítani is lehet. Galériában az előnézet alatti sáv mutatja, hol van a fájl.
+- A felső sávon a panelelrendezés és az infópanel is elérhető. Felosztott lapon a címke az aktív panelen nyílik meg, a mappák mellette maradnak, így az **F5** és az **F6** a címke fájljait a következő panelbe másolja vagy helyezi át. Egy lapon egyszerre egy címke látható.
 - Az **Ikonok** nézetben az állapotsor jobb szélén lévő csúszka állítja az ikonméretet, itt és a mappákban egyszerre.
 - Húzással is adhat címkét: ejtse a fájlokat az oldalsáv egyik címkéjére vagy a címke oldalára. A fájlok a helyükön maradnak. Ha egy pillanatig a címke fölött tartja őket az oldalsávon, megnyílik az oldala. Az ott felsorolt mappára ejtett fájl abba a mappába kerül, és nem kap címkét.
 - Az **Összes címke** oldalon az oldalsávról elrejtett címkék is megvannak. A címkéket itt és a Kezdőlapon is átrendezheti húzással; a sorrend közös az oldalsávéval. A fenti gombokkal **Kártyák**, **Tömör** (csak a nevek, sok címkéhez) és **Lista** nézet között válthat. A mellettük lévő nyilakkal az oldalt név vagy szín szerint rendezheti, növekvő vagy csökkenő sorrendben; az oldalsáv, a Kezdőlap és a menük megtartják az Ön sorrendjét. Húzni csak az **Egyéni sorrend** választásakor lehet.
@@ -675,7 +676,7 @@ A program egy véletlen 256 bites mesterkulcsot hoz létre, és ezzel titkosít 
 
 ### Saját iPhone
 
-Csatlakoztassa a telefont USB-kábellel, és oldja fel. A program csak akkor olvassa a telefon tartalmát, amikor megnyitja. A fotókat és videókat napok szerint mutatja, és csak másol: a telefonon semmi nem változik. Egyszerre több elemet is másolhat, és a másolást visszavonhatja. A célmappa alapból a Képek mappa.
+Csatlakoztassa a telefont USB-kábellel, és oldja fel. A program csak akkor olvassa a telefon tartalmát, amikor megnyitja. Ha sosem csatlakoztat telefont, kapcsolja ki a **Beállítások → Funkciók → iPhone** kapcsolót, és a program nem keresi. A fotókat és videókat napok szerint mutatja, és csak másol: a telefonon semmi nem változik. Egyszerre több elemet is másolhat, és a másolást visszavonhatja. A célmappa alapból a Képek mappa.
 
 - **Még nincs a Macen:** azt mutatja, amit ezzel a programmal még nem másolt át. A Fotókba vagy más módon importált képeket nem ismeri fel.
 - **Képernyőfotók:** minden PNG, valamint az, aminek a nevében szerepel a „screenshot” szó.
@@ -754,6 +755,7 @@ A beállítások (**⌘,**) hét lapon vannak: Általános, Megjelenés, Ablak �
 | Fájlelőnézetek | Megjelenés | Ikonnézetben kitöltött, vagy olyan, mint a Finderben; a Nézet menü **Fájlelőnézetek** pontjában is |
 | Elemek háttere | Megjelenés | Ikonnézetben keretes kártya minden elem mögött |
 | Infógomb és típuscímkék | Megjelenés | Ikonnézetben a mappák „i” gombja, amely az infópanelt nyitja meg, és a fájlok típuscímkéje (például TXT) |
+| Mappaméretek | Megjelenés | A képernyőn lévő mappák mérése. Kikapcsolva csak az elemeiket számolja meg, ami lassú és hálózati meghajtókon gyorsabb; az Infó és a Tárhelylencse ekkor is mér |
 | Lapok és mappa visszaállítása indításkor | Ablak és lapok |  |
 | Információs panel megjelenítése alapértelmezetten | Ablak és lapok |  |
 | Gyors előnézet | Ablak és lapok | A Szóköz a Bepillantást vagy a macOS Gyorsnézetét nyissa meg |
@@ -762,6 +764,7 @@ A beállítások (**⌘,**) hét lapon vannak: Általános, Megjelenés, Ablak �
 | Az új lapok tartalma | Ablak és lapok | Az aktív panel másolata vagy a számítógép meghajtóinak oldala |
 | Az új panelek tartalma | Ablak és lapok | Mit mutassanak a lap felosztásakor hozzáadott panelek |
 | Munkaterületek, Gyűjtemények, Kedvencek, Hálózat | Funkciók | Kikapcsolva eltűnnek az oldalsávról és a menükből; a mentett elemek megmaradnak |
+| iPhone | Funkciók | Csatlakoztatott iPhone keresése és megjelenítése az oldalsávon |
 | Lapsáv helye és stílusa | Ablak és lapok | Felül vagy az oldalsávban; a felső lapok Liquid Glass, Finder vagy Klasszikus (macOS Sequoia) stílusúak |
 
 ### Szinkronizálás a Mac gépek között

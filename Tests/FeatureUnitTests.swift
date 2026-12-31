@@ -57,6 +57,7 @@ import UniformTypeIdentifiers
         tabs(store, in: root)
         try await newPanes(store, in: root)
         try await listColumns(store, in: folder("columns", in: root))
+        try await columnView(store, in: folder("columnview", in: root))
         try places(store, in: folder("places", in: root))
         try await spaceLens(in: folder("lens", in: root))
         try await search(in: folder("search", in: root))
@@ -560,7 +561,7 @@ import UniformTypeIdentifiers
         let backUp = t.selection == .computer && first.showsComputer
         t.selection = .tag("Work")
         t.selection = .computer
-        let leavesTag = t.activeTab === first && !first.isTagTab && first.showsComputer && !t.tabs.contains(where: \.isTagTab)
+        let leavesTag = t.activeTab === first && first.tagName == nil && first.showsComputer && !t.tabs.contains(where: { $0.tagName != nil })
         Unit.check("PG-13", marked && folderTab && returns && cycles && copies && above && backOnPage && opened && backUp && leavesTag,
                    [marked, folderTab, returns, cycles, copies, above, backOnPage, opened, backUp, leavesTag])
 
@@ -575,29 +576,28 @@ import UniformTypeIdentifiers
         s.selection = .tag("Work")
         let tagHere = s.activeTab === tabB && tabB.tagName == "Work" && tabA.tagName == "Work" && s.tabs.count == 2
         s.goBack()
-        let backInFolder = s.activeTab === tabB && !tabB.isTagTab && s.isBrowsingFolder && path(s.focusedBrowser.directory) == path(inner)
+        let backInFolder = s.activeTab === tabB && tabB.tagName == nil && s.isBrowsingFolder && path(s.focusedBrowser.directory) == path(inner)
         s.goForward()
         s.openFolder(root)
-        let folderHere = s.activeTab === tabB && !tabB.isTagTab && path(tabB.browser.directory) == path(root) && tabA.tagName == "Work"
+        let folderHere = s.activeTab === tabB && tabB.tagName == nil && path(tabB.browser.directory) == path(root) && tabA.tagName == "Work"
         s.setPaneLayout(.dualHorizontal)
         s.focusedPaneIndex = 1
         s.openFolder(inner)
         let paneHere = path(tabB.browser.directory) == path(root) && path(tabB.extraPanes[0].directory) == path(inner)
         s.selection = .tag("Work")
         s.otherBrowser.selection = []
-        let covered = !s.canUseOtherPane && !s.canSetPaneLayout
-        s.dualPane = false
-        let kept = tabB.paneLayout == .dualHorizontal
+        let covered = s.canUseOtherPane && s.tagPaneIndex == 1
+        let kept = tabB.paneLayout == .dualHorizontal && tabB.title == root.lastPathComponent
         s.activateTab(tabA.id)
         let otherTag = s.selection == .tag("Work")
         s.selection = .computer
-        let computerHere = s.activeTab === tabA && tabA.showsComputer && !tabA.isTagTab && tabB.tagName == "Work"
+        let computerHere = s.activeTab === tabA && tabA.showsComputer && tabA.tagName == nil && tabB.tagName == "Work"
         s.activateTab(tabB.id); s.openFolder(inner)
-        let panesBack = s.paneLayout == .dualHorizontal && s.focusedPaneIndex == 1 && !tabB.isTagTab
+        let panesBack = s.paneLayout == .dualHorizontal && s.focusedPaneIndex == 1 && tabB.tagName == nil
         // From Home a tag leaves the folders of the tabs alone.
         s.selection = .home
         s.openTagInOwnTab("Work")
-        let fromHome = s.tabs.count == 3 && s.activeTab?.tagName == "Work" && !tabB.isTagTab
+        let fromHome = s.tabs.count == 3 && s.activeTab?.tagName == "Work" && tabB.tagName == nil
         s.selection = .home
         s.openTagInOwnTab("Work")
         let again = s.tabs.count == 3 && s.selection == .tag("Work")
@@ -923,6 +923,11 @@ import UniformTypeIdentifiers
                 table.sortDescriptors.first?.key == table.tableColumns.first { $0.title == "Kind" }?.sortDescriptorPrototype?.key
             }
             Unit.check(id, toggles && arrow, [got, arrow])
+            // Sorted by name, AppKit would draw a line before the first column of an inset table.
+            browser.sort(by: .name, ascending: true)
+            try? await Task.sleep(for: .milliseconds(200))
+            let height = table.rect(ofRow: 0).height, edge = table.convert(table.rect(ofColumn: 0), to: nil).minX
+            Unit.check("LC-07 \(mode.rawValue)", abs(edge) < 1 && (mode == .list ? height >= 34 : height < 30), [edge, height])
             panel.close()
         }
 
@@ -960,6 +965,36 @@ import UniformTypeIdentifiers
         icons.sort(by: .comments, ascending: false)
         let sorted = await Unit.settle(3) { icons.items.first?.comments == "Final version" }
         Unit.check("LC-06", sorted, icons.items.map(\.name))
+    }
+
+    /// Widths and preview of the column view.
+    @MainActor static func columnView(_ store: AppStore, in root: URL) async throws {
+        UserDefaults.standard.removeObject(forKey: ColumnWidths.key)
+        defer { UserDefaults.standard.removeObject(forKey: ColumnWidths.key) }
+        var widths = ColumnWidths.saved
+        widths[0] = 50; widths[2] = 5000
+        ColumnWidths.saved = widths
+        let read = ColumnWidths.saved
+        Unit.check("CV-01", [read[0], read[1], read[2]] == [140, 235, 600] && read == widths, [read[0], read[1], read[2]])
+        Unit.check("CV-02", read.preview(beside: 2, in: 1000) == 1000 - 140 - 235 - 2 && read.preview(beside: 3, in: 1000) == 300, read.preview(beside: 2, in: 1000))
+
+        let sub = try folder("Sub", in: root)
+        try file("a.txt", in: root); try file("b.txt", in: root); try file("inner.txt", in: sub)
+        let w = await window(store, at: root), browser = w.focusedBrowser, chain = ColumnChain()
+        browser.viewMode = .columns
+        chain.reset(to: browser.directory)
+        func shown() -> String? { browser.previewedInColumns?.url.lastPathComponent }
+        let none = shown() == nil
+        chain.select(browser.items.first { $0.name == "a.txt" }!, atColumn: 0, in: browser)
+        let one = shown() == "a.txt"
+        chain.select(browser.items.first { $0.name == "b.txt" }!, atColumn: 0, in: browser, flags: .command)
+        let two = shown() == nil
+        chain.select(browser.items.first(where: \.isBrowsable)!, atColumn: 0, in: browser)
+        let onFolder = shown() == nil
+        _ = await Unit.settle(3) { !chain.items(1, of: browser).isEmpty }
+        chain.select(chain.items(1, of: browser)[0], atColumn: 1, in: browser)
+        Unit.check("CV-03", none && one && two && onFolder && shown() == "inner.txt", [none, one, two, onFolder, shown() as Any])
+        browser.viewMode = .icons
     }
 
     @MainActor static func newPanes(_ store: AppStore, in root: URL) async throws {
@@ -1637,6 +1672,7 @@ import UniformTypeIdentifiers
         for (mode, keys, wanted) in expected {
             UserDefaults.standard.set(mode.rawValue, forKey: "tagResultsViewMode")
             store.nativeQuickPreview = false
+            w.tagged.selection = []
             let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
             panel.isReleasedWhenClosed = false
             panel.contentView = NSHostingView(rootView: TagResultsView(tagName: tag)
@@ -1679,6 +1715,7 @@ import UniformTypeIdentifiers
         }
         try await tagColumns(w, store, in: root)
         try await tagFolders(w, store, in: root)
+        try await tagPanes(store, in: folder("panes", in: root))
         w.tagSelection = PeekState(urls: urls, index: 0)
         w.selection = .home
         Unit.check("TV-04", !w.canQuickLook)
@@ -1771,13 +1808,104 @@ import UniformTypeIdentifiers
         panel.contentView = nil
     }
 
+    /// A tag in one of several panes, with folders and the inspector beside it.
+    @MainActor static func tagPanes(_ store: AppStore, in root: URL) async throws {
+        let tag = "fp-\(UUID().uuidString)", other = "fp-\(UUID().uuidString)"
+        let left = try folder("left", in: root), right = try folder("right", in: root)
+        let marked = try file("marked.txt", in: left).standardizedFileURL
+        try file("plain.txt", in: right)
+        try FinderTag.set(FinderTagDefinition(name: tag, colorIndex: nil), enabled: true, on: marked)
+        await FinderTagCatalog.shared.registerURLs([marked])
+        UserDefaults.standard.set(ViewMode.list.rawValue, forKey: "tagResultsViewMode")
+        let layouts = store.savedLayouts
+        defer { store.savedLayouts = layouts; store.persistedTabs = [] }
+        func shown(_ w: WindowState) -> [String] {
+            (0..<w.paneLayout.paneCount).map { w.tagPaneIndex == $0 ? w.activeTab?.tagName ?? "" : w.browser(at: $0).showsComputer ? "computer" : path(w.browser(at: $0).directory) }
+        }
+        let w = await window(store, at: left), tab = w.activeTab!
+        w.selection = .tag(tag)
+        w.setPaneLayout(.dualHorizontal)
+        let split = w.showsTag && shown(w) == [tag, path(left)] && tab.title == tag
+        w.focusedPaneIndex = 1
+        let folder = w.isBrowsingFolder && !w.showsTag && w.tagPaneIndex == 0 && w.shownBrowser === tab.extraPanes[0]
+        w.openFolder(right)
+        w.focusedBrowser.selection = [right.appendingPathComponent("plain.txt")]
+        // A tag is no folder: nothing is copied to it, or compared with it.
+        let blocked = !w.canUseOtherPane && !w.canCompareFolders && shown(w) == [tag, path(right)]
+        w.focusedPaneIndex = 0
+        let focused = w.selection == .tag(tag) && w.shownBrowser === w.tagged && !w.canCompareFolders
+        let restored = TabModel(persisted: tab.persisted)
+        let restores = restored.tagName == tag && restored.tagPane == 0 && restored.focusedTag == tag
+        Unit.check("TGP-01", split && folder && blocked && focused && restores, [split, folder, blocked, focused, restores])
+
+        w.saveCurrentLayout(named: "tag")
+        w.swapPanes()
+        let swapped = shown(w) == [path(right), tag] && w.isBrowsingFolder && w.focusedPaneIndex == 0
+        w.focusedPaneIndex = 1
+        w.selection = .tag(other)
+        let replaced = shown(w) == [path(right), other]
+        w.focusedPaneIndex = 0
+        w.selection = .tag(other)
+        let goesThere = w.focusedPaneIndex == 1 && shown(w) == [path(right), other]
+        w.focusedPaneIndex = 0
+        w.selection = .tag(tag)
+        let moved = shown(w) == [tag, path(left)] && w.focusedPaneIndex == 0
+        w.openFolder(right)
+        let closed = shown(w) == [path(right), path(left)] && tab.tagName == nil
+        w.goBack()
+        let back = shown(w) == [tag, path(left)] && w.selection == .tag(tag)
+        w.selection = .computer
+        let computer = shown(w) == ["computer", path(left)]
+        w.openFolder(right)
+        w.toggleComparison()
+        let comparing = w.comparison != nil
+        w.selection = .tag(tag)
+        let ended = comparing && w.comparison == nil
+        w.setPaneLayout(.single)
+        let one = shown(w) == [tag] && w.showsTag
+        w.openFolder(left)
+        if let layout = store.savedLayouts.last { w.applySavedLayout(layout) }
+        let applied = await Unit.settle(3) { shown(w) == [tag, path(right)] && w.showsTag }
+        let steps = [swapped, replaced, goesThere, moved, closed, back, computer, ended, one, applied]
+        Unit.check("TGP-02", steps.allSatisfy { $0 }, steps)
+
+        // On screen: both panes and the inspector.
+        w.setPaneLayout(.single)
+        let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.contentView = NSHostingView(rootView: BrowserContainerView().environmentObject(w).environmentObject(store).environmentObject(FolderStats()))
+        func tables(_ view: NSView?) -> [NSTableView] {
+            guard let view else { return [] }
+            return (view as? NSTableView).map { [$0] } ?? view.subviews.flatMap(tables)
+        }
+        w.browser(at: 1).viewMode = .list
+        let alone = await Unit.settle(4) { tables(panel.contentView).map(\.numberOfRows) == [1] }
+        w.tagged.selection = [w.tagged.items.first?.url ?? marked]
+        w.setPaneLayout(.dualHorizontal)
+        let both = await Unit.settle(4) { tables(panel.contentView).map(\.numberOfRows) == [1, 1] && w.browser(at: 1).items.map(\.name) == ["plain.txt"] }
+        try? await Task.sleep(for: .milliseconds(300))
+        let selected = w.selectedFiles.map(\.lastPathComponent) == ["marked.txt"] && w.tagSelection?.url?.lastPathComponent == "marked.txt" && w.canUseOtherPane
+        let wide = tables(panel.contentView).first?.enclosingScrollView?.frame.width ?? 0
+        w.showPreview = true
+        let inspector = await Unit.settle(4) { (tables(panel.contentView).first?.enclosingScrollView?.frame.width ?? wide) < wide - 60 }
+        w.copyToOtherPane(move: false)
+        let copied = await Unit.settle(4) { exists("marked.txt", in: right) }
+        Unit.check("TGP-03", alone && both && selected && inspector && copied, [alone, both, selected, inspector, copied])
+        w.showPreview = false
+        w.selection = .home
+        w.tagged.selection = []
+        panel.contentView = nil
+    }
+
     /// A tag page in a window that is never shown.
     @MainActor static func tagPanel(_ tag: String, _ mode: ViewMode, _ w: WindowState, _ store: AppStore) async -> NSWindow {
         UserDefaults.standard.set(mode.rawValue, forKey: "tagResultsViewMode")
         w.selection = .tag(tag)
+        // Kept by the page, as in a folder.
+        w.tagged.selection = []
         let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false
-        panel.contentView = NSHostingView(rootView: TagResultsView(tagName: tag)
+        panel.contentView = NSHostingView(rootView: VStack(spacing: 0) { TagResultsView(tagName: tag); TagStatusBar(browser: w.tagged) }
             .environmentObject(w).environmentObject(store).environmentObject(FolderStats()))
         panel.contentView?.layoutSubtreeIfNeeded()
         _ = await Unit.settle { !w.tagged.items.isEmpty }
@@ -1883,6 +2011,8 @@ import UniformTypeIdentifiers
                 return tagged == folder + extra
             }
             let remove = "Remove “\(tag)” Tag"
+            // Icons are renamed in place, without the dots after the command.
+            w.focusedBrowser.viewMode = page.viewMode
             Unit.check("TV-11", same([a], ["Show in Folder", remove]) && same([sub], ["Show in Folder", remove]) && same([a, b], [remove]),
                        menu([a], page).items.map(\.title))
             let shown = menu([a, b], page)
@@ -1892,10 +2022,11 @@ import UniformTypeIdentifiers
         }
 
         w.openInNewPanel(sub)
-        Unit.check("TV-13", w.isBrowsingFolder && w.activeTab?.isTagTab == false && w.paneLayout.paneCount == 2 && w.focusedBrowser.directory.lastPathComponent == "sub",
+        Unit.check("TV-13", w.isBrowsingFolder && w.activeTab?.tagName == tag && w.tagPaneIndex == 0 && w.paneLayout.paneCount == 2 && w.focusedBrowser.directory.lastPathComponent == "sub",
                    [w.paneLayout, w.focusedBrowser.directory])
-        panel.contentView = nil
         w.selection = .home
+        w.tagged.selection = []
+        panel.contentView = nil
         Unit.check("TV-14", w.selectedFiles.isEmpty && w.tagged.selection.isEmpty)
     }
 

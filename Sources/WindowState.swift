@@ -134,6 +134,8 @@ final class TabModel: ObservableObject, Identifiable {
     @Published var customTitle: String?
     @Published var colorName: String?
     @Published var tagName: String?
+    /// The pane that shows the tag, over the folder it showed last.
+    var tagPane = 0
 
     /// The pane that commands act on.
     var focusedPane: BrowserModel {
@@ -150,9 +152,12 @@ final class TabModel: ObservableObject, Identifiable {
         }
     }
 
-    var isTagTab: Bool { tagName != nil }
+    /// The tag in the active pane.
+    var focusedTag: String? { tagPane == min(focusedPaneIndex, paneLayout.paneCount - 1) ? tagName : nil }
+    /// The tag that names the tab, which is called after its first pane.
+    var leadingTag: String? { tagPane == 0 ? tagName : nil }
 
-    var symbol: String { isTagTab ? "tag.fill" : browser.showsComputer ? ComputerInfo.symbol : "folder.fill" }
+    var symbol: String { leadingTag != nil ? "tag.fill" : browser.showsComputer ? ComputerInfo.symbol : "folder.fill" }
 
     init(directory: URL, autoLoad: Bool = true, panePaths: [String] = [], tagName: String? = nil) {
         self.tagName = tagName
@@ -174,6 +179,8 @@ final class TabModel: ObservableObject, Identifiable {
         for (pane, atComputer) in zip(extraPanes, persisted.panesShowComputer ?? []) { pane.showsComputer = atComputer }
         paneLayout = PaneLayout(rawValue: persisted.paneLayout ?? "") ?? .single
         focusedPaneIndex = min(max(persisted.focusedPaneIndex ?? 0, 0), paneLayout.paneCount - 1)
+        // Earlier versions showed the tag over all panes.
+        tagPane = min(max(persisted.tagPane ?? focusedPaneIndex, 0), paneLayout.paneCount - 1)
     }
 
     func attach(store: AppStore?) {
@@ -182,18 +189,20 @@ final class TabModel: ObservableObject, Identifiable {
     }
 
     func ensureVisiblePanesLoaded() {
-        // The folder behind the computer page is not on screen.
-        for pane in [browser] + extraPanes.prefix(paneLayout.paneCount - 1) where !pane.showsComputer { pane.ensureLoaded() }
+        // The folder behind the computer page or a tag is not on screen.
+        for (index, pane) in ([browser] + extraPanes.prefix(paneLayout.paneCount - 1)).enumerated()
+        where !pane.showsComputer && (tagName == nil || index != tagPane) { pane.ensureLoaded() }
     }
 
-    var title: String { customTitle ?? tagName ?? browser.title }
+    var title: String { customTitle ?? leadingTag ?? browser.title }
 
     var persisted: PersistedTab {
         PersistedTab(path: browser.directory.path, pinned: pinned, title: customTitle, color: colorName,
                      paneLayout: paneLayout.rawValue, panePaths: extraPanes.map(\.directory.path),
                      focusedPaneIndex: focusedPaneIndex, tagName: tagName,
                      showsComputer: browser.showsComputer ? true : nil,
-                     panesShowComputer: extraPanes.contains(where: \.showsComputer) ? extraPanes.map(\.showsComputer) : nil)
+                     panesShowComputer: extraPanes.contains(where: \.showsComputer) ? extraPanes.map(\.showsComputer) : nil,
+                     tagPane: tagName == nil ? nil : tagPane)
     }
 }
 
@@ -298,8 +307,8 @@ final class WindowState: ObservableObject {
                     ensureTagTab(name)
                 }
                 if selection == .computer { ensureComputerTab() }
-                else if isBrowsingFolder, let tab = activeTab, tab.showsComputer || tab.isTagTab {
-                    tab.tagName = nil
+                else if isBrowsingFolder, let tab = activeTab, tab.showsComputer || tab.focusedTag != nil {
+                    if tab.focusedTag != nil { tab.tagName = nil }
                     tab.showsComputer = false
                     tab.ensureVisiblePanesLoaded()
                     persistTabs()
@@ -402,7 +411,7 @@ final class WindowState: ObservableObject {
 
     var dualPane: Bool {
         get { paneLayout != .single }
-        set { if canSetPaneLayout { setPaneLayout(newValue ? .dualHorizontal : .single) } }
+        set { setPaneLayout(newValue ? .dualHorizontal : .single) }
     }
 
     var activeTab: TabModel? {
@@ -452,6 +461,7 @@ final class WindowState: ObservableObject {
         }
         tab.paneLayout = layout
         if tab.focusedPaneIndex >= layout.paneCount { tab.focusedPaneIndex = 0 }
+        if tab.tagPane >= layout.paneCount { tab.tagName = nil; tab.tagPane = 0 }
         let visible = [tab.browser] + tab.extraPanes.prefix(layout.paneCount - 1)
         if let comparison = tab.comparison, !visible.contains(where: { $0 === comparison.left }) || !visible.contains(where: { $0 === comparison.right }) {
             endComparison(in: tab)
@@ -479,6 +489,10 @@ final class WindowState: ObservableObject {
 
     private func syncFocusedLocation() {
         guard showsPanes, let tab = activeTab else { return }
+        if let tag = tab.focusedTag {
+            selection = .tag(tag)
+            return
+        }
         if tab.showsComputer {
             selection = .computer
             return
@@ -500,7 +514,8 @@ final class WindowState: ObservableObject {
         let panes = (0..<paneLayout.paneCount).map(browser(at:))
         let atComputer = panes.indices.filter { panes[$0].showsComputer }
         store.savedLayouts.append(SavedLayout(name: trimmed, layoutMode: paneLayout.rawValue, paths: panes.map(\.directory.path),
-                                              computerPanes: atComputer.isEmpty ? nil : atComputer))
+                                              computerPanes: atComputer.isEmpty ? nil : atComputer,
+                                              tagName: tagPaneIndex == nil ? nil : activeTab?.tagName, tagPane: tagPaneIndex))
         statusMessage = L("Saved layout “\(trimmed)”")
     }
 
@@ -508,6 +523,8 @@ final class WindowState: ObservableObject {
         let mode = PaneLayout(rawValue: layout.layoutMode) ?? .dualHorizontal
         if activeTab == nil { newTab(directory: focusedBrowser.directory) }
         setPaneLayout(mode, placing: false)
+        activeTab?.tagName = layout.tagName
+        activeTab?.tagPane = min(max(layout.tagPane ?? 0, 0), mode.paneCount - 1)
         for (idx, path) in layout.paths.enumerated() where idx < mode.paneCount {
             let url = URL(fileURLWithPath: path)
             let pane = browser(at: idx)
@@ -525,7 +542,8 @@ final class WindowState: ObservableObject {
                 persistLayout()
             }
         }
-        if activeTab?.showsComputer == true { selection = .computer }
+        if let tag = activeTab?.focusedTag { selection = .tag(tag) }
+        else if activeTab?.showsComputer == true { selection = .computer }
         else { showBrowser() }
         ensureActivePanesLoaded()
         persistLayout()
@@ -659,20 +677,26 @@ final class WindowState: ObservableObject {
     }
 
     /// Whether the panes of the active tab are on screen. One of them can be at the
-    /// computer page, which fills the window when the tab has no other pane.
-    var showsPanes: Bool { isBrowsingFolder || selection == .computer }
+    /// computer page or show a tag, which fill the window when the tab has no other pane.
+    var showsPanes: Bool { isBrowsingFolder || selection == .computer || showsTag }
 
-    /// Whether the page of a tag is open.
+    /// Whether the active pane shows a tag.
     var showsTag: Bool {
         if case .tag = selection { return true }
         return false
     }
 
-    var canSetPaneLayout: Bool { !showsTag }
+    /// The pane with a tag, also while another one is active; `nil` when none is on screen.
+    var tagPaneIndex: Int? {
+        guard showsPanes, let tab = activeTab, tab.tagName != nil, tab.tagPane < tab.paneLayout.paneCount else { return nil }
+        return tab.tagPane
+    }
 
-    /// Whether files can be copied to the next pane. The computer page is not a folder.
-    /// A tag page fills the window: the panes behind it are out of sight.
-    var canUseOtherPane: Bool { !showsTag && paneLayout != .single && !otherBrowser.showsComputer }
+    /// Whether the next pane shows a tag.
+    var otherShowsTag: Bool { !showsTag && tagPaneIndex.map { browser(at: $0) === otherBrowser } == true }
+
+    /// Whether files can be copied to the next pane. The computer page and a tag are not folders.
+    var canUseOtherPane: Bool { paneLayout != .single && !otherBrowser.showsComputer && !otherShowsTag }
 
     // MARK: - Tabs
 
@@ -713,10 +737,18 @@ final class WindowState: ObservableObject {
         persistTabs()
     }
 
-    /// The active tab shows the tag, over its panes. Another tab may show the same one.
+    /// The active pane shows the tag, unless another one has it already. A tab shows one
+    /// tag at a time: a second takes it from its pane, where the folder comes back.
     private func ensureTagTab(_ name: String) {
         if let tab = activeTab {
-            if tab.tagName != name { tab.tagName = name }
+            if tab.tagName == name { tab.focusedPaneIndex = tab.tagPane }
+            else {
+                tab.tagPane = min(tab.focusedPaneIndex, tab.paneLayout.paneCount - 1)
+                tab.tagName = name
+            }
+            let covered = browser(at: tab.tagPane)
+            if let comparison = tab.comparison, comparison.left === covered || comparison.right === covered { endComparison(in: tab) }
+            if tab.paneLayout != .single { tab.ensureVisiblePanesLoaded() }
         } else { addTab(tagName: name) }
         persistTabs()
     }
@@ -739,14 +771,14 @@ final class WindowState: ObservableObject {
     /// The computer page belongs to the active pane as a folder does.
     private func ensureComputerTab() {
         if activeTab == nil { addTab() }
-        activeTab?.tagName = nil
+        if activeTab?.focusedTag != nil { activeTab?.tagName = nil }
         activeTab?.showsComputer = true
         persistTabs()
     }
 
     /// What a tab shows.
     private func page(of tab: TabModel) -> SidebarItem {
-        if let tag = tab.tagName { return .tag(tag) }
+        if let tag = tab.focusedTag { return .tag(tag) }
         return tab.showsComputer ? .computer : sidebarItem(for: focusedBrowser.directory)
     }
 
@@ -820,6 +852,7 @@ final class WindowState: ObservableObject {
     func springOpen(_ url: URL, in source: BrowserModel) {
         if let index = (0..<paneLayout.paneCount).first(where: { index in
             let pane = browser(at: index)
+            if source.listsTagged { return index == tagPaneIndex }
             return pane === source || (source.listsDrives && pane.showsComputer && pane.drives === source)
         }) { focusedPaneIndex = index }
         open([url], in: source)
@@ -897,6 +930,8 @@ final class WindowState: ObservableObject {
             return store?.showWorkspaces != false && (store?.workspaces.contains { $0.id == id } ?? true)
         case .vault(let id):
             return store?.showCollections != false && (store?.collections.contains { $0.id == id } ?? true)
+        case .iphone:
+            return store?.detectIPhone != false
         default:
             return true
         }
@@ -966,7 +1001,7 @@ final class WindowState: ObservableObject {
             focusedPaneIndex = pane
             return true
         }
-        if let tab = tabs.first(where: { $0.id != activeTabID && $0.tagName == nil && !$0.showsComputer && $0.focusedPane.directory.standardizedFileURL == wanted }) {
+        if let tab = tabs.first(where: { $0.id != activeTabID && $0.focusedTag == nil && !$0.showsComputer && $0.focusedPane.directory.standardizedFileURL == wanted }) {
             activeTabID = tab.id
             return true
         }
@@ -1058,12 +1093,6 @@ final class WindowState: ObservableObject {
 
     /// Opens a folder in a pane added to the tab, leaving the other panes as they are.
     func openInNewPanel(_ url: URL) {
-        if showsTag, let tab = activeTab {
-            // The panes behind the tag come back; Back returns to it.
-            tab.tagName = nil
-            selection = page(of: tab)
-            tab.ensureVisiblePanesLoaded()
-        }
         let next: PaneLayout
         switch paneLayout {
         case .single: next = .dualHorizontal
@@ -1287,6 +1316,12 @@ final class WindowState: ObservableObject {
         other.navigate(to: a)
         active.showsComputer = atComputer.1
         other.showsComputer = atComputer.0
+        if let tab = activeTab, let index = tagPaneIndex {
+            let mine = min(tab.focusedPaneIndex, tab.paneLayout.paneCount - 1)
+            if index == mine { tab.tagPane = (0..<tab.paneLayout.paneCount).first { browser(at: $0) === other } ?? index }
+            else if browser(at: index) === other { tab.tagPane = mine }
+            tab.ensureVisiblePanesLoaded()
+        }
         syncFocusedLocation()
         persistLayout()
     }
@@ -1660,11 +1695,11 @@ final class WindowState: ObservableObject {
         for tab in tabs {
             for browser in [tab.browser] + tab.extraPanes { browser.languageChanged() }
         }
-        if showsTag { Task { await tagged.reload() } }
+        if tagPaneIndex != nil { Task { await tagged.reload() } }
     }
 
     func reloadAllPanes() async {
-        if showsTag { await tagged.reload() }
+        if tagPaneIndex != nil { await tagged.reload() }
         guard let tab = activeTab else { return }
         let browsers = [tab.browser] + Array(tab.extraPanes.prefix(tab.paneLayout.paneCount - 1))
         for browser in browsers {

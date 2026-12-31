@@ -387,6 +387,10 @@ struct SettingsView: View {
                 Divider().overlay(Theme.hairline)
 
                 settingsToggle(L("Info button and type labels"), subtitle: L("In icon view, show a small “i” on folders that opens the inspector, and the type on files"), isOn: $store.showFolderInfoButton)
+
+                Divider().overlay(Theme.hairline)
+
+                settingsToggle(L("Folder sizes"), subtitle: L("Measure the folders on screen. When off, only their items are counted, which is faster on slow and network drives"), isOn: $store.showFolderSizes)
             }
 
             SettingsCard(title: store.t("settings.appIcon").uppercased()) {
@@ -546,6 +550,8 @@ struct SettingsView: View {
                 settingsToggle(store.t("Favorites"), subtitle: "Show Favorites in the sidebar, toolbar, and menus", isOn: $store.showFavorites)
                 Divider().overlay(Theme.hairline)
                 settingsToggle(store.t("Network"), subtitle: "Show Network in the sidebar and menus", isOn: $store.showNetwork)
+                Divider().overlay(Theme.hairline)
+                settingsToggle("iPhone", subtitle: L("Look for a connected iPhone and show it in the sidebar"), isOn: $store.detectIPhone)
             }
 
             Text(L("Hiding a feature removes it from the sidebar and menus without deleting your saved items. Turn it back on anytime."))

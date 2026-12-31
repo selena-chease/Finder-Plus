@@ -18,7 +18,8 @@ struct BrowserContainerView: View {
             }
             Divider().overlay(Theme.stroke)
             if window.paneLayout != .single {
-                DualPaneActionBar(browser: window.focusedBrowser, otherBrowser: window.otherBrowser)
+                DualPaneActionBar(browser: window.showsTag ? window.tagged : window.focusedBrowser,
+                                  otherBrowser: window.otherShowsTag ? window.tagged : window.otherBrowser)
                 if let comparison = window.comparison { ComparisonBar(comparison: comparison) }
             }
             HStack(spacing: 0) {
@@ -33,7 +34,7 @@ struct BrowserContainerView: View {
                         InspectorDivider(width: $inspectorWidth, limit: inspectorLimit)
                             // Its handle is wider than the line and lies over the panel.
                             .zIndex(1)
-                        PreviewPane(browser: window.focusedBrowser.showsComputer ? window.focusedBrowser.drives : window.focusedBrowser)
+                        PreviewPane(browser: window.shownBrowser)
                             .frame(width: InspectorWidth.clamp(inspectorWidth, limit: inspectorLimit))
                     }
                     // Its own background lets what is behind it show through.
@@ -47,7 +48,8 @@ struct BrowserContainerView: View {
             .onGeometryChange(for: CGFloat.self) { InspectorWidth.limit(in: $0.size.width) } action: { inspectorLimit = $0 }
             .animation(Theme.motion(.easeInOut(duration: 0.24), reduce: reduceMotion), value: window.showPreview)
             Divider().overlay(Theme.stroke)
-            if window.focusedBrowser.showsComputer { ComputerStatusBar(model: window.focusedBrowser.drives) }
+            if window.showsTag { TagStatusBar(browser: window.tagged) }
+            else if window.focusedBrowser.showsComputer { ComputerStatusBar(model: window.focusedBrowser.drives) }
             else { StatusBar(browser: window.focusedBrowser) }
         }
         .background(Theme.windowBG)
@@ -128,16 +130,19 @@ struct BrowserContainerView: View {
     }
 }
 
-/// One pane: a folder, or the computer page.
+/// One pane: a folder, the computer page or a tag.
 private struct PaneContent: View {
     @ObservedObject var browser: BrowserModel
     let index: Int
     /// Where the pane is, when the tab is split.
     var showsPath = true
+    @EnvironmentObject var window: WindowState
 
     var body: some View {
         VStack(spacing: 0) {
-            if browser.showsComputer {
+            if window.tagPaneIndex == index, let tag = window.activeTab?.tagName {
+                TagResultsView(tagName: tag, paneIndex: index)
+            } else if browser.showsComputer {
                 if showsPath {
                     HStack(spacing: 6) {
                         Image(systemName: ComputerInfo.symbol)
@@ -649,7 +654,6 @@ struct HeaderActions: View {
 }
 
 /// View mode, sorting, grouping and pane layout of the folder, drives or tag shown.
-/// The page of a tag fills the window, without other panes or the inspector.
 struct BrowserTopBar: View {
     @ObservedObject var browser: BrowserModel
     var density = HeaderDensity.icons
@@ -676,24 +680,22 @@ struct BrowserTopBar: View {
                                active: browser.grouping != .none) { groupPicker }
                 }
                 .headerGroup()
-                if !browser.listsTagged { HStack(spacing: 2) { paneButtons }.headerGroup() }
+                HStack(spacing: 2) { paneButtons }.headerGroup()
             case .compact:
                 HStack(spacing: 2) {
                     HeaderMenu(symbol: browser.viewMode.symbol, title: "View as") { viewPicker }
                     HeaderMenu(symbol: "arrow.up.arrow.down", title: L10n.ui("Sort by") + " · " + L10n.ui("Group by"),
                                active: browser.grouping != .none) { arrangeItems }
-                    if !browser.listsTagged { paneButtons }
+                    paneButtons
                 }
                 .headerGroup()
             case .menus:
                 HeaderMenu(symbol: browser.viewMode.symbol, title: "View") {
                     viewPicker
                     arrangeItems
-                    if !browser.listsTagged {
-                        Divider()
-                        Menu("Pane layout") { layoutItems }
-                        Toggle("Inspector", isOn: $window.showPreview)
-                    }
+                    Divider()
+                    Menu("Pane layout") { layoutItems }
+                    Toggle("Inspector", isOn: $window.showPreview)
                 }
                 .headerGroup()
             }
@@ -1023,7 +1025,7 @@ struct TabChip: View {
     private var isActive: Bool { window.activeTabID == tab.id }
     private var tint: Color {
         TabColor.color(tab.colorName)
-            ?? tab.tagName.flatMap { FinderTag.color(for: $0) }
+            ?? tab.leadingTag.flatMap { FinderTag.color(for: $0) }
             ?? Theme.accent
     }
 
@@ -1509,6 +1511,7 @@ struct DualPaneActionBar: View {
         }
         .buttonStyle(.plain)
         .fixedSize()
+        .disabled(window.showsTag || window.otherShowsTag)
         .help("Marks what is different in the two folders")
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
@@ -1528,7 +1531,7 @@ struct DualPaneActionBar: View {
                 .hoverFill()
         }
         .buttonStyle(.plain)
-        .disabled(browser.selection.isEmpty || browser.showsComputer || otherBrowser.showsComputer)
+        .disabled(browser.selection.isEmpty || browser.showsComputer || otherBrowser.showsComputer || otherBrowser.listsTagged)
     }
 }
 
@@ -1679,7 +1682,7 @@ struct BrowserPane: View {
             case .tree:
                 FileTreeView(browser: browser)
             case .columns:
-                ColumnBrowserView(browser: browser, chain: columns, paneIndex: paneIndex)
+                ColumnBrowserView(browser: browser, chain: columns, paneIndex: paneIndex, takeKeyboard: takeKeyboardBack)
             case .gallery:
                 GalleryView(browser: browser, takeKeyboard: takeKeyboardBack)
             }
@@ -1879,9 +1882,21 @@ struct ColumnBrowserView: View {
     @ObservedObject var browser: BrowserModel
     @ObservedObject var chain: ColumnChain
     let paneIndex: Int
+    /// Gives the keyboard back to the pane after a click in the preview.
+    let takeKeyboard: () -> Void
     @EnvironmentObject var window: WindowState
+    @State private var widths = ColumnWidths.saved
+    @State private var viewport: CGFloat = 0
+
+    private static let previewID = "preview"
+
+    /// The file shown beside the columns. The inspector would show the same one.
+    private var previewed: FileItem? {
+        window.showPreview ? nil : browser.previewedInColumns
+    }
 
     var body: some View {
+        let previewed = previewed
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: true) {
                 HStack(spacing: 0) {
@@ -1949,20 +1964,39 @@ struct ColumnBrowserView: View {
                             }
                             }
                         }
-                        .frame(width: 235)
+                        .frame(width: widths[idx])
                         .contentShape(Rectangle())
                         .modifier(DeeperColumnDrop(folder: idx > 0 ? dirURL : nil))
                         .contextMenu { FolderContextMenu(directory: dirURL, browser: browser) }
                         .id(dirURL.path)
-                        Divider().overlay(Theme.stroke)
+                        ColumnDivider(width: Binding(get: { widths[idx] }, set: { widths[idx] = $0 })) { ColumnWidths.saved = widths }
+                            // Its handle is wider than the line and lies over both columns.
+                            .zIndex(1)
+                    }
+                    if let previewed {
+                        PreviewContent(item: previewed, resizable: true)
+                            .id(previewed.url)
+                            .returnsKeyboard(whenReplaced: previewed.url, to: takeKeyboard)
+                            .frame(width: widths.preview(beside: chain.folders.count, in: viewport))
+                            .id(Self.previewID)
                     }
                 }
                 .frame(maxHeight: .infinity, alignment: .leading)
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewport = $0 }
+            .onChange(of: previewed?.url) { _, url in
+                guard url != nil else { return }
+                // Once it is laid out.
+                Task {
+                    await Task.yield()
+                    withAnimation(Theme.motion(.easeOut(duration: 0.15))) { proxy.scrollTo(Self.previewID, anchor: .trailing) }
+                }
+            }
             // Moving with the keyboard keeps the newest column in sight.
             .onChange(of: browser.reveal) { _, request in
                 if let request { chain.follow(request.url, in: browser) }
-                if let last = chain.folders.last { proxy.scrollTo(last.path, anchor: .trailing) }
+                // A file brings its preview into view instead.
+                if self.previewed == nil, let last = chain.folders.last { proxy.scrollTo(last.path, anchor: .trailing) }
             }
         }
         .onAppear {
@@ -2010,6 +2044,80 @@ struct ColumnBrowserView: View {
         // Only a click brings ⌘ or ⇧ with it; files held over a folder open it plainly.
         let click = NSApp.currentEvent.flatMap { [.leftMouseDown, .leftMouseUp].contains($0.type) ? $0.modifierFlags : nil } ?? []
         chain.select(item, atColumn: idx, in: browser, flags: click)
+    }
+}
+
+/// How wide the columns are, by their place from the left. Remembered for every pane.
+struct ColumnWidths: Equatable {
+    static let key = "columnBrowserWidths"
+    static let standard: CGFloat = 235
+    static let minPreview: CGFloat = 300
+    private var chosen: [Int: CGFloat] = [:]
+
+    static func clamp(_ width: CGFloat) -> CGFloat { min(600, max(140, width)) }
+
+    subscript(column: Int) -> CGFloat {
+        get { chosen[column] ?? Self.standard }
+        set { chosen[column] = newValue == Self.standard ? nil : Self.clamp(newValue) }
+    }
+
+    /// The preview takes what the columns and their lines leave.
+    func preview(beside columns: Int, in total: CGFloat) -> CGFloat {
+        max(Self.minPreview, total - (0..<columns).reduce(0) { $0 + self[$1] + 1 })
+    }
+
+    static var saved: ColumnWidths {
+        get {
+            var widths = ColumnWidths()
+            for (column, width) in UserDefaults.standard.dictionary(forKey: key) as? [String: Double] ?? [:] {
+                if let column = Int(column) { widths[column] = width }
+            }
+            return widths
+        }
+        set {
+            UserDefaults.standard.set(Dictionary(uniqueKeysWithValues: newValue.chosen.map { (String($0.key), Double($0.value)) }), forKey: key)
+        }
+    }
+}
+
+/// The line after a column. Dragging it sets the width; a double-click restores the usual one.
+private struct ColumnDivider: View {
+    @Binding var width: CGFloat
+    let save: () -> Void
+    @State private var dragStart: CGFloat?
+
+    var body: some View {
+        Rectangle()
+            .fill(Theme.stroke)
+            .frame(width: 1)
+            .overlay {
+                Color.clear
+                    .frame(width: 8)
+                    .contentShape(Rectangle())
+                    .columnResizePointer()
+                    // In the window's coordinates: the line moves along with the pointer.
+                    .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                        .onChanged { value in
+                            let start = dragStart ?? width
+                            dragStart = start
+                            width = ColumnWidths.clamp(start + value.translation.width)
+                        }
+                        .onEnded { _ in
+                            dragStart = nil
+                            save()
+                        })
+                    .simultaneousGesture(TapGesture(count: 2).onEnded {
+                        width = ColumnWidths.standard
+                        save()
+                    })
+            }
+            .accessibilityElement()
+            .accessibilityLabel(Text("Columns"))
+            .accessibilityValue(Text(verbatim: "\(Int(width))"))
+            .accessibilityAdjustableAction { direction in
+                width = ColumnWidths.clamp(width + (direction == .increment ? 40 : -40))
+                save()
+            }
     }
 }
 
@@ -2178,6 +2286,13 @@ struct SelectionContextMenu: View {
     var body: some View { ItemContextMenu(urls: browser.targets(clicked: url), browser: browser) }
 }
 
+/// What a view measures: again for another folder or date of change, and when sizes are turned on or off.
+struct FolderToMeasure: Equatable {
+    var item: FileItem?
+    var url: URL?
+    let sizes: Bool
+}
+
 /// A folder card with its measured size. Only this view watches the size
 /// cache, so a new result redraws the cards on screen and not the whole grid.
 private struct MeasuredFolderCard: View {
@@ -2198,21 +2313,29 @@ private struct MeasuredFolderCard: View {
                    renaming: renaming, renameText: $renameText, commitRename: commitRename,
                    cancelRename: cancelRename, showInfo: showInfo)
             // Keyed on the item, so a changed modification date measures it again.
-            .task(id: item) { folderStats.request(item.url, modified: item.modified) }
+            .task(id: FolderToMeasure(item: item, sizes: folderStats.measuresSizes)) { await folderStats.measure(item.url, modified: item.modified) }
     }
 }
 
 /// The item count and size of a folder in list view, watching the size cache on its own.
 struct FolderItemCount: View {
     let url: URL
-    @EnvironmentObject var folderStats: FolderStats
-    @EnvironmentObject var store: AppStore
+    // Not from the environment: while the columns move, AppKit lays out the cells of a
+    // table once more that was just replaced by another view. Theirs is gone by then,
+    // and asking it for an object ends the app.
+    @ObservedObject var store: AppStore
+    @ObservedObject private var folderStats = FolderStats.shared
+
+    init(url: URL, store: AppStore) {
+        self.url = url
+        self.store = store
+    }
 
     var body: some View {
         Text(folderStats.stats[url]?.summary ?? "")
             .font(.system(size: 11.5))
             .foregroundStyle(Theme.secondary)
-            .task(id: url) { folderStats.request(url) }
+            .task(id: FolderToMeasure(url: url, sizes: folderStats.measuresSizes)) { await folderStats.measure(url) }
     }
 }
 
@@ -2286,7 +2409,7 @@ struct CardName: View {
             if let mark, mark != .same {
                 ComparisonSymbol(status: mark).help(mark.label).accessibilityLabel(mark.label)
             }
-            if !item.tags.isEmpty { NativeTagDots(item: item, size: 8) }
+            if !item.tags.isEmpty { NativeTagDots(item: item, size: 9.5) }
             Text(item.name)
                 .font(.system(size: 12, weight: .medium))
                 .multilineTextAlignment(.center)
@@ -2469,10 +2592,10 @@ struct FileListView: View {
 
     var body: some View {
         FileTable(browser: browser, rows: browser.items, nameWidth: (220, 320)) { item in
-            NameCell(item: item, browser: browser)
-                // As in the tree. With a cell lower than the row, the table measured
+            NameCell(item: item, browser: browser, large: true)
+                // One height for all. With a cell lower than the row, the table measured
                 // every row again while scrolling, which made it stutter.
-                .frame(height: 18)
+                .frame(height: 34)
                 .background {
                     FileListRowStripe(color: Theme.listRowBackground(
                         alternate: browser.alternateRows.contains(item.id), dark: colorScheme == .dark))
@@ -2561,10 +2684,19 @@ struct FileListRowStripe: NSViewRepresentable {
 struct NameCell: View {
     let item: FileItem
     let browser: BrowserModel
+    /// With a thumbnail, as in the list; the lines of the tree are low.
+    var large = false
 
     var body: some View {
-        HStack(spacing: 7) {
-            if ProtectedArchive.isProtected(item.url) {
+        HStack(spacing: large ? 10 : 7) {
+            if large {
+                Group {
+                    if item.drive != nil { DriveIcon(item: item, size: 28) }
+                    else if item.isBrowsable { FolderIcon(url: item.url, color: Theme.accent, width: 28) }
+                    else { FileThumbnail(url: item.url, size: 28, corner: 5, modified: item.modified) }
+                }
+                .frame(width: 28, height: 28)
+            } else if ProtectedArchive.isProtected(item.url) {
                 Image(systemName: "lock.shield.fill").font(.system(size: 13)).foregroundStyle(Theme.accentText)
             } else if item.drive != nil {
                 DriveIcon(item: item, size: 16)
@@ -2576,7 +2708,7 @@ struct NameCell: View {
                     .frame(width: 16, height: 16)
             }
             Text(item.name)
-                .font(.system(size: 12))
+                .font(large ? .system(size: 12.5, weight: .medium) : .system(size: 12))
                 .foregroundStyle(Theme.text)
                 .lineLimit(1)
                 .opacity(item.isHidden ? 0.55 : 1)
@@ -2584,7 +2716,7 @@ struct NameCell: View {
             // As in Finder, at the end of the column, so the dots of all rows line up.
             if !item.tags.isEmpty {
                 Spacer(minLength: 0)
-                NativeTagDots(item: item, size: 7)
+                NativeTagDots(item: item, size: 8.5)
             }
         }
     }

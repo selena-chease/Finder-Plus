@@ -678,6 +678,8 @@ import Foundation
         state.finderInfoWindow = true
         state.showItemCards = false
         state.showFolderInfoButton = false
+        state.showFolderSizes = false
+        state.detectIPhone = false
         state.searchViews = ["Documents": "gallery"]
         state.fullDiskAccessDeclined = true
         state.showSidebarShelf = false
@@ -711,6 +713,28 @@ import Foundation
         return state
     }
 
+    /// The icon is drawn once, and written to the app only when it isn't there yet.
+    @MainActor static func appIcon() throws {
+        let store = AppStore()
+        let drawn = store.appIconImage
+        store.applyAppIcon()
+        let same = store.appIconImage === drawn && drawn.size.width > 0
+        store.appIcon = AppIconVariant.finderDark.rawValue
+        Unit.check("AS-33", same && store.appIconImage !== drawn, same)
+
+        let root = try Unit.scratch("app-icon"), app = root.appendingPathComponent("QA.app", isDirectory: true)
+        try fm.createDirectory(at: app.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+        let suite = "FinderPlusTests-icon-\(UUID().uuidString)", defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let dark = AppIconVariant.finderDark, glass = AppIconVariant.glassFolder, usual = AppIconVariant.finderPlus
+        func save(_ icon: AppIconVariant) -> Bool { AppStore.saveIcon(icon, icon.image(size: 64), on: app, defaults: defaults) }
+        var got = [save(usual), save(dark), save(dark), save(glass), save(glass)]
+        // An update replaces the app, and the icon is gone with the old one.
+        try fm.removeItem(at: app.appendingPathComponent("Icon\r"))
+        got += [save(glass), save(glass), save(usual), save(usual)]
+        Unit.check("AS-34", got == [false, true, false, true, false, true, false, true, false], got)
+    }
+
     static func fields(_ state: PersistedState) throws -> [String: String] {
         let object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as? [String: Any] ?? [:]
         return try object.mapValues {
@@ -736,11 +760,13 @@ import Foundation
 
         try Data(#"{"folderBookmarks":[],"workspaces":[],"webBookmarks":[],"networkServers":[],"pinnedFolders":[],"recentPaths":[],"folderNotes":{}}"#.utf8).write(to: url)
         let old = AppStore()
-        Unit.check("AS-14", old.appearance == "dark" && old.iconDensity == "medium" && old.restoreTabs && old.showItemCards && old.showFolderInfoButton && !old.finderInfoWindow
+        Unit.check("AS-14", old.appearance == "dark" && old.iconDensity == "medium" && old.restoreTabs && old.showItemCards && old.showFolderInfoButton && old.showFolderSizes && old.detectIPhone && !old.finderInfoWindow
             && old.showSidebarShelf && old.showWorkspaces && old.showCollections && old.showFavorites && old.showNetwork
             && old.tabBarPosition == "top" && old.language == "system" && old.themeAccent == Theme.defaultAccent
             && old.enabledWidgets == HomeWidgets.defaults && old.collections.isEmpty
             && !fm.enumeratorNames(support).contains { $0.hasPrefix("store.corrupt-") })
+
+        try appIcon()
 
         var before = PersistedState()
         before.customLocationPaths = ["/custom"]

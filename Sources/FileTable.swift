@@ -103,6 +103,11 @@ final class ListColumns: ObservableObject {
     }
 }
 
+enum FileTableInset {
+    /// What AppKit leaves free before the first column.
+    static let leading: CGFloat = 10
+}
+
 /// The table of the list and the tree. A click on a column's title sorts by it,
 /// another one turns the order around; a right-click chooses the columns.
 struct FileTable<Row: FileRow, Name: View>: View {
@@ -139,6 +144,10 @@ struct FileTable<Row: FileRow, Name: View>: View {
     var body: some View {
         ScrollViewReader { proxy in
             table
+                // The table insets its rows, and draws a line there while it is sorted by the
+                // first column. Both are cut off.
+                .padding(.leading, -FileTableInset.leading)
+                .clipped()
                 // The custom colors belong only to real file rows, not AppKit's
                 // synthetic empty stripes beneath the last item.
                 .alternatingRowBackgrounds(.disabled)
@@ -251,7 +260,7 @@ struct FileTable<Row: FileRow, Name: View>: View {
     private var sizeColumn: some TableColumnContent<Row, Sort> {
         column(.size, title: store.t("Size"), min: 70, ideal: 140) { item in
             if let drive = item.drive { DriveSpaceText(drive: drive) }
-            else if item.isBrowsable { FolderItemCount(url: item.url) }
+            else if item.isBrowsable { FolderItemCount(url: item.url, store: store) }
             else { detail(Formatters.size(item.size)) }
         }
     }
@@ -260,7 +269,7 @@ struct FileTable<Row: FileRow, Name: View>: View {
         column(.tags, min: 80, ideal: 140) { item in
             if !item.tags.isEmpty {
                 HStack(spacing: 5) {
-                    NativeTagDots(item: item, size: 7)
+                    NativeTagDots(item: item, size: 8.5)
                     detail(item.tags.joined(separator: ", "))
                 }
             }

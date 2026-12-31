@@ -1,13 +1,38 @@
 # Changes
 
-## Wider inspector, and the Mac in it, 31 December 2026
+## Panes and the inspector on tag pages, 31 December 2026
 
-- Drag the left edge of the **inspector** to set its width, from 240 to 560 points. The app remembers it, and a double-click on the edge restores the original width. In a narrow window the files keep their room.
-- On the Computer page with nothing selected, the inspector shows the Mac instead of only an icon: how full each drive is, the chip, the memory and how much is in use, the battery, the uptime, the displays and the model, with a button to **About This Mac**.
+- The bar at the top has the **pane layout** and the **inspector** on tag pages too, as do **⌘D** and **⇧⌘P**.
+- In a split tab a tag takes the active pane, as the Computer page does, and the folders stay beside it. Files can be copied or moved from the tag to the next pane with **F5** and **F6**. A tab shows one tag at a time.
+- Swap Panes, saved layouts and restored tabs keep the tag in its pane.
+- **Open in New Panel** on a tag page opens the folder beside the tag instead of in its place.
+
+## Less work at startup and in folders, 31 December 2026
+
+- New switch: **Settings → Appearance → Folder sizes**. When off, folders show only how many items they have, and nothing is looked through for its size: not in the lists and icons, the inspector or the total of a workspace. Get Info and Space Lens still measure. On by default.
+- New switch: **Settings → Features → iPhone**. When off, the app doesn't look for a connected iPhone. On by default.
+- Folder sizes are no longer measured for a folder you have left, so those of the folder you open don't wait behind them.
+- A chosen app icon is drawn once at startup instead of four times, and written to the app only when it isn't there yet.
+- The shared folders of a connected server are read when its row in the sidebar is opened, not at startup.
+- Finder's tag list is read once at startup instead of twice, and items are sorted into dates only while grouped by Date Created.
+
+## Larger list, and previews in Columns, 31 December 2026
+
+- **List** has higher rows with a thumbnail of each file, in folders, on the Computer page and on tag pages. **Tree** keeps its low rows.
+- **Columns** shows a preview of the selected file on the right. With the inspector open the file is previewed there only.
+- The columns can be made wider or narrower by dragging the line after them, from 140 to 600 points. The app remembers the widths; a double-click restores the usual one.
+- In List and Tree, the rows start at the edge, without the line that stood before the first column while sorted by name.
+- Tag dots are about 20% larger in Icons, List and Tree.
+- Fixed: the app could quit when the view was changed while the columns of List or Tree were still moving.
 
 ## Wider tabs, 31 December 2026
 
 - With many tabs open, **Finder** and **Legacy** tabs shrink to 120 points instead of 96 before they start to scroll, so more of each title fits.
+
+## Wider inspector, and the Mac in it, 31 December 2026
+
+- Drag the left edge of the **inspector** to set its width, from 240 to 560 points. The app remembers it, and a double-click on the edge restores the original width. In a narrow window the files keep their room.
+- On the Computer page with nothing selected, the inspector shows the Mac instead of only an icon: how full each drive is, the chip, the memory and how much is in use, the battery, the uptime, the displays and the model, with a button to **About This Mac**.
 
 ## Finder Dark icon, 31 December 2026
 

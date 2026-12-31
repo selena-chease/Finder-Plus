@@ -7,7 +7,7 @@ struct FilesApp: App {
     // Held, not observed: a change in either must redraw the views that read
     // it, not the whole scene graph of every window.
     @State private var store = AppStore()
-    @State private var folderStats = FolderStats()
+    @State private var folderStats = FolderStats.shared
 
     init() {
         // The app has tabs of its own. Those of macOS would add “Show Tab Bar” and
@@ -317,7 +317,7 @@ struct DetailView: View {
                 PageWidthKeeper { InlineSearchView(embedded: false) }
                     .transition(.opacity)
             } else if window.showsPanes {
-                // Folders and the computer page, so that the panes stay when the active one changes.
+                // Folders, the computer page and tags, so that the panes stay when the active one changes.
                 BrowserContainerView()
             } else {
                 PageWidthKeeper { page }
@@ -361,14 +361,6 @@ struct DetailView: View {
             AboutMacView()
         case .allTags:
             AllTagsView()
-        case .tag(let name):
-            VStack(spacing: 0) {
-                if store.tabBarPosition != "side" {
-                    BrowserTabBar()
-                    Divider().overlay(Theme.stroke)
-                }
-                TagResultsView(tagName: name)
-            }
         case .vault(let id):
             if let collection = store.collections.first(where: { $0.id == id }) {
                 if collection.isMemories { MemoriesView(collectionID: id).id(id) }
@@ -381,7 +373,7 @@ struct DetailView: View {
         case .markdown(let url):
             MarkdownPageView(url: url, onBack: { window.closeMarkdown() })
                 .id(url)
-        case .folder, .location, .trash, .network, .computer:
+        case .folder, .location, .trash, .network, .computer, .tag:
             EmptyView() // Shown as panes.
         }
     }
@@ -741,7 +733,7 @@ struct FilesCommands: Commands {
             Divider()
             Button(window?.dualPane == true ? "Single Pane" : "Dual Pane") { window?.dualPane.toggle() }
                 .keyboardShortcut("d")
-                .disabled(window?.canSetPaneLayout != true)
+                .disabled(window == nil)
             if window?.paneLayout.paneCount == 2 {
                 Button("Swap Panes") { window?.swapPanes() }
                     .keyboardShortcut("u")
@@ -757,7 +749,7 @@ struct FilesCommands: Commands {
                                                                 set: { _ in window?.setPaneLayout(layout) }))
                 }
             }
-            .disabled(window?.canSetPaneLayout != true)
+            .disabled(window == nil)
             Divider()
             Toggle("as Icons", isOn: shows(.icons))
                 .keyboardShortcut("1")

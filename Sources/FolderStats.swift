@@ -2,6 +2,9 @@ import Foundation
 
 @MainActor
 final class FolderStats: ObservableObject {
+    /// The one of the app.
+    static let shared = FolderStats()
+
     struct Stat {
         let count: Int
         let size: Int64
@@ -12,6 +15,13 @@ final class FolderStats: ObservableObject {
         /// False when the folder holds more than was counted: the size is then
         /// the least it can be.
         var complete = true
+        /// False when only the items were counted: the size was not asked for.
+        var sized = true
+
+        /// The same without the size.
+        var countOnly: Stat {
+            Stat(count: count, size: 0, dominant: dominant, symbol: symbol, readable: readable, sized: false)
+        }
 
         /// Empty for zero: the folder is empty, or its size is not known.
         /// "≥" marks a size that is at least this much.
@@ -28,13 +38,29 @@ final class FolderStats: ObservableObject {
     }
 
     @Published private(set) var stats: [URL: Stat] = [:]
+    /// Whether folders are looked through for their size, or only their items counted.
+    /// Views have this in the id of their `task`, so they ask again when it changes.
+    @Published var measuresSizes = true {
+        didSet {
+            guard measuresSizes != oldValue else { return }
+            // What is being measured now is done anew, the other way.
+            running.values.forEach { $0.cancel() }
+            guard !measuresSizes else { return }
+            stats = stats.mapValues(\.countOnly)
+            finished = finished.mapValues(\.countOnly)
+        }
+    }
     private var queued: [URL] = []
     private var queuedSet: Set<URL> = []
-    private var activeCount = 0
+    private var running: [URL: Task<Stat, Never>] = [:]
+    /// The views waiting for a folder, and the folders asked for without waiting.
+    private var waiting: [URL: [UUID: CheckedContinuation<Void, Never>]] = [:]
+    private var kept: Set<URL> = []
     private var stale: Set<URL> = []
     private var latestModified: [URL: Date] = [:]
     private var computedFor: [URL: Date] = [:]
-    private let maxConcurrent = 2
+    /// Tests set it to 0 to hold the queue.
+    var maxConcurrent = 2
     /// Results wait here briefly, so a folder full of folders redraws a few
     /// times instead of once per measured folder.
     private var finished: [URL: Stat] = [:]
@@ -43,6 +69,44 @@ final class FolderStats: ObservableObject {
     /// `modified` is the folder's modification date as last listed. A folder
     /// whose date has changed since its stats were computed is measured again.
     func request(_ url: URL, modified: Date? = nil) {
+        ask(url, modified: modified)
+        if queuedSet.contains(url) { kept.insert(url) }
+    }
+
+    /// The same for the `task` of a view, which ends once the folder is measured.
+    /// When the view goes first, and nobody else waits, the folder is not measured:
+    /// those of the folder opened next would have to wait for it.
+    func measure(_ url: URL, modified: Date? = nil) async {
+        guard !Task.isCancelled else { return }
+        ask(url, modified: modified)
+        guard queuedSet.contains(url) else { return }
+        let id = UUID()
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                waiting[url, default: [:]][id] = continuation
+                // Cancelled before it was noted here, so `onCancel` may have found nothing.
+                if Task.isCancelled { leave(url, id) }
+            }
+        } onCancel: { Task { @MainActor in self.leave(url, id) } }
+    }
+
+    private func leave(_ url: URL, _ id: UUID) {
+        guard let continuation = waiting[url]?.removeValue(forKey: id) else { return }
+        continuation.resume()
+        guard waiting[url]?.isEmpty == true else { return }
+        waiting[url] = nil
+        guard !kept.contains(url) else { return }
+        if let task = running[url] {
+            task.cancel()
+        } else if let index = queued.firstIndex(of: url) {
+            queued.remove(at: index)
+            queuedSet.remove(url)
+        }
+    }
+
+    private func isWanted(_ url: URL) -> Bool { kept.contains(url) || waiting[url] != nil }
+
+    private func ask(_ url: URL, modified: Date?) {
         // A folder first measured without a date (list rows, the preview pane)
         // takes the first date seen, so that later changes are still noticed.
         if let modified, computedFor[url] == nil, stats[url] != nil || finished[url] != nil {
@@ -50,7 +114,8 @@ final class FolderStats: ObservableObject {
         }
         let changed = modified != nil && computedFor[url] != nil && computedFor[url] != modified
         if let modified { latestModified[url] = modified }
-        guard changed || (stats[url] == nil && finished[url] == nil && !queuedSet.contains(url)) else { return }
+        let known = finished[url] ?? stats[url]
+        guard changed || ((known == nil || (measuresSizes && known?.sized == false)) && !queuedSet.contains(url)) else { return }
         enqueue(url)
     }
 
@@ -67,21 +132,28 @@ final class FolderStats: ObservableObject {
     }
 
     private func drain() {
-        while activeCount < maxConcurrent, !queued.isEmpty {
+        while running.count < maxConcurrent, !queued.isEmpty {
             let url = queued.removeFirst()
             let modified = latestModified[url]
-            activeCount += 1
+            let sizes = measuresSizes
+            let work = Task.detached(priority: .utility) { Self.compute(url, sizes: sizes) }
+            running[url] = work
             Task {
-                let stat = await Task.detached(priority: .utility) {
-                    Self.compute(url)
-                }.value
-                activeCount -= 1
-                publish(stat, for: url)
-                computedFor[url] = modified
-                if stale.remove(url) != nil {
+                let stat = await work.value
+                running[url] = nil
+                // Given up halfway, or measured the way it was set before.
+                let useless = work.isCancelled || sizes != measuresSizes
+                if !useless {
+                    publish(stat, for: url)
+                    computedFor[url] = modified
+                }
+                let changed = stale.remove(url) != nil
+                if changed || useless, isWanted(url) {
                     queued.append(url)
                 } else {
                     queuedSet.remove(url)
+                    kept.remove(url)
+                    waiting.removeValue(forKey: url)?.values.forEach { $0.resume() }
                 }
                 drain()
             }
@@ -101,8 +173,7 @@ final class FolderStats: ObservableObject {
         }
     }
 
-    nonisolated private static func compute(_ url: URL) -> Stat {
-        let sources = SystemApplications.sources(of: url) + CloudDrive.linkedFolders(in: url)
+    nonisolated private static func compute(_ url: URL, sizes: Bool) -> Stat {
         var children: [URL] = []
         do {
             children = try SystemApplications.contents(
@@ -111,10 +182,10 @@ final class FolderStats: ObservableObject {
                 options: [.skipsHiddenFiles]
             )
         } catch CocoaError.fileReadNoPermission {
-            return Stat(count: 0, size: 0, dominant: .folders, symbol: "folder.fill", readable: false)
+            return Stat(count: 0, size: 0, dominant: .folders, symbol: "folder.fill", readable: false, sized: sizes)
         } catch {}
         var complete = true
-        let size = usedSpace(ofVolume: url) ?? sources.reduce(Int64(0)) { sum, source in
+        let size = !sizes ? 0 : usedSpace(ofVolume: url) ?? (SystemApplications.sources(of: url) + CloudDrive.linkedFolders(in: url)).reduce(Int64(0)) { sum, source in
             let measured = FileOps.measure(source, maxFiles: 4_000)
             if !measured.complete { complete = false }
             return sum + measured.size
@@ -141,7 +212,7 @@ final class FolderStats: ObservableObject {
         }
         let dominant = counts.max { $0.value < $1.value }?.key ?? .folders
         let symbol = symbolFor(folder: url, dominant: dominant, children: children)
-        return Stat(count: children.count, size: size, dominant: dominant, symbol: symbol, complete: complete)
+        return Stat(count: children.count, size: size, dominant: dominant, symbol: symbol, complete: complete, sized: sizes)
     }
 
     /// The space in use on a drive, which macOS knows without a look at its

@@ -236,22 +236,24 @@ struct WorkspaceView: View {
                     activeTab = updated.kind == .note ? .notes : .webpages
                 }
             }
-            .task(id: ws.paths) {
-                let paths = ws.paths
+            .task(id: ws.paths + [String(store.showFolderSizes)]) {
+                let paths = ws.paths, sizes = store.showFolderSizes
                 let summary = await Task.detached(priority: .utility) { () -> (Int64, Date?) in
                     var total: Int64 = 0
                     var latest: Date?
+                    var complete = true
                     for path in paths {
                         let url = URL(fileURLWithPath: path)
                         let rv = try? url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey])
                         if let m = rv?.contentModificationDate, latest == nil || m > latest! { latest = m }
                         if rv?.isDirectory == true {
-                            total += FileOps.directorySize(url, maxFiles: 3000)
+                            if sizes { total += FileOps.directorySize(url, maxFiles: 3000) } else { complete = false }
                         } else {
                             total += Int64(rv?.fileSize ?? 0)
                         }
                     }
-                    return (total, latest)
+                    // The files alone would pass for the size of everything.
+                    return (complete ? total : 0, latest)
                 }.value
                 totalSize = summary.0
                 lastModified = summary.1
@@ -390,7 +392,7 @@ struct WorkspaceView: View {
         .padding(12)
         .fileOSCard(chrome: store.showItemCards)
         .contentShape(RoundedRectangle(cornerRadius: Theme.cardRadius))
-        .task(id: item.url) { folderStats.request(item.url, modified: item.modified) }
+        .task(id: FolderToMeasure(url: item.url, sizes: folderStats.measuresSizes)) { await folderStats.measure(item.url, modified: item.modified) }
         .onTapGesture(count: 2) { window.openFolder(item.url) }
         .contextMenu {
             Button("Open Folder") { window.openFolder(item.url) }

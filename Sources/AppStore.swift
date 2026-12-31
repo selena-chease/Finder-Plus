@@ -101,6 +101,8 @@ struct PersistedTab: Codable, Hashable {
     var showsComputer: Bool? = nil
     /// The same for the panes in `panePaths`.
     var panesShowComputer: [Bool]? = nil
+    /// The pane that shows the tag.
+    var tagPane: Int? = nil
 }
 
 struct SavedLayout: Identifiable, Codable, Hashable {
@@ -110,6 +112,9 @@ struct SavedLayout: Identifiable, Codable, Hashable {
     var paths: [String]
     /// The panes at the computer page, as indices of `paths`.
     var computerPanes: [Int]? = nil
+    /// A tag shown in one of the panes, and which one.
+    var tagName: String? = nil
+    var tagPane: Int? = nil
 }
 
 struct PersistedState: Codable {
@@ -146,6 +151,8 @@ struct PersistedState: Codable {
     var finderInfoWindow: Bool?
     var showItemCards: Bool?
     var showFolderInfoButton: Bool?
+    var showFolderSizes: Bool?
+    var detectIPhone: Bool?
     var searchViews: [String: String]?
     var fullDiskAccessDeclined: Bool?
     var showSidebarShelf: Bool?
@@ -234,6 +241,10 @@ final class AppStore: ObservableObject {
     @Published var showItemCards = true { didSet { save() } }
     /// The info button on folder icons in icon view.
     @Published var showFolderInfoButton = true { didSet { save() } }
+    /// Off, folders show how many items they have, and nothing looks through them for their size.
+    @Published var showFolderSizes = true { didSet { FolderStats.shared.measuresSizes = showFolderSizes; save() } }
+    /// Off, the app doesn't look for a connected iPhone.
+    @Published var detectIPhone = true { didSet { save() } }
     /// Views chosen for kinds of search results, where not the default one.
     @Published private(set) var searchViews: [String: String] = [:] { didSet { save() } }
     /// The user chose "Not Now" on the first-start Full Disk Access screen.
@@ -283,7 +294,8 @@ final class AppStore: ObservableObject {
     @Published var appIcon = AppIconVariant.finderPlus.rawValue {
         didSet {
             save()
-            applyAppIcon()
+            // Whoever loads the settings applies the icon after them.
+            if !isLoading { applyAppIcon() }
         }
     }
 
@@ -310,7 +322,9 @@ final class AppStore: ObservableObject {
     /// The standard user folders, listed under Locations.
     @Published private(set) var userFolders: [URL] = AppStore.standardFolders
     @Published private(set) var cachedICloudDrive: URL?
-    @Published var appIconImage: NSImage = AppIconVariant.finderPlus.image(size: 256)
+    @Published private(set) var appIconImage = NSImage()
+    /// The one `appIconImage` shows.
+    private var drawnIcon: AppIconVariant?
 
     private var saveWorkItem: DispatchWorkItem?
     private let saveQueue = DispatchQueue(label: "com.kristof.finderplus.store.save", qos: .utility)
@@ -404,6 +418,8 @@ final class AppStore: ObservableObject {
         finderInfoWindow = state.finderInfoWindow ?? false
         showItemCards = state.showItemCards ?? true
         showFolderInfoButton = state.showFolderInfoButton ?? true
+        showFolderSizes = state.showFolderSizes ?? true
+        detectIPhone = state.detectIPhone ?? true
         searchViews = state.searchViews ?? [:]
         fullDiskAccessDeclined = state.fullDiskAccessDeclined ?? false
         showSidebarShelf = state.showSidebarShelf ?? true
@@ -472,8 +488,9 @@ final class AppStore: ObservableObject {
         isLoading = true
         apply(state)
         isLoading = false
+        applyAppIcon()
         for key in ["spaceLensSunburst", "tagResultsViewMode", AllTagsViewMode.key,
-                    AllTagsSort.key, AllTagsSort.descendingKey, GalleryPreviewSize.key] { UserDefaults.standard.removeObject(forKey: key) }
+                    AllTagsSort.key, AllTagsSort.descendingKey, GalleryPreviewSize.key, ColumnWidths.key] { UserDefaults.standard.removeObject(forKey: key) }
         ListColumns.files.reset()
         ListColumns.drives.reset()
         ListColumns.tagged.reset()
@@ -530,6 +547,7 @@ final class AppStore: ObservableObject {
         isLoading = true
         change()
         isLoading = false
+        applyAppIcon()
         save(immediately: true)
     }
 
@@ -568,6 +586,8 @@ final class AppStore: ObservableObject {
         state.finderInfoWindow = finderInfoWindow
         state.showItemCards = showItemCards
         state.showFolderInfoButton = showFolderInfoButton
+        state.showFolderSizes = showFolderSizes
+        state.detectIPhone = detectIPhone
         state.searchViews = searchViews
         state.fullDiskAccessDeclined = fullDiskAccessDeclined
         state.showSidebarShelf = showSidebarShelf
@@ -1020,22 +1040,38 @@ final class AppStore: ObservableObject {
         L10n.t(key, language: language)
     }
 
+    /// Shows the chosen icon. It is drawn only when another one was chosen, also when
+    /// this is asked again for each window.
     func applyAppIcon() {
         let variant = AppIconVariant.from(appIcon)
-        let img = variant.image(size: 512)
-        appIconImage = img
-        NSApp?.applicationIconImage = img
-        guard !isLoading else { return }
-        let bundleURL = Bundle.main.bundleURL
-        guard bundleURL.pathExtension.lowercased() == "app" else { return }
-        let bundlePath = bundleURL.path
-        let customIconPath = bundleURL.appendingPathComponent("Icon\r").path
-        let iconForBundle: NSImage? = variant == .finderPlus ? nil : img
-        Task.detached(priority: .utility) {
-            if iconForBundle == nil && !FileManager.default.fileExists(atPath: customIconPath) { return }
-            NSWorkspace.shared.setIcon(iconForBundle, forFile: bundlePath, options: [])
-            NSWorkspace.shared.noteFileSystemChanged(bundlePath)
+        guard variant != drawnIcon else {
+            // The app was not there yet when the settings were loaded.
+            if let app = NSApp, app.applicationIconImage !== appIconImage { app.applicationIconImage = appIconImage }
+            return
         }
+        drawnIcon = variant
+        let image = variant.image(size: 512)
+        appIconImage = image
+        NSApp?.applicationIconImage = image
+        let bundle = Bundle.main.bundleURL
+        guard bundle.pathExtension.lowercased() == "app" else { return }
+        // One after the other, so the icon chosen last stays.
+        saveQueue.async { Self.saveIcon(variant, image, on: bundle) }
+    }
+
+    /// Puts the icon on the app itself, for Finder and the Dock, unless it has it already.
+    /// An update replaces the app, and its icon with it. Says whether anything was written.
+    @discardableResult
+    nonisolated static func saveIcon(_ variant: AppIconVariant, _ image: NSImage, on bundle: URL, defaults: UserDefaults = .standard) -> Bool {
+        let key = "bundleIcon", wanted = variant.rawValue + "|" + bundle.path
+        let exists = FileManager.default.fileExists(atPath: bundle.appendingPathComponent("Icon\r").path)
+        // The usual icon is the app's own, without one put on it.
+        let custom = variant != .finderPlus
+        guard custom ? !exists || defaults.string(forKey: key) != wanted : exists else { return false }
+        guard NSWorkspace.shared.setIcon(custom ? image : nil, forFile: bundle.path, options: []) else { return false }
+        defaults.set(wanted, forKey: key)
+        NSWorkspace.shared.noteFileSystemChanged(bundle.path)
+        return true
     }
 
     // MARK: - Installed tools detection

@@ -390,7 +390,7 @@ extension WindowState {
     /// The comparison of two panes of the active tab, if it is on.
     var comparison: PaneComparison? { showsPanes ? activeTab?.comparison : nil }
 
-    var canCompareFolders: Bool { showsPanes && paneLayout != .single }
+    var canCompareFolders: Bool { showsPanes && paneLayout != .single && !showsTag && !otherShowsTag }
 
     /// Compares the active pane with the next one, the one files are copied to.
     func toggleComparison() {

@@ -1135,3 +1135,6 @@
 "Memory" = "メモリ";
 "Memory in use" = "使用中のメモリ";
 "Battery" = "バッテリー";
+"Folder sizes" = "フォルダのサイズ";
+"Measure the folders on screen. When off, only their items are counted, which is faster on slow and network drives" = "画面上のフォルダのサイズを計算します。オフにすると項目数だけを数えるため、低速なドライブやネットワークドライブで速くなります";
+"Look for a connected iPhone and show it in the sidebar" = "接続されたiPhoneを探してサイドバーに表示します";

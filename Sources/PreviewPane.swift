@@ -24,7 +24,7 @@ struct PreviewPane: View {
                 ComputerInspector(browser: browser)
             } else {
                 CurrentFolderInspector(browser: browser)
-                    .id(browser.directory)
+                    .id(browser.tagName ?? browser.directory.path)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -433,6 +433,7 @@ struct FolderGlanceView: View {
     var body: some View {
         ScrollView { content }
             .task(id: folder.url) { await load() }
+            .task(id: FolderToMeasure(url: folder.url, sizes: folderStats.measuresSizes)) { await folderStats.measure(folder.url) }
     }
 
     private var content: some View {
@@ -591,7 +592,6 @@ struct FolderGlanceView: View {
 
     private func load() async {
         loaded = false
-        folderStats.request(folder.url)
         let url = folder.url
         let work = Task.detached(priority: .userInitiated) { () -> ([FolderTreeNode], [FileItem]) in
             let children = DirectoryLoader.sort(DirectoryLoader.load(url, showHidden: false), by: .name, ascending: true)
@@ -761,7 +761,8 @@ struct CurrentFolderInspector: View {
                     }
                 }
 
-                if !browser.files.isEmpty {
+                // A tag is not a folder that could be tidied.
+                if !browser.files.isEmpty, !browser.listsTagged {
                     Button {
                         window.tidyFolder(browser.directory)
                     } label: {
@@ -777,12 +778,12 @@ struct CurrentFolderInspector: View {
             }
             .padding(14)
         }
-        .task(id: browser.items.count) {
+        .task(id: [browser.items.count, store.showFolderSizes ? 1 : 0]) {
             // A folder that is filling up or being filtered changes its count many
             // times a second; one measurement after it settles is enough.
             try? await Task.sleep(nanoseconds: 250_000_000)
             guard !Task.isCancelled else { return }
-            let items = browser.items
+            let items = browser.items, sizes = store.showFolderSizes
             let work = Task.detached(priority: .utility) { () -> (Int64, Bool, [SpaceShare], [FileItem], [FileItem]) in
                 var folders: [SpaceShare] = []
                 var kinds: [String: (Int64, Color)] = [:]
@@ -791,6 +792,7 @@ struct CurrentFolderInspector: View {
                 for item in items {
                     if Task.isCancelled { break }
                     if item.isBrowsable {
+                        guard sizes else { complete = false; continue }
                         let measured = FileOps.measure(item.url, maxFiles: 4000)
                         total += measured.size
                         if !measured.complete { complete = false }

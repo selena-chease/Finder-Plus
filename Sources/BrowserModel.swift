@@ -172,6 +172,12 @@ final class BrowserModel: ObservableObject {
         return found.isEmpty && viewMode == .columns ? deeperSelection.filter { selection.contains($0.url) } : found
     }
 
+    /// The file the column view shows a preview of: the only one selected, and no folder.
+    var previewedInColumns: FileItem? {
+        guard selection.count == 1, let item = selectedItems.first, !item.isBrowsable, !item.isNetwork else { return nil }
+        return item
+    }
+
     /// What is selected in a deeper column, which the listing doesn't have.
     var deeperSelection: [FileItem] = []
 
@@ -764,7 +770,7 @@ final class BrowserModel: ObservableObject {
             guard !Task.isCancelled else { return nil }
             return Listing(items: sorted, index: index, folders: sorted.filter(\.isBrowsable), files: files,
                            alternateRows: rows,
-                           dateGroups: Self.dates(sorted) { $0.created ?? $0.modified }, tagGroups: Self.tags(sorted),
+                           dateGroups: group == .date ? Self.dates(sorted) { $0.created ?? $0.modified } : [], tagGroups: Self.tags(sorted),
                            itemGroups: Self.sections(sorted, by: group), treeRows: rowsOfTree, treeIndex: treeIndex)
         }
         preparation = task

@@ -254,8 +254,8 @@ final class FinderTagCatalog: NSObject, ObservableObject {
         publish()
     }
 
+    /// Finder's own list was read when this was made.
     func start() {
-        refreshPreferences()
         guard query == nil else { return }
         let q = NSMetadataQuery()
         q.predicate = NSPredicate(format: "kMDItemUserTags LIKE %@", "*")
@@ -439,13 +439,21 @@ extension ViewMode {
 /// The page of a tag. Its items behave like those of a folder, wherever they are.
 struct TagResultsView: View {
     let tagName: String
+    var paneIndex = 0
     @EnvironmentObject var window: WindowState
 
-    var body: some View { TagPage(tagName: tagName, browser: window.tagged) }
+    var body: some View { TagPage(tagName: tagName, paneIndex: paneIndex, browser: window.tagged) }
+}
+
+struct TagStatusBar: View {
+    @ObservedObject var browser: BrowserModel
+
+    var body: some View { PageStatusBar(model: browser, title: browser.title, resizesIcons: browser.viewMode == .icons) }
 }
 
 private struct TagPage: View {
     let tagName: String
+    let paneIndex: Int
     @ObservedObject var browser: BrowserModel
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
@@ -456,6 +464,8 @@ private struct TagPage: View {
     @State private var renamingURL: URL?
     @State private var renameText = ""
     @FocusState private var hasKeyboard: Bool
+
+    private var isFocused: Bool { window.focusedPaneIndex == paneIndex }
 
     private var tagColor: Color {
         tagCatalog.tags.first { $0.name == tagName }?.color ?? Theme.accent
@@ -470,10 +480,11 @@ private struct TagPage: View {
             } else {
                 contentBody
             }
-            Divider().overlay(Theme.stroke)
-            PageStatusBar(model: browser, title: tagName, resizesIcons: browser.viewMode == .icons)
         }
         .background(Theme.windowBG)
+        .overlay(alignment: .top) {
+            if window.paneLayout != .single && isFocused { Rectangle().fill(Theme.accent).frame(height: 2) }
+        }
         // Beside the folders listed here, which take files themselves.
         .takesFiles(Rectangle(), filled: false) { urls in
             window.addTag(tagName, to: urls)
@@ -483,6 +494,8 @@ private struct TagPage: View {
         .focused($hasKeyboard)
         .focusEffectDisabled()
         .onAppear(perform: takeKeyboard)
+        // Reached with Tab, it can be used from the keyboard at once.
+        .onChange(of: isFocused) { _, _ in if NSApp.currentEvent?.type == .keyDown { takeKeyboard() } }
         .onChange(of: tagName) { _, _ in
             columns.reset(to: browser.directory)
             browser.deeperSelection = []
@@ -562,12 +575,14 @@ private struct TagPage: View {
             window.tagSelection = shown.url.map { PeekState(urls: shown.urls, index: shown.urls.firstIndex(of: $0) ?? 0) }
         }
         .task(id: tagName) {
-            browser.selection = []
+            // Another arrangement of the panes keeps what is selected.
+            if browser.tagName != tagName { browser.selection = [] }
             model.onFound = { [weak browser = browser] tag, urls in browser?.showTagged(tag, urls) }
             model.start(tag: tagName)
         }
         .onDisappear {
             model.stop()
+            guard window.tagPaneIndex == nil else { return }
             browser.selection = []
             window.tagSelection = nil
         }
@@ -597,7 +612,7 @@ private struct TagPage: View {
 
     // MARK: Keyboard
 
-    private var acceptsKeys: Bool { window.peekState == nil && !window.showSearch && renamingURL == nil && !Keyboard.isTyping }
+    private var acceptsKeys: Bool { isFocused && window.peekState == nil && !window.showSearch && renamingURL == nil && !Keyboard.isTyping }
 
     /// Arrows, Home, End, `⌘↓` and typing a name.
     private func navigate(_ press: KeyPress) -> KeyPress.Result {
@@ -629,7 +644,7 @@ private struct TagPage: View {
     /// Never takes the keyboard from a text field or from the table itself.
     private func takeKeyboard() {
         let responder = NSApp.keyWindow?.firstResponder
-        guard window.peekState == nil, !(responder is NSText), !(responder is NSTableView) else { return }
+        guard isFocused, window.peekState == nil, !(responder is NSText), !(responder is NSTableView) else { return }
         hasKeyboard = true
     }
 
@@ -708,7 +723,7 @@ private struct TagPage: View {
                          renamingURL: $renamingURL, renameText: $renameText, commitRename: commitRename)
         case .list: FileListView(browser: browser)
         case .tree: FileTreeView(browser: browser)
-        case .columns: ColumnBrowserView(browser: browser, chain: columns, paneIndex: window.focusedPaneIndex)
+        case .columns: ColumnBrowserView(browser: browser, chain: columns, paneIndex: paneIndex, takeKeyboard: takeKeyboardBack)
         case .gallery: GalleryView(browser: browser, takeKeyboard: takeKeyboardBack)
         }
     }

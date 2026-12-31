@@ -376,7 +376,7 @@ struct ComputerDrivesView: View {
         case .icons: iconPage
         case .list: FileListView(browser: model)
         case .tree: FileTreeView(browser: model)
-        case .columns: ColumnBrowserView(browser: model, chain: columns, paneIndex: paneIndex)
+        case .columns: ColumnBrowserView(browser: model, chain: columns, paneIndex: paneIndex, takeKeyboard: takeKeyboardBack)
         case .gallery: GalleryView(browser: model, takeKeyboard: takeKeyboardBack)
         }
     }

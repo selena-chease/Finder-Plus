@@ -258,6 +258,8 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | AS-30 | Tags no file has, with only a color, only a place in the order, only a hidden row; one deleted; start again | Listed, except the deleted one | ✓ |
 | AS-31 | Clear that color, show the hidden row again, reset to defaults | The tags stay listed | ✓ |
 | AS-32 | Rename an added location that has a name, an icon and a place of its own; its new path was listed before | The row keeps all three, and is listed once | ✓ |
+| AS-33 | `applyAppIcon` again with the same icon, then another one chosen | Not drawn again; drawn | ✓ |
+| AS-34 | `saveIcon` on an app: the usual icon, others, the same again, after an update removed it, the usual one again | Written only when the app doesn't have it | ✓ |
 | CS-01 | Change the store with sync off | Nothing in iCloud Drive | ✓ |
 | CS-02 | Turn it on | One file with the shared items; paths as `~/…`; no recents or servers | ✓ |
 | CS-03 | Turn it on on a second Mac with its own items, note and settings | Settings taken over, items of both kept, both notes joined | ✓ |
@@ -534,7 +536,7 @@ No case here sends anything to the Trash.
 | TV-10 | Rename, Undo, duplicate a tagged and an untagged file | The page follows at once and selects the result; the untagged copy stays out | ✓ |
 | TV-11 | Context menu of a file, a folder and two items, on the page and in a folder | The same, with Show in Folder (one item) and Remove Tag added | ✓ |
 | TV-12 | Remove Tag on two items | Both leave the page and keep their other tags | ✓ |
-| TV-13 | Open in New Panel from a tag page | A second pane in the same tab; Back returns to the tag | ✓ |
+| TV-13 | Open in New Panel from a tag page | A second pane beside the tag, in the same tab | ✓ |
 | TV-14 | Leave the page | Nothing stays selected | ✓ |
 | TV-15 | Rename a folder that holds tagged files | The files inside it stay on the page, in order | ✓ |
 | TV-16 | A file dropped on an empty tag page, and beside the items in each view | Gets the tag, is listed at once, stays where it is | ✓ |
@@ -548,6 +550,9 @@ No case here sends anything to the Trash.
 | TV-24 | Expand a tagged folder that holds a tagged file, in Tree | The file is listed once, inside the folder; back at the top when it closes | ✓ |
 | TV-25 | Arrow keys into a tagged folder, in Columns, then a reload | File commands and previews act on the deeper column; the selection stays | ✓ |
 | TV-26 | Choose a view from outside the page; views saved by earlier versions | Remembered; mapped to the nearest view | ✓ |
+| TGP-01 | A tag in one of two panes: focus, commands, restore | Each pane acts on its own; nothing is copied to the tag or compared with it; it comes back in its pane | ✓ |
+| TGP-02 | Swap Panes, another tag, the same tag from the other pane, a folder, Back, the Computer page, Compare, one pane again, a saved layout | The tag takes the active pane only, and a tab has one at a time; the folder comes back where it was | ✓ |
+| TGP-03 | Split a tag page on screen, open the inspector, copy to the other pane | Both panes are listed, the selection stays, the file arrives | ✓ |
 | DR-01 | Drag pictures of a folder, a picture, a text file and an item out of sight, in Icons, Columns and Gallery | As large as the icon, over their own cell; the last one without a picture | ✓ |
 | DR-02 | Place of the icon of a file, a folder and a row | Centred; 0.72 high; at the left edge | ✓ |
 | TG-05 | …a file that is no database, and none | Empty; nothing created | ✓ |
@@ -566,6 +571,9 @@ No case here sends anything to the Trash.
 | LC-04 | Show Comments and hide Kind in the list while another pane shows the tree | Both change; comments are read only from then on | ✓ |
 | LC-05 | The choice after a restart, on the computer page, and after a reset | Kept; apart; back to the first three | ✓ |
 | LC-06 | Sort icons by comment | Comments are read for it | ✓ |
+| LC-07 | The table of List and Tree, sorted by name | The first column starts at the edge, with the line before it cut off; the rows of List are the higher ones | ✓ |
+| CV-01, 02 | Widths of the columns in Columns: too narrow, untouched, too wide; the room left for the preview | 140 to 600, remembered; the preview fills the rest, at least 300 | ✓ |
+| CV-03 | Select nothing, a file, two files, a folder and a file in a deeper column | A preview only for a single file | ✓ |
 | GV-01…04 | Height of the gallery's preview: at first, dragged past both ends, dragged to 300, in a pane too short to divide | 70%; both parts stay visible; 300; not divided | ✓ |
 | GV-05 | From the list and the tree to the gallery while the table has the keyboard, then right | The next item | ✓ |
 | GV-06 | Right twice in the gallery after a click in a Quick Look preview | Both move on, although the preview is gone after the first | ✓ |

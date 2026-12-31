@@ -1135,3 +1135,6 @@
 "Memory" = "Memória";
 "Memory in use" = "Használt memória";
 "Battery" = "Akkumulátor";
+"Folder sizes" = "Mappaméretek";
+"Measure the folders on screen. When off, only their items are counted, which is faster on slow and network drives" = "A képernyőn lévő mappák mérése. Kikapcsolva csak az elemeiket számolja meg, ami lassú és hálózati meghajtókon gyorsabb";
+"Look for a connected iPhone and show it in the sidebar" = "Csatlakoztatott iPhone keresése és megjelenítése az oldalsávon";

@@ -1135,3 +1135,6 @@
 "Memory" = "Memoria";
 "Memory in use" = "Memoria en uso";
 "Battery" = "Batería";
+"Folder sizes" = "Tamaños de las carpetas";
+"Measure the folders on screen. When off, only their items are counted, which is faster on slow and network drives" = "Medir las carpetas en pantalla. Si se desactiva, solo se cuentan sus elementos, lo que es más rápido en unidades lentas y de red";
+"Look for a connected iPhone and show it in the sidebar" = "Buscar un iPhone conectado y mostrarlo en la barra lateral";
