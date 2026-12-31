@@ -149,13 +149,6 @@ struct RootView: View {
             window.attach(store: store)
             ShelfController.shared.attach(store: store)
             Task.detached(priority: .utility) { Unfinished.sweep() }
-            if store.openLastFolderOnLaunch, window.selection == .home, let last = store.lastFolder {
-                Task {
-                    guard await Task.detached(operation: { FileManager.default.fileExists(atPath: last) }).value,
-                          window.selection == .home else { return }
-                    window.openFolder(URL(fileURLWithPath: last))
-                }
-            }
         }
         .onChange(of: store.language) { window.languageChanged() }
         .onOpenURL { url in if ProtectedArchive.isProtected(url) { window.unlock([url]) } }

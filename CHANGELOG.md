@@ -1,5 +1,11 @@
 # Changes
 
+## What a new window shows, 31 December 2026
+
+- New setting: **Settings → Window & Tabs → New windows show**. A new window can open with Home, the Computer drives page, Desktop, Documents, Downloads or a folder you choose. Home stays the default.
+- Restored tabs keep their folders: the page opens in a tab of its own beside them, or in the one that shows it already.
+- **Open last folder on launch** comes first when it is on, and now applies only to the first window after the app starts. Further windows open with the page chosen here.
+
 ## The size of the window is remembered, 31 December 2026
 
 - A new window opens at the size of the window used last, also after the app is restarted. Until now **New Window** always used the original size, and the next start then used that one too. Full screen doesn't count as a size.

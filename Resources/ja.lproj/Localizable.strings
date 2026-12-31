@@ -1138,3 +1138,5 @@
 "Folder sizes" = "フォルダのサイズ";
 "Measure the folders on screen. When off, only their items are counted, which is faster on slow and network drives" = "画面上のフォルダのサイズを計算します。オフにすると項目数だけを数えるため、低速なドライブやネットワークドライブで速くなります";
 "Look for a connected iPhone and show it in the sidebar" = "接続されたiPhoneを探してサイドバーに表示します";
+"New windows show" = "新しいウインドウの表示内容";
+"What a window opened with ⌘N or at launch starts with" = "⌘Nまたは起動時に開いたウインドウに最初に表示する場所";

@@ -100,6 +100,28 @@ enum NewTabLocation: String, CaseIterable {
     }
 }
 
+/// What a new window opens with.
+enum NewWindowLocation: String, CaseIterable {
+    /// The Home page.
+    case home
+    /// The computer page, which lists the drives.
+    case drives
+    case desktop, documents, downloads
+    /// A folder the user chose.
+    case folder
+
+    var label: String {
+        switch self {
+        case .home: return "Home"
+        case .drives: return NewPaneLocation.drives.label
+        case .desktop: return "Desktop"
+        case .documents: return "Documents"
+        case .downloads: return "Downloads"
+        case .folder: return "Choose Folder…"
+        }
+    }
+}
+
 /// How the tabs in the top bar are drawn.
 enum TabStyle: String, CaseIterable {
     case glass, finder, legacy
@@ -571,7 +593,11 @@ final class WindowState: ObservableObject {
         for tab in tabs { configureTab(tab) }
         fallbackBrowser.store = store
         tagged.store = store
-        restoreTabsIfNeeded()
+        if !restored {
+            let lastFolder = store.openLastFolderOnLaunch && !store.hasOpenedWindow
+            store.hasOpenedWindow = true
+            showFirstPage(lastFolder: lastFolder, besideTabs: restoreTabs(showing: lastFolder))
+        }
         driveMoves = store.driveMoves.sink { [weak self] in self?.followDrive(from: $0.from, to: $0.to) }
         // A day-old copy made for the clipboard is no longer needed.
         Task.detached(priority: .background) { FolderSets.removeStages(olderThan: 86_400) }
@@ -595,10 +621,11 @@ final class WindowState: ObservableObject {
 
     // MARK: - Persistence
 
-    func restoreTabsIfNeeded() {
-        guard !restored, let store else { return }
+    /// Returns whether there were any. `showing` opens the active one instead of Home.
+    private func restoreTabs(showing: Bool) -> Bool {
+        guard !restored, let store else { return false }
         restored = true
-        guard store.restoreTabs, !store.persistedTabs.isEmpty else { return }
+        guard store.restoreTabs, !store.persistedTabs.isEmpty else { return false }
         var restoredTabs: [TabModel] = []
         let selectedIndex = min(max(store.activeTabIndex ?? 0, 0), store.persistedTabs.count - 1)
         var selectedID: UUID?
@@ -611,15 +638,56 @@ final class WindowState: ObservableObject {
             restoredTabs.append(tab)
             if index == selectedIndex { selectedID = tab.id }
         }
-        guard !restoredTabs.isEmpty else { return }
+        guard !restoredTabs.isEmpty else { return false }
         tabs = restoredTabs
         activeTabID = selectedID ?? restoredTabs[0].id
-        if store.openLastFolderOnLaunch, let tab = activeTab {
+        if showing, let tab = activeTab {
             selection = page(of: tab)
             resetNavigationHistory()
             if isBrowsingFolder { tab.ensureVisiblePanesLoaded() }
         }
         persistTabs()
+        return true
+    }
+
+    /// Opens the last folder at launch, or what the settings say a new window shows.
+    /// A folder that is gone, or on a drive that is not connected, leaves the window at Home.
+    private func showFirstPage(lastFolder: Bool, besideTabs: Bool) {
+        guard let store, selection == .home else { return }
+        let folder = lastFolder ? store.lastFolder.map { URL(fileURLWithPath: $0) } : store.newWindowURL
+        guard let folder else {
+            if !lastFolder, store.newWindowLocation == .drives { begin(at: nil, besideTabs: besideTabs) }
+            return
+        }
+        Task {
+            let exists = await Task.detached {
+                var isFolder: ObjCBool = false
+                return FileManager.default.fileExists(atPath: folder.path, isDirectory: &isFolder) && isFolder.boolValue
+            }.value
+            // Something else may have been opened in the meantime.
+            guard exists, selection == .home else { return }
+            if lastFolder { openFolder(folder) } else { begin(at: folder, besideTabs: besideTabs) }
+        }
+    }
+
+    /// Starts the window at a folder, or at the computer page without one. Restored tabs
+    /// keep their folders: one that shows it already is used, or a tab is added.
+    private func begin(at folder: URL?, besideTabs: Bool) {
+        let path = folder?.standardizedFileURL.path
+        let existing = tabs.first {
+            $0.paneLayout == .single && $0.tagName == nil && $0.browser.showsComputer == (folder == nil)
+                && (path == nil || $0.browser.directory.standardizedFileURL.path == path)
+        }
+        if let existing { activateTab(existing.id) }
+        else {
+            let tab = TabModel(directory: folder ?? focusedBrowser.directory, autoLoad: false)
+            for pane in [tab.browser] + tab.extraPanes { pane.showsComputer = folder == nil }
+            configureTab(tab)
+            if besideTabs { tabs.append(tab) } else { tabs = [tab] }
+            activateTab(tab.id)
+        }
+        // The window begins here, so Back doesn't lead to Home.
+        resetNavigationHistory()
     }
 
     func persistTabs() {

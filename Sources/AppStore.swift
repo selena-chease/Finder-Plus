@@ -146,6 +146,8 @@ struct PersistedState: Codable {
     var restoreTabs: Bool?
     var newPaneLocation: String?
     var newTabLocation: String?
+    var newWindowLocation: String?
+    var newWindowFolder: String?
     var showPreviewByDefault: Bool?
     var nativeQuickPreview: Bool?
     var finderInfoWindow: Bool?
@@ -232,6 +234,12 @@ final class AppStore: ObservableObject {
     @Published var newPaneLocation = NewPaneLocation.tab { didSet { save() } }
     /// What a new tab opens with.
     @Published var newTabLocation = NewTabLocation.duplicate { didSet { save() } }
+    /// What a new window opens with.
+    @Published var newWindowLocation = NewWindowLocation.home { didSet { save() } }
+    /// The folder for new windows, used when `newWindowLocation` is `.folder`.
+    @Published var newWindowFolder: String? { didSet { save() } }
+    /// Set by the first window, the only one that opens the last folder.
+    var hasOpenedWindow = false
     @Published var showPreviewByDefault = false { didSet { save() } }
     /// Space bar preview: macOS Quick Look when true, the built-in Peek otherwise.
     @Published var nativeQuickPreview = false { didSet { save() } }
@@ -413,6 +421,8 @@ final class AppStore: ObservableObject {
         restoreTabs = state.restoreTabs ?? true
         newPaneLocation = state.newPaneLocation.flatMap(NewPaneLocation.init) ?? .tab
         newTabLocation = state.newTabLocation.flatMap(NewTabLocation.init) ?? .duplicate
+        newWindowLocation = state.newWindowLocation.flatMap(NewWindowLocation.init) ?? .home
+        newWindowFolder = state.newWindowFolder
         showPreviewByDefault = state.showPreviewByDefault ?? false
         nativeQuickPreview = state.nativeQuickPreview ?? false
         finderInfoWindow = state.finderInfoWindow ?? false
@@ -581,6 +591,8 @@ final class AppStore: ObservableObject {
         state.restoreTabs = restoreTabs
         state.newPaneLocation = newPaneLocation.rawValue
         state.newTabLocation = newTabLocation.rawValue
+        state.newWindowLocation = newWindowLocation.rawValue
+        state.newWindowFolder = newWindowFolder
         state.showPreviewByDefault = showPreviewByDefault
         state.nativeQuickPreview = nativeQuickPreview
         state.finderInfoWindow = finderInfoWindow
@@ -786,6 +798,7 @@ final class AppStore: ObservableObject {
         if kept != collections { collections = kept }
         if let folder = downloadsFolder.flatMap(moved) { downloadsFolder = folder }
         if let folder = photoFrameFolder.flatMap(moved) { photoFrameFolder = folder }
+        if let folder = newWindowFolder.flatMap(moved) { newWindowFolder = folder }
     }
 
     func updateCollection(_ id: UUID, _ change: (inout FileCollection) -> Void) {
@@ -995,6 +1008,18 @@ final class AppStore: ObservableObject {
             return URL(fileURLWithPath: custom)
         }
         return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")
+    }
+
+    /// The folder a new window opens; nil when it shows a page instead.
+    var newWindowURL: URL? {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        switch newWindowLocation {
+        case .home, .drives: return nil
+        case .desktop: return home.appendingPathComponent("Desktop")
+        case .documents: return home.appendingPathComponent("Documents")
+        case .downloads: return downloadsURL
+        case .folder: return newWindowFolder.map { URL(fileURLWithPath: $0) }
+        }
     }
 
     /// Icon size steps, smallest first. `iconDensity` stores one of these names.

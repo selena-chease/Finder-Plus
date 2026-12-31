@@ -761,6 +761,7 @@ A beállítások (**⌘,**) hét lapon vannak: Általános, Megjelenés, Ablak �
 | Gyors előnézet | Ablak és lapok | A Szóköz a Bepillantást vagy a macOS Gyorsnézetét nyissa meg |
 | Infó megjelenítése | Ablak és lapok | A Finder Plus vagy a Finder ablakában |
 | Ejtőpolc az oldalsávon | Ablak és lapok |  |
+| Az új ablakok tartalma | Ablak és lapok | A Kezdőlap, a számítógép meghajtóinak oldala, az Íróasztal, a Dokumentumok, a Letöltések vagy egy választott mappa. Indításkor az utolsó mappa az első, ha annak megnyitását választotta; a visszaállított lapok az oldal mellett maradnak |
 | Az új lapok tartalma | Ablak és lapok | Az aktív panel másolata vagy a számítógép meghajtóinak oldala |
 | Az új panelek tartalma | Ablak és lapok | Mit mutassanak a lap felosztásakor hozzáadott panelek |
 | Munkaterületek, Gyűjtemények, Kedvencek, Hálózat | Funkciók | Kikapcsolva eltűnnek az oldalsávról és a menükből; a mentett elemek megmaradnak |

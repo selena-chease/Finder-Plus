@@ -1138,3 +1138,5 @@
 "Folder sizes" = "文件夹大小";
 "Measure the folders on screen. When off, only their items are counted, which is faster on slow and network drives" = "测量屏幕上的文件夹。关闭后只统计项目数量，在慢速和网络驱动器上更快";
 "Look for a connected iPhone and show it in the sidebar" = "查找已连接的 iPhone 并在边栏中显示";
+"New windows show" = "新窗口显示";
+"What a window opened with ⌘N or at launch starts with" = "使用 ⌘N 或在启动时打开的窗口最初显示的内容";

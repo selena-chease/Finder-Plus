@@ -673,6 +673,8 @@ import Foundation
         state.restoreTabs = false
         state.newPaneLocation = NewPaneLocation.drives.rawValue
         state.newTabLocation = NewTabLocation.drives.rawValue
+        state.newWindowLocation = NewWindowLocation.folder.rawValue
+        state.newWindowFolder = "/new-window"
         state.showPreviewByDefault = true
         state.nativeQuickPreview = true
         state.finderInfoWindow = true

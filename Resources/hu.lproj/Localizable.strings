@@ -1138,3 +1138,5 @@
 "Folder sizes" = "Mappaméretek";
 "Measure the folders on screen. When off, only their items are counted, which is faster on slow and network drives" = "A képernyőn lévő mappák mérése. Kikapcsolva csak az elemeiket számolja meg, ami lassú és hálózati meghajtókon gyorsabb";
 "Look for a connected iPhone and show it in the sidebar" = "Csatlakoztatott iPhone keresése és megjelenítése az oldalsávon";
+"New windows show" = "Az új ablakok tartalma";
+"What a window opened with ⌘N or at launch starts with" = "Mivel nyíljon meg a ⌘N-nel vagy indításkor nyitott ablak";

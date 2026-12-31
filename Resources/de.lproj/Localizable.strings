@@ -1138,3 +1138,5 @@
 "Folder sizes" = "Ordnergrößen";
 "Measure the folders on screen. When off, only their items are counted, which is faster on slow and network drives" = "Die Ordner auf dem Bildschirm messen. Ausgeschaltet werden nur ihre Objekte gezählt, was auf langsamen und Netzlaufwerken schneller ist";
 "Look for a connected iPhone and show it in the sidebar" = "Nach einem verbundenen iPhone suchen und es in der Seitenleiste zeigen";
+"New windows show" = "Neue Fenster zeigen";
+"What a window opened with ⌘N or at launch starts with" = "Womit ein Fenster beginnt, das mit ⌘N oder beim Start geöffnet wird";

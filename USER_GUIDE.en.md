@@ -761,6 +761,7 @@ Settings (**⌘,**) has seven pages: General, Appearance, Window & Tabs, Feature
 | Quick Preview | Window & Tabs | Whether Space opens Peek or the Quick Look of macOS |
 | Get Info | Window & Tabs | In the window of Finder Plus or of Finder |
 | Drop Shelf in sidebar | Window & Tabs |  |
+| New windows show | Window & Tabs | Home, the Computer drives page, Desktop, Documents, Downloads or a folder you choose. At launch, the last folder comes first if you chose to open it; restored tabs stay beside the page |
 | New tabs show | Window & Tabs | A duplicate of the active pane or the Computer drives page |
 | New panes show | Window & Tabs | What the added panes show when you split a tab |
 | Tab bar position and Tab style | Window & Tabs | At the top or in the sidebar; tabs at the top have a Liquid Glass, Finder or Legacy (macOS Sequoia) style |

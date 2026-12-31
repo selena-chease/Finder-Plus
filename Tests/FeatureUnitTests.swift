@@ -1088,6 +1088,47 @@ import UniformTypeIdentifiers
         Unit.check("TB-07", same && atDrives && named && fallback, [same, atDrives, named, fallback])
         store.newTabLocation = .duplicate
         store.newPaneLocation = .tab
+
+        // A new window has one too. The store opens the last folder in its first window only.
+        store.openLastFolderOnLaunch = false
+        store.restoreTabs = false
+        func window(_ location: NewWindowLocation, _ folder: URL? = nil) -> WindowState {
+            store.newWindowLocation = location
+            store.newWindowFolder = folder?.path
+            let w = WindowState(initialDirectory: first, autoLoad: false)
+            w.attach(store: store)
+            return w
+        }
+        let atHome = window(.home).selection == .home
+        let page2 = window(.drives)
+        let computer = page2.selection == .computer && page2.tabs.count == 1 && !page2.canGoBack
+        let chosen = window(.folder, now)
+        let folder = await Unit.settle { chosen.isBrowsingFolder } && shown(chosen) == [path(now)] && chosen.tabs.count == 1 && !chosen.canGoBack
+        let gone = window(.folder, root.appendingPathComponent("missing"))
+        try await Task.sleep(for: .milliseconds(300))
+        let stays = gone.selection == .home
+        // Restored tabs keep their folders, and the page doesn't get another tab each time.
+        store.restoreTabs = true
+        store.persistedTabs = [PersistedTab(path: later.path)]
+        let beside = window(.folder, now)
+        let added = await Unit.settle { beside.isBrowsingFolder } && beside.tabs.map { path($0.browser.directory) } == [path(later), path(now)] && shown(beside) == [path(now)]
+        let again = window(.folder, now)
+        let reused = await Unit.settle { again.isBrowsingFolder } && again.tabs.count == 2 && shown(again) == [path(now)]
+        // The last folder comes first at launch, and not in the windows after it.
+        store.restoreTabs = false
+        store.openLastFolderOnLaunch = true
+        store.lastFolder = later.path
+        store.hasOpenedWindow = false
+        let launched = window(.folder, now)
+        let lastOne = await Unit.settle { launched.isBrowsingFolder } && shown(launched) == [path(later)]
+        let second = window(.folder, now)
+        let next = await Unit.settle { second.isBrowsingFolder } && shown(second) == [path(now)]
+        Unit.check("TB-08", atHome && computer && folder && stays && added && reused && lastOne && next,
+                   [atHome, computer, folder, stays, added, reused, lastOne, next])
+        store.openLastFolderOnLaunch = false
+        store.restoreTabs = true
+        store.newWindowLocation = .home
+        store.newWindowFolder = nil
         store.savedLayouts = []
         store.recentPaths = []
         store.persistedTabs = []

@@ -449,10 +449,57 @@ struct SettingsView: View {
         .buttonStyle(.plain)
     }
 
+    /// The location of the chosen folder, as for the Downloads folder.
+    private var newWindowSubtitle: String {
+        if store.newWindowLocation == .folder, let url = store.newWindowURL { return url.shortPath }
+        return "What a window opened with ⌘N or at launch starts with"
+    }
+
+    /// The chosen folder has its own name in the menu.
+    private func newWindowLabel(_ location: NewWindowLocation) -> String {
+        if location == .folder, store.newWindowLocation == .folder, let url = store.newWindowURL {
+            return FileManager.default.displayName(atPath: url.path)
+        }
+        return L10n.ui(location.label)
+    }
+
+    /// The last choice asks for the folder first, and changes nothing when that is canceled.
+    private var newWindowLocation: Binding<NewWindowLocation> {
+        Binding(get: { store.newWindowLocation }, set: { location in
+            if location == .folder { chooseNewWindowFolder() } else { store.newWindowLocation = location }
+        })
+    }
+
+    private func chooseNewWindowFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.directoryURL = store.newWindowFolder.map { URL(fileURLWithPath: $0) }
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        store.newWindowFolder = url.path
+        store.newWindowLocation = .folder
+    }
+
     private var windowTabsPane: some View {
         VStack(alignment: .leading, spacing: 16) {
             SettingsCard(title: "STARTUP & BEHAVIOR") {
                 settingsToggle(store.t("settings.openLastFolder"), subtitle: store.t("settings.openLastFolderSub"), isOn: $store.openLastFolderOnLaunch)
+                Divider().overlay(Theme.hairline)
+                settingsRow("New windows show", subtitle: newWindowSubtitle) {
+                    HStack(spacing: 8) {
+                        if store.newWindowLocation == .folder {
+                            settingsButton(store.t("Choose…")) { chooseNewWindowFolder() }
+                        }
+                        Picker("", selection: newWindowLocation) {
+                            ForEach(NewWindowLocation.allCases, id: \.self) { Text(newWindowLabel($0)).tag($0) }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .tint(nil)
+                        .fixedSize()
+                        .accessibilityLabel(L10n.ui("New windows show"))
+                    }
+                }
                 Divider().overlay(Theme.hairline)
                 settingsToggle(store.t("settings.restoreTabs"), subtitle: store.t("settings.restoreTabsSub"), isOn: $store.restoreTabs)
                 Divider().overlay(Theme.hairline)
