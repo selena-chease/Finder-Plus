@@ -1138,5 +1138,7 @@
 "Folder sizes" = "Taille des dossiers";
 "Measure the folders on screen. When off, only their items are counted, which is faster on slow and network drives" = "Mesurer les dossiers à l’écran. Si l’option est désactivée, seuls leurs éléments sont comptés, ce qui est plus rapide sur les disques lents et réseau";
 "Look for a connected iPhone and show it in the sidebar" = "Rechercher un iPhone connecté et l’afficher dans la barre latérale";
+"Open Drop Shelf at the notch" = "Ouvrir l’Étagère à l’encoche";
+"Opens when you move the mouse or drag files to the notch, and closes when the mouse leaves it" = "S’ouvre quand vous amenez la souris ou des fichiers à l’encoche et se ferme quand la souris la quitte";
 "New windows show" = "Les nouvelles fenêtres affichent";
 "What a window opened with ⌘N or at launch starts with" = "Ce qu’affiche d’abord une fenêtre ouverte avec ⌘N ou au lancement";

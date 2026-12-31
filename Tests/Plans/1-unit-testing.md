@@ -338,6 +338,8 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | SH-01 | `ShelfController.hold` with the same file in two calls | Held once | ✓ |
 | SH-02 | …the same file twice in **one** call | Held once | ✓ (was KD-3) |
 | SH-03 | …with an `https` URL | Ignored | ✓ |
+| SH-04 | `ShelfController.notchSize` for a screen with and without a notch | The gap between the two areas at the top; nil | ✓ |
+| SH-05 | `ShelfController.drawerFrame` on a second screen | Centered at its top edge | ✓ |
 
 ### 5.3 `Tests/ToolsUnitTests.swift`: scanners, formatting and layout
 

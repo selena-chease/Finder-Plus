@@ -605,6 +605,10 @@ struct SettingsView: View {
                 .font(.system(size: 11.5))
                 .foregroundStyle(Theme.secondary)
                 .padding(.horizontal, 4)
+
+            SettingsCard(title: L("Drop Shelf").uppercased()) {
+                settingsToggle("Open Drop Shelf at the notch", subtitle: L("Opens when you move the mouse or drag files to the notch, and closes when the mouse leaves it"), isOn: $store.openShelfAtNotch)
+            }
         }
     }
 

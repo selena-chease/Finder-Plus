@@ -688,7 +688,7 @@ Connect the phone with a USB cable and unlock it. The app reads the contents of 
 
 ### Drop Shelf
 
-The Drop Shelf is a temporary place for files. **⌥Space** opens it at the top of the screen from any application. It only remembers the files you drop on it, without moving them, and you can drag them on to anywhere. If you drop a file on one of the shelf's pinned folders, the app does move it, or copies it if you hold **⌥**; you can undo this from the shelf.
+The Drop Shelf is a temporary place for files. **⌥Space** opens it at the top of the screen from any application. On a Mac with a notch it comes out of the notch, and with **Settings → Features → Open Drop Shelf at the notch** on, moving the mouse or dragging files there opens it too; it then closes when the mouse leaves it. It only remembers the files you drop on it, without moving them, and you can drag them on to anywhere. If you drop a file on one of the shelf's pinned folders, the app does move it, or copies it if you hold **⌥**; you can undo this from the shelf.
 
 On the Drop Shelf in the sidebar, click a file to copy it to the clipboard, or click the area next to the files to copy all of them.
 
@@ -767,6 +767,7 @@ Settings (**⌘,**) has seven pages: General, Appearance, Window & Tabs, Feature
 | Tab bar position and Tab style | Window & Tabs | At the top or in the sidebar; tabs at the top have a Liquid Glass, Finder or Legacy (macOS Sequoia) style |
 | Workspaces, Collections, Favorites, Network | Features | When off, they disappear from the sidebar and the menus; saved items are kept |
 | iPhone | Features | Looks for a connected iPhone and shows it in the sidebar |
+| Open Drop Shelf at the notch | Features | On a Mac with a notch: moving the mouse or dragging files to the notch opens the shelf. Off by default |
 
 ### Sync between your Macs
 

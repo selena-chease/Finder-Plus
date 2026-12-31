@@ -1,6 +1,58 @@
 import SwiftUI
 import AppKit
 import Carbon.HIToolbox
+import Combine
+
+/// macOS keeps windows below the menu bar; the drawer has to reach the notch in it.
+private final class DrawerPanel: NSPanel {
+    var coversMenuBar = false
+
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        coversMenuBar ? frameRect : super.constrainFrameRect(frameRect, to: screen)
+    }
+}
+
+/// Lies over the notch, where there is nothing to see or click, and tells when
+/// the pointer or dragged files get there. Costs nothing while the pointer is elsewhere.
+private final class NotchSensor: NSPanel {
+    init(frame: NSRect, entered: @escaping (_ dragging: Bool) -> Void) {
+        super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        level = .statusBar
+        hidesOnDeactivate = false
+        ignoresMouseEvents = false
+        isReleasedWhenClosed = false
+        animationBehavior = .none
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        let view = NotchSensorView(frame: NSRect(origin: .zero, size: frame.size))
+        view.entered = entered
+        contentView = view
+        setFrame(frame, display: false)
+    }
+
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+}
+
+private final class NotchSensorView: NSView {
+    var entered: (Bool) -> Void = { _ in }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        registerForDraggedTypes([.fileURL])
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func mouseEntered(with event: NSEvent) { entered(false) }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        entered(true)
+        return []
+    }
+}
 
 @MainActor
 final class ShelfController: NSObject, ObservableObject {
@@ -10,7 +62,19 @@ final class ShelfController: NSObject, ObservableObject {
     @Published var status: String?
     @Published var lastJournal: [FileJournalEntry] = []
 
-    private var panel: NSPanel?
+    /// The size of the notch the drawer comes out of; nil on a screen without one.
+    @Published private(set) var notch: CGSize?
+    @Published private(set) var expanded = true
+
+    nonisolated static let drawerWidth: CGFloat = 540
+    private var panel: DrawerPanel?
+    private var isOpen = false
+    /// Counts openings and closings, so that an interrupted one doesn't finish later.
+    private var turn = 0
+    private var sensor: NotchSensor?
+    private var sensing: Set<AnyCancellable> = []
+    private var leaving: Timer?
+    private var closedAt = Date.distantPast
     private var hotKeyRef: EventHotKeyRef?
     private var store: AppStore?
     private var registered = false
@@ -19,6 +83,12 @@ final class ShelfController: NSObject, ObservableObject {
         self.store = store
         guard !registered else { return }
         registered = true
+        store.$openShelfAtNotch.removeDuplicates()
+            .sink { [weak self] on in self?.placeSensor(on) }
+            .store(in: &sensing)
+        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .sink { [weak self] _ in self?.placeSensor(self?.store?.openShelfAtNotch == true) }
+            .store(in: &sensing)
         var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         InstallEventHandler(GetApplicationEventTarget(), { _, _, _ -> OSStatus in
             DispatchQueue.main.async { ShelfController.shared.toggle() }
@@ -29,46 +99,149 @@ final class ShelfController: NSObject, ObservableObject {
     }
 
     func toggle() {
-        if let panel, panel.isVisible {
-            panel.orderOut(nil)
-        } else {
-            show()
+        if isOpen { close() } else { show() }
+    }
+
+    private func placeSensor(_ on: Bool) {
+        sensor?.orderOut(nil)
+        sensor = nil
+        guard on, let screen = NSScreen.screens.first(where: { Self.notchSize(of: $0) != nil }),
+              let size = Self.notchSize(of: screen) else { return }
+        let frame = NSRect(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height, width: size.width, height: size.height)
+        let sensor = NotchSensor(frame: frame) { [weak self] dragging in self?.enteredNotch(frame, dragging: dragging, screen: screen) }
+        sensor.orderFrontRegardless()
+        self.sensor = sensor
+    }
+
+    /// A pointer that only crosses the notch doesn't open the shelf; dragged files do at once.
+    private func enteredNotch(_ frame: NSRect, dragging: Bool, screen: NSScreen) {
+        // When the shelf closes under the pointer, that is not a new arrival.
+        guard !isOpen, Date().timeIntervalSince(closedAt) > 0.6 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + (dragging ? 0 : 0.15)) { [weak self] in
+            // The top row of the screen is on the edge of the frame.
+            guard let self, !self.isOpen, self.sensor != nil,
+                  frame.insetBy(dx: -1, dy: -1).contains(NSEvent.mouseLocation) else { return }
+            self.show(on: screen)
+            self.closeWhenPointerLeaves()
         }
     }
 
-    private func show() {
+    /// In the default mode of the run loop, so a menu or a drag from the shelf keeps it open.
+    private func closeWhenPointerLeaves() {
+        var outside = 0
+        leaving?.invalidate()
+        leaving = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.isOpen, let panel = self.panel else { return }
+                let inside = panel.frame.insetBy(dx: -12, dy: -12).contains(NSEvent.mouseLocation)
+                outside = inside || NSEvent.pressedMouseButtons != 0 ? 0 : outside + 1
+                if outside >= 4 { self.close() }
+            }
+        }
+    }
+
+    private func close() {
+        isOpen = false
+        closedAt = Date()
+        leaving?.invalidate()
+        leaving = nil
+        turn += 1
+        guard notch != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            panel?.orderOut(nil)
+            return
+        }
+        let turn = turn
+        panel?.hasShadow = false
+        withAnimation(.smooth(duration: 0.26)) { expanded = false } completion: {
+            if self.turn == turn { self.panel?.orderOut(nil) }
+        }
+    }
+
+    private func show(on wanted: NSScreen? = nil) {
         guard let store else { return }
-        let width: CGFloat = 540
-        let height: CGFloat = 290
-        if panel == nil {
-            let p = NSPanel(
-                contentRect: NSRect(x: 0, y: 0, width: width, height: height),
-                styleMask: [.borderless, .nonactivatingPanel],
-                backing: .buffered,
-                defer: false
-            )
-            p.isOpaque = false
-            p.backgroundColor = .clear
-            p.hasShadow = true
-            p.level = .statusBar
-            p.isFloatingPanel = true
-            p.hidesOnDeactivate = false
-            p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-            p.isReleasedWhenClosed = false
-            let view = ShelfView()
-                .environmentObject(self)
-                .environmentObject(store)
-            p.contentView = NSHostingView(rootView: view)
-            panel = p
+        isOpen = true
+        turn += 1
+        let panel = panel ?? makePanel(store: store)
+        self.panel = panel
+        // Interrupted while closing: it opens again from where it is.
+        let closing = panel.isVisible
+        if !closing, let screen = wanted ?? NSScreen.main ?? NSScreen.screens.first {
+            notch = Self.notchSize(of: screen)
+            panel.coversMenuBar = notch != nil
+            let height = panel.contentView?.fittingSize.height ?? 0
+            panel.setFrame(Self.drawerFrame(on: screen.frame, height: height), display: true)
         }
-        // Position anchored centered at top edge of the active screen (notch drawer style)
-        if let screen = NSScreen.main ?? NSScreen.screens.first {
-            let frame = screen.frame
-            let x = frame.midX - width / 2
-            let y = frame.maxY - height
-            panel?.setFrame(NSRect(x: x, y: y, width: width, height: height), display: true)
+        guard notch != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            expanded = true
+            panel.hasShadow = true
+            panel.makeKeyAndOrderFront(nil)
+            return
         }
-        panel?.makeKeyAndOrderFront(nil)
+        if !closing { expanded = false }
+        // The shadow is made from what is drawn, so it waits for the full size.
+        panel.hasShadow = false
+        panel.makeKeyAndOrderFront(nil)
+        let turn = turn
+        // The next pass, so that the closed drawer is drawn first.
+        DispatchQueue.main.async {
+            guard self.turn == turn else { return }
+            withAnimation(.smooth(duration: 0.38)) { self.expanded = true } completion: {
+                guard self.turn == turn else { return }
+                panel.hasShadow = true
+                panel.invalidateShadow()
+            }
+        }
+    }
+
+    private func makePanel(store: AppStore) -> DrawerPanel {
+        let p = DrawerPanel(
+            contentRect: NSRect(x: 0, y: 0, width: Self.drawerWidth, height: 200),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        p.isOpaque = false
+        p.backgroundColor = .clear
+        p.level = .statusBar
+        p.isFloatingPanel = true
+        p.hidesOnDeactivate = false
+        p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        p.isReleasedWhenClosed = false
+        // The drawer moves by itself, not with the window animation of macOS.
+        p.animationBehavior = .none
+        let view = NSHostingView(rootView: ShelfView().environmentObject(self).environmentObject(store))
+        view.sizingOptions = [.intrinsicContentSize]
+        p.contentView = view
+        return p
+    }
+
+    /// The window is as high as what is in it, and stays at the top of the screen.
+    func fit(height: CGFloat) {
+        DispatchQueue.main.async {
+            guard let panel = self.panel, panel.isVisible, height > 0, panel.frame.height != height else { return }
+            var frame = panel.frame
+            frame.origin.y = frame.maxY - height
+            frame.size.height = height
+            panel.setFrame(frame, display: true)
+            panel.invalidateShadow()
+        }
+    }
+
+    /// Centered at the top edge of the screen.
+    nonisolated static func drawerFrame(on screen: NSRect, height: CGFloat) -> NSRect {
+        NSRect(x: screen.midX - drawerWidth / 2, y: screen.maxY - height, width: drawerWidth, height: height)
+    }
+
+    /// The notch is what the two areas beside it leave free.
+    nonisolated static func notchSize(screen: NSRect, top: CGFloat, left: NSRect?, right: NSRect?) -> CGSize? {
+        guard top > 0, let left, let right else { return nil }
+        let width = screen.width - left.width - right.width
+        return width > 0 ? CGSize(width: width, height: top) : nil
+    }
+
+    private static func notchSize(of screen: NSScreen) -> CGSize? {
+        notchSize(screen: screen.frame, top: screen.safeAreaInsets.top,
+                  left: screen.auxiliaryTopLeftArea, right: screen.auxiliaryTopRightArea)
     }
 
     func hold(_ urls: [URL]) {
@@ -213,18 +386,34 @@ struct SidebarShelf: View {
     }
 }
 
+/// The outline of the drawer: from the notch, when `openness` is 0, to its full size.
+private struct DrawerShape: Shape {
+    var openness: CGFloat
+    let notch: CGSize?
+
+    var animatableData: CGFloat {
+        get { openness }
+        set { openness = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let from = notch ?? rect.size
+        func between(_ start: CGFloat, _ end: CGFloat) -> CGFloat { start + (end - start) * openness }
+        let width = between(from.width, rect.width), radius = between(10, 24)
+        // The top edge is off the screen, so that no line is drawn beside the notch.
+        let above: CGFloat = notch == nil ? 0 : 2
+        return UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius)
+            .path(in: CGRect(x: rect.midX - width / 2, y: rect.minY - above, width: width, height: between(from.height, rect.height) + above))
+    }
+}
+
 struct ShelfView: View {
     @EnvironmentObject var shelf: ShelfController
     @EnvironmentObject var store: AppStore
 
-    private let drawerShape = UnevenRoundedRectangle(
-        topLeadingRadius: 0,
-        bottomLeadingRadius: 24,
-        bottomTrailingRadius: 24,
-        topTrailingRadius: 0
-    )
-
     var body: some View {
+        let openness: CGFloat = shelf.expanded ? 1 : 0
+        let shape = DrawerShape(openness: openness, notch: shelf.notch)
         VStack(alignment: .leading, spacing: 12) {
             headerRow
             pinnedSection
@@ -232,10 +421,18 @@ struct ShelfView: View {
             statusRow
         }
         .padding(.horizontal, 18)
-        .padding(.bottom, 16)
-        .frame(width: 540, height: 290, alignment: .top)
-        .background(drawerShape.fill(Color(hex: 0x0E0E12).opacity(0.96)))
-        .overlay(drawerShape.strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+        .padding(.bottom, 18)
+        .frame(width: ShelfController.drawerWidth)
+        .fixedSize(horizontal: false, vertical: true)
+        .opacity(openness)
+        // Black beside the notch, so that the two are one.
+        .background(shelf.notch == nil ? Color(hex: 0x0E0E12).opacity(0.96) : .black)
+        // Half of the line is outside the shape.
+        .overlay(shape.stroke(Color.white.opacity(0.12 * openness), lineWidth: 2))
+        .clipShape(shape)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shelf.fit(height: $0) }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .ignoresSafeArea()
         .onKeyPress(.escape) {
             shelf.toggle()
             return .handled
@@ -243,11 +440,23 @@ struct ShelfView: View {
     }
 
     private var headerRow: some View {
-        HStack {
+        // With a notch the two halves are beside it, in the height of the menu bar.
+        HStack(spacing: 0) {
             Text("Drop Shelf")
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(.white)
-            Spacer()
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Color.clear.frame(width: shelf.notch?.width ?? 0, height: 0)
+            closingHalf.frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .frame(height: shelf.notch?.height ?? 20)
+        .padding(.top, shelf.notch == nil ? 22 : 0)
+    }
+
+    private var closingHalf: some View {
+        HStack(spacing: 8) {
             Text("Drop files here")
                 .font(.system(size: 10))
                 .foregroundStyle(.white.opacity(0.55))
@@ -262,7 +471,6 @@ struct ShelfView: View {
             .help("Close")
             .accessibilityLabel("Close")
         }
-        .padding(.top, 22)
     }
 
     @ViewBuilder

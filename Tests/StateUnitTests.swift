@@ -682,6 +682,7 @@ import Foundation
         state.showFolderInfoButton = false
         state.showFolderSizes = false
         state.detectIPhone = false
+        state.openShelfAtNotch = true
         state.searchViews = ["Documents": "gallery"]
         state.fullDiskAccessDeclined = true
         state.showSidebarShelf = false
@@ -762,7 +763,7 @@ import Foundation
 
         try Data(#"{"folderBookmarks":[],"workspaces":[],"webBookmarks":[],"networkServers":[],"pinnedFolders":[],"recentPaths":[],"folderNotes":{}}"#.utf8).write(to: url)
         let old = AppStore()
-        Unit.check("AS-14", old.appearance == "dark" && old.iconDensity == "medium" && old.restoreTabs && old.showItemCards && old.showFolderInfoButton && old.showFolderSizes && old.detectIPhone && !old.finderInfoWindow
+        Unit.check("AS-14", old.appearance == "dark" && old.iconDensity == "medium" && old.restoreTabs && old.showItemCards && old.showFolderInfoButton && old.showFolderSizes && old.detectIPhone && !old.openShelfAtNotch && !old.finderInfoWindow
             && old.showSidebarShelf && old.showWorkspaces && old.showCollections && old.showFavorites && old.showNetwork
             && old.tabBarPosition == "top" && old.language == "system" && old.themeAccent == Theme.defaultAccent
             && old.enabledWidgets == HomeWidgets.defaults && old.collections.isEmpty
@@ -1164,6 +1165,13 @@ import Foundation
         shelf.holding = []
         shelf.hold([URL(string: "https://example.com")!])
         Unit.check("SH-03", shelf.holding.isEmpty, shelf.holding)
+        let screen = NSRect(x: 0, y: 0, width: 1512, height: 982)
+        let left = NSRect(x: 0, y: 950, width: 663.5, height: 32), right = NSRect(x: 848.5, y: 950, width: 663.5, height: 32)
+        let notch = ShelfController.notchSize(screen: screen, top: 32, left: left, right: right)
+        Unit.check("SH-04", notch == CGSize(width: 185, height: 32)
+                   && ShelfController.notchSize(screen: screen, top: 0, left: nil, right: nil) == nil, notch as Any)
+        let drawer = ShelfController.drawerFrame(on: NSRect(x: 1512, y: 100, width: 1920, height: 1080), height: 200)
+        Unit.check("SH-05", drawer == NSRect(x: 2202, y: 980, width: 540, height: 200), drawer)
     }
 }
 

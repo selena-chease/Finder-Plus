@@ -21,7 +21,6 @@ struct ScreenshotRenderer {
             render(WindowFrame(active: "Product Launch", appIcon: appIcon) { WorkspacesMock() }, to: outDir.appendingPathComponent("workspaces.png"))
             render(WindowFrame(active: "Private Vault", appIcon: appIcon) { PrivateVaultMock() }, to: outDir.appendingPathComponent("private-vault.png"))
             render(WindowFrame(active: "Launch-plan.md", appIcon: appIcon) { MarkdownEditorMock() }, to: outDir.appendingPathComponent("markdown-editor.png"))
-            render(DropShelfMock(appIcon: appIcon), to: outDir.appendingPathComponent("drop-shelf.png"))
             render(WindowFrame(active: "Free Up Space", appIcon: appIcon) { SmartCleanMock() }, to: outDir.appendingPathComponent("smart-clean.png"))
             render(WindowFrame(active: "Space Lens", appIcon: appIcon) { SpaceLensMock() }, to: outDir.appendingPathComponent("space-lens.png"))
             render(WindowFrame(active: "Space Lens", appIcon: appIcon) { SpaceLensSunburstMock() }, to: outDir.appendingPathComponent("space-lens-sunburst.png"))
@@ -34,7 +33,7 @@ struct ScreenshotRenderer {
             render(SettingsMock(appIcon: appIcon), to: outDir.appendingPathComponent("settings.png"), size: CGSize(width: 900, height: 640))
             render(SettingsWindowTabsMock(appIcon: appIcon), to: outDir.appendingPathComponent("settings-window-tabs.png"), size: CGSize(width: 900, height: 640))
 
-            print("Rendered 21 screenshots to \(outDir.path)")
+            print("Rendered 20 screenshots to \(outDir.path)")
         }
     }
 
@@ -2641,95 +2640,6 @@ struct MarkdownEditorMock: View {
                 .foregroundStyle(checked ? Color(hex: 0x9A9AA5) : .white)
                 .strikethrough(checked)
         }
-    }
-}
-
-// MARK: - 18. Notch Drop Shelf (⌥Space)
-
-struct DropShelfMock: View {
-    let appIcon: NSImage
-
-    var body: some View {
-        ZStack(alignment: .top) {
-            WindowFrame(active: "Downloads", appIcon: appIcon, folderSearch: "Downloads") {
-                BrowserMock()
-            }
-            .opacity(0.45)
-
-            // Top-center floating Notch Drop Shelf drawer
-            VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    HStack(spacing: 7) {
-                        Image(systemName: "tray.and.arrow.down.fill").foregroundStyle(Theme.accent)
-                        Text("Drop Shelf").font(.system(size: 13.5, weight: .bold)).foregroundStyle(.white)
-                        Text("⌥Space").font(.system(size: 10, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(Color(hex: 0x9A9AA5))
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .background(RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.08)))
-                    }
-                    Spacer()
-                    StatusPill(text: "Moved 2 items to Invoices · Undo", color: Theme.green)
-                }
-
-                // Pinned Glass Folders row
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("DROP ON A FOLDER TO MOVE (HOLD ⌥ TO COPY)")
-                        .font(.system(size: 9.5, weight: .bold)).foregroundStyle(Color(hex: 0x6E6E7A))
-                    HStack(spacing: 12) {
-                        shelfFolder("Invoices 2026", Theme.accent, "doc.richtext")
-                        shelfFolder("Product Launch", Theme.blue, "rocket")
-                        shelfFolder("Design Assets", Theme.pink, "paintbrush")
-                        shelfFolder("Backups", Theme.green, "externaldrive")
-                    }
-                }
-
-                Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1)
-
-                // Holding tray
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("HOLDING TRAY · 4 ITEMS").font(.system(size: 9.5, weight: .bold)).foregroundStyle(Color(hex: 0x6E6E7A))
-                        Spacer()
-                        Text("Shared with Sidebar & Home widget").font(.system(size: 10)).foregroundStyle(Color(hex: 0x6E6E7A))
-                        Text("Clear").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Theme.accent)
-                    }
-                    HStack(spacing: 10) {
-                        heldTile("Invoice-0923.pdf", "doc.richtext.fill", Theme.red)
-                        heldTile("logo-final.png", "photo.fill", Theme.orange)
-                        heldTile("Launch-plan.md", "doc.text.fill", Theme.blue)
-                        heldTile("Demo-Cut.mov", "film.fill", Theme.teal)
-                        Spacer()
-                    }
-                }
-            }
-            .padding(18)
-            .frame(width: 620)
-            .background(RoundedRectangle(cornerRadius: 20).fill(Color(hex: 0x18181F).opacity(0.97)))
-            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color.white.opacity(0.16), lineWidth: 1.2))
-            .shadow(color: .black.opacity(0.65), radius: 32, y: 18)
-            .padding(.top, 38)
-        }
-    }
-
-    private func shelfFolder(_ name: String, _ color: Color, _ symbol: String) -> some View {
-        VStack(spacing: 6) {
-            GlassFolderIcon(color: color, symbol: symbol, width: 76)
-            Text(name).font(.system(size: 11, weight: .medium)).foregroundStyle(.white).lineLimit(1)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 11).fill(Color.white.opacity(0.05)))
-        .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(Color.white.opacity(0.08)))
-    }
-
-    private func heldTile(_ name: String, _ symbol: String, _ color: Color) -> some View {
-        HStack(spacing: 7) {
-            Image(systemName: symbol).font(.system(size: 14)).foregroundStyle(color)
-            Text(name).font(.system(size: 11, weight: .medium)).foregroundStyle(.white).lineLimit(1)
-        }
-        .padding(.horizontal, 10).padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 9).fill(Color(hex: 0x24242E)))
-        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.white.opacity(0.09)))
     }
 }
 

@@ -1,4 +1,9 @@
 # Changes
+## Drop Shelf comes out of the notch, 31 December 2026
+
+- On a Mac with a notch the **Drop Shelf** grows out of the notch when it opens and goes back into it when it closes. With **Reduce Motion** on, and on screens without a notch, it appears at once as before.
+- New switch: **Settings → Features → Open Drop Shelf at the notch**. The shelf opens when you move the mouse or drag files to the notch, and closes when the mouse leaves it. Off by default.
+- The shelf is only as high as what is in it, without the empty space at the bottom.
 
 ## What a new window shows, 31 December 2026
 

@@ -155,6 +155,7 @@ struct PersistedState: Codable {
     var showFolderInfoButton: Bool?
     var showFolderSizes: Bool?
     var detectIPhone: Bool?
+    var openShelfAtNotch: Bool?
     var searchViews: [String: String]?
     var fullDiskAccessDeclined: Bool?
     var showSidebarShelf: Bool?
@@ -253,6 +254,8 @@ final class AppStore: ObservableObject {
     @Published var showFolderSizes = true { didSet { FolderStats.shared.measuresSizes = showFolderSizes; save() } }
     /// Off, the app doesn't look for a connected iPhone.
     @Published var detectIPhone = true { didSet { save() } }
+    /// The Drop Shelf opens when the pointer is moved to the notch. Off until asked for.
+    @Published var openShelfAtNotch = false { didSet { save() } }
     /// Views chosen for kinds of search results, where not the default one.
     @Published private(set) var searchViews: [String: String] = [:] { didSet { save() } }
     /// The user chose "Not Now" on the first-start Full Disk Access screen.
@@ -430,6 +433,7 @@ final class AppStore: ObservableObject {
         showFolderInfoButton = state.showFolderInfoButton ?? true
         showFolderSizes = state.showFolderSizes ?? true
         detectIPhone = state.detectIPhone ?? true
+        openShelfAtNotch = state.openShelfAtNotch ?? false
         searchViews = state.searchViews ?? [:]
         fullDiskAccessDeclined = state.fullDiskAccessDeclined ?? false
         showSidebarShelf = state.showSidebarShelf ?? true
@@ -600,6 +604,7 @@ final class AppStore: ObservableObject {
         state.showFolderInfoButton = showFolderInfoButton
         state.showFolderSizes = showFolderSizes
         state.detectIPhone = detectIPhone
+        state.openShelfAtNotch = openShelfAtNotch
         state.searchViews = searchViews
         state.fullDiskAccessDeclined = fullDiskAccessDeclined
         state.showSidebarShelf = showSidebarShelf

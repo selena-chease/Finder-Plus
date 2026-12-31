@@ -688,7 +688,7 @@ A **⇧⌘K** SMB-, AFP- vagy NFS-szerverhez csatlakozik, például `smb://szerv
 
 ### Ejtőpolc
 
-Az Ejtőpolc fájlok ideiglenes gyűjtőhelye, amelyet a **⌥Szóköz** bármelyik alkalmazásból megnyit a képernyő tetején. A ráhúzott fájlokat csak megjegyzi, nem mozgatja, és onnan bárhová továbbhúzhatja őket. Ha a fájlt a polc egyik rögzített mappájára ejti, a program át is helyezi, a **⌥** nyomva tartásával pedig másolja; ez a polcról visszavonható.
+Az Ejtőpolc fájlok ideiglenes gyűjtőhelye, amelyet a **⌥Szóköz** bármelyik alkalmazásból megnyit a képernyő tetején. Notchos Macen a notchból nyílik ki, és ha a **Beállítások → Funkciók → Ejtőpolc megnyitása a notchnál** be van kapcsolva, az egér vagy a húzott fájlok notchhoz mozgatása is megnyitja; ilyenkor bezárul, ha az egér elhagyja. A ráhúzott fájlokat csak megjegyzi, nem mozgatja, és onnan bárhová továbbhúzhatja őket. Ha a fájlt a polc egyik rögzített mappájára ejti, a program át is helyezi, a **⌥** nyomva tartásával pedig másolja; ez a polcról visszavonható.
 
 Az oldalsáv Ejtőpolcán egy fájlra kattintva a program a vágólapra másolja a fájlt; a fájlok melletti területre kattintva az összeset.
 
@@ -766,6 +766,7 @@ A beállítások (**⌘,**) hét lapon vannak: Általános, Megjelenés, Ablak �
 | Az új panelek tartalma | Ablak és lapok | Mit mutassanak a lap felosztásakor hozzáadott panelek |
 | Munkaterületek, Gyűjtemények, Kedvencek, Hálózat | Funkciók | Kikapcsolva eltűnnek az oldalsávról és a menükből; a mentett elemek megmaradnak |
 | iPhone | Funkciók | Csatlakoztatott iPhone keresése és megjelenítése az oldalsávon |
+| Ejtőpolc megnyitása a notchnál | Funkciók | Notchos Macen az egér vagy a húzott fájlok notchhoz mozgatása megnyitja a polcot. Alapból kikapcsolva |
 | Lapsáv helye és stílusa | Ablak és lapok | Felül vagy az oldalsávban; a felső lapok Liquid Glass, Finder vagy Klasszikus (macOS Sequoia) stílusúak |
 
 ### Szinkronizálás a Mac gépek között

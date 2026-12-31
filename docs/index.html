@@ -100,6 +100,16 @@ section{scroll-margin-top:64px}
 .lens .shot{max-width:1120px;margin-inline:auto}
 .lens [role="tabpanel"]+[role="tabpanel"]{margin-top:24px}
 
+/* Drop Shelf */
+.new{display:inline-block;margin-bottom:20px;padding:4px 12px;border:1px solid var(--accent);border-radius:99px;color:var(--accent);font-size:14px;font-weight:600}
+.shelf .shot{max-width:1120px;margin-inline:auto}
+.shelf [role="tabpanel"]+[role="tabpanel"]{margin-top:32px}
+.shelf figcaption{color:var(--muted);margin-top:20px;text-align:center;text-wrap:balance}
+.shelf .center{text-align:center}
+section.shelf{scroll-margin-top:112px}
+.shelf .specs{margin-top:clamp(56px,7vw,96px);grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}
+@media (max-width:560px){.shelf .seg{display:grid;grid-template-columns:1fr 1fr}.shelf .seg[hidden]{display:none}}
+
 /* Tool index */
 .index{display:grid;gap:clamp(32px,5vw,72px);margin-top:64px}
 .list{display:flex;flex-direction:column}
@@ -188,6 +198,7 @@ footer a:hover{color:var(--text)}
   <nav class="wrap" aria-label="Main">
     <a class="brand" href="#top"><img src="assets/app-icon.png" alt="" width="26" height="26">Finder Plus</a>
     <a class="hide" href="#tour">Tour</a>
+    <a class="hide" href="#drop-shelf">Drop Shelf</a>
     <a class="hide" href="#space-lens">Space Lens</a>
     <a class="hide" href="#customize">Customize</a>
     <a class="hide" href="#tools">Tools</a>
@@ -312,6 +323,46 @@ footer a:hover{color:var(--text)}
   </div>
 </section>
 
+<section id="drop-shelf" class="chapter shelf" style="padding-top:0">
+  <div class="wrap">
+    <div class="head">
+      <span class="new">New</span>
+      <h2>A shelf in the notch.</h2>
+      <p class="big">Drop Shelf holds files while you find where they belong. Press <kbd>⌥Space</kbd> in any app and it opens at the top of the screen.</p>
+    </div>
+    <div data-tabs>
+      <div class="center"><div class="seg" role="tablist" aria-label="Drop Shelf" hidden>
+        <button role="tab" id="t-ds-hold" aria-controls="p-ds-hold">Hold</button>
+        <button role="tab" id="t-ds-file" aria-controls="p-ds-file">File away</button>
+        <button role="tab" id="t-ds-notch" aria-controls="p-ds-notch">From the notch</button>
+        <button role="tab" id="t-ds-places" aria-controls="p-ds-places">Sidebar and Home</button>
+      </div></div>
+      <figure role="tabpanel" id="p-ds-hold" aria-labelledby="t-ds-hold">
+        <img class="shot" loading="lazy" src="assets/drop-shelf.jpg" width="1920" height="1216" alt="Drop Shelf open below the notch, with four pinned folders and four held files">
+        <figcaption>Collect files from different folders and apps. They stay where they are until you drag them on.</figcaption>
+      </figure>
+      <figure role="tabpanel" id="p-ds-file" aria-labelledby="t-ds-file">
+        <img class="shot" loading="lazy" src="assets/drop-shelf-move.jpg" width="1920" height="1216" alt="Drop Shelf after two files were dropped on a pinned folder, with an Undo button">
+        <figcaption>Drop files on a pinned folder to put them there. <b>Undo</b> is right below.</figcaption>
+      </figure>
+      <figure role="tabpanel" id="p-ds-notch" aria-labelledby="t-ds-notch">
+        <img class="shot" loading="lazy" src="assets/drop-shelf-opening.jpg" width="1920" height="1216" alt="Drop Shelf halfway open, growing out of the notch">
+        <figcaption>On a Mac with a notch, the shelf grows out of it and slips back in when it closes.</figcaption>
+      </figure>
+      <figure role="tabpanel" id="p-ds-places" aria-labelledby="t-ds-places">
+        <img class="shot" loading="lazy" src="assets/drop-shelf-places.jpg" width="1920" height="1216" alt="The same four held files in the sidebar and in the Drop Shelf widget on Home">
+        <figcaption>The files you hold are also at the top of the sidebar and in a widget on Home.</figcaption>
+      </figure>
+    </div>
+    <dl class="specs">
+      <div><dt>Open it with the mouse</dt><dd>Turn on <em>Open Drop Shelf at the notch</em> in Settings → Features. Move the mouse or drag files to the notch and the shelf opens; it closes when the mouse leaves.</dd></div>
+      <div><dt>Move or copy</dt><dd>A pinned folder on the same drive takes the files themselves, one on another drive gets copies. Hold <kbd>⌥</kbd> to always copy.</dd></div>
+      <div><dt>Copy with a click</dt><dd>In the sidebar, click a held file to copy it to the clipboard, or click beside the files to copy them all.</dd></div>
+      <div><dt>Works without a notch</dt><dd>On other Macs and displays, <kbd>⌥Space</kbd> opens the same shelf below the menu bar.</dd></div>
+    </dl>
+  </div>
+</section>
+
 <section id="space-lens" class="chapter lens">
   <div class="wrap">
     <div class="head">
@@ -362,7 +413,6 @@ footer a:hover{color:var(--text)}
     <div class="index" data-tabs>
       <div class="list" role="tablist" aria-label="More tools" aria-orientation="vertical">
         <button role="tab" id="t-ws" aria-controls="p-ws"><b>Workspaces</b><span>Gather files, folders, editable notes and web pages for a project on one cover-banner page.</span></button>
-        <button role="tab" id="t-shelf" aria-controls="p-shelf"><b>Drop Shelf</b><span>Press ⌥Space for a notch drawer that holds files or moves them into pinned folders — also in the sidebar and Home.</span></button>
         <button role="tab" id="t-md" aria-controls="p-md"><b>Markdown editor</b><span>Read and edit .md files in Preview, Edit or Split mode with interactive checklists and an outline.</span></button>
         <button role="tab" id="t-mem" aria-controls="p-mem"><b>Memories</b><span>Trips and events as month-grouped timelines with cover banners and stories. Originals stay on disk.</span></button>
         <button role="tab" id="t-tags" aria-controls="p-tags"><b>All Tags</b><span>Every native Finder tag in one searchable grid with per-tag sidebar visibility toggles.</span></button>
@@ -371,7 +421,6 @@ footer a:hover{color:var(--text)}
       </div>
       <div class="views">
         <figure role="tabpanel" id="p-ws" aria-labelledby="t-ws"><img class="shot" loading="lazy" src="assets/workspaces.png" width="1920" height="1216" alt="Product Launch workspace combining local folders, files, checklists and web pages"><figcaption>Workspaces: files, folders, notes and web pages on one project page.</figcaption></figure>
-        <figure role="tabpanel" id="p-shelf" aria-labelledby="t-shelf"><img class="shot" loading="lazy" src="assets/drop-shelf.png" width="1920" height="1216" alt="Notch Drop Shelf drawer with pinned glass folders and holding tray"><figcaption>Drop Shelf: floating notch drawer with pinned folders and holding tray.</figcaption></figure>
         <figure role="tabpanel" id="p-md" aria-labelledby="t-md"><img class="shot" loading="lazy" src="assets/markdown-editor.png" width="1920" height="1216" alt="Split-view Markdown editor with live preview, checklists and heading outline"><figcaption>Markdown editor: Preview, Edit and Split modes with interactive checklists.</figcaption></figure>
         <figure role="tabpanel" id="p-mem" aria-labelledby="t-mem"><img class="shot" loading="lazy" src="assets/memories.png" width="1920" height="1216" alt="Memories timeline for a trip with a cover banner"><figcaption>Memories: trips and events as timelines.</figcaption></figure>
         <figure role="tabpanel" id="p-tags" aria-labelledby="t-tags"><img class="shot" loading="lazy" src="assets/all-tags.png" width="1920" height="1216" alt="Grid of all Finder tags"><figcaption>All Tags: every Finder tag in one grid.</figcaption></figure>
