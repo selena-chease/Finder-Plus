@@ -205,7 +205,7 @@ The marks follow the panes: they are updated when you open another folder and wh
 
 ### Inspector
 
-**⇧⌘P** turns it on. For a selected file it shows a preview; for a selected folder it shows a two-level tree and the files in the folder. Click a file there to open it in Peek. Both also show:
+**⇧⌘P** turns it on. Drag its left edge to set its width, which the app remembers; double-click the edge to return to the original width. For a selected file it shows a preview; for a selected folder it shows a two-level tree and the files in the folder. Click a file there to open it in Peek. Both also show:
 
 - **Tags:** type a name to add a tag, and use ✕ to remove one. Existing tags are suggested as you type; accents don't matter.
 - **Information:** the dates, the owner and the permissions, plus the exact size for files. Depending on the file type, it also shows the dimensions, camera, duration, page count or author. For items in iCloud it shows whether they are downloaded. Some of this comes from the Spotlight index, so it can be missing on drives that are not indexed.
@@ -216,6 +216,8 @@ With nothing selected, it analyzes the current folder:
 - **Suggestions, installers:** every DMG, PKG and MPKG file in the folder. Here the app does not check whether the application is installed.
 - **Suggestions, old files:** files modified more than 90 days ago. The button only selects them; it does not delete them.
 - **Tidy Folder…** (**Tidy Downloads…** in Downloads): opens [tidying](#tidying-folders) for this folder.
+
+On the [Computer page](#the-computer-page) with nothing selected, it shows how full each drive is, along with the chip, memory, battery, uptime, displays and model of the Mac. **About This Mac** opens the page with all the details.
 
 ### Folder notes
 

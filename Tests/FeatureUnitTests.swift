@@ -79,6 +79,7 @@ import UniformTypeIdentifiers
         try await tools(in: folder("tools", in: root))
         try agents()
         gallerySize()
+        inspector()
         try await galleryKeys(store, in: folder("gallerykeys", in: root))
         try await computerPage(store, in: folder("computer", in: root))
         small()
@@ -1487,6 +1488,26 @@ import UniformTypeIdentifiers
         let kept = Size.share(forHeight: 300, in: 600).flatMap { Size.height(share: $0, in: 600) }
         Unit.check("GV-03", kept == 300, kept as Any)
         Unit.check("GV-04", Size.height(share: Size.defaultShare, in: 250) == nil && Size.share(forHeight: 200, in: 0) == nil)
+    }
+
+    static func inspector() {
+        typealias Width = InspectorWidth
+        let ends = [100, 300, 5000].map { Width.clamp($0) }
+        Unit.check("IW-01", ends == [240, 300, 560], ends)
+        // The files keep 360 points, but the usual width always fits.
+        let limits = [420, 800, 2000].map { Width.limit(in: $0) }
+        Unit.check("IW-02", limits == [268, 440, 560] && Width.clamp(500, limit: limits[1]) == 440, limits)
+
+        var status = MacStatus()
+        status.battery = nil
+        status.memoryUsed = 8 << 30
+        status.uptime = 90_000
+        let desktop = ComputerInspector.rows(status)
+        status.battery = 80
+        let laptop = ComputerInspector.rows(status)
+        Unit.check("IW-03", !desktop.contains { $0.label == "Battery" } && laptop.first { $0.label == "Battery" }?.value.hasPrefix("80%") == true
+            && desktop.contains { $0.label == "Uptime" } && desktop.contains { $0.label == "Model identifier" }, laptop.map { "\($0.label): \($0.value)" })
+        Unit.check("IW-04", !ComputerInspector.rows(nil).contains { ["Memory in use", "Battery", "Uptime"].contains($0.label) })
     }
 
     /// The arrows go on working in the gallery, whatever had the keyboard before.

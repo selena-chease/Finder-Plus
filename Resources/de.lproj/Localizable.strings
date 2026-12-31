@@ -1131,3 +1131,7 @@
 "This drive has no Trash. “%@” will be deleted immediately." = "Dieses Laufwerk hat keinen Papierkorb. „%@“ wird sofort gelöscht.";
 "Enter a server address like smb://server/share." = "Gib eine Serveradresse wie smb://server/share ein.";
 "“%@” is a folder in the source and a file in the target. A sync deletes nothing from the target: rename or move one of the two." = "„%@“ ist in der Quelle ein Ordner und im Ziel eine Datei. Ein Sync löscht nichts aus dem Ziel: Benenne eines der beiden um oder bewege es.";
+"Chip" = "Chip";
+"Memory" = "Speicher";
+"Memory in use" = "Verwendeter Speicher";
+"Battery" = "Batterie";

@@ -1131,3 +1131,7 @@
 "This drive has no Trash. “%@” will be deleted immediately." = "Ezen a meghajtón nincs Kuka. A(z) „%@” azonnal törlődik.";
 "Enter a server address like smb://server/share." = "Adjon meg egy szervercímet, például: smb://server/share.";
 "“%@” is a folder in the source and a file in the target. A sync deletes nothing from the target: rename or move one of the two." = "A(z) „%@” a forrásban mappa, a célban fájl. A szinkron semmit sem töröl a célból: nevezze át vagy helyezze át az egyiket.";
+"Chip" = "Chip";
+"Memory" = "Memória";
+"Memory in use" = "Használt memória";
+"Battery" = "Akkumulátor";

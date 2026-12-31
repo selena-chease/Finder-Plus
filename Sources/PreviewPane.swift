@@ -21,9 +21,7 @@ struct PreviewPane: View {
                         .id(item.url)
                 }
             } else if browser.listsDrives {
-                Image(systemName: ComputerInfo.symbol)
-                    .font(.system(size: 34))
-                    .foregroundStyle(Theme.tertiary)
+                ComputerInspector(browser: browser)
             } else {
                 CurrentFolderInspector(browser: browser)
                     .id(browser.directory)
@@ -31,6 +29,166 @@ struct PreviewPane: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.sidebarBG.opacity(0.45))
+    }
+}
+
+/// How wide the inspector is, remembered for new windows and the next start.
+enum InspectorWidth {
+    static let standard: CGFloat = 268
+    static let minimum: CGFloat = 240
+    static let maximum: CGFloat = 560
+    /// What the files keep when the inspector is made wider than usual.
+    static let minFiles: CGFloat = 360
+    private static let key = "inspectorWidth"
+
+    /// The widest it can be with `total` for the files and the inspector together.
+    static func limit(in total: CGFloat) -> CGFloat { min(maximum, max(standard, total - minFiles)) }
+
+    static func clamp(_ width: CGFloat, limit: CGFloat = maximum) -> CGFloat { min(limit, max(minimum, width)) }
+
+    static var saved: CGFloat {
+        get { (UserDefaults.standard.object(forKey: key) as? Double).map { clamp($0) } ?? standard }
+        set { UserDefaults.standard.set(Double(newValue), forKey: key) }
+    }
+}
+
+/// The line left of the inspector. Dragging it sets the width, and a double-click
+/// restores the usual one, as at the sidebar.
+struct InspectorDivider: View {
+    @Binding var width: CGFloat
+    let limit: CGFloat
+    @State private var dragStart: CGFloat?
+
+    var body: some View {
+        Rectangle()
+            .fill(Theme.stroke)
+            .frame(width: 1)
+            .overlay {
+                Color.clear
+                    .frame(width: 8)
+                    .contentShape(Rectangle())
+                    .columnResizePointer()
+                    // In the window's coordinates: the divider moves along with the pointer.
+                    .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                        .onChanged { value in
+                            // From the width shown, which a narrow window can make smaller than the one saved.
+                            let start = dragStart ?? InspectorWidth.clamp(width, limit: limit)
+                            dragStart = start
+                            width = InspectorWidth.clamp(start - value.translation.width, limit: limit)
+                        }
+                        .onEnded { _ in
+                            dragStart = nil
+                            InspectorWidth.saved = width
+                        })
+                    .simultaneousGesture(TapGesture(count: 2).onEnded { set(InspectorWidth.standard) })
+            }
+            .accessibilityElement()
+            .accessibilityLabel(Text("Inspector"))
+            .accessibilityValue(Text(verbatim: "\(Int(InspectorWidth.clamp(width, limit: limit)))"))
+            .accessibilityAdjustableAction { direction in
+                let shown = InspectorWidth.clamp(width, limit: limit)
+                set(InspectorWidth.clamp(shown + (direction == .increment ? 40 : -40), limit: limit))
+            }
+    }
+
+    private func set(_ new: CGFloat) {
+        width = new
+        InspectorWidth.saved = new
+    }
+}
+
+// MARK: - The Computer page with nothing selected
+
+/// The Mac itself: how full its drives are, and what it is.
+struct ComputerInspector: View {
+    @ObservedObject var browser: BrowserModel
+    @EnvironmentObject var window: WindowState
+    @EnvironmentObject var store: AppStore
+    @State private var status: MacStatus?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(spacing: 6) {
+                    Image(systemName: ComputerInfo.symbol)
+                        .font(.system(size: 52, weight: .light))
+                        .foregroundStyle(Theme.secondary)
+                        .frame(height: 72)
+                        .accessibilityHidden(true)
+                    Text(verbatim: browser.title)
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(Theme.text)
+                        .multilineTextAlignment(.center)
+                        .textSelection(.enabled)
+                    Text(verbatim: "macOS \(Self.systemVersion)")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.secondary)
+                }
+                .frame(maxWidth: .infinity)
+
+                let drives = browser.items.compactMap(\.drive).filter { $0.total > 0 }
+                if !drives.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        InspectorSectionTitle("Storage")
+                        ForEach(drives) { storage($0) }
+                    }
+                    Divider().overlay(Theme.stroke)
+                }
+
+                InspectorRows(rows: Self.rows(status))
+
+                FileOSPillButton(title: store.t("sidebar.aboutMac"), symbol: "info.circle") { window.selection = .aboutMac }
+            }
+            .padding(14)
+        }
+        // Memory and battery change while the page is open.
+        .task {
+            while !Task.isCancelled {
+                status = await Task.detached(priority: .utility) { MacStatus.read() }.value
+                try? await Task.sleep(for: .seconds(10))
+            }
+        }
+    }
+
+    private func storage(_ drive: ComputerVolumeItem) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(verbatim: drive.name)
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(Theme.text)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            SegmentedStorageBar(segments: [StorageSegment(label: "Used", value: Double(max(0, drive.total - drive.free)), color: Theme.accent)],
+                                total: Double(drive.total), height: 8, showLegend: false)
+                .accessibilityHidden(true)
+            DriveSpaceText(drive: drive)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private static var systemVersion: String {
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        return "\(version.majorVersion).\(version.minorVersion)" + (version.patchVersion > 0 ? ".\(version.patchVersion)" : "")
+    }
+
+    /// Without `status`, only what doesn't have to be read first.
+    static func rows(_ status: MacStatus?) -> [InspectorRow] {
+        func memory(_ bytes: Int64) -> String { ByteCountFormatter.string(fromByteCount: bytes, countStyle: .memory) }
+        var rows = [
+            InspectorRow(label: "Chip", value: ComputerInfo.systemValue("machdep.cpu.brand_string") ?? ""),
+            InspectorRow(label: "Memory", value: memory(Int64(ProcessInfo.processInfo.physicalMemory))),
+        ]
+        if let status {
+            rows.append(InspectorRow(label: "Memory in use", value: status.memoryUsed > 0 ? memory(status.memoryUsed) : ""))
+            if let battery = status.battery {
+                let power = L10n.ui(status.charging ? "Charging" : status.pluggedIn ? "Plugged in" : "On battery")
+                rows.append(InspectorRow(label: "Battery", value: "\(battery)% · \(power)"))
+            }
+            let hours = Int(status.uptime / 3600)
+            rows.append(InspectorRow(label: "Uptime", value: L("\(hours / 24) d \(hours % 24) h")))
+        }
+        rows.append(InspectorRow(label: "Displays", value: NSScreen.screens.map(\.localizedName).joined(separator: "\n")))
+        rows.append(InspectorRow(label: "Model identifier", value: ComputerInfo.systemValue("hw.model") ?? ""))
+        return rows.filter { !$0.value.isEmpty }
     }
 }
 

@@ -1,5 +1,10 @@
 # Changes
 
+## Wider inspector, and the Mac in it, 31 December 2026
+
+- Drag the left edge of the **inspector** to set its width, from 240 to 560 points. The app remembers it, and a double-click on the edge restores the original width. In a narrow window the files keep their room.
+- On the Computer page with nothing selected, the inspector shows the Mac instead of only an icon: how full each drive is, the chip, the memory and how much is in use, the battery, the uptime, the displays and the model, with a button to **About This Mac**.
+
 ## Wider tabs, 31 December 2026
 
 - With many tabs open, **Finder** and **Legacy** tabs shrink to 120 points instead of 96 before they start to scroll, so more of each title fits.

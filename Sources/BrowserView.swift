@@ -6,6 +6,9 @@ struct BrowserContainerView: View {
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
     @State private var layoutName = ""
+    @State private var inspectorWidth = InspectorWidth.saved
+    /// The most the inspector can take while the files keep enough room.
+    @State private var inspectorLimit = InspectorWidth.maximum
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -27,9 +30,11 @@ struct BrowserContainerView: View {
                     .transaction(value: window.showPreview) { $0.animation = nil }
                 if window.showPreview {
                     HStack(spacing: 0) {
-                        Divider().overlay(Theme.stroke)
+                        InspectorDivider(width: $inspectorWidth, limit: inspectorLimit)
+                            // Its handle is wider than the line and lies over the panel.
+                            .zIndex(1)
                         PreviewPane(browser: window.focusedBrowser.showsComputer ? window.focusedBrowser.drives : window.focusedBrowser)
-                            .frame(width: 268)
+                            .frame(width: InspectorWidth.clamp(inspectorWidth, limit: inspectorLimit))
                     }
                     // Its own background lets what is behind it show through.
                     .background(Theme.windowBG)
@@ -39,6 +44,7 @@ struct BrowserContainerView: View {
                 }
             }
             .clipped()
+            .onGeometryChange(for: CGFloat.self) { InspectorWidth.limit(in: $0.size.width) } action: { inspectorLimit = $0 }
             .animation(Theme.motion(.easeInOut(duration: 0.24), reduce: reduceMotion), value: window.showPreview)
             Divider().overlay(Theme.stroke)
             if window.focusedBrowser.showsComputer { ComputerStatusBar(model: window.focusedBrowser.drives) }

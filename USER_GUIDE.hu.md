@@ -205,7 +205,7 @@ A jelölés követi a paneleket: másik mappa megnyitásakor és a fájlok vált
 
 ### Infópanel
 
-A **⇧⌘P** kapcsolja be. Kijelölt fájlnál előnézetet, kijelölt mappánál kétszintű fát és a mappa fájljait mutatja; egy fájlra kattintva a Bepillantás nyílik meg. Mindkettőnél látszik még:
+A **⇧⌘P** kapcsolja be. A szélességét a bal szélének húzásával állíthatja be, a program megjegyzi; a szélére duplán kattintva visszaáll az eredeti szélesség. Kijelölt fájlnál előnézetet, kijelölt mappánál kétszintű fát és a mappa fájljait mutatja; egy fájlra kattintva a Bepillantás nyílik meg. Mindkettőnél látszik még:
 
 - **Címkék:** a nevét beírva adhat hozzá címkét, az ✕ leveszi. Gépelés közben a meglévő címkéket ajánlja fel, az ékezet nem számít.
 - **Információ:** a dátumok, a tulajdonos és a jogosultságok, fájlnál a pontos méret is, fájltípustól függően pedig a képméret, a kamera, a hossz, az oldalszám vagy a szerző. Az iCloudban lévő elemnél az is, hogy le van-e töltve. Egy részük a Spotlight indexéből jön, ezért nem indexelt meghajtón hiányozhat.
@@ -216,6 +216,8 @@ Kijelölés nélkül az aktuális mappát elemzi:
 - **Javaslatok, telepítők:** a mappa összes DMG-, PKG- és MPKG-fájlja. Itt a program nem ellenőrzi, hogy az alkalmazás telepítve van-e.
 - **Javaslatok, régi fájlok:** a 90 napnál régebben módosított fájlok. A gomb csak kijelöli őket, nem töröl.
 - **Mappa rendbetétele…** (a Letöltésekben **Letöltések rendbetétele…**): megnyitja a mappa [rendbetételét](#mappák-rendbetétele).
+
+[A számítógép oldalán](#a-számítógép-oldala) kijelölés nélkül azt mutatja, mennyire vannak tele a meghajtók, valamint a Mac chipjét, memóriáját, akkumulátorát, üzemidejét, kijelzőit és modelljét. **A Mac névjegye** gomb a részletes oldalt nyitja meg.
 
 ### Mappajegyzet
 

@@ -6,16 +6,21 @@ enum ComputerInfo {
     static let displayName: String = Host.current().localizedName ?? "Mac"
 
     static let symbol: String = {
-        var size: Int = 0
-        guard sysctlbyname("hw.model", nil, &size, nil, 0) == 0, size > 0 else { return "desktopcomputer" }
-        var buffer = [CChar](repeating: 0, count: size)
-        guard sysctlbyname("hw.model", &buffer, &size, nil, 0) == 0 else { return "desktopcomputer" }
-        let model = String(cString: buffer)
+        guard let model = systemValue("hw.model") else { return "desktopcomputer" }
         // Only Intel portables are called "MacBook…" here; newer ones are "Mac14,9"
         // like the desktops, so a built-in battery tells them apart.
         let portable = model.localizedCaseInsensitiveContains("Book") || MacStatus.read().battery != nil
         return portable ? "laptopcomputer" : "desktopcomputer"
     }()
+
+    /// A text the system knows about the Mac, such as `hw.model`.
+    static func systemValue(_ name: String) -> String? {
+        var size = 0
+        guard sysctlbyname(name, nil, &size, nil, 0) == 0, size > 0 else { return nil }
+        var buffer = [CChar](repeating: 0, count: size)
+        guard sysctlbyname(name, &buffer, &size, nil, 0) == 0 else { return nil }
+        return String(cString: buffer)
+    }
 
     static let networkGlobeIcon: NSImage? = NSImage(
         contentsOfFile: "/System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/GenericNetworkIcon.icns"

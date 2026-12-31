@@ -1131,3 +1131,7 @@
 "This drive has no Trash. “%@” will be deleted immediately." = "このドライブにはゴミ箱がありません。“%@”はすぐに削除されます。";
 "Enter a server address like smb://server/share." = "smb://server/share のようなサーバアドレスを入力してください。";
 "“%@” is a folder in the source and a file in the target. A sync deletes nothing from the target: rename or move one of the two." = "“%@”は同期元ではフォルダ、同期先ではファイルです。同期では同期先から何も削除されません。どちらかの名前を変更するか移動してください。";
+"Chip" = "チップ";
+"Memory" = "メモリ";
+"Memory in use" = "使用中のメモリ";
+"Battery" = "バッテリー";

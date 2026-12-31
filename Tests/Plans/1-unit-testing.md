@@ -571,6 +571,8 @@ No case here sends anything to the Trash.
 | GV-06 | Right twice in the gallery after a click in a Quick Look preview | Both move on, although the preview is gone after the first | ✓ |
 | GV-07 | Letter, space and `⌘⌫` in the tag field of the gallery; Escape, then right | The field gets them and the file stays; the next item | ✓ |
 | GV-08 | GV-06 on the page of a tag | The same | ✓ |
+| IW-01, 02 | Width of the inspector: dragged past both ends; in a narrow, a medium and a wide window | 240 to 560; the files keep 360, the usual width always fits | ✓ |
+| IW-03, 04 | The Mac in the inspector: with and without a battery, before its state is read | Battery only where there is one; no empty lines | ✓ |
 | UT-01…04 | `Shell.run`: arguments, missing tool, failing tool, one that hangs, 300 KB of output | Passed on as is; `nil`; `nil` or its output; stopped; complete | ✓ |
 | UT-05 | `DiskSpace` of a folder and a missing one | Free is at most the total; `nil` | ✓ |
 | GI-01 | Git branch, read without Git | `qa/branch` | ✓ |

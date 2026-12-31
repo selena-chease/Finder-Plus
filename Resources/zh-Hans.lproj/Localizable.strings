@@ -1131,3 +1131,7 @@
 "This drive has no Trash. “%@” will be deleted immediately." = "此驱动器没有废纸篓。“%@”将被立即删除。";
 "Enter a server address like smb://server/share." = "请输入服务器地址，例如 smb://server/share。";
 "“%@” is a folder in the source and a file in the target. A sync deletes nothing from the target: rename or move one of the two." = "“%@”在来源中是文件夹，在目标中是文件。同步不会从目标中删除任何内容：请重新命名或移动其中之一。";
+"Chip" = "芯片";
+"Memory" = "内存";
+"Memory in use" = "已使用内存";
+"Battery" = "电池";
