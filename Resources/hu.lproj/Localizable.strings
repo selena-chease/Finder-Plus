@@ -1046,9 +1046,7 @@
 "Hiding a feature removes it from the sidebar and menus without deleting your saved items. Turn it back on anytime." = "Az elrejtett funkció eltűnik az oldalsávról és a menükből, de a mentett elemei megmaradnak. Bármikor visszakapcsolhatja.";
 "No collections" = "Nincs gyűjtemény";
 "Start a line with “- [ ]” in the Quick Note to see it here." = "Kezdjen egy sort a „- [ ]” jelöléssel a gyorsjegyzetben, és itt megjelenik.";
-"Standard Icons" = "Normál ikonok";
 "Cards" = "Kártyák";
-"Detailed List" = "Részletes lista";
 "Location" = "Hely";
 "Default" = "Alapértelmezett";
 "Dark" = "Sötét";

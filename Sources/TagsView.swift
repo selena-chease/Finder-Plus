@@ -429,42 +429,10 @@ final class TagQueryModel: NSObject, ObservableObject {
     }
 }
 
-enum TagViewMode: String, CaseIterable, Identifiable {
-    case standardIcons
-    case icons
-    case list
-    case detailedList
-    case gallery
-
-    var id: String { rawValue }
-
-    var symbol: String {
-        switch self {
-        case .standardIcons: return "square.grid.3x3"
-        case .icons: return "square.grid.2x2"
-        case .list: return "list.bullet"
-        case .detailedList: return "tablecells"
-        case .gallery: return "rectangle.split.1x2"
-        }
-    }
-
-    var label: String {
-        switch self {
-        case .standardIcons: return "Standard Icons"
-        case .icons: return "Cards"
-        case .list: return "List"
-        case .detailedList: return "Detailed List"
-        case .gallery: return "Gallery"
-        }
-    }
-
-    /// The view of a folder that takes the same keys.
-    var browserMode: ViewMode {
-        switch self {
-        case .standardIcons, .icons: return .icons
-        case .list, .detailedList: return .list
-        case .gallery: return .gallery
-        }
+extension ViewMode {
+    /// The view saved for the pages of tags. These once had views of their own.
+    init(savedForTags raw: String) {
+        self = ViewMode(rawValue: raw) ?? (raw == "standardIcons" ? .icons : .list)
     }
 }
 
@@ -483,22 +451,15 @@ private struct TagPage: View {
     @EnvironmentObject var store: AppStore
     @StateObject private var model = TagQueryModel()
     @ObservedObject private var tagCatalog = FinderTagCatalog.shared
-    @AppStorage("tagResultsViewMode") private var viewModeRaw = TagViewMode.list.rawValue
-    @State private var contentWidth: CGFloat = 0
-    @State private var marquee = Marquee()
+    @StateObject private var columns = ColumnChain()
+    @AppStorage("tagResultsViewMode") private var savedView = ViewMode.list.rawValue
     @State private var renamingURL: URL?
     @State private var renameText = ""
     @FocusState private var hasKeyboard: Bool
 
-    private var viewMode: TagViewMode {
-        TagViewMode(rawValue: viewModeRaw) ?? .list
-    }
-
     private var tagColor: Color {
         tagCatalog.tags.first { $0.name == tagName }?.color ?? Theme.accent
     }
-
-    private static let sortKeys: [SortKey] = [.name, .kind, .date, .size, .ext]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -510,8 +471,7 @@ private struct TagPage: View {
                 contentBody
             }
             Divider().overlay(Theme.stroke)
-            // Cards have a size of their own.
-            PageStatusBar(model: browser, title: tagName, resizesIcons: viewMode == .standardIcons)
+            PageStatusBar(model: browser, title: tagName, resizesIcons: browser.viewMode == .icons)
         }
         .background(Theme.windowBG)
         // Beside the folders listed here, which take files themselves.
@@ -523,13 +483,27 @@ private struct TagPage: View {
         .focused($hasKeyboard)
         .focusEffectDisabled()
         .onAppear(perform: takeKeyboard)
-        .onChange(of: tagName) { _, _ in takeKeyboard() }
-        .onChange(of: viewModeRaw, initial: true) { old, new in
-            browser.viewMode = viewMode.browserMode
-            browser.tagNamesEditable = viewMode == .standardIcons
+        .onChange(of: tagName) { _, _ in
+            columns.reset(to: browser.directory)
+            browser.deeperSelection = []
+            browser.columnFolder = nil
+            takeKeyboard()
+        }
+        .onChange(of: savedView, initial: true) { _, saved in
+            let mode = ViewMode(savedForTags: saved)
+            if browser.viewMode != mode { browser.viewMode = mode }
+        }
+        // Chosen in the bar at the top or in the View menu.
+        .onChange(of: browser.viewMode) { _, mode in
+            savedView = mode.rawValue
             renamingURL = nil
             // The table takes the keyboard with it when another view replaces it.
-            if old != new { takeKeyboardBack() }
+            if !Keyboard.isTyping { takeKeyboardBack() }
+        }
+        .onChange(of: browser.selection) { _, selection in
+            // The tables take the keyboard by themselves, and the icons on a click.
+            guard acceptsKeys, !selection.isEmpty, browser.viewMode == .columns || browser.viewMode == .gallery else { return }
+            hasKeyboard = true
         }
         .onChange(of: window.peekState == nil) { _, closed in if closed, !window.peekOpenedFromTable { takeKeyboardBack() } }
         .onChange(of: renamingURL == nil) { _, ended in if ended { takeKeyboardBack() } }
@@ -544,12 +518,12 @@ private struct TagPage: View {
         .onKeyPress(.space) {
             guard acceptsKeys else { return .ignored }
             // A space can be part of a name being typed.
-            if browser.continuesTyping(with: " ", among: browser.visibleItems) {
-                browser.typeSelect(" ")
+            if browser.continuesTyping(with: " ", among: shownItems) {
+                type(" ")
                 return .handled
             }
             guard let current else { return .ignored }
-            window.quickPreview(url: current.url, in: browser)
+            window.quickPreview(url: current.url, among: shownItems.map(\.url), in: browser)
             return .handled
         }
         .onKeyPress(.return) {
@@ -560,7 +534,7 @@ private struct TagPage: View {
                 return .handled
             }
             guard let item = selected.first else { return .ignored }
-            if viewMode == .standardIcons {
+            if browser.viewMode == .icons {
                 // The name on the disk: the one shown can hide the extension.
                 renameText = item.url.lastPathComponent
                 renamingURL = item.url
@@ -608,12 +582,17 @@ private struct TagPage: View {
 
     private var shownSelection: ShownSelection {
         let url = current?.url
-        return ShownSelection(url: url, urls: url == nil ? [] : browser.visibleItems.map(\.url), selection: browser.selection)
+        return ShownSelection(url: url, urls: url == nil ? [] : shownItems.map(\.url), selection: browser.selection)
+    }
+
+    /// The items on screen; in the columns, those of the one with the selection.
+    private var shownItems: [FileItem] {
+        browser.viewMode == .columns ? columns.typingItems(in: browser) : browser.visibleItems
     }
 
     /// The first selected item. The gallery always shows one, the first until another is chosen.
     private var current: FileItem? {
-        browser.selectedItems.first ?? (viewMode == .gallery ? browser.items.first : nil)
+        browser.selectedItems.first ?? (browser.viewMode == .gallery ? browser.items.first : nil)
     }
 
     // MARK: Keyboard
@@ -630,26 +609,22 @@ private struct TagPage: View {
         }
         guard modifiers.isEmpty else { return .ignored }
         if let move = KeyMove(press.key) {
-            return browser.moveSelection(move, extend: press.modifiers.contains(.shift), columns: columnCount) ? .handled : .ignored
+            let extend = press.modifiers.contains(.shift)
+            if browser.viewMode == .columns { return columns.move(move, extend: extend, in: browser) ? .handled : .ignored }
+            let count = GridNavigation.columns(width: browser.gridWidth, minimum: store.iconGridMin, spacing: store.iconGridSpacing)
+            return browser.moveSelection(move, extend: extend, columns: count) ? .handled : .ignored
         }
         // Space, Return, Tab and function keys have their own meaning.
         let typable = CharacterSet.alphanumerics.union(.punctuationCharacters).union(.symbols)
         guard !press.characters.isEmpty, press.characters.unicodeScalars.allSatisfy(typable.contains) else { return .ignored }
-        browser.typeSelect(press.characters)
+        type(press.characters)
         return .handled
     }
 
-    private var columnCount: Int {
-        switch viewMode {
-        case .standardIcons: return GridNavigation.columns(width: browser.gridWidth, minimum: store.iconGridMin, spacing: store.iconGridSpacing)
-        case .icons: return GridNavigation.columns(width: contentWidth - 2 * Self.contentPadding, minimum: Self.cardMinimum, spacing: Self.cardSpacing)
-        case .list, .detailedList, .gallery: return 1
-        }
+    private func type(_ characters: String) {
+        if browser.viewMode == .columns { columns.typeSelect(characters, in: browser) }
+        else { browser.typeSelect(characters) }
     }
-
-    private static let contentPadding: CGFloat = 18
-    private static let cardMinimum: CGFloat = 146
-    private static let cardSpacing: CGFloat = 14
 
     /// Never takes the keyboard from a text field or from the table itself.
     private func takeKeyboard() {
@@ -703,41 +678,6 @@ private struct TagPage: View {
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.secondary)
             Spacer()
-
-            // View mode switcher: Icons, List, Gallery
-            HStack(spacing: 2) {
-                ForEach(TagViewMode.allCases) { mode in
-                    HeaderButton(symbol: mode.symbol, title: mode.label, active: viewMode == mode) {
-                        viewModeRaw = mode.rawValue
-                    }
-                }
-            }
-            .padding(2)
-            .background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
-
-            // Sort menu + direction
-            Menu {
-                ForEach(Self.sortKeys) { key in
-                    Button {
-                        browser.sortKey = key
-                    } label: {
-                        if browser.sortKey == key { Label(L10n.ui(key.label), systemImage: "checkmark") }
-                        else { Text(L10n.ui(key.label)) }
-                    }
-                }
-            } label: {
-                Label(L10n.ui(browser.sortKey.label), systemImage: "arrow.up.arrow.down")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(Theme.secondary)
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .help("Sort by")
-
-            HeaderButton(symbol: browser.sortAscending ? "arrow.up" : "arrow.down",
-                         title: browser.sortAscending ? "Sort Descending" : "Sort Ascending") {
-                browser.sortAscending.toggle()
-            }
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
@@ -760,312 +700,17 @@ private struct TagPage: View {
 
     // MARK: Views
 
-    private var contentBody: some View {
-        ScrollViewReader { proxy in
-            content
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
-                .onChange(of: browser.reveal) { _, request in if let request { proxy.reveal(row: request.url) } }
-        }
-    }
-
-    @ViewBuilder private var content: some View {
-        switch viewMode {
-        case .standardIcons:
+    /// The same views as those of a folder.
+    @ViewBuilder private var contentBody: some View {
+        switch browser.viewMode {
+        case .icons:
             CardGridView(browser: browser, select: select, pressEmptySpace: pressEmptySpace,
                          renamingURL: $renamingURL, renameText: $renameText, commitRename: commitRename)
-        case .icons: cardsView
-        case .list: listView
-        case .detailedList: detailedListView
-        case .gallery: galleryView
+        case .list: FileListView(browser: browser)
+        case .tree: FileTreeView(browser: browser)
+        case .columns: ColumnBrowserView(browser: browser, chain: columns, paneIndex: window.focusedPaneIndex)
+        case .gallery: GalleryView(browser: browser, takeKeyboard: takeKeyboardBack)
         }
-    }
-
-    /// What an item does in every view: select, open, drag, take files as a folder, and show its menu.
-    @ViewBuilder private func active(_ item: FileItem, look: DragLook, @ViewBuilder _ cell: () -> some View) -> some View {
-        let choose = {
-            if viewMode == .gallery { browser.selection = [item.url]; hasKeyboard = true } else { select(item) }
-        }
-        spoken(item, choose, cell())
-            .contentShape(Rectangle())
-            .onTapGesture(count: 2) { window.open([item.url], in: browser) }
-            .fileDragSource(item, in: browser, look: look, select: choose)
-            .contextMenu { SelectionContextMenu(url: item.url, browser: browser) }
-            .takesFiles(into: item, RoundedRectangle(cornerRadius: viewMode == .gallery ? 9 : Theme.cardRadius), in: browser, window)
-    }
-
-    /// A row of the list has a button of its own, which VoiceOver must still reach.
-    @ViewBuilder private func spoken(_ item: FileItem, _ choose: @escaping () -> Void, _ cell: some View) -> some View {
-        if viewMode == .list { cell } else {
-            cell.fileElement(item, in: browser, selected: browser.selection.contains(item.url), editing: renamingURL == item.url, select: choose) {
-                window.open([item.url], in: browser)
-            }
-        }
-    }
-
-    /// Around the cells, a click clears the selection and a drag selects what it touches.
-    private func scrolling(@ViewBuilder _ cells: @escaping () -> some View) -> some View {
-        GeometryReader { viewport in
-            ScrollView {
-                cells()
-                    .padding(Self.contentPadding)
-                    .frame(maxWidth: .infinity, minHeight: viewport.size.height, alignment: .topLeading)
-                    .background(MarqueeArea(marquee: marquee, browser: browser, press: pressEmptySpace))
-                    .overlay(alignment: .topLeading) { MarqueeOverlay(marquee: marquee) }
-            }
-        }
-    }
-
-    private var detailedListView: some View {
-        Table(of: FileItem.self, selection: $browser.selection) {
-            TableColumn(store.t("Name")) { item in
-                NameCell(item: item)
-                    .frame(height: 18)
-                    .folderDrop(item, in: browser, window)
-            }
-            .width(min: 180, ideal: 260)
-            TableColumn(L("Location")) { item in
-                Text(item.url.deletingLastPathComponent().shortPath)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-            .width(min: 140, ideal: 220)
-            TableColumn(store.t("Kind")) { item in
-                Text(L10n.ui(item.kind))
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.secondary)
-                    .lineLimit(1)
-            }
-            .width(min: 90, ideal: 120)
-            TableColumn(store.t("Date Modified")) { item in
-                Text(item.modified.map(Formatters.date) ?? "—")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.secondary)
-                    .lineLimit(1)
-            }
-            .width(min: 110, ideal: 140)
-            TableColumn(store.t("Size")) { item in
-                Text(item.isBrowsable ? "—" : Formatters.size(item.size))
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.secondary)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-            }
-            .width(min: 64, ideal: 84)
-        } rows: {
-            // Dragging a selected row takes the whole selection along.
-            ForEach(browser.items) { item in
-                TableRow(item).itemProvider { NSItemProvider(object: item.url as NSURL) }
-            }
-        }
-        .tableStyle(.inset)
-        .scrollContentBackground(.hidden)
-        .background(Theme.windowBG)
-        .contextMenu(forSelectionType: URL.self) { urls in
-            if !urls.isEmpty { ItemContextMenu(urls: browser.inOrder(urls), browser: browser) }
-        } primaryAction: { urls in
-            window.open(browser.inOrder(urls), in: browser)
-        }
-    }
-
-    private var cardsView: some View {
-        scrolling {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.cardMinimum), spacing: Self.cardSpacing)], spacing: Self.cardSpacing) {
-                ForEach(browser.items) { item in
-                    // A folder is 0.72 as high as it is wide and sits in the middle of the 68 of a file.
-                    let look = item.isBrowsable ? DragLook(width: folderWidth, top: 10 + (68 - folderWidth * 0.72) / 2, tint: tagColor)
-                        : DragLook(width: 68, top: 10, corner: 9)
-                    active(item, look: look) { card(item, selected: browser.selection.contains(item.url)) }
-                }
-            }
-        }
-    }
-
-    /// As wide as a file with Finder's icons, so both have the same plate when selected.
-    private var folderWidth: CGFloat { FinderSelection.isOn ? 68 : 76 }
-
-    private func card(_ item: FileItem, selected: Bool) -> some View {
-        let highlighted = selected && !FinderSelection.isOn
-        return VStack(spacing: 8) {
-            Group {
-                if item.isBrowsable {
-                    FolderIcon(url: item.url, color: tagColor, width: folderWidth)
-                        .frame(height: 68)
-                } else {
-                    FileThumbnail(url: item.url, size: 68, corner: 9)
-                }
-            }
-            .finderIconPlate(selected: selected)
-            VStack(spacing: 2) {
-                CardName(item: item, selected: selected)
-                Text(item.url.deletingLastPathComponent().displayName)
-                    .font(.system(size: 10))
-                    .foregroundStyle(Theme.secondary)
-                    .lineLimit(1)
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: 132, alignment: .top)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 11)
-                .fill(highlighted ? Theme.accentSoft : Theme.card)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 11)
-                .strokeBorder(highlighted ? Theme.accent : Theme.stroke, lineWidth: highlighted ? 1.5 : 1)
-        )
-    }
-
-    private var listView: some View {
-        scrolling {
-            LazyVStack(spacing: 5) {
-                ForEach(browser.items) { item in
-                    active(item, look: DragLook(width: 28, leading: 12, nameSize: 12.5, corner: 5, tint: tagColor)) {
-                        row(item, selected: browser.selection.contains(item.url))
-                    }
-                }
-            }
-        }
-    }
-
-    private func row(_ item: FileItem, selected: Bool) -> some View {
-        HStack(spacing: 10) {
-            if item.isBrowsable {
-                FolderIcon(url: item.url, color: tagColor, width: 28)
-            } else {
-                FileThumbnail(url: item.url, size: 28, corner: 5)
-            }
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 6) {
-                    Text(item.name)
-                        .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(Theme.text)
-                        .lineLimit(1)
-                    if !item.tags.isEmpty { NativeTagDots(item: item, size: 8) }
-                }
-                Text(item.url.deletingLastPathComponent().shortPath)
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(Theme.secondary)
-                    .lineLimit(1)
-            }
-            Spacer()
-            if !item.isBrowsable {
-                Text(Formatters.size(item.size))
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.tertiary)
-                    .frame(width: 64, alignment: .trailing)
-            }
-            if let modified = item.modified {
-                Text(RelativeDate.string(modified))
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.tertiary)
-                    .frame(width: 96, alignment: .trailing)
-            }
-            Button("Show") { window.showInFolder(item.url, isFolder: item.isBrowsable) }
-                .buttonStyle(.plain)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(Theme.accentText)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 10)
-                .fill(selected ? Theme.accentSoft : Theme.card)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 10)
-                .strokeBorder(selected ? Theme.accent : Theme.stroke, lineWidth: selected ? 1.5 : 1)
-        )
-    }
-
-    private var galleryView: some View {
-        let current = current
-        return VStack(spacing: 0) {
-            if let current {
-                VStack(spacing: 0) {
-                    PreviewContent(item: current, resizable: true)
-                        .id(current.url)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Theme.windowBG)
-                        .returnsKeyboard(whenReplaced: current.url, to: takeKeyboardBack)
-                    Divider().overlay(Theme.hairline)
-                    HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 6) {
-                                Text(current.name)
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(Theme.text)
-                                    .lineLimit(1)
-                                if !current.tags.isEmpty { NativeTagDots(item: current, size: 8) }
-                            }
-                            Text([L10n.ui(current.kind), current.isBrowsable ? "" : Formatters.size(current.size), current.url.deletingLastPathComponent().shortPath]
-                                .filter { !$0.isEmpty }.joined(separator: " · "))
-                                .font(.system(size: 11))
-                                .foregroundStyle(Theme.secondary)
-                                .lineLimit(1)
-                        }
-                        Spacer()
-                        Button("Quick Look") { window.quickLook(current.url, in: browser) }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                        Button("Show in Folder") { window.showInFolder(current.url, isFolder: current.isBrowsable) }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                        Button("Open") { window.open([current.url], in: browser) }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.small)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .background(Theme.sidebarBG.opacity(0.45))
-                }
-            } else {
-                Spacer()
-            }
-            Divider().overlay(Theme.stroke)
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 10) {
-                    ForEach(browser.items) { item in
-                        active(item, look: .gallery(item, tint: tagColor)) {
-                            thumbnail(item, selected: browser.selection.contains(item.url) || current?.url == item.url)
-                        }
-                    }
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-            }
-            .frame(height: 106)
-            .background(Theme.sidebarBG.opacity(0.75))
-        }
-    }
-
-    private func thumbnail(_ item: FileItem, selected: Bool) -> some View {
-        VStack(spacing: 5) {
-            if item.isBrowsable {
-                FolderIcon(url: item.url, color: tagColor, width: 58)
-                    .frame(width: 64, height: 50)
-            } else {
-                FileThumbnail(url: item.url, size: 54, corner: 7)
-            }
-            HStack(spacing: 3) {
-                if !item.tags.isEmpty { NativeTagDots(item: item, size: 6) }
-                Text(item.name)
-                    .font(.system(size: 10.5, weight: selected ? .semibold : .regular))
-                    .foregroundStyle(selected ? Theme.text : Theme.secondary)
-                    .lineLimit(1)
-            }
-            .frame(width: 78)
-        }
-        .padding(6)
-        .background(
-            RoundedRectangle(cornerRadius: 9)
-                .fill(selected ? Theme.accentSoft : Color.clear)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 9)
-                .strokeBorder(selected ? Theme.accent.opacity(0.8) : Color.clear, lineWidth: 1.5)
-        )
     }
 }
 
@@ -1081,6 +726,11 @@ struct TagPageMenuItems: View {
                 window.showInFolder(url, isFolder: window.tagged.item(for: url)?.isBrowsable ?? url.isBrowsableDirectory)
             }
         }
+        // The tree and the columns reach into folders, where files may not have it.
+        if urls.contains(where: window.tagged.lists) { removeButton }
+    }
+
+    private var removeButton: some View {
         Button("Remove “\(tagName)” Tag") {
             let tag = FinderTagCatalog.shared.tags.first { $0.name == tagName } ?? FinderTagDefinition(name: tagName, colorIndex: nil)
             let urls = urls, name = tagName

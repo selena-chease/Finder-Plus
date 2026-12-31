@@ -300,7 +300,7 @@ struct AppHeaderBar: View {
                     ViewThatFits(in: .horizontal) {
                         ForEach(HeaderDensity.allCases) { density in
                             HStack(spacing: 10) {
-                                if window.showsPanes && !window.showSearch {
+                                if (window.showsPanes || window.showsTag) && !window.showSearch {
                                     BrowserTopBar(browser: window.shownBrowser, density: density)
                                 }
                                 HeaderActions(browser: browser, density: density)
@@ -642,7 +642,8 @@ struct HeaderActions: View {
     }
 }
 
-/// View mode, sorting, grouping and pane layout of the folder shown.
+/// View mode, sorting, grouping and pane layout of the folder, drives or tag shown.
+/// The page of a tag fills the window, without other panes or the inspector.
 struct BrowserTopBar: View {
     @ObservedObject var browser: BrowserModel
     var density = HeaderDensity.icons
@@ -669,34 +670,32 @@ struct BrowserTopBar: View {
                                active: browser.grouping != .none) { groupPicker }
                 }
                 .headerGroup()
-                HStack(spacing: 2) {
-                    HeaderMenu(symbol: window.paneLayout.symbol, title: "Pane layout", active: window.paneLayout != .single) { layoutItems }
-                    inspectorButton
-                }
-                .headerGroup()
+                if !browser.listsTagged { HStack(spacing: 2) { paneButtons }.headerGroup() }
             case .compact:
                 HStack(spacing: 2) {
                     HeaderMenu(symbol: browser.viewMode.symbol, title: "View as") { viewPicker }
                     HeaderMenu(symbol: "arrow.up.arrow.down", title: L10n.ui("Sort by") + " · " + L10n.ui("Group by"),
                                active: browser.grouping != .none) { arrangeItems }
-                    HeaderMenu(symbol: window.paneLayout.symbol, title: "Pane layout", active: window.paneLayout != .single) { layoutItems }
-                    inspectorButton
+                    if !browser.listsTagged { paneButtons }
                 }
                 .headerGroup()
             case .menus:
                 HeaderMenu(symbol: browser.viewMode.symbol, title: "View") {
                     viewPicker
                     arrangeItems
-                    Divider()
-                    Menu("Pane layout") { layoutItems }
-                    Toggle("Inspector", isOn: $window.showPreview)
+                    if !browser.listsTagged {
+                        Divider()
+                        Menu("Pane layout") { layoutItems }
+                        Toggle("Inspector", isOn: $window.showPreview)
+                    }
                 }
                 .headerGroup()
             }
         }
     }
 
-    private var inspectorButton: some View {
+    @ViewBuilder private var paneButtons: some View {
+        HeaderMenu(symbol: window.paneLayout.symbol, title: "Pane layout", active: window.paneLayout != .single) { layoutItems }
         HeaderButton(symbol: "sidebar.right", title: "Toggle Inspector", active: window.showPreview) {
             window.showPreview.toggle()
         }
@@ -731,7 +730,7 @@ struct BrowserTopBar: View {
 
     private var sortPicker: some View {
         Picker("Sort by", selection: $browser.sortKey) {
-            ForEach(browser.listsDrives ? SortKey.forDrives : SortKey.allCases) { key in Text(sortTitle(key)).tag(key) }
+            ForEach(browser.listsDrives ? SortKey.forDrives : browser.listsTagged ? SortKey.allCases : SortKey.forFolders) { key in Text(sortTitle(key)).tag(key) }
         }.pickerStyle(.inline)
     }
 
@@ -1966,7 +1965,8 @@ struct ColumnBrowserView: View {
             // at the first one. What was selected in a deeper one is no longer on
             // screen and must not stay the target of ⌘⌫ and the File menu.
             let folder = Self.plainPath(browser.directory)
-            let shown = browser.selection.filter { Self.plainPath($0.deletingLastPathComponent()) == folder }
+            // The items of a tag are in many folders, and all in the first column.
+            let shown = browser.selection.filter { browser.listsTagged ? browser.lists($0) : Self.plainPath($0.deletingLastPathComponent()) == folder }
             if shown != browser.selection { browser.selection = shown }
             browser.deeperSelection = []
             browser.columnFolder = nil
@@ -2463,10 +2463,7 @@ struct FileListView: View {
 
     var body: some View {
         FileTable(browser: browser, rows: browser.items, nameWidth: (220, 320)) { item in
-            HStack(spacing: 7) {
-                NameCell(item: item)
-                ComparisonBadge(browser: browser, url: item.url)
-            }
+            NameCell(item: item, browser: browser)
                 // As in the tree. With a cell lower than the row, the table measured
                 // every row again while scrolling, which made it stutter.
                 .frame(height: 18)
@@ -2557,6 +2554,7 @@ struct FileListRowStripe: NSViewRepresentable {
 
 struct NameCell: View {
     let item: FileItem
+    let browser: BrowserModel
 
     var body: some View {
         HStack(spacing: 7) {
@@ -2576,7 +2574,12 @@ struct NameCell: View {
                 .foregroundStyle(Theme.text)
                 .lineLimit(1)
                 .opacity(item.isHidden ? 0.55 : 1)
-            if !item.tags.isEmpty { NativeTagDots(item: item, size: 7) }
+            ComparisonBadge(browser: browser, url: item.url)
+            // As in Finder, at the end of the column, so the dots of all rows line up.
+            if !item.tags.isEmpty {
+                Spacer(minLength: 0)
+                NativeTagDots(item: item, size: 7)
+            }
         }
     }
 }
@@ -2593,6 +2596,9 @@ struct FolderContextMenu: View {
         // Nothing can be created or pasted among the drives.
         if let browser, browser.listsDrives, directory == browser.directory {
             Button("Connect to Server…") { window.showConnectServer = true }
+            Button("Refresh") { window.refresh() }
+        } else if let browser, browser.listsTagged, directory == browser.directory {
+            // The page of a tag is not a folder either.
             Button("Refresh") { window.refresh() }
         } else { folderItems }
     }

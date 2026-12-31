@@ -1575,7 +1575,7 @@ import UniformTypeIdentifiers
         let urls = browser.items.map(\.url)
         for url in urls { try FinderTag.set(FinderTagDefinition(name: tag, colorIndex: nil), enabled: true, on: url) }
         await FinderTagCatalog.shared.registerURLs(urls)
-        UserDefaults.standard.set(TagViewMode.gallery.rawValue, forKey: "tagResultsViewMode")
+        UserDefaults.standard.set(ViewMode.gallery.rawValue, forKey: "tagResultsViewMode")
         w.selection = .tag(tag)
         panel = await show(TagResultsView(tagName: tag))
         _ = await Unit.settle { w.tagged.items.count == 5 }
@@ -1604,11 +1604,11 @@ import UniformTypeIdentifiers
         let left = ("\u{F702}", UInt16(123)), right = ("\u{F703}", UInt16(124)), down = ("\u{F701}", UInt16(125)), up = ("\u{F700}", UInt16(126))
         let end = ("\u{F72B}", UInt16(119))
         // 420 points hold two cards in a row.
-        let expected: [(TagViewMode, [(String, UInt16)], [String])] = [
-            (.list, [down, down, up, right, end], ["item 1.txt", "item 2.txt", "item 1.txt", "item 1.txt", "item 5.txt"]),
-            (.detailedList, [down, down, up], ["item 1.txt", "item 2.txt", "item 1.txt"]),
-            (.icons, [right, right, down, left, up], ["item 1.txt", "item 2.txt", "item 4.txt", "item 3.txt", "item 1.txt"]),
-            (.standardIcons, [right, right, left, end], ["item 1.txt", "item 2.txt", "item 1.txt", "item 5.txt"]),
+        let expected: [(ViewMode, [(String, UInt16)], [String])] = [
+            (.list, [down, down, up], ["item 1.txt", "item 2.txt", "item 1.txt"]),
+            (.tree, [down, down, up], ["item 1.txt", "item 2.txt", "item 1.txt"]),
+            (.columns, [down, down, up, end], ["item 1.txt", "item 2.txt", "item 1.txt", "item 5.txt"]),
+            (.icons, [right, right, left, end], ["item 1.txt", "item 2.txt", "item 1.txt", "item 5.txt"]),
             (.gallery, [right, down, right, left], ["item 2.txt", "item 2.txt", "item 3.txt", "item 2.txt"]),
         ]
         let native = store.nativeQuickPreview
@@ -1645,7 +1645,7 @@ import UniformTypeIdentifiers
             Unit.check("TV-03 \(mode.rawValue)", opened && closed && menu, [opened, closed, menu])
             // A click gives the keyboard to the table itself.
             func table(in view: NSView?) -> NSTableView? { view as? NSTableView ?? view?.subviews.lazy.compactMap { table(in: $0) }.first }
-            if mode == .detailedList, let table = table(in: panel.contentView) {
+            if mode == .list, let table = table(in: panel.contentView) {
                 let focused = panel.makeFirstResponder(table)
                 await press(down.0, down.1, in: panel)
                 await press(" ", 49, in: panel)
@@ -1656,13 +1656,102 @@ import UniformTypeIdentifiers
             panel.contentView = nil
             try? await Task.sleep(nanoseconds: 100_000_000)
         }
+        try await tagColumns(w, store, in: root)
+        try await tagFolders(w, store, in: root)
         w.tagSelection = PeekState(urls: urls, index: 0)
         w.selection = .home
         Unit.check("TV-04", !w.canQuickLook)
     }
 
+    /// The list of a tag sorts and chooses its columns like the list of a folder.
+    @MainActor static func tagColumns(_ w: WindowState, _ store: AppStore, in root: URL) async throws {
+        ListColumns.tagged.reset()
+        defer { ListColumns.tagged.reset() }
+        let tag = "fp-\(UUID().uuidString)"
+        let big = try file("big.txt", in: folder("place a", in: root), String(repeating: "x", count: 50_000))
+        let small = try file("small.txt", in: folder("place b", in: root), "x")
+        let comment = try PropertyListSerialization.data(fromPropertyList: "Final version", format: .binary, options: 0)
+        _ = comment.withUnsafeBytes { setxattr(small.path, "com.apple.metadata:kMDItemFinderComment", $0.baseAddress, comment.count, 0, 0) }
+        for url in [big, small] { try FinderTag.set(FinderTagDefinition(name: tag, colorIndex: nil), enabled: true, on: url) }
+        await FinderTagCatalog.shared.registerURLs([big, small])
+        let panel = await tagPanel(tag, .list, w, store), page = w.tagged
+        page.sort(by: .name, ascending: true)
+        func table(in view: NSView?) -> NSTableView? { view as? NSTableView ?? view?.subviews.lazy.compactMap { table(in: $0) }.first }
+        guard let table = table(in: panel.contentView) else { return Unit.check("TV-22", false, "no table") }
+        func titles() -> [String] { table.tableColumns.filter { !$0.isHidden }.map(\.title) }
+        let first = titles()
+        var got: [Bool] = []
+        for (title, key, order) in [("Size", SortKey.size, ["big.txt", "small.txt"]), ("Size", .size, ["small.txt", "big.txt"]),
+                                    ("Location", .location, ["big.txt", "small.txt"]), ("Location", .location, ["small.txt", "big.txt"])] {
+            if let next = table.tableColumns.first(where: { $0.title == title })?.sortDescriptorPrototype {
+                let current = table.sortDescriptors.first
+                table.sortDescriptors = [current?.key == next.key ? current?.reversedSortDescriptor as? NSSortDescriptor ?? next : next]
+            }
+            got.append(await Unit.settle(3) { page.sortKey == key && page.items.map(\.url.lastPathComponent) == order })
+        }
+        Unit.check("TV-22", first == ["Name", "Location", "Kind", "Date Modified", "Size"] && got == [true, true, true, true], [first, got] as [Any])
+
+        if let header = table.headerView,
+           let event = NSEvent.mouseEvent(with: .rightMouseDown, location: header.convert(NSPoint(x: header.bounds.midX, y: header.bounds.midY), to: nil),
+                                          modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                                          context: nil, eventNumber: 0, clickCount: 1, pressure: 1) {
+            for title in ["Comments", "Kind"] {
+                guard let menu = header.menu(for: event) else { continue }
+                menu.delegate?.menuNeedsUpdate?(menu)
+                if let index = menu.items.firstIndex(where: { $0.title == title }) { menu.performActionForItem(at: index) }
+            }
+        }
+        let chosen = await Unit.settle(3) { titles() == ["Name", "Location", "Date Modified", "Size", "Comments"] }
+        let read = await Unit.settle(3) { page.items.contains { $0.comments == "Final version" } }
+        let apart = ListColumns.files.shown == ListColumns.standard
+        Unit.check("TV-23", chosen && read && apart, [titles(), read, apart] as [Any])
+        page.sort(by: .name, ascending: true)
+        panel.contentView = nil
+    }
+
+    /// The tree and the columns of a tag page lead into its folders.
+    @MainActor static func tagFolders(_ w: WindowState, _ store: AppStore, in root: URL) async throws {
+        let tag = "fp-\(UUID().uuidString)"
+        let box = try folder("box", in: root).standardizedFileURL
+        let inner = try file("inner.txt", in: box).standardizedFileURL, plain = try file("plain.txt", in: box).standardizedFileURL
+        let other = try file("other.txt", in: root).standardizedFileURL
+        for url in [box, inner, other] { try FinderTag.set(FinderTagDefinition(name: tag, colorIndex: nil), enabled: true, on: url) }
+        await FinderTagCatalog.shared.registerURLs([box, inner, other])
+        var panel = await tagPanel(tag, .tree, w, store)
+        let page = w.tagged
+        func rows() -> [String] { page.treeRows.map { "\($0.depth) \($0.item.url.lastPathComponent)" } }
+        let closed = await Unit.settle(3) { rows() == ["0 box", "0 inner.txt", "0 other.txt"] }
+        guard let listedBox = page.items.first(where: \.isBrowsable)?.url else { return Unit.check("TV-24", false, rows()) }
+        page.setExpanded(listedBox, true)
+        // A tagged item inside an open folder has one line, not two.
+        let open = await Unit.settle(3) { rows() == ["0 box", "1 inner.txt", "1 plain.txt", "0 other.txt"] }, opened = rows()
+        page.setExpanded(listedBox, false)
+        let again = await Unit.settle(3) { rows() == ["0 box", "0 inner.txt", "0 other.txt"] }
+        Unit.check("TV-24", closed && open && again, [closed, open, again, opened] as [Any])
+        panel.contentView = nil
+
+        panel = await tagPanel(tag, .columns, w, store)
+        func press(_ text: String, _ code: UInt16) async {
+            panel.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                             windowNumber: panel.windowNumber, context: nil, characters: text, charactersIgnoringModifiers: text,
+                                             isARepeat: false, keyCode: code)!)
+            try? await Task.sleep(nanoseconds: 400_000_000)
+        }
+        await press("\u{F701}", 125); await press("\u{F703}", 124); await press("\u{F701}", 125)
+        let deeper = w.selectedFiles.map(\.lastPathComponent) == ["plain.txt"] && w.tagSelection?.urls.map(\.lastPathComponent) == ["inner.txt", "plain.txt"]
+        await page.reload()
+        let kept = w.selectedFiles.map(\.lastPathComponent) == ["plain.txt"]
+        Unit.check("TV-25", deeper && kept && !page.lists(plain) && page.lists(inner), [w.selectedFiles, w.tagSelection as Any, kept] as [Any])
+
+        page.viewMode = .gallery
+        let saved = await Unit.settle(3) { UserDefaults.standard.string(forKey: "tagResultsViewMode") == "gallery" }
+        let old = ["standardIcons", "icons", "list", "detailedList", "gallery", "tree"].map { ViewMode(savedForTags: $0) }
+        Unit.check("TV-26", saved && old == [.icons, .icons, .list, .list, .gallery, .tree] && FileCommandState(w).changeView, [saved, old] as [Any])
+        panel.contentView = nil
+    }
+
     /// A tag page in a window that is never shown.
-    @MainActor static func tagPanel(_ tag: String, _ mode: TagViewMode, _ w: WindowState, _ store: AppStore) async -> NSWindow {
+    @MainActor static func tagPanel(_ tag: String, _ mode: ViewMode, _ w: WindowState, _ store: AppStore) async -> NSWindow {
         UserDefaults.standard.set(mode.rawValue, forKey: "tagResultsViewMode")
         w.selection = .tag(tag)
         let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
@@ -1873,7 +1962,7 @@ import UniformTypeIdentifiers
         let shown = await Unit.settle(3) { names() == ["0.txt"] }
         Unit.check("TV-16 empty", taken && shown && FinderTag.names(on: first) == [tag] && exists("0.txt", in: source), [taken, shown, names()] as [Any])
         panel.contentView = nil
-        for (index, mode) in TagViewMode.allCases.enumerated() {
+        for (index, mode) in ViewMode.allCases.enumerated() {
             panel = await tagPanel(tag, mode, w, store)
             let next = try file("\(index + 1).txt", in: source)
             let taken = await drop(next, panel, 350, 560), listed = await Unit.settle(3) { names().contains(next.lastPathComponent) }
@@ -1883,7 +1972,7 @@ import UniformTypeIdentifiers
         let sub = try folder("A folder", in: root)
         w.addTag(tag, to: [sub])
         _ = await Unit.settle(3) { FinderTag.names(on: sub) == [tag] }
-        panel = await tagPanel(tag, .list, w, store)
+        panel = await tagPanel(tag, .columns, w, store)
         _ = await Unit.settle(3) { names().first == "A folder" }
         // Its row is drawn a moment after it is listed.
         try? await Task.sleep(for: .milliseconds(300))
@@ -1911,7 +2000,7 @@ import UniformTypeIdentifiers
         await FinderTagCatalog.shared.registerURLs(urls)
         let w = await window(store, at: root)
         defer { UserDefaults.standard.removeObject(forKey: "tagResultsViewMode") }
-        for (mode, wide) in [(TagViewMode.standardIcons, store.iconPx), (.icons, 68), (.list, 28), (.gallery, 54)] {
+        for (mode, wide) in [(ViewMode.icons, store.iconPx), (.columns, 15), (.gallery, 54)] {
             let panel = await tagPanel(tag, mode, w, store)
             let views = DragSourceView.live.allObjects.filter { $0.window === panel }
             let listed = w.tagged.items.map(\.url)
@@ -1924,8 +2013,8 @@ import UniformTypeIdentifiers
                 let view = views.first { $0.url == url }!, cell = view.convert(view.bounds, to: source), frame = item.draggingFrame
                 // As wide as the icon at least, drawn, and over its own cell.
                 let drawn = (item.imageComponents?.first?.contents as? NSImage).map { abs($0.size.width - frame.width) < 1 && abs($0.size.height - frame.height) < 1 && $0.tiffRepresentation != nil } ?? false
-                let place = mode == .list ? abs(frame.midY - cell.midY) < 1 : abs(frame.midX - cell.midX) < 1
-                fits.append(drawn && place && frame.width >= wide && frame.height >= (mode == .list ? wide : wide * 0.72) && cell.intersects(frame))
+                let place = mode == .columns ? abs(frame.midY - cell.midY) < 1 : abs(frame.midX - cell.midX) < 1
+                fits.append(drawn && place && frame.width >= wide && frame.height >= (mode == .columns ? wide : wide * 0.72) && cell.intersects(frame))
             }
             Unit.check("DR-01 \(mode.rawValue)", fits == [true, true, true] && items[3].draggingFrame.width == 2, [fits, items.map(\.draggingFrame)] as [Any])
             if let out = ProcessInfo.processInfo.environment["FP_DRAG_PICTURES"] {
@@ -1940,7 +2029,7 @@ import UniformTypeIdentifiers
         // The standard icons and the slider at the bottom right follow the size set for folders.
         let sizeBefore = store.iconSizeStep
         store.iconSizeStep = 0
-        let page = await tagPanel(tag, .standardIcons, w, store)
+        let page = await tagPanel(tag, .icons, w, store)
         func iconWidth() -> CGFloat {
             let source = DragSourceView.live.allObjects.first { $0.window === page && $0.url == text }
             return source?.draggingItems([text], from: .zero).first?.draggingFrame.width ?? 0

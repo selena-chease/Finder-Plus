@@ -1046,9 +1046,7 @@
 "Hiding a feature removes it from the sidebar and menus without deleting your saved items. Turn it back on anytime." = "機能を非表示にすると、サイドバーとメニューから消えますが、保存した項目は削除されません。いつでもオンに戻せます。";
 "No collections" = "コレクションはありません";
 "Start a line with “- [ ]” in the Quick Note to see it here." = "クイックメモで行頭に「- [ ]」と書くと、ここに表示されます。";
-"Standard Icons" = "標準アイコン";
 "Cards" = "カード";
-"Detailed List" = "詳細リスト";
 "Location" = "場所";
 "Default" = "デフォルト";
 "Dark" = "ダーク";

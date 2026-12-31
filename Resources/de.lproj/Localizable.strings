@@ -1046,9 +1046,7 @@
 "Hiding a feature removes it from the sidebar and menus without deleting your saved items. Turn it back on anytime." = "Ausgeblendete Funktionen verschwinden aus der Seitenleiste und den Menüs, Ihre gesicherten Objekte bleiben erhalten. Sie können sie jederzeit wieder einschalten.";
 "No collections" = "Keine Sammlungen";
 "Start a line with “- [ ]” in the Quick Note to see it here." = "Beginnen Sie eine Zeile in der Schnellnotiz mit „- [ ]“, um sie hier zu sehen.";
-"Standard Icons" = "Standardsymbole";
 "Cards" = "Karten";
-"Detailed List" = "Detaillierte Liste";
 "Location" = "Ort";
 "Default" = "Standard";
 "Dark" = "Dunkel";

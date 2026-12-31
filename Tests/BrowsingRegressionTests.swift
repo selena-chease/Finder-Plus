@@ -236,6 +236,11 @@ struct FinderPlusBrowsingRegressions {
         precondition(names(.created) == ["Docs", "7up", "apple.PNG", "árvíz.txt"])
         precondition(names(.added) == ["Docs", "árvíz.txt", "7up", "apple.PNG"])
         precondition(names(.ext) == ["Docs", "7up", "apple.PNG", "árvíz.txt"])
+        let apart = ["/tmp/b/1", "/tmp/a 10/2", "/tmp/a 2/4", "/tmp/a 2/3"].map { path in
+            FileItem(url: URL(fileURLWithPath: path), name: String(path.suffix(1)), isDirectory: false, isPackage: false,
+                     isHidden: false, size: 0, modified: nil, created: nil, kind: "", tags: [])
+        }
+        precondition(DirectoryLoader.sort(apart, by: .location, ascending: true).map(\.name) == ["3", "4", "2", "1"], "by folder, then by name")
         precondition(names(.tags) == ["Docs", "7up", "árvíz.txt", "apple.PNG"], "untagged items come last")
         var detailed = items
         detailed[1].opened = now; detailed[2].opened = old

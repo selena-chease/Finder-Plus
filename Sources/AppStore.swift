@@ -476,6 +476,7 @@ final class AppStore: ObservableObject {
                     AllTagsSort.key, AllTagsSort.descendingKey, GalleryPreviewSize.key] { UserDefaults.standard.removeObject(forKey: key) }
         ListColumns.files.reset()
         ListColumns.drives.reset()
+        ListColumns.tagged.reset()
         save(immediately: true)
         // Off after a reset, so the other Macs keep their settings.
         cloud.set(on: iCloudSync)
@@ -619,11 +620,11 @@ final class AppStore: ObservableObject {
         }
     }
 
-    func searchView(for kind: SearchResult.Kind) -> TagViewMode {
-        searchViews[kind.rawValue].flatMap(TagViewMode.init) ?? kind.defaultView
+    func searchView(for kind: SearchResult.Kind) -> SearchViewMode {
+        searchViews[kind.rawValue].flatMap(SearchViewMode.init) ?? kind.defaultView
     }
 
-    func setSearchView(_ view: TagViewMode, for kind: SearchResult.Kind) {
+    func setSearchView(_ view: SearchViewMode, for kind: SearchResult.Kind) {
         searchViews[kind.rawValue] = view == kind.defaultView ? nil : view.rawValue
     }
 

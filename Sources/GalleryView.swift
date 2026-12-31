@@ -18,6 +18,39 @@ struct GalleryView: View {
         takeKeyboard()
     }
 
+    /// On the page of a tag: which folder the item is in, and the way there.
+    private func placeBar(_ current: FileItem) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(current.name)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(1)
+                    if !current.tags.isEmpty { NativeTagDots(item: current, size: 8) }
+                }
+                Text([L10n.ui(current.kind), current.isBrowsable ? "" : Formatters.size(current.size), current.url.deletingLastPathComponent().shortPath]
+                    .filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.secondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            Button("Quick Look") { window.quickLook(current.url, in: browser) }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            Button("Show in Folder") { window.showInFolder(current.url, isFolder: current.isBrowsable) }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            Button("Open") { window.open([current.url], in: browser) }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(Theme.sidebarBG.opacity(0.45))
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 0) {
@@ -26,6 +59,10 @@ struct GalleryView: View {
                         .id(current.url)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Theme.windowBG)
+                    if browser.listsTagged {
+                        Divider().overlay(Theme.hairline)
+                        placeBar(current)
+                    }
                 } else {
                     Spacer()
                 }

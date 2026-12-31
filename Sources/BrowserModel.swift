@@ -65,8 +65,6 @@ final class BrowserModel: ObservableObject {
     @Published var reveal: RevealRequest?
     /// An item whose name the view on screen should let the user edit in its place.
     @Published var renameRequest: URL?
-    /// Whether the tag page shows the icons whose names can be edited in place.
-    var tagNamesEditable = false
     /// Width of the icon view's content.
     var gridWidth: CGFloat = 0
     @Published var viewMode: ViewMode = .icons {
@@ -196,6 +194,9 @@ final class BrowserModel: ObservableObject {
     func item(for url: URL) -> FileItem? {
         listing.index[url].map { items[$0] } ?? listing.treeIndex[url].map { treeRows[$0].item }
     }
+
+    /// Whether this is one of the items listed, and not only inside a folder opened among them.
+    func lists(_ url: URL) -> Bool { listing.index[url] != nil }
 
     /// The lines of the tree view; empty in the other views.
     var treeRows: [TreeRow] { listing.treeRows }
@@ -465,6 +466,7 @@ final class BrowserModel: ObservableObject {
             tagName = tag
             tagCandidates = []
             rawItems = []
+            treeChildren = [:]
             preparation?.cancel()
             listing = Listing()
             selection = []
@@ -518,7 +520,7 @@ final class BrowserModel: ObservableObject {
     }
 
     /// The columns of the list and the tree here.
-    var listColumns: ListColumns { listsDrives ? .drives : .files }
+    var listColumns: ListColumns { listsDrives ? .drives : listsTagged ? .tagged : .files }
 
     func sort(by key: SortKey, ascending: Bool) {
         if sortKey != key { sortKey = key }
@@ -554,7 +556,7 @@ final class BrowserModel: ObservableObject {
         let volumes = listsDrives ? store?.volumes ?? [] : nil, network = store?.showNetwork ?? true
         let tag = listsTagged ? tagName ?? "" : nil, candidates = tagCandidates
         let task = Task.detached(priority: .userInitiated) {
-            if let tag { return Self.tagged(tag, among: candidates) }
+            if let tag { return DirectoryLoader.add(details, to: Self.tagged(tag, among: candidates)) }
             return volumes.map { ComputerVolumeItem.listing(volumes: $0, network: network) }
                 ?? DirectoryLoader.load(url, showHidden: hidden, details: details)
         }
@@ -747,7 +749,7 @@ final class BrowserModel: ObservableObject {
         let term = filter.trimmingCharacters(in: .whitespaces)
         let group = grouping, isTree = viewMode == .tree
         let mixed = grouping == .none && viewMode == .icons && !listsTagged
-        let children = treeChildren, expanded = expandedFolders
+        let children = treeChildren, expanded = expandedFolders, scattered = listsTagged
         let task = Task.detached(priority: .userInitiated) { () -> Listing? in
             guard !Task.isCancelled else { return nil }
             let matches = term.isEmpty ? source : source.filter { $0.name.localizedCaseInsensitiveContains(term) }
@@ -757,7 +759,7 @@ final class BrowserModel: ObservableObject {
             let rows = Set(stride(from: 1, to: sorted.count, by: 2).map { sorted[$0].id })
             let index = Dictionary(sorted.enumerated().map { ($0.element.url, $0.offset) }, uniquingKeysWith: { first, _ in first })
             let rowsOfTree = isTree ? FileTree.rows(root: source, children: children, expanded: expanded,
-                                                    filter: term, by: key, ascending: ascending) : []
+                                                    filter: term, by: key, ascending: ascending, scattered: scattered) : []
             let treeIndex = Dictionary(rowsOfTree.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { first, _ in first })
             guard !Task.isCancelled else { return nil }
             return Listing(items: sorted, index: index, folders: sorted.filter(\.isBrowsable), files: files,

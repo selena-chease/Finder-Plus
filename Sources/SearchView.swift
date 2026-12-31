@@ -50,7 +50,7 @@ struct SearchResult: Identifiable, Hashable {
         case other = "Other"
 
         /// How results of this kind are shown until another view is chosen.
-        var defaultView: TagViewMode {
+        var defaultView: SearchViewMode {
             switch self {
             case .folder: return .icons
             case .image, .video: return .gallery
@@ -868,15 +868,30 @@ struct InlineSearchView: View {
     }
 }
 
+enum SearchViewMode: String, CaseIterable, Identifiable {
+    case list, icons, gallery
+
+    var id: String { rawValue }
+    private var mode: ViewMode {
+        switch self {
+        case .list: return .list
+        case .icons: return .icons
+        case .gallery: return .gallery
+        }
+    }
+    var symbol: String { mode.symbol }
+    var label: String { mode.label }
+}
+
 /// List, icons or gallery for one kind of result, remembered in the settings.
 private struct SearchViewSwitch: View {
     let kind: SearchResult.Kind
-    let view: TagViewMode
+    let view: SearchViewMode
     @EnvironmentObject var store: AppStore
 
     var body: some View {
         HStack(spacing: 1) {
-            ForEach([TagViewMode.list, .icons, .gallery]) { mode in
+            ForEach(SearchViewMode.allCases) { mode in
                 Button { store.setSearchView(mode, for: kind) } label: {
                     Image(systemName: mode.symbol)
                         .font(.system(size: 10, weight: .medium))

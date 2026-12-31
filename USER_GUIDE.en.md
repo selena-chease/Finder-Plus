@@ -152,7 +152,7 @@ In List and Tree, columns work as they do in Finder:
 - **Showing and hiding columns:** right-click the header. You can choose the date modified, created, last opened and added, the size, kind, version, comments and tags. The name is always shown.
 - **Column order:** drag a column title to move it.
 
-Your choice is shared by List and Tree and by every pane, and the app remembers it. The Computer page has its own columns.
+Your choice is shared by List and Tree and by every pane, and the app remembers it. The Computer page has its own columns, and so do tag pages, which also have a column for the location.
 
 Without grouping (**None**), icon view shows folders and files in one list, without separating them. The other views put folders first.
 
@@ -595,7 +595,8 @@ Finder Plus uses the tags of macOS, so a tag you add in Finder also appears here
 - Add or remove tags under **Tags** in the context menu of a file or in the inspector. With several files selected, a checkmark means that all of them have the tag, and a dash means that only some do. The menu follows the order of the **All Tags** page; tags hidden from the sidebar are under **Show All** at the end.
 - Click a tag in the sidebar to list every file that has it. The tag opens in the selected tab, and **Back** returns to the previous folder; a tag chosen on Home gets its own tab. The app uses the Spotlight index to find the files. The colored circles of all their tags are shown next to the items.
 - On a tag page you can work with files as you do in a folder. **⌘**, **⇧** or a dragged rectangle selects several items, and clicking empty space clears the selection. Dragging, copying, cutting, renaming, the context menu and the keys (arrow keys, Home, End, **Space**, **⌘A**, **⌘Y**, **⌘↓**) also work the same way. The context menu has two more commands at the end: **Show in Folder** and one that removes the tag. You can paste only into a folder listed there, because the page itself is not a folder.
-- In the **Standard Icons** view of a tag page, the slider at the right end of the status bar changes the icon size, here and in folders alike.
+- A tag page has the same five views as a folder, chosen in the bar at the top or with **⌘1**–**⌘5**; tag pages remember theirs together. In Tree, a tagged file inside an open tagged folder is shown in that folder only. The bar also sorts and groups the items. In Gallery, the bar under the preview shows where the file is.
+- In the **Icons** view, the slider at the right end of the status bar changes the icon size, here and in folders alike.
 - To tag files by dragging, drop them on a tag in the sidebar or on its page. They stay where they are. Hold them over the tag in the sidebar for a moment to open its page. Files dropped on a folder listed there go into that folder instead and do not get the tag.
 - The **All Tags** page also has the tags that are hidden from the sidebar. Drag tags to reorder them here or on Home; the order is shared with the sidebar. The buttons at the top switch between **Cards**, **Compact** (only the names, for many tags) and **List**. The arrows next to them sort the page by name or color, ascending or descending; the sidebar, Home and the menus keep your own order. You can drag tags only while **Custom Order** is chosen.
 - A tag stays in the list even if no file has it, as long as you created it here, gave it a color, put the tags in order or hid it from the sidebar. To remove it from the list, delete it.

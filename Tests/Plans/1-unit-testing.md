@@ -526,7 +526,7 @@ No case here sends anything to the Trash.
 | TV-02 | Space on a tag page | Peek opens the selected item and can step through the others | ✓ |
 | TV-03 | Space with Quick Look chosen in Settings, Space again, then the menu command | Opens, closes, opens | ✓ |
 | TV-04 | The Quick Look menu command after leaving the tag page | Off | ✓ |
-| TV-05 | Down and Space while the table of the detailed list has the keyboard | The next item is previewed | ✓ |
+| TV-05 | Down and Space while the table of the list has the keyboard | The next item is previewed | ✓ |
 | TV-06 | A tag page with a folder and files from two folders, one with two tags | All listed, folders first; every tag of an item is known | ✓ |
 | TV-07 | Click, `⇧`-click, `⌘`-click on and off, plain click | The selection changes as in a folder, and the file commands act on all of it | ✓ |
 | TV-08 | `⇧↓`, Esc, a typed letter, Select All, Return | Extends; clears and turns the file commands off; selects by name; selects all; renames all | ✓ |
@@ -542,8 +542,13 @@ No case here sends anything to the Trash.
 | TV-18 | Tag a missing file, one that has the tag, and one without | An error; the last one gets the tag, the other keeps it once | ✓ |
 | TV-19 | The All Tags page before a view was chosen, and in each view | Cards at first; each view draws the tags its own way | ✓ |
 | TV-20 | Sort tags by custom order, name and color, both ways | Numbers by value; one color together by name; grays after the colors, tags without a color last | ✓ |
-| TV-21 | Another icon size while a tag page shows Standard Icons | The icons grow, and the slider in the status bar moves | ✓ |
-| DR-01 | Drag pictures of a folder, a picture, a text file and an item out of sight, in four views | As large as the icon, over their own cell; the last one without a picture | ✓ |
+| TV-21 | Another icon size while a tag page shows Icons | The icons grow, and the slider in the status bar moves | ✓ |
+| TV-22 | Click column titles in the list of a tag page | Sorts both ways, also by location | ✓ |
+| TV-23 | Show and hide columns there | The columns change and their contents are read; the columns of folders stay | ✓ |
+| TV-24 | Expand a tagged folder that holds a tagged file, in Tree | The file is listed once, inside the folder; back at the top when it closes | ✓ |
+| TV-25 | Arrow keys into a tagged folder, in Columns, then a reload | File commands and previews act on the deeper column; the selection stays | ✓ |
+| TV-26 | Choose a view from outside the page; views saved by earlier versions | Remembered; mapped to the nearest view | ✓ |
+| DR-01 | Drag pictures of a folder, a picture, a text file and an item out of sight, in Icons, Columns and Gallery | As large as the icon, over their own cell; the last one without a picture | ✓ |
 | DR-02 | Place of the icon of a file, a folder and a row | Centred; 0.72 high; at the left edge | ✓ |
 | TG-05 | …a file that is no database, and none | Empty; nothing created | ✓ |
 | CP-01…03 | Drives of every kind, grouped by kind and by size, sorted by kind | Sections in a fixed order; Network last | ✓ |

@@ -14,8 +14,9 @@ enum FileTree {
     /// The lines to show: each folder's items sorted on their own, with the
     /// contents of expanded folders right below them. A filter keeps what
     /// matches, the folders leading to it, and everything in a matching folder.
+    /// `scattered` items come from many folders, and one can be inside another.
     static func rows(root: [FileItem], children: [URL: [FileItem]], expanded: Set<URL>,
-                     filter term: String, by key: SortKey, ascending: Bool) -> [TreeRow] {
+                     filter term: String, by key: SortKey, ascending: Bool, scattered: Bool = false) -> [TreeRow] {
         var rows: [TreeRow] = []
         func visit(_ items: [FileItem], depth: Int, showAll: Bool) {
             for item in DirectoryLoader.sort(items, by: key, ascending: ascending) {
@@ -31,6 +32,18 @@ enum FileTree {
             }
         }
         visit(root, depth: 0, showAll: term.isEmpty)
+        if scattered {
+            // While a folder is open, an item inside it is shown there only: two lines
+            // can't stand for one file. A search and a folder can spell a path differently.
+            let nested = Set(rows.lazy.filter { $0.depth > 0 }.map(\.item.url.standardizedFileURL.path))
+            var isInside = false
+            if !nested.isEmpty {
+                rows = rows.filter { row in
+                    if row.depth == 0 { isInside = nested.contains(row.item.url.standardizedFileURL.path) }
+                    return !isInside
+                }
+            }
+        }
         for index in rows.indices { rows[index].alternate = index % 2 == 1 }
         return rows
     }
@@ -84,8 +97,7 @@ struct FileTreeView: View {
             } else {
                 Color.clear.frame(width: 16, height: 18)
             }
-            NameCell(item: row.item)
-            ComparisonBadge(browser: browser, url: row.item.url)
+            NameCell(item: row.item, browser: browser)
         }
         .padding(.leading, CGFloat(row.depth) * 16)
         .background {

@@ -1046,9 +1046,7 @@
 "Hiding a feature removes it from the sidebar and menus without deleting your saved items. Turn it back on anytime." = "隐藏功能后，它会从边栏和菜单中移除，但不会删除你存储的项目。你可以随时重新开启。";
 "No collections" = "没有合集";
 "Start a line with “- [ ]” in the Quick Note to see it here." = "在快速备忘录中以“- [ ]”开头写一行，即可在此处显示。";
-"Standard Icons" = "标准图标";
 "Cards" = "卡片";
-"Detailed List" = "详细列表";
 "Location" = "位置";
 "Default" = "默认";
 "Dark" = "深色";

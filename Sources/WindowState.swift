@@ -1307,7 +1307,7 @@ final class WindowState: ObservableObject {
         if let selectedDrive { return selectedDrive }
         if selection == .computer { return focusedBrowser.drives.toolFolder }
         if showsTag {
-            return Self.toolFolder(selection: Set(selectedFiles), directory: focusedBrowser.directory) { tagged.item(for: $0)?.isBrowsable == true }
+            return Self.toolFolder(selection: Set(selectedFiles), directory: focusedBrowser.directory) { tagged.item(for: $0)?.isBrowsable ?? (tagged.columnFolder == $0) }
         }
         let browser = focusedBrowser
         return isBrowsingFolder && !showSearch ? browser.toolFolder : browser.directory

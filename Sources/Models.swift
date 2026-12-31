@@ -63,11 +63,13 @@ enum ViewMode: String, CaseIterable, Identifiable {
 
 enum SortKey: String, CaseIterable, Identifiable {
     /// `date` is the modification date.
-    case name, kind, date, created, opened, added, size, ext, version, comments, tags
+    /// `location` is the folder an item is in, for pages that list items of several.
+    case name, location, kind, date, created, opened, added, size, ext, version, comments, tags
     var id: String { rawValue }
     var label: String {
         switch self {
         case .name: return "Name"
+        case .location: return "Location"
         case .kind: return "Kind"
         case .date: return "Date Modified"
         case .created: return "Date Created"
@@ -85,6 +87,8 @@ enum SortKey: String, CaseIterable, Identifiable {
 extension SortKey {
     /// The Computer page: drives have no extension, tags or date they were added.
     static let forDrives: [SortKey] = [.name, .kind, .date, .created, .size]
+    /// Everything in a folder has the same location.
+    static let forFolders: [SortKey] = allCases.filter { $0 != .location }
 }
 
 extension Grouping {
@@ -320,7 +324,7 @@ enum DirectoryLoader {
     /// therefore read only while it is shown or sorted by.
     static let details: Set<SortKey> = [.opened, .version, .comments]
 
-    private static func add(_ details: Set<SortKey>, to items: [FileItem]) -> [FileItem] {
+    static func add(_ details: Set<SortKey>, to items: [FileItem]) -> [FileItem] {
         guard !details.isEmpty, !items.isEmpty else { return items }
         var items = items
         items.withUnsafeMutableBufferPointer { buffer in withUnsafeCurrentTask { task in
@@ -409,6 +413,9 @@ enum DirectoryLoader {
             var result = ComparisonResult.orderedSame
             switch key {
             case .name: break
+            case .location:
+                result = (a.url.path as NSString).deletingLastPathComponent
+                    .localizedStandardCompare((b.url.path as NSString).deletingLastPathComponent)
             case .kind:
                 if let first = a.drive?.category.rawValue, let second = b.drive?.category.rawValue {
                     if first != second { result = first < second ? .orderedAscending : .orderedDescending }

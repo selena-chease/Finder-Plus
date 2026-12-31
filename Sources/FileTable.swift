@@ -33,26 +33,30 @@ extension SortKey {
     var startsAscending: Bool {
         switch self {
         case .date, .created, .opened, .added, .size: return false
-        case .name, .kind, .ext, .version, .comments, .tags: return true
+        case .name, .location, .kind, .ext, .version, .comments, .tags: return true
         }
     }
 }
 
 /// Which columns the list and the tree show, and in what order. Both views and
-/// every pane share them; the Computer page has a choice of its own.
+/// every pane share them; the Computer page and the pages of tags have choices of their own.
 @MainActor
 final class ListColumns: ObservableObject {
     static let files = ListColumns(key: "listColumns", offered: [.date, .created, .opened, .added, .size, .kind, .version, .comments, .tags])
     static let drives = ListColumns(key: "driveListColumns", offered: [.date, .created, .size, .kind])
+    static let tagged = ListColumns(key: "tagListColumns", offered: [.location, .kind, .date, .created, .opened, .added, .size, .version, .comments, .tags],
+                                    initial: [.location, .kind, .date, .size])
     /// Shown until another choice is made.
     nonisolated static let standard: Set<SortKey> = [.date, .size, .kind]
 
     let offered: [SortKey]
+    let initial: Set<SortKey>
     @Published private(set) var layout: TableColumnCustomization<FileItem>
     private let key: String
 
-    init(key: String, offered: [SortKey]) {
+    init(key: String, offered: [SortKey], initial: Set<SortKey> = standard) {
         self.key = key
+        self.initial = initial
         self.offered = offered
         let saved = UserDefaults.standard.data(forKey: key)
         layout = saved.flatMap { try? JSONDecoder().decode(TableColumnCustomization<FileItem>.self, from: $0) } ?? .init()
@@ -64,7 +68,7 @@ final class ListColumns: ObservableObject {
             switch layout[visibility: key.rawValue] {
             case .visible: return true
             case .hidden: return false
-            case .automatic: return Self.standard.contains(key)
+            case .automatic: return initial.contains(key)
             }
         })
     }
@@ -144,7 +148,7 @@ struct FileTable<Row: FileRow, Name: View>: View {
                     if urls.isEmpty { FolderContextMenu(directory: browser.directory, browser: browser) }
                     else { ItemContextMenu(urls: browser.inOrder(urls), browser: browser) }
                 } primaryAction: { urls in
-                    window.open(Array(urls), in: browser)
+                    window.open(browser.inOrder(urls), in: browser)
                 }
                 .onChange(of: browser.reveal) { _, request in if let request { proxy.reveal(row: request.url) } }
                 // Columns chosen in another pane.
@@ -163,17 +167,33 @@ struct FileTable<Row: FileRow, Name: View>: View {
                 sizeColumn
                 kindColumn
             } rows: { tableRows }
+        } else if browser.listsTagged {
+            Table(of: Row.self, selection: $browser.selection, sortOrder: sortOrder, columnCustomization: customization) {
+                nameColumn
+                locationColumn
+                kindColumn
+                dateColumn
+                createdColumn
+                openedColumn
+                addedColumn
+                sizeColumn
+                versionColumn
+                Group {
+                    commentsColumn
+                    tagsColumn
+                }
+            } rows: { tableRows }
         } else {
             Table(of: Row.self, selection: $browser.selection, sortOrder: sortOrder, columnCustomization: customization) {
                 nameColumn
                 dateColumn
                 createdColumn
-                textColumn(.opened, min: 100, ideal: 130) { RelativeDate.string($0.opened) }
-                textColumn(.added, min: 100, ideal: 130) { RelativeDate.string($0.added) }
+                openedColumn
+                addedColumn
                 sizeColumn
                 kindColumn
-                textColumn(.version, min: 50, ideal: 80) { $0.version ?? "" }
-                textColumn(.comments, min: 80, ideal: 160) { $0.comments ?? "" }
+                versionColumn
+                commentsColumn
                 tagsColumn
             } rows: { tableRows }
         }
@@ -202,6 +222,26 @@ struct FileTable<Row: FileRow, Name: View>: View {
 
     private var createdColumn: some TableColumnContent<Row, Sort> {
         textColumn(.created, min: 100, ideal: 130) { RelativeDate.string($0.created) }
+    }
+
+    private var openedColumn: some TableColumnContent<Row, Sort> {
+        textColumn(.opened, min: 100, ideal: 130) { RelativeDate.string($0.opened) }
+    }
+
+    private var addedColumn: some TableColumnContent<Row, Sort> {
+        textColumn(.added, min: 100, ideal: 130) { RelativeDate.string($0.added) }
+    }
+
+    private var versionColumn: some TableColumnContent<Row, Sort> {
+        textColumn(.version, min: 50, ideal: 80) { $0.version ?? "" }
+    }
+
+    private var commentsColumn: some TableColumnContent<Row, Sort> {
+        textColumn(.comments, min: 80, ideal: 160) { $0.comments ?? "" }
+    }
+
+    private var locationColumn: some TableColumnContent<Row, Sort> {
+        column(.location, min: 140, ideal: 220) { detail($0.url.deletingLastPathComponent().shortPath).truncationMode(.middle) }
     }
 
     private var kindColumn: some TableColumnContent<Row, Sort> {
@@ -237,7 +277,7 @@ struct FileTable<Row: FileRow, Name: View>: View {
         TableColumn(Text(title ?? L10n.ui(key.label, store.locale)), sortUsing: Sort(key)) { row in content(row.item) }
             .width(min: min, ideal: ideal)
             .customizationID(key.rawValue)
-            .defaultVisibility(ListColumns.standard.contains(key) ? .automatic : .hidden)
+            .defaultVisibility(columns.initial.contains(key) ? .automatic : .hidden)
     }
 
     private func detail(_ text: String) -> some View {

@@ -128,12 +128,12 @@ extension BrowserModel {
     let drive: URL?
     let rename: Bool
 
-    /// The computer page can be shown in every view as well.
+    /// The computer page and the pages of tags can be shown in every view as well.
     let changeView: Bool
 
     init(_ window: WindowState?) {
         files = window?.selectedFiles ?? []
-        changeView = window.map { $0.showsPanes && $0.handlesFileCommands } ?? false
+        changeView = window.map { ($0.showsPanes || $0.showsTag) && $0.handlesFileCommands } ?? false
         changeFolder = window?.folderOnScreen != nil
         putBack = window?.canPutBack(files) == true
         extract = files.contains(where: ArchiveFormat.isArchive)
@@ -259,7 +259,7 @@ extension WindowState {
     /// Icons have room for a name field under them. Other views ask in a sheet.
     func renamesInPlace(_ browser: BrowserModel) -> Bool {
         guard !showSearch, !browser.listsDrives, browser.viewMode == .icons else { return false }
-        return browser.listsTagged ? showsTag && browser.tagNamesEditable : showsPanes
+        return browser.listsTagged ? showsTag : showsPanes
     }
 
     func beginRename(_ item: FileItem, in browser: BrowserModel?) {

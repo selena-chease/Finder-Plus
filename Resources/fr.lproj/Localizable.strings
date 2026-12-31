@@ -1046,9 +1046,7 @@
 "Hiding a feature removes it from the sidebar and menus without deleting your saved items. Turn it back on anytime." = "Une fonctionnalité masquée disparaît de la barre latérale et des menus, sans que vos éléments enregistrés soient supprimés. Vous pouvez la réactiver à tout moment.";
 "No collections" = "Aucune collection";
 "Start a line with “- [ ]” in the Quick Note to see it here." = "Commencez une ligne par « - [ ] » dans la note rapide pour la voir ici.";
-"Standard Icons" = "Icônes standard";
 "Cards" = "Cartes";
-"Detailed List" = "Liste détaillée";
 "Location" = "Emplacement";
 "Default" = "Par défaut";
 "Dark" = "Sombre";

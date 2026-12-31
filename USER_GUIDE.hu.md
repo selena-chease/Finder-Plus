@@ -152,7 +152,7 @@ Listában és fában az oszlopok úgy működnek, mint a Finderben:
 - **Oszlopok megjelenítése és elrejtése:** kattintson jobb gombbal a fejlécre. Választható a módosítás, a létrehozás, az utolsó megnyitás és a hozzáadás dátuma, a méret, a típus, a verzió, a megjegyzések és a címkék. A név mindig látszik.
 - **Oszlopok sorrendje:** húzza arrébb az oszlop címét.
 
-A választás a lista- és a fanézetben, minden panelen közös, és a program megjegyzi. A Számítógép oldalnak saját oszlopai vannak.
+A választás a lista- és a fanézetben, minden panelen közös, és a program megjegyzi. A Számítógép oldalnak saját oszlopai vannak, és a címkék oldalának is, ahol a hely is megjeleníthető.
 
 Csoportosítás nélkül (**Nincs**) az ikonnézetben a mappák és a fájlok egy közös listában, elkülönítés nélkül látszanak. A többi nézet előre veszi a mappákat.
 
@@ -595,7 +595,8 @@ A Finder Plus a macOS saját címkéit használja, ezért a Finderben adott cím
 - Címkét a fájl helyi menüjében, a **Címkék** pontban vagy az infópanelen adhat vagy vehet el. Több kijelölt fájlnál a pipa azt jelzi, hogy mindegyiken rajta van a címke, a vonal azt, hogy csak némelyiken. A menü az **Összes címke** oldal sorrendjét követi; az oldalsávról elrejtett címkék a végén, az **Összes megjelenítése** almenüben vannak.
 - Az oldalsáv címkéjére kattintva a program minden ilyen fájlt felsorol. A címke a kiválasztott lapon nyílik meg, a **Vissza** a korábbi mappához visz; a Kezdőlapon választott címke saját lapot kap. A kereséshez a program a Spotlight indexét használja. Az elemek mellett minden címkéjük színes köre látszik.
 - A címke oldalán ugyanúgy dolgozhat a fájlokkal, mint egy mappában: a **⌘**, a **⇧** vagy egy húzott téglalap több elemet jelöl ki, az üres területre kattintás megszünteti a kijelölést, és ugyanaz a húzás, a másolás, a kivágás, az átnevezés, a helyi menü és a billentyűk (nyilak, Home, End, **Szóköz**, **⌘A**, **⌘Y**, **⌘↓**) is. A helyi menü végén két további pont van: **Megjelenítés a mappában** és a címke eltávolítása. Beilleszteni csak egy ott felsorolt mappába lehet, mert az oldal maga nem mappa.
-- A címke oldalának **Normál ikonok** nézetében az állapotsor jobb szélén lévő csúszka állítja az ikonméretet, itt és a mappákban egyszerre.
+- A címke oldalán ugyanaz az öt nézet van, mint egy mappában; a felső sávon vagy a **⌘1**–**⌘5** billentyűkkel választható, és a címkék oldalai közösen jegyzik meg. Fanézetben a megnyitott címkézett mappában lévő címkézett fájl csak a mappán belül látszik. A felső sávon rendezni és csoportosítani is lehet. Galériában az előnézet alatti sáv mutatja, hol van a fájl.
+- Az **Ikonok** nézetben az állapotsor jobb szélén lévő csúszka állítja az ikonméretet, itt és a mappákban egyszerre.
 - Húzással is adhat címkét: ejtse a fájlokat az oldalsáv egyik címkéjére vagy a címke oldalára. A fájlok a helyükön maradnak. Ha egy pillanatig a címke fölött tartja őket az oldalsávon, megnyílik az oldala. Az ott felsorolt mappára ejtett fájl abba a mappába kerül, és nem kap címkét.
 - Az **Összes címke** oldalon az oldalsávról elrejtett címkék is megvannak. A címkéket itt és a Kezdőlapon is átrendezheti húzással; a sorrend közös az oldalsávéval. A fenti gombokkal **Kártyák**, **Tömör** (csak a nevek, sok címkéhez) és **Lista** nézet között válthat. A mellettük lévő nyilakkal az oldalt név vagy szín szerint rendezheti, növekvő vagy csökkenő sorrendben; az oldalsáv, a Kezdőlap és a menük megtartják az Ön sorrendjét. Húzni csak az **Egyéni sorrend** választásakor lehet.
 - A címke akkor is a listában marad, ha egyetlen fájlon sincs rajta, feltéve, hogy itt hozta létre, színt adott neki, sorba rendezte a címkéket, vagy elrejtette az oldalsávról. A listából a törlésével tűnik el.

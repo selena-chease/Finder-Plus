@@ -8,6 +8,21 @@
 
 - The **Finder Dark** app icon has the colors of Finder's own dark icon: a dark left half with a blue eye, a bright blue right half with a black one, and a smile that changes color between them.
 
+## The same views everywhere, 31 December 2026
+
+- Tag pages have the five views of folders and of the Computer page: Icons, List, Tree, Columns and Gallery. They are chosen in the bar at the top, with sorting and grouping beside them, or with ⌘1 to ⌘5. All Tags is unchanged.
+- This replaces the switcher and the sort menu on the page itself. The Cards view and the list with large rows are gone; a page that used them opens in Icons or List.
+- In Tree, a tagged file inside an open tagged folder is shown in that folder only.
+- Gallery keeps the bar with the location and the buttons on tag pages.
+
+## Columns on tag pages, 31 December 2026
+
+- In the **List** of a tag page, a click on a column title sorts by it and another click reverses the order, as in the list of a folder.
+- A right-click on the header shows and hides columns, and dragging a title moves it: location, kind, date modified, created, last opened and added, size, version, comments and tags. Tag pages keep a choice of their own.
+- The sort menu of a tag page offers the same properties, including the location.
+- The view is now the same list as in folders, so dates and folder sizes are written as they are there.
+- In List and Tree, the tag dots line up at the end of the name column instead of following each name.
+
 ## Free Up Space cards, 30 December 2026
 
 - The cards are at least 332 points wide instead of 250, so “Safe to clear” stays on one line in every language.
