@@ -1,5 +1,9 @@
 # Changes
 
+## Wider tabs, 31 December 2026
+
+- With many tabs open, **Finder** and **Legacy** tabs shrink to 120 points instead of 96 before they start to scroll, so more of each title fits.
+
 ## Finder Dark icon, 31 December 2026
 
 - The **Finder Dark** app icon has the colors of Finder's own dark icon: a dark left half with a blue eye, a bright blue right half with a black one, and a smile that changes color between them.

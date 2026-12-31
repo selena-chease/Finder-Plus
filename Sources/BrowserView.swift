@@ -1085,7 +1085,7 @@ private struct FinderTabBar: View {
     private static let height: CGFloat = 28
     private static let inset: CGFloat = 2
     /// Below this width the tabs scroll instead of shrinking further.
-    private static let minTabWidth: CGFloat = 96
+    private static let minTabWidth: CGFloat = 120
 
     var body: some View {
         HStack(spacing: 5) {
@@ -1144,7 +1144,7 @@ private struct LegacyTabBar: View {
     @State private var hoveringAdd = false
 
     private static let height: CGFloat = 27
-    private static let minTabWidth: CGFloat = 96
+    private static let minTabWidth: CGFloat = 120
 
     var body: some View {
         HStack(spacing: 0) {
