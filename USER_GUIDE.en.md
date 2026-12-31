@@ -126,7 +126,7 @@ By default, a new tab is a copy of the active pane: the same folder in the same 
 | View | Key | What is it good for? |
 | --- | --- | --- |
 | Icons | ⌘1 | An overview with thumbnails; the only view with grouping |
-| List | ⌘2 | Many files with small thumbnails, and with columns |
+| List | ⌘2 | A card for each item with a small thumbnail, details, size and date |
 | Gallery | ⌘3 | Pictures and documents with a large preview, folders and apps as a single large icon. The preview fills the available space; drag the bar below it to change its height, which the app remembers |
 | Columns | ⌘4 | Deeply nested folders. A selected file is previewed on the right, unless the inspector is open. Drag the line after a column to set its width, which the app remembers; double-click it to return to the usual width |
 | Tree | ⌘5 | Folders expand in place with → and ←; the app remembers which ones were open |
@@ -146,13 +146,15 @@ You can also move the selection with the keyboard, and the view follows it:
 
 You can sort by name, kind, date modified, date created, date last opened, date added, size, extension, version, comments and tags. Folders come first, equal items are sorted by name, and numbers are sorted by value (“image 2” comes before “image 10”). Descending order reverses the whole list, so folders move to the end.
 
-In List and Tree, columns work as they do in Finder:
+In List, the line under the name describes the item: how many items a folder has and its size, the kind of a file with the dimensions of a picture, the length of a recording or the version of an app, and the space on a drive. Dimensions, lengths and versions come from Spotlight, so they are missing where it has no index. Sort with the menu in the bar at the top.
+
+In Tree, columns work as they do in Finder:
 
 - **Sorting:** click a column title; click it again to reverse the order. Dates start with the newest and sizes with the largest.
 - **Showing and hiding columns:** right-click the header. You can choose the date modified, created, last opened and added, the size, kind, version, comments and tags. The name is always shown.
 - **Column order:** drag a column title to move it.
 
-Your choice is shared by List and Tree and by every pane, and the app remembers it. The Computer page has its own columns, and so do tag pages, which also have a column for the location.
+Your choice is shared by every pane, and the app remembers it. The Computer page has its own columns, and so do tag pages, which also have a column for the location.
 
 Without grouping (**None**), icon view shows folders and files in one list, without separating them. The other views put folders first.
 
@@ -595,9 +597,9 @@ Finder Plus uses the tags of macOS, so a tag you add in Finder also appears here
 
 - Create a new tag from the **Tags** header in the sidebar or on the **All Tags** page, even without selecting a file. It appears in Finder once you add it to a file or folder.
 - Add or remove tags under **Tags** in the context menu of a file or in the inspector. With several files selected, a checkmark means that all of them have the tag, and a dash means that only some do. The menu follows the order of the **All Tags** page; tags hidden from the sidebar are under **Show All** at the end.
-- Click a tag in the sidebar to list every file that has it. The tag opens in the selected tab, and **Back** returns to the previous folder; a tag chosen on Home gets its own tab. The app uses the Spotlight index to find the files. The colored circles of all their tags are shown next to the items.
+- Click a tag in the sidebar to list every file that has it. The tag opens in the selected tab, and **Back** returns to the previous folder; a tag chosen on Home gets its own tab. The app uses the Spotlight index to find the files. The colored circles of all their tags are shown next to the items, except in List and Columns.
 - On a tag page you can work with files as you do in a folder. **⌘**, **⇧** or a dragged rectangle selects several items, and clicking empty space clears the selection. Dragging, copying, cutting, renaming, the context menu and the keys (arrow keys, Home, End, **Space**, **⌘A**, **⌘Y**, **⌘↓**) also work the same way. The context menu has two more commands at the end: **Show in Folder** and one that removes the tag. You can paste only into a folder listed there, because the page itself is not a folder.
-- A tag page has the same five views as a folder, chosen in the bar at the top or with **⌘1**–**⌘5**; tag pages remember theirs together. In Tree, a tagged file inside an open tagged folder is shown in that folder only. The bar also sorts and groups the items. In Gallery, the bar under the preview shows where the file is.
+- A tag page has the same five views as a folder, chosen in the bar at the top or with **⌘1**–**⌘5**; tag pages remember theirs together. In Tree, a tagged file inside an open tagged folder is shown in that folder only. List shows each item on a card with its folder, size and date; **Show** opens that folder. The bar also sorts and groups the items. In Gallery, the bar under the preview shows where the file is.
 - The bar has the pane layout and the inspector too. In a split tab a tag takes the active pane and the folders stay beside it, so **F5** and **F6** copy or move files from the tag to the next pane. A tab shows one tag at a time.
 - In the **Icons** view, the slider at the right end of the status bar changes the icon size, here and in folders alike.
 - To tag files by dragging, drop them on a tag in the sidebar or on its page. They stay where they are. Hold them over the tag in the sidebar for a moment to open its page. Files dropped on a folder listed there go into that folder instead and do not get the tag.

@@ -103,6 +103,7 @@ struct SearchResult: Identifiable, Hashable {
     let title: String
     let subtitle: String
     var modified: Date?
+    var size: Int64 = 0
     var workspaceID: UUID?
     var bookmarkID: UUID?
     var tagName: String?
@@ -300,7 +301,8 @@ final class SearchModel: NSObject, ObservableObject {
             url: url,
             title: url.displayName,
             subtitle: url.deletingLastPathComponent().shortPath,
-            modified: rv?.contentModificationDate
+            modified: rv?.contentModificationDate,
+            size: isDir ? 0 : Int64(rv?.fileSize ?? 0)
         )
     }
 
@@ -327,7 +329,7 @@ final class SearchModel: NSObject, ObservableObject {
     /// Name and, on request, text matches anywhere below a folder.
     nonisolated static func scan(_ folder: URL, for needle: String, contents: Bool) -> [SearchResult] {
         let fm = FileManager.default
-        let keys: [URLResourceKey] = [.isDirectoryKey, .isPackageKey, .contentModificationDateKey]
+        let keys: [URLResourceKey] = [.isDirectoryKey, .isPackageKey, .fileSizeKey, .contentModificationDateKey]
         let sources = SystemApplications.sources(of: folder)
         /// Paths inside the sources: Utilities is in two of them but shown once.
         var seen: Set<String> = []
@@ -413,7 +415,7 @@ final class SearchModel: NSObject, ObservableObject {
             }
             if needle.isEmpty {
                 found += items.map { url in
-                    let rv = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .contentModificationDateKey, .addedToDirectoryDateKey])
+                    let rv = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .fileSizeKey, .contentModificationDateKey, .addedToDirectoryDateKey])
                     var result = makeResult(url, rv: rv)
                     result.modified = rv?.addedToDirectoryDate ?? result.modified
                     return result
@@ -473,7 +475,7 @@ final class SearchModel: NSObject, ObservableObject {
                 return found.compactMap { path -> SearchResult? in
                     let url = URL(fileURLWithPath: path).standardizedFileURL
                     guard !alreadyMatched.contains(url.path), !UnavailableApps.contains(url) else { return nil }
-                    let rv = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .contentModificationDateKey])
+                    let rv = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .fileSizeKey, .contentModificationDateKey])
                     return Self.makeResult(url, rv: rv)
                 }.sorted { a, b in
                     if (a.kind == .folder) != (b.kind == .folder) { return a.kind == .folder }
@@ -805,9 +807,12 @@ struct InlineSearchView: View {
                         }
                         .padding(.horizontal, 14)
                         if view == .list {
-                            ForEach(items) { item in
-                                interactive(SearchRowView(result: item, term: request.term, selected: item.id == selectedID, model: model), item)
+                            LazyVStack(spacing: 5) {
+                                ForEach(items) { item in
+                                    interactive(SearchRowView(result: item, term: request.term, selected: item.id == selectedID, model: model) { reveal(item) }, item)
+                                }
                             }
+                            .padding(.horizontal, 14)
                         } else {
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: view == .icons ? 220 : 155), spacing: 10)], spacing: 10) {
                                 ForEach(items) { item in
@@ -1034,12 +1039,18 @@ struct SearchRowView: View {
     let term: String
     let selected: Bool
     @ObservedObject var model: SearchModel
+    let show: () -> Void
     @State private var snippet: String?
 
     var body: some View {
         HStack(spacing: 10) {
-            SearchResultIcon(result: result, size: 26).frame(width: 30, height: 30)
-            VStack(alignment: .leading, spacing: 2) {
+            Group {
+                if let url = result.url, url.isFileURL, ![.application, .bookmark, .folder].contains(result.kind) {
+                    FileThumbnail(url: url, size: 28, corner: 5, modified: result.modified)
+                } else { SearchResultIcon(result: result, size: 28) }
+            }
+            .frame(width: 28, height: 28)
+            VStack(alignment: .leading, spacing: 1) {
                 Text(result.title)
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(Theme.text)
@@ -1055,20 +1066,26 @@ struct SearchRowView: View {
                         .lineLimit(1)
                 }
             }
-            Spacer()
-            if let modified = result.modified {
-                Text(RelativeDate.string(modified))
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(Theme.tertiary)
+            Spacer(minLength: 0)
+            HStack(spacing: 10) {
+                Text(Formatters.size(result.size)).frame(minWidth: 64, alignment: .trailing)
+                if let modified = result.modified {
+                    Text(RelativeDate.string(modified)).frame(minWidth: 96, alignment: .trailing)
+                }
+                if result.url?.isFileURL == true {
+                    Button("Show", action: show)
+                        .buttonStyle(.plain)
+                        .fontWeight(.medium)
+                        .foregroundStyle(Theme.accentText)
+                }
             }
+            .font(.system(size: 11))
+            .foregroundStyle(Theme.tertiary)
+            .fixedSize()
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 7)
-        .background(
-            RoundedRectangle(cornerRadius: 8)
-                .fill(selected ? Theme.accentSoft : Theme.subtleFill.opacity(0.6))
-                .padding(.horizontal, 8)
-        )
+        .padding(.horizontal, 12)
+        .frame(height: 45)
+        .fileOSCard(selected: selected)
         .contentShape(Rectangle())
         .task(id: result.id + "|" + term) {
             snippet = nil

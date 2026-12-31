@@ -1678,7 +1678,7 @@ struct BrowserPane: View {
             case .icons:
                 CardGridView(browser: browser, select: select, pressEmptySpace: pressEmptySpace, renamingURL: $renamingURL, renameText: $renameText, commitRename: commitRename)
             case .list:
-                FileListView(browser: browser)
+                FileListView(browser: browser, select: select, pressEmptySpace: pressEmptySpace)
             case .tree:
                 FileTreeView(browser: browser)
             case .columns:
@@ -1713,7 +1713,7 @@ struct BrowserPane: View {
         .focusable()
         .focused($hasKeyboard)
         .onChange(of: browser.selection) { _, selection in
-            // The list takes the keyboard by itself; icons do it on a click.
+            // The tree takes the keyboard by itself; icons and the list do it on a click.
             guard isFocused, window.peekState == nil, !selection.isEmpty, browser.viewMode == .columns || browser.viewMode == .gallery else { return }
             hasKeyboard = true
         }
@@ -2585,24 +2585,172 @@ struct FileCard: View {
 
 // MARK: - List view
 
+/// A card for each item. Lists of folders and of the Computer page describe the item
+/// under its name. The items of a tag come from many folders: there the line says
+/// which one, and a button leads to it.
 struct FileListView: View {
     @ObservedObject var browser: BrowserModel
-    @EnvironmentObject var window: WindowState
-    @Environment(\.colorScheme) private var colorScheme
+    /// The color of folders.
+    var tint = Theme.accent
+    let select: (FileItem) -> Void
+    let pressEmptySpace: (_ keepSelection: Bool) -> Void
+    @EnvironmentObject private var window: WindowState
+    @State private var marquee = Marquee()
 
     var body: some View {
-        FileTable(browser: browser, rows: browser.items, nameWidth: (220, 320)) { item in
-            NameCell(item: item, browser: browser, large: true)
-                // One height for all. With a cell lower than the row, the table measured
-                // every row again while scrolling, which made it stutter.
-                .frame(height: 34)
-                .background {
-                    FileListRowStripe(color: Theme.listRowBackground(
-                        alternate: browser.alternateRows.contains(item.id), dark: colorScheme == .dark))
-                        .allowsHitTesting(false)
+        GeometryReader { viewport in
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 5) {
+                        ForEach(browser.items) { item in
+                            ListCard(item: item, mark: browser.mark(for: item.url), selected: browser.selection.contains(item.url),
+                                     tint: tint, browser: browser, window: window) { select(item) }
+                                .equatable()
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 12)
+                    // Around the cards, a click clears the selection and a drag selects what it touches.
+                    .frame(maxWidth: .infinity, minHeight: viewport.size.height, alignment: .topLeading)
+                    .background(MarqueeArea(marquee: marquee, browser: browser, press: pressEmptySpace))
+                    .overlay(alignment: .topLeading) { MarqueeOverlay(marquee: marquee) }
                 }
-                .folderDrop(item, in: browser, window)
+                .onChange(of: browser.reveal) { _, request in if let request { proxy.reveal(row: request.url) } }
+            }
         }
+    }
+}
+
+/// One card of the list. Compared by what it shows, so selecting an item redraws
+/// that card and not every card on screen.
+private struct ListCard: View, Equatable {
+    let item: FileItem
+    let mark: FolderComparison.Status?
+    let selected: Bool
+    let tint: Color
+    // Not observed here: the window changes far more often than a card.
+    let browser: BrowserModel
+    let window: WindowState
+    let select: () -> Void
+    @EnvironmentObject private var store: AppStore
+
+    nonisolated static func == (a: ListCard, b: ListCard) -> Bool {
+        a.item == b.item && a.mark == b.mark && a.selected == b.selected && a.tint == b.tint
+            && a.browser === b.browser && a.window === b.window
+    }
+
+    private var isTagged: Bool { browser.listsTagged }
+
+    var body: some View {
+        if isTagged {
+            // The button is part of the card for VoiceOver.
+            card.accessibilityAction(named: Text("Show in Folder"), show)
+        } else { card }
+    }
+
+    private var card: some View {
+        row
+            .fileElement(item, in: browser, selected: selected, select: select, open: open)
+            .contentShape(Rectangle())
+            .onTapGesture(count: 2, perform: open)
+            .fileDragSource(item, in: browser, look: DragLook(width: 28, leading: 12, nameSize: 12.5, corner: 5, tint: tint), select: select)
+            .contextMenu { SelectionContextMenu(url: item.url, browser: browser) }
+            .takesFiles(into: item, in: browser, window)
+    }
+
+    private func open() { window.open([item.url], in: browser) }
+    private func show() { window.showInFolder(item.url, isFolder: item.isBrowsable) }
+
+    private var row: some View {
+        HStack(spacing: 10) {
+            Group {
+                if item.drive != nil { DriveIcon(item: item, size: 28) }
+                else if item.isBrowsable { FolderIcon(url: item.url, color: tint, width: 28) }
+                else { FileThumbnail(url: item.url, size: 28, corner: 5, modified: item.modified) }
+            }
+            .frame(width: 28, height: 28)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 6) {
+                    Text(item.name)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(1)
+                    ComparisonBadge(browser: browser, url: item.url)
+                }
+                HStack(spacing: 6) {
+                    Group {
+                        if isTagged { Text(item.url.deletingLastPathComponent().shortPath).truncationMode(.middle) }
+                        else { description }
+                    }
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Theme.secondary)
+                    .lineLimit(1)
+                    if !isTagged, !item.tags.isEmpty { NativeTagDots(item: item, size: 7) }
+                }
+            }
+            .opacity(item.isHidden ? 0.55 : 1)
+            Spacer(minLength: 0)
+            HStack(spacing: 10) {
+                if !item.isBrowsable, item.drive == nil { detail(Formatters.size(item.size)).frame(minWidth: 64, alignment: .trailing) }
+                detail(RelativeDate.string(item.modified)).frame(minWidth: 96, alignment: .trailing)
+                if isTagged {
+                    Button("Show", action: show)
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(Theme.accentText)
+                }
+            }
+            // In a narrow pane the name and the line under it give way.
+            .fixedSize()
+        }
+        .padding(.horizontal, 12)
+        // One height for all, so a long list doesn't measure every card.
+        .frame(height: 45)
+        .fileOSCard(selected: selected)
+    }
+
+    @ViewBuilder private var description: some View {
+        if let drive = item.drive {
+            Text(([L10n.ui(item.kind, store.locale)] + (drive.total > 0 ? [L("\(Formatters.amount(drive.total)), \(Formatters.amount(drive.free)) free")] : []))
+                .joined(separator: " · "))
+        } else if item.isBrowsable { FolderSummary(item: item) }
+        else { FileSummary(item: item) }
+    }
+
+    private func detail(_ text: String) -> some View {
+        Text(text).font(.system(size: 11)).foregroundStyle(Theme.tertiary)
+    }
+}
+
+/// How many items a folder has and how large they are; its kind until that is known.
+private struct FolderSummary: View {
+    let item: FileItem
+    @EnvironmentObject private var store: AppStore
+    @ObservedObject private var folderStats = FolderStats.shared
+
+    var body: some View {
+        let summary = folderStats.stats[item.url]?.summary ?? ""
+        Text(summary.isEmpty ? L10n.ui(item.kind, store.locale) : summary)
+            .task(id: FolderToMeasure(url: item.url, sizes: folderStats.measuresSizes)) { await folderStats.measure(item.url) }
+    }
+}
+
+/// The kind of a file, with the dimensions of a picture, the length of a recording
+/// or the version of an app.
+private struct FileSummary: View {
+    let item: FileItem
+    @EnvironmentObject private var store: AppStore
+    @State private var facts: [String] = []
+
+    private struct Source: Hashable { let url: URL, modified: Date? }
+
+    var body: some View {
+        Text(([L10n.ui(item.kind, store.locale)] + facts).filter { !$0.isEmpty }.joined(separator: " · "))
+            .task(id: Source(url: item.url, modified: item.modified)) {
+                let url = item.url
+                let found = await Task.detached(priority: .utility) { InspectorDetails.summary(of: url) }.value
+                if !Task.isCancelled, found != facts { facts = found }
+            }
     }
 }
 
@@ -2681,22 +2829,14 @@ struct FileListRowStripe: NSViewRepresentable {
     }
 }
 
+/// The name in a line of the tree.
 struct NameCell: View {
     let item: FileItem
     let browser: BrowserModel
-    /// With a thumbnail, as in the list; the lines of the tree are low.
-    var large = false
 
     var body: some View {
-        HStack(spacing: large ? 10 : 7) {
-            if large {
-                Group {
-                    if item.drive != nil { DriveIcon(item: item, size: 28) }
-                    else if item.isBrowsable { FolderIcon(url: item.url, color: Theme.accent, width: 28) }
-                    else { FileThumbnail(url: item.url, size: 28, corner: 5, modified: item.modified) }
-                }
-                .frame(width: 28, height: 28)
-            } else if ProtectedArchive.isProtected(item.url) {
+        HStack(spacing: 7) {
+            if ProtectedArchive.isProtected(item.url) {
                 Image(systemName: "lock.shield.fill").font(.system(size: 13)).foregroundStyle(Theme.accentText)
             } else if item.drive != nil {
                 DriveIcon(item: item, size: 16)
@@ -2708,7 +2848,7 @@ struct NameCell: View {
                     .frame(width: 16, height: 16)
             }
             Text(item.name)
-                .font(large ? .system(size: 12.5, weight: .medium) : .system(size: 12))
+                .font(.system(size: 12))
                 .foregroundStyle(Theme.text)
                 .lineLimit(1)
                 .opacity(item.isHidden ? 0.55 : 1)

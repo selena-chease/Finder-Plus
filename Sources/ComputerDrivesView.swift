@@ -317,7 +317,7 @@ struct ComputerDrivesView: View {
             // A table gets it back from Peek.
             .onChange(of: window.peekState == nil) { _, closed in if closed, !window.peekOpenedFromTable { takeKeyboardBack() } }
             .onChange(of: model.selection) { _, selection in
-                // The tables take the keyboard by themselves, and the icons on a click.
+                // The tree takes the keyboard by itself, and the icons and the list on a click.
                 guard isActive, window.peekState == nil, !selection.isEmpty, model.viewMode == .columns || model.viewMode == .gallery else { return }
                 hasKeyboard = true
             }
@@ -374,11 +374,28 @@ struct ComputerDrivesView: View {
     @ViewBuilder private var page: some View {
         switch model.viewMode {
         case .icons: iconPage
-        case .list: FileListView(browser: model)
+        case .list: FileListView(browser: model, select: select, pressEmptySpace: pressEmptySpace)
         case .tree: FileTreeView(browser: model)
         case .columns: ColumnBrowserView(browser: model, chain: columns, paneIndex: paneIndex, takeKeyboard: takeKeyboardBack)
         case .gallery: GalleryView(browser: model, takeKeyboard: takeKeyboardBack)
         }
+    }
+
+    // MARK: List
+
+    private func select(_ item: FileItem) {
+        model.click(item, flags: NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags)
+        activate()
+    }
+
+    private func pressEmptySpace(keepSelection: Bool) {
+        if !keepSelection, !model.selection.isEmpty { model.selection = [] }
+        activate()
+    }
+
+    private func activate() {
+        if !isActive { window.focusedPaneIndex = paneIndex }
+        if !hasKeyboard { hasKeyboard = true }
     }
 
     // MARK: Keyboard

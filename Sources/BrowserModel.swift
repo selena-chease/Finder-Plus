@@ -52,7 +52,6 @@ final class BrowserModel: ObservableObject {
     @Published private(set) var columnReloads = 0
     @Published private var listing = Listing()
     var items: [FileItem] { listing.items }
-    var alternateRows: Set<URL> { listing.alternateRows }
     private var scan: Task<[FileItem], Never>?
     private var preparation: Task<Listing?, Never>?
     private var revision = UUID()
@@ -256,7 +255,6 @@ final class BrowserModel: ObservableObject {
         var index: [URL: Int] = [:]
         var folders: [FileItem] = []
         var files: [FileItem] = []
-        var alternateRows: Set<URL> = []
         var dateGroups: [(label: String, items: [FileItem])] = []
         var tagGroups: [TagGroup] = []
         var itemGroups: [(label: String, items: [FileItem])] = []
@@ -525,7 +523,7 @@ final class BrowserModel: ObservableObject {
         }
     }
 
-    /// The columns of the list and the tree here.
+    /// The columns of the tree here.
     var listColumns: ListColumns { listsDrives ? .drives : listsTagged ? .tagged : .files }
 
     func sort(by key: SortKey, ascending: Bool) {
@@ -536,7 +534,7 @@ final class BrowserModel: ObservableObject {
     /// What has to be read apart for the columns on screen and the sorting.
     private var neededDetails: Set<SortKey> {
         guard !listsDrives else { return [] }
-        let columns = [.list, .tree].contains(viewMode) ? listColumns.shown : []
+        let columns = viewMode == .tree ? listColumns.shown : []
         return columns.union([sortKey]).intersection(DirectoryLoader.details)
     }
 
@@ -762,14 +760,12 @@ final class BrowserModel: ObservableObject {
             let sorted = DirectoryLoader.sort(matches, by: key, ascending: ascending, foldersFirst: !mixed)
             guard !Task.isCancelled else { return nil }
             let files = sorted.filter { !$0.isBrowsable }
-            let rows = Set(stride(from: 1, to: sorted.count, by: 2).map { sorted[$0].id })
             let index = Dictionary(sorted.enumerated().map { ($0.element.url, $0.offset) }, uniquingKeysWith: { first, _ in first })
             let rowsOfTree = isTree ? FileTree.rows(root: source, children: children, expanded: expanded,
                                                     filter: term, by: key, ascending: ascending, scattered: scattered) : []
             let treeIndex = Dictionary(rowsOfTree.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { first, _ in first })
             guard !Task.isCancelled else { return nil }
             return Listing(items: sorted, index: index, folders: sorted.filter(\.isBrowsable), files: files,
-                           alternateRows: rows,
                            dateGroups: group == .date ? Self.dates(sorted) { $0.created ?? $0.modified } : [], tagGroups: Self.tags(sorted),
                            itemGroups: Self.sections(sorted, by: group), treeRows: rowsOfTree, treeIndex: treeIndex)
         }

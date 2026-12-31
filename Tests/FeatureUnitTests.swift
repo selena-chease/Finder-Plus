@@ -871,7 +871,8 @@ import UniformTypeIdentifiers
         let w = await window(store, at: root)
         func open(_ browser: BrowserModel, _ mode: ViewMode) async -> (NSWindow, NSTableView)? {
             browser.viewMode = mode
-            let view = mode == .tree ? AnyView(FileTreeView(browser: browser)) : AnyView(FileListView(browser: browser))
+            let view = mode == .tree ? AnyView(FileTreeView(browser: browser))
+                : AnyView(FileListView(browser: browser, select: { browser.click($0, flags: []) }, pressEmptySpace: { _ in }))
             let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 400), styleMask: [.titled], backing: .buffered, defer: false)
             panel.isReleasedWhenClosed = false
             panel.contentView = NSHostingView(rootView: view.environmentObject(w).environmentObject(store).environmentObject(FolderStats()))
@@ -902,7 +903,7 @@ import UniformTypeIdentifiers
         }
 
         let browser = w.focusedBrowser
-        for (id, mode) in [("LC-01", ViewMode.list), ("LC-02", .tree)] {
+        for (id, mode) in [("LC-02", ViewMode.tree)] {
             browser.sort(by: .name, ascending: true)
             await browser.reload()
             guard let (panel, table) = await open(browser, mode) else { Unit.check(id, false, "no table"); continue }
@@ -927,14 +928,14 @@ import UniformTypeIdentifiers
             browser.sort(by: .name, ascending: true)
             try? await Task.sleep(for: .milliseconds(200))
             let height = table.rect(ofRow: 0).height, edge = table.convert(table.rect(ofColumn: 0), to: nil).minX
-            Unit.check("LC-07 \(mode.rawValue)", abs(edge) < 1 && (mode == .list ? height >= 34 : height < 30), [edge, height])
+            Unit.check("LC-07 \(mode.rawValue)", abs(edge) < 1 && height < 30, [edge, height])
             panel.close()
         }
 
         let second = BrowserModel(directory: root, autoLoad: false)
         await second.reload()
         browser.sort(by: .name, ascending: true)
-        guard let (list, listTable) = await open(browser, .list), let (tree, treeTable) = await open(second, .tree) else {
+        guard let (list, listTable) = await open(browser, .tree), let (tree, treeTable) = await open(second, .tree) else {
             return Unit.check("LC-03", false, "no table")
         }
         let first = titles(listTable)
@@ -1633,7 +1634,7 @@ import UniformTypeIdentifiers
 
         // The table had the keyboard and is gone.
         let browser = w.focusedBrowser
-        for mode in [ViewMode.list, .tree] {
+        for mode in [ViewMode.tree] {
             browser.viewMode = mode
             let panel = await show(BrowserPane(browser: browser, paneIndex: 0))
             browser.selection = [browser.items[0].url]
@@ -1644,6 +1645,16 @@ import UniformTypeIdentifiers
             Unit.check("GV-05 \(mode)", took && selected(browser) == ["2.rtf"], [took, selected(browser)] as [Any])
             panel.contentView = nil
         }
+
+        // The list has cards, and the keyboard stays with the pane.
+        browser.viewMode = .list
+        browser.selection = []
+        let cards = await show(BrowserPane(browser: browser, paneIndex: 0))
+        await press("\u{F701}", 125, in: cards)
+        await press("\u{F701}", 125, in: cards)
+        Unit.check("LC-01", find(cards.contentView) { $0 is NSTableView } == nil && selected(browser) == ["2.rtf"], selected(browser))
+        cards.contentView = nil
+        browser.viewMode = .gallery
 
         // So is the preview that was clicked.
         var panel = await show(BrowserPane(browser: browser, paneIndex: 0))
@@ -1743,7 +1754,8 @@ import UniformTypeIdentifiers
             Unit.check("TV-03 \(mode.rawValue)", opened && closed && menu, [opened, closed, menu])
             // A click gives the keyboard to the table itself.
             func table(in view: NSView?) -> NSTableView? { view as? NSTableView ?? view?.subviews.lazy.compactMap { table(in: $0) }.first }
-            if mode == .list, let table = table(in: panel.contentView) {
+            if mode == .list { Unit.check("TV-27", table(in: panel.contentView) == nil) }
+            if mode == .tree, let table = table(in: panel.contentView) {
                 let focused = panel.makeFirstResponder(table)
                 await press(down.0, down.1, in: panel)
                 await press(" ", 49, in: panel)
@@ -1762,7 +1774,7 @@ import UniformTypeIdentifiers
         Unit.check("TV-04", !w.canQuickLook)
     }
 
-    /// The list of a tag sorts and chooses its columns like the list of a folder.
+    /// The tree of a tag sorts and chooses its columns like the tree of a folder.
     @MainActor static func tagColumns(_ w: WindowState, _ store: AppStore, in root: URL) async throws {
         ListColumns.tagged.reset()
         defer { ListColumns.tagged.reset() }
@@ -1773,7 +1785,7 @@ import UniformTypeIdentifiers
         _ = comment.withUnsafeBytes { setxattr(small.path, "com.apple.metadata:kMDItemFinderComment", $0.baseAddress, comment.count, 0, 0) }
         for url in [big, small] { try FinderTag.set(FinderTagDefinition(name: tag, colorIndex: nil), enabled: true, on: url) }
         await FinderTagCatalog.shared.registerURLs([big, small])
-        let panel = await tagPanel(tag, .list, w, store), page = w.tagged
+        let panel = await tagPanel(tag, .tree, w, store), page = w.tagged
         page.sort(by: .name, ascending: true)
         func table(in view: NSView?) -> NSTableView? { view as? NSTableView ?? view?.subviews.lazy.compactMap { table(in: $0) }.first }
         guard let table = table(in: panel.contentView) else { return Unit.check("TV-22", false, "no table") }
@@ -1910,7 +1922,9 @@ import UniformTypeIdentifiers
         let steps = [swapped, replaced, goesThere, moved, closed, back, computer, ended, one, applied]
         Unit.check("TGP-02", steps.allSatisfy { $0 }, steps)
 
-        // On screen: both panes and the inspector.
+        // On screen: both panes and the inspector. Tree has a table to measure, unlike the list.
+        UserDefaults.standard.set(ViewMode.tree.rawValue, forKey: "tagResultsViewMode")
+        defer { UserDefaults.standard.removeObject(forKey: "tagResultsViewMode") }
         w.setPaneLayout(.single)
         let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false
@@ -1919,7 +1933,7 @@ import UniformTypeIdentifiers
             guard let view else { return [] }
             return (view as? NSTableView).map { [$0] } ?? view.subviews.flatMap(tables)
         }
-        w.browser(at: 1).viewMode = .list
+        w.browser(at: 1).viewMode = .tree
         let alone = await Unit.settle(4) { tables(panel.contentView).map(\.numberOfRows) == [1] }
         w.tagged.selection = [w.tagged.items.first?.url ?? marked]
         w.setPaneLayout(.dualHorizontal)

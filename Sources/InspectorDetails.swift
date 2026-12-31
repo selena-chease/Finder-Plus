@@ -79,6 +79,15 @@ struct InspectorDetails {
         version = text(kMDItemVersion)
     }
 
+    /// What the list says about a file besides its kind. Only from Spotlight: opening
+    /// the files of a list would download those kept in iCloud.
+    static func summary(of url: URL) -> [String] {
+        var details = InspectorDetails()
+        details.readMetadata(url)
+        let isApp = url.pathExtension.lowercased() == "app"
+        return [details.dimensions, details.duration, isApp ? details.version : nil].compactMap { $0 }
+    }
+
     static func duration(_ seconds: Double) -> String? {
         guard seconds.isFinite, seconds > 0 else { return nil }
         let total = max(1, Int(seconds.rounded()))

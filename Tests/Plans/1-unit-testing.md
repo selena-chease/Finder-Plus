@@ -531,7 +531,7 @@ No case here sends anything to the Trash.
 | TV-02 | Space on a tag page | Peek opens the selected item and can step through the others | ✓ |
 | TV-03 | Space with Quick Look chosen in Settings, Space again, then the menu command | Opens, closes, opens | ✓ |
 | TV-04 | The Quick Look menu command after leaving the tag page | Off | ✓ |
-| TV-05 | Down and Space while the table of the list has the keyboard | The next item is previewed | ✓ |
+| TV-05 | Down and Space while the table of the tree has the keyboard | The next item is previewed | ✓ |
 | TV-06 | A tag page with a folder and files from two folders, one with two tags | All listed, folders first; every tag of an item is known | ✓ |
 | TV-07 | Click, `⇧`-click, `⌘`-click on and off, plain click | The selection changes as in a folder, and the file commands act on all of it | ✓ |
 | TV-08 | `⇧↓`, Esc, a typed letter, Select All, Return | Extends; clears and turns the file commands off; selects by name; selects all; renames all | ✓ |
@@ -548,11 +548,12 @@ No case here sends anything to the Trash.
 | TV-19 | The All Tags page before a view was chosen, and in each view | Cards at first; each view draws the tags its own way | ✓ |
 | TV-20 | Sort tags by custom order, name and color, both ways | Numbers by value; one color together by name; grays after the colors, tags without a color last | ✓ |
 | TV-21 | Another icon size while a tag page shows Icons | The icons grow, and the slider in the status bar moves | ✓ |
-| TV-22 | Click column titles in the list of a tag page | Sorts both ways, also by location | ✓ |
+| TV-22 | Click column titles in the tree of a tag page | Sorts both ways, also by location | ✓ |
 | TV-23 | Show and hide columns there | The columns change and their contents are read; the columns of folders stay | ✓ |
 | TV-24 | Expand a tagged folder that holds a tagged file, in Tree | The file is listed once, inside the folder; back at the top when it closes | ✓ |
 | TV-25 | Arrow keys into a tagged folder, in Columns, then a reload | File commands and previews act on the deeper column; the selection stays | ✓ |
 | TV-26 | Choose a view from outside the page; views saved by earlier versions | Remembered; mapped to the nearest view | ✓ |
+| TV-27 | The list of a tag page | Cards, not a table | ✓ |
 | TGP-01 | A tag in one of two panes: focus, commands, restore | Each pane acts on its own; nothing is copied to the tag or compared with it; it comes back in its pane | ✓ |
 | TGP-02 | Swap Panes, another tag, the same tag from the other pane, a folder, Back, the Computer page, Compare, one pane again, a saved layout | The tag takes the active pane only, and a tab has one at a time; the folder comes back where it was | ✓ |
 | TGP-03 | Split a tag page on screen, open the inspector, copy to the other pane | Both panes are listed, the selection stays, the file arrives | ✓ |
@@ -569,16 +570,17 @@ No case here sends anything to the Trash.
 | CP-10 | A drive and a file selected together; a file inside a drive | No drive command for the mix; Share and AirDrop get the file | ✓ |
 | CP-11 | Check a drive before renaming it: the same one, another at its path, none | Only the same drive is renamed | ✓ |
 | CP-12 | The computer page in icon view with other icon sizes | The icons follow the setting for folders, up to the largest size | ✓ |
-| LC-01, 02 | Click Date Modified, Size and Name twice each in the list and the tree; then sort by Kind from the menu | Latest, largest and A first, then the reverse; the arrow follows the menu | ✓ |
+| LC-01 | Down twice in the list of a folder | Cards, not a table; the second item is selected | ✓ |
+| LC-02 | Click Date Modified, Size and Name twice each in the tree; then sort by Kind from the menu | Latest, largest and A first, then the reverse; the arrow follows the menu | ✓ |
 | LC-03 | The columns at first, and the menu of the header | Date Modified, Size, Kind; every column offered, Name fixed | ✓ |
-| LC-04 | Show Comments and hide Kind in the list while another pane shows the tree | Both change; comments are read only from then on | ✓ |
+| LC-04 | Show Comments and hide Kind in the tree of one pane while another shows a tree | Both change; comments are read only from then on | ✓ |
 | LC-05 | The choice after a restart, on the computer page, and after a reset | Kept; apart; back to the first three | ✓ |
 | LC-06 | Sort icons by comment | Comments are read for it | ✓ |
-| LC-07 | The table of List and Tree, sorted by name | The first column starts at the edge, with the line before it cut off; the rows of List are the higher ones | ✓ |
+| LC-07 | The table of Tree, sorted by name | The first column starts at the edge, with the line before it cut off; the rows are low | ✓ |
 | CV-01, 02 | Widths of the columns in Columns: too narrow, untouched, too wide; the room left for the preview | 140 to 600, remembered; the preview fills the rest, at least 300 | ✓ |
 | CV-03 | Select nothing, a file, two files, a folder and a file in a deeper column | A preview only for a single file | ✓ |
 | GV-01…04 | Height of the gallery's preview: at first, dragged past both ends, dragged to 300, in a pane too short to divide | 70%; both parts stay visible; 300; not divided | ✓ |
-| GV-05 | From the list and the tree to the gallery while the table has the keyboard, then right | The next item | ✓ |
+| GV-05 | From the tree to the gallery while the table has the keyboard, then right | The next item | ✓ |
 | GV-06 | Right twice in the gallery after a click in a Quick Look preview | Both move on, although the preview is gone after the first | ✓ |
 | GV-07 | Letter, space and `⌘⌫` in the tag field of the gallery; Escape, then right | The field gets them and the file stays; the next item | ✓ |
 | GV-08 | GV-06 on the page of a tag | The same | ✓ |

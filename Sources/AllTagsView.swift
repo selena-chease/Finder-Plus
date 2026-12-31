@@ -132,12 +132,9 @@ struct AllTagsView: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                         case .list:
-                            LazyVStack(spacing: 0) {
-                                ForEach(tags) { tag in
-                                    movable(row(tag, last: tag == tags.last), tag, order, axis: .vertical, spacing: 0)
-                                }
+                            LazyVStack(spacing: 5) {
+                                ForEach(tags) { tag in movable(row(tag), tag, order, axis: .vertical, spacing: 5) }
                             }
-                            .fileOSCard()
                         }
                     }
                     .padding(20)
@@ -237,10 +234,10 @@ struct AllTagsView: View {
             .contextMenu { menu(tag) }
     }
 
-    private func row(_ tag: FinderTagDefinition, last: Bool) -> some View {
+    private func row(_ tag: FinderTagDefinition) -> some View {
         line(tag, dot: 13, font: 12.5)
-            .padding(.horizontal, 14).padding(.vertical, 3)
-            .overlay(alignment: .bottom) { if !last { Divider().overlay(Theme.hairline).padding(.leading, 37) } }
+            .padding(.horizontal, 14).frame(height: 45)
+            .fileOSCard()
             .contextMenu { menu(tag) }
     }
 

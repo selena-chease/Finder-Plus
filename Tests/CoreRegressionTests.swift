@@ -136,7 +136,6 @@ struct FinderPlusRegressions {
         try FinderTag.set(FinderTagDefinition(name: "Project B", colorIndex: 3), enabled: true, on: tagged)
         let browser = BrowserModel(directory: dir, autoLoad: false)
         await browser.reload()
-        precondition(browser.alternateRows == [browser.items[1].url])
         precondition(browser.dateGroups.isEmpty, "dates are not grouped while nobody asks for it")
         browser.grouping = .date
         for _ in 0..<100 where browser.dateGroups.isEmpty { try? await Task.sleep(nanoseconds: 20_000_000) }
@@ -144,10 +143,10 @@ struct FinderPlusRegressions {
         browser.filter = "missing"
         browser.filter = "untagged"
         await browser.reload()
-        precondition(browser.items.map(\.name) == ["untagged.txt"] && browser.alternateRows.isEmpty)
+        precondition(browser.items.map(\.name) == ["untagged.txt"])
         browser.filter = ""
         await browser.reload()
-        print("PASS: latest filter, date buckets and list stripes after background loading")
+        print("PASS: latest filter and date buckets after background loading")
         browser.grouping = .tags
         precondition(browser.tagGroups.count == 3)
         precondition(browser.tagGroups.first { $0.tag == "Project A" }?.items.map { $0.url.lastPathComponent } == ["tagged.txt"])

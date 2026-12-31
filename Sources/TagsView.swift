@@ -745,7 +745,7 @@ private struct TagPage: View {
         case .icons:
             CardGridView(browser: browser, select: select, pressEmptySpace: pressEmptySpace,
                          renamingURL: $renamingURL, renameText: $renameText, commitRename: commitRename)
-        case .list: FileListView(browser: browser)
+        case .list: FileListView(browser: browser, tint: tagColor, select: select, pressEmptySpace: pressEmptySpace)
         case .tree: FileTreeView(browser: browser)
         case .columns: ColumnBrowserView(browser: browser, chain: columns, paneIndex: paneIndex, takeKeyboard: takeKeyboardBack)
         case .gallery: GalleryView(browser: browser, takeKeyboard: takeKeyboardBack)

@@ -15,6 +15,12 @@
 
 - A new window opens at the size of the window used last, also after the app is restarted. Until now **New Window** always used the original size, and the next start then used that one too. Full screen doesn't count as a size.
 
+## Cards in every list, 31 December 2026
+
+- **List** shows each item on a card of its own, in folders, on the Computer page and on tag pages. Search results and the list of **All Tags** have the same cards.
+- The line under the name says what matters there: the number of items and size of a folder, the kind of a file with the dimensions of a picture, the length of a recording or the version of an app, and the space on a drive. On tag pages and in search results it is the folder the item is in, with **Show**, which opens that folder.
+- List has no columns any more. Sort it from the bar at the top; **Tree** keeps its columns.
+
 ## Panes and the inspector on tag pages, 31 December 2026
 
 - The bar at the top has the **pane layout** and the **inspector** on tag pages too, as do **⌘D** and **⇧⌘P**.

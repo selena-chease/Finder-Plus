@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-/// What a line of the list or the tree shows.
+/// What a line of the table shows.
 protocol FileRow: Identifiable where ID == URL {
     var item: FileItem { get }
 }
@@ -38,8 +38,7 @@ extension SortKey {
     }
 }
 
-/// Which columns the list and the tree show, and in what order. Both views and
-/// every pane share them; the Computer page and the pages of tags have choices of their own.
+/// Which columns the tree shows, and in what order. Every pane shares them; the Computer page and the pages of tags have choices of their own.
 @MainActor
 final class ListColumns: ObservableObject {
     static let files = ListColumns(key: "listColumns", offered: [.date, .created, .opened, .added, .size, .kind, .version, .comments, .tags])
@@ -108,7 +107,7 @@ enum FileTableInset {
     static let leading: CGFloat = 10
 }
 
-/// The table of the list and the tree. A click on a column's title sorts by it,
+/// The table of the tree. A click on a column's title sorts by it,
 /// another one turns the order around; a right-click chooses the columns.
 struct FileTable<Row: FileRow, Name: View>: View {
     @ObservedObject var browser: BrowserModel

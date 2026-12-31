@@ -126,7 +126,7 @@ Az új lap alapesetben az aktív panel másolata: ugyanaz a mappa, ugyanazzal a 
 | Nézet | Billentyű | Mire jó? |
 | --- | --- | --- |
 | Ikonok | ⌘1 | Áttekintés előnézeti képekkel; csak itt lehet csoportosítani |
-| Lista | ⌘2 | Sok fájl kis előnézeti képekkel és oszlopokkal |
+| Lista | ⌘2 | Minden elem külön kártyán, kis előnézeti képpel, részletekkel, mérettel és dátummal |
 | Galéria | ⌘3 | Képek és dokumentumok nagy előnézettel, a mappák és az alkalmazások egyetlen nagy ikonnal; az előnézet kitölti a helyét, magassága az alatta lévő sávval húzható, és a program megjegyzi |
 | Oszlopok | ⌘4 | Mélyen egymásba ágyazott mappák. A kijelölt fájl előnézete jobb oldalon látszik, ha az infópanel nincs nyitva. Az oszlop utáni vonal húzásával állítható a szélesség, amelyet a program megjegyez; dupla kattintásra visszaáll az eredeti |
 | Fa | ⌘5 | A mappák helyben nyílnak ki a → és ← billentyűvel; a program megjegyzi, melyik volt nyitva |
@@ -146,13 +146,15 @@ A kijelölés billentyűzettel is mozgatható, és a nézet követi:
 
 Név, típus, módosítás, létrehozás, utolsó megnyitás, hozzáadás, méret, kiterjesztés, verzió, megjegyzés és címke szerint rendezhet. A mappák előre kerülnek, az egyenlő elemeket a program név szerint rendezi, a számokat értékük szerint (a „kép 2” megelőzi a „kép 10”-et). Csökkenő sorrendnél a teljes lista megfordul, így a mappák a végére kerülnek.
 
-Listában és fában az oszlopok úgy működnek, mint a Finderben:
+Listában a név alatti sor az elemet írja le: mappánál az elemek számát és a méretet, fájlnál a típust, képnél a méreteit, felvételnél a hosszát, programnál a verzióját is, meghajtónál a tárhelyet. A méretek, a hosszak és a verziók a Spotlightból származnak, ezért hiányoznak ott, ahol nincs indexe. Rendezni a felső sáv menüjével lehet.
+
+Fában az oszlopok úgy működnek, mint a Finderben:
 
 - **Rendezés:** kattintson az oszlop címére; újabb kattintásra megfordul a sorrend. A dátumok a legújabbal, a méretek a legnagyobbal kezdődnek.
 - **Oszlopok megjelenítése és elrejtése:** kattintson jobb gombbal a fejlécre. Választható a módosítás, a létrehozás, az utolsó megnyitás és a hozzáadás dátuma, a méret, a típus, a verzió, a megjegyzések és a címkék. A név mindig látszik.
 - **Oszlopok sorrendje:** húzza arrébb az oszlop címét.
 
-A választás a lista- és a fanézetben, minden panelen közös, és a program megjegyzi. A Számítógép oldalnak saját oszlopai vannak, és a címkék oldalának is, ahol a hely is megjeleníthető.
+A választás minden panelen közös, és a program megjegyzi. A Számítógép oldalnak saját oszlopai vannak, és a címkék oldalának is, ahol a hely is megjeleníthető.
 
 Csoportosítás nélkül (**Nincs**) az ikonnézetben a mappák és a fájlok egy közös listában, elkülönítés nélkül látszanak. A többi nézet előre veszi a mappákat.
 
@@ -595,9 +597,9 @@ A Finder Plus a macOS saját címkéit használja, ezért a Finderben adott cím
 
 - Új címkét az oldalsáv **Címkék** fejlécén vagy az **Összes címke** oldalon hozhat létre, fájl kijelölése nélkül is. A Finderben akkor jelenik meg, ha hozzáadja egy fájlhoz vagy mappához.
 - Címkét a fájl helyi menüjében, a **Címkék** pontban vagy az infópanelen adhat vagy vehet el. Több kijelölt fájlnál a pipa azt jelzi, hogy mindegyiken rajta van a címke, a vonal azt, hogy csak némelyiken. A menü az **Összes címke** oldal sorrendjét követi; az oldalsávról elrejtett címkék a végén, az **Összes megjelenítése** almenüben vannak.
-- Az oldalsáv címkéjére kattintva a program minden ilyen fájlt felsorol. A címke a kiválasztott lapon nyílik meg, a **Vissza** a korábbi mappához visz; a Kezdőlapon választott címke saját lapot kap. A kereséshez a program a Spotlight indexét használja. Az elemek mellett minden címkéjük színes köre látszik.
+- Az oldalsáv címkéjére kattintva a program minden ilyen fájlt felsorol. A címke a kiválasztott lapon nyílik meg, a **Vissza** a korábbi mappához visz; a Kezdőlapon választott címke saját lapot kap. A kereséshez a program a Spotlight indexét használja. Az elemek mellett – a lista- és az oszlopnézet kivételével – minden címkéjük színes köre látszik.
 - A címke oldalán ugyanúgy dolgozhat a fájlokkal, mint egy mappában: a **⌘**, a **⇧** vagy egy húzott téglalap több elemet jelöl ki, az üres területre kattintás megszünteti a kijelölést, és ugyanaz a húzás, a másolás, a kivágás, az átnevezés, a helyi menü és a billentyűk (nyilak, Home, End, **Szóköz**, **⌘A**, **⌘Y**, **⌘↓**) is. A helyi menü végén két további pont van: **Megjelenítés a mappában** és a címke eltávolítása. Beilleszteni csak egy ott felsorolt mappába lehet, mert az oldal maga nem mappa.
-- A címke oldalán ugyanaz az öt nézet van, mint egy mappában; a felső sávon vagy a **⌘1**–**⌘5** billentyűkkel választható, és a címkék oldalai közösen jegyzik meg. Fanézetben a megnyitott címkézett mappában lévő címkézett fájl csak a mappán belül látszik. A felső sávon rendezni és csoportosítani is lehet. Galériában az előnézet alatti sáv mutatja, hol van a fájl.
+- A címke oldalán ugyanaz az öt nézet van, mint egy mappában; a felső sávon vagy a **⌘1**–**⌘5** billentyűkkel választható, és a címkék oldalai közösen jegyzik meg. Fanézetben a megnyitott címkézett mappában lévő címkézett fájl csak a mappán belül látszik. Listában minden elem külön kártyán látszik a mappájával, a méretével és a dátumával; a **Megjelenítés** megnyitja a mappáját. A felső sávon rendezni és csoportosítani is lehet. Galériában az előnézet alatti sáv mutatja, hol van a fájl.
 - A felső sávon a panelelrendezés és az infópanel is elérhető. Felosztott lapon a címke az aktív panelen nyílik meg, a mappák mellette maradnak, így az **F5** és az **F6** a címke fájljait a következő panelbe másolja vagy helyezi át. Egy lapon egyszerre egy címke látható.
 - Az **Ikonok** nézetben az állapotsor jobb szélén lévő csúszka állítja az ikonméretet, itt és a mappákban egyszerre.
 - Húzással is adhat címkét: ejtse a fájlokat az oldalsáv egyik címkéjére vagy a címke oldalára. A fájlok a helyükön maradnak. Ha egy pillanatig a címke fölött tartja őket az oldalsávon, megnyílik az oldala. Az ott felsorolt mappára ejtett fájl abba a mappába kerül, és nem kap címkét.
