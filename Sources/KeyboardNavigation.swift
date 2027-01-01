@@ -422,6 +422,39 @@ final class ColumnChain: ObservableObject {
     }
 }
 
+extension View {
+    /// Scrolls to what the browser asks for, also when that was before this view
+    /// was on screen: a file shown from Search is selected while Search covers the folder.
+    func onReveal(in browser: BrowserModel, scroll: @escaping @MainActor (URL) -> Void) -> some View {
+        modifier(Revealing(browser: browser, scroll: scroll))
+    }
+}
+
+private struct Revealing: ViewModifier {
+    @ObservedObject var browser: BrowserModel
+    let scroll: @MainActor (URL) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: browser.reveal) { _, request in
+                guard let request else { return }
+                scroll(request.url)
+                finish(request)
+            }
+            .onAppear {
+                guard let request = browser.reveal, request.id != browser.lastRevealed, browser.selection.contains(request.url) else { return }
+                // Once the items are laid out.
+                DispatchQueue.main.async { scroll(request.url) }
+                finish(request)
+            }
+    }
+
+    /// Later, since the column view has several of these for one request.
+    private func finish(_ request: RevealRequest) {
+        DispatchQueue.main.async { browser.lastRevealed = request.id }
+    }
+}
+
 extension ScrollViewProxy {
     /// Scrolls a table to a row. After rows were added or removed the first jump
     /// can stop short, because the table still measures the old ones.

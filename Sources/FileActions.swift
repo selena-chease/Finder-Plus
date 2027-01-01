@@ -8,8 +8,10 @@ import AppKit
 enum FileClipboard {
     /// Marks files that Paste should move. Other apps ignore it and copy.
     private static let cutType = NSPasteboard.PasteboardType("com.kristof.finderplus.cut")
+    /// Tests use one of their own, and leave the user's alone.
+    static var shared = NSPasteboard.general
 
-    static func write(_ urls: [URL], cut: Bool, to board: NSPasteboard = .general) {
+    static func write(_ urls: [URL], cut: Bool, to board: NSPasteboard = shared) {
         let files = urls.filter(\.isFileURL)
         guard !files.isEmpty else { return }
         board.clearContents()
@@ -20,7 +22,7 @@ enum FileClipboard {
         }
     }
 
-    static func read(from board: NSPasteboard = .general) -> (urls: [URL], cut: Bool)? {
+    static func read(from board: NSPasteboard = shared) -> (urls: [URL], cut: Bool)? {
         let found = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
         // Finder may hand over references by file number instead of by path.
         let urls = found.compactMap { ($0 as NSURL).filePathURL }
@@ -29,7 +31,7 @@ enum FileClipboard {
     }
 
     /// Cut files that have been moved can't be pasted a second time.
-    static func clearCut(_ moved: [URL], in board: NSPasteboard = .general) {
+    static func clearCut(_ moved: [URL], in board: NSPasteboard = shared) {
         guard let clip = read(from: board), clip.cut,
               Set(clip.urls.map(\.standardizedFileURL.path)) == Set(moved.map(\.standardizedFileURL.path)) else { return }
         board.clearContents()
@@ -56,6 +58,11 @@ enum EditCommand {
 
     func run(_ window: WindowState?) {
         let key = NSApp.keyWindow
+        if self == .copy, let window, key?.attachedSheet == nil, key?.sheetParent == nil,
+           window.copiesSearchResult(with: key?.firstResponder) {
+            window.searchAction = SearchAction(kind: .copy)
+            return
+        }
         guard !(key?.firstResponder is NSText), key?.attachedSheet == nil, key?.sheetParent == nil,
               let window, window.handlesFileCommands, window.isBrowsingFolder || self == .undo || self == .redo
                 || self == .selectAll && window.showsTag
@@ -151,6 +158,15 @@ extension BrowserModel {
 extension WindowState {
     /// Whether file commands act on a folder the user can see.
     var handlesFileCommands: Bool { !showSearch && peekState == nil }
+
+    /// Whether Copy is for the selected search result. The search field keeps the
+    /// keyboard while ↑ and ↓ move through the results, so only text selected in it
+    /// is copied as text. Any other text keeps the command to itself.
+    func copiesSearchResult(with responder: NSResponder?) -> Bool {
+        guard showSearch, peekState == nil else { return false }
+        guard let text = responder as? NSText else { return true }
+        return focusedSearchField != nil && text.selectedRange.length == 0
+    }
 
     /// The selection of the folder or tag on screen; empty when another page is shown.
     var selectedFiles: [URL] {

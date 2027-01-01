@@ -254,7 +254,7 @@ For the backdrop, choose one of nine built-in drawings (Aurora, Meadow, Midnight
 
 Finder Plus searches in two ways: in the current folder it reads the disk directly, and in every other case it queries the macOS Spotlight index. This is why the two can give different results for the same word.
 
-**⌘K** or **⌘F** opens search. The search starts by itself about a quarter of a second after you stop typing. Move between the results with ↑ and ↓. **Return** opens the selected result, **⌥Return** shows it in its folder, and **Esc** closes search.
+**⌘K** or **⌘F** opens search. The search starts by itself about a quarter of a second after you stop typing. Move between the results with ↑ and ↓. **Return** opens the selected result, **⌥Return** shows it in its folder, selected and scrolled to, **⌘C** copies the file or folder, and **Esc** closes search. If text is selected in the search field, **⌘C** copies that text. **Copy** is in the context menu of the results too.
 
 ### Searching the current folder
 

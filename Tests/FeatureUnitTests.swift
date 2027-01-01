@@ -1295,6 +1295,110 @@ import UniformTypeIdentifiers
         Unit.check("SE-07", cut == [true, false, false], cut)
         Unit.check("SE-06", SearchScope.currentFolder.title(for: "Trip") == "In “Trip”" && SearchScope.currentFolder.title(for: "") == "Current folder"
             && SearchScope.all.title(for: "Trip") == "All files")
+        try await copyFromSearch(in: root)
+        try await showFromSearch(in: root)
+    }
+
+    /// Search covers the folder, as in the window, until a result is shown in it.
+    private struct SearchOrFolder: View {
+        @EnvironmentObject var window: WindowState
+        var body: some View {
+            if window.showSearch { InlineSearchView(embedded: false) }
+            else { BrowserPane(browser: window.focusedBrowser, paneIndex: 0) }
+        }
+    }
+
+    @MainActor static func showFromSearch(in root: URL) async throws {
+        let open = try folder("show", in: root), other = try folder("other", in: open)
+        for place in [open, other] {
+            for i in 1...200 { try file("file \(i).txt", in: place) }
+        }
+        try file("zz here.txt", in: open)
+        try file("zz there.txt", in: other)
+        _ = try folder("zz folder", in: other)
+        let store = AppStore()
+        for mode in ViewMode.allCases {
+            let w = await window(store, at: open)
+            w.focusedBrowser.viewMode = mode
+            let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 800, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
+            panel.isReleasedWhenClosed = false
+            panel.contentView = NSHostingView(rootView: SearchOrFolder().environmentObject(w).environmentObject(store).environmentObject(FolderStats()))
+            panel.orderBack(nil)
+            func scrolled(_ view: NSView?) -> Bool {
+                guard let view else { return false }
+                if let scroll = view as? NSScrollView {
+                    let at = scroll.contentView.bounds.origin
+                    if (mode == .gallery ? at.x : at.y) > 100 { return true }
+                }
+                return view.subviews.contains(where: scrolled)
+            }
+            /// Nothing if it worked.
+            func show(_ term: String, filter: String = "") async -> String? {
+                w.focusedBrowser.filter = filter
+                w.focusSearch()
+                w.searchTerm = term
+                try? await Task.sleep(nanoseconds: 700_000_000)
+                w.searchAction = SearchAction(kind: .reveal)
+                let selected = await Unit.settle(4) { !w.showSearch && names(w.focusedBrowser.selectedItems.map(\.url)) == [term] }
+                let moved = await Unit.settle(4) { scrolled(panel.contentView) }
+                return selected && moved ? nil : "\(mode) \(term): selected \(selected), scrolled \(moved)"
+            }
+            var failed = [await show("zz here.txt"), await show("zz there.txt")]
+            w.openFolder(open)
+            _ = await Unit.settle { w.focusedBrowser.items.count > 200 }
+            failed.append(await show("zz here.txt", filter: "file 1"))
+            // Folders are listed first, so this one needs no scrolling where it is.
+            w.openFolder(other)
+            _ = await Unit.settle { w.focusedBrowser.items.count > 200 }
+            w.focusSearch()
+            w.searchTerm = "zz folder"
+            try await Task.sleep(nanoseconds: 700_000_000)
+            w.searchAction = SearchAction(kind: .reveal)
+            if !(await Unit.settle(4) { names(w.focusedBrowser.selectedItems.map(\.url)) == ["zz folder"] }) { failed.append("\(mode) folder") }
+            Unit.check("SE-10 \(mode)", failed.allSatisfy { $0 == nil }, failed.compactMap { $0 })
+            panel.contentView = nil
+            panel.close()
+        }
+    }
+
+    @MainActor static func copyFromSearch(in root: URL) async throws {
+        let board = NSPasteboard(name: .init("FinderPlusTests-\(UUID().uuidString)")), real = FileClipboard.shared
+        FileClipboard.shared = board
+        defer { FileClipboard.shared = real; board.releaseGlobally() }
+        let folder = try folder("copy", in: root)
+        try file("pick.txt", in: folder)
+        _ = try self.folder("pick folder", in: folder)
+        let store = AppStore(), w = WindowState(initialDirectory: folder)
+        w.store = store
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
+        panel.contentView = NSHostingView(rootView: InlineSearchView(embedded: false).environmentObject(w).environmentObject(store))
+        panel.orderBack(nil)
+        defer { panel.close() }
+        w.openFolder(folder)
+        w.focusSearch()
+        w.searchTerm = "pick"
+        func copied() -> [String] { (FileClipboard.read()?.urls ?? []).map(\.lastPathComponent) }
+        func copies(_ name: String) async -> Bool {
+            await Unit.settle { EditCommand.copy.run(w); return copied() == [name] }
+        }
+        // The first result is selected by itself.
+        let first = await copies("pick folder")
+        w.searchAction = SearchAction(kind: .next)
+        // Two actions at once would count as one; key presses come one by one.
+        try await Task.sleep(nanoseconds: 100_000_000)
+        let second = await copies("pick.txt")
+        Unit.check("SE-08", first && second && FileClipboard.read()?.cut == false, copied())
+
+        let text = NSTextView()
+        text.string = "pick"
+        text.setSelectedRange(NSRange(location: 4, length: 0))
+        let elsewhere = w.copiesSearchResult(with: text)
+        w.focusedSearchField = UUID()
+        let caret = w.copiesSearchResult(with: text)
+        text.selectAll(nil)
+        let marked = w.copiesSearchResult(with: text)
+        w.closeSearch()
+        Unit.check("SE-09", !elsewhere && caret && !marked && !w.copiesSearchResult(with: nil), [elsewhere, caret, marked])
     }
 
     // MARK: Previews

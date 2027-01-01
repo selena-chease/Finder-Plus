@@ -616,12 +616,7 @@ struct SpaceEntryMenu: View {
     }
 
     private func showInBrowser() {
-        if entry.isDirectory {
-            window.openFolder(entry.url)
-        } else {
-            window.openFolder(entry.url.deletingLastPathComponent())
-            window.focusedBrowser.selection = [entry.url]
-        }
+        window.showInFolder(entry.url, isFolder: entry.isDirectory)
     }
 }
 

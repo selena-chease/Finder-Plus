@@ -427,6 +427,8 @@ final class WindowState: ObservableObject {
     @Published var searchScope: SearchScope = .all
     @Published var searchFocusRequest = UUID()
     @Published var searchAction: SearchAction?
+    /// The search field that has the keyboard; Home has one besides that of the header.
+    var focusedSearchField: UUID?
     @Published var showNewWorkspace = false
     /// The workspace the user is asked about before it is deleted.
     @Published var workspaceToDelete: Workspace?

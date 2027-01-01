@@ -254,7 +254,7 @@ Háttérnek kilenc beépített rajz közül választhat (Sarki fény, Rét, Éjf
 
 A Finder Plus kétféleképpen keres: az aktuális mappában közvetlenül a lemezt olvassa végig, minden más esetben a macOS Spotlight indexét kérdezi le. Ezért adhat a két mód eltérő eredményt ugyanarra a szóra.
 
-A keresőt a **⌘K** vagy a **⌘F** nyitja meg. A keresés a gépelés után kb. negyed másodperccel magától indul. A ↑ és ↓ billentyűvel lépkedhet a találatok között, a **Return** megnyitja a kijelöltet, a **⌥Return** a tartalmazó mappában mutatja meg, az **Esc** bezárja a keresőt.
+A keresőt a **⌘K** vagy a **⌘F** nyitja meg. A keresés a gépelés után kb. negyed másodperccel magától indul. A ↑ és ↓ billentyűvel lépkedhet a találatok között, a **Return** megnyitja a kijelöltet, a **⌥Return** a tartalmazó mappában mutatja meg, kijelölve és odagörgetve, a **⌘C** a fájlt vagy mappát másolja, az **Esc** bezárja a keresőt. Ha a keresőmezőben szöveg van kijelölve, a **⌘C** azt másolja. A **Másolás** a találatok helyi menüjében is ott van.
 
 ### Keresés az aktuális mappában
 

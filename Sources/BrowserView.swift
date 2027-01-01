@@ -2044,9 +2044,9 @@ struct ColumnBrowserView: View {
                                     chain.close(after: idx)
                                 }
                             }
-                            .onChange(of: browser.reveal) { _, request in
-                                guard let request, items.contains(where: { $0.url == request.url }) else { return }
-                                rows.scrollTo(request.url)
+                            .onReveal(in: browser) { url in
+                                guard items.contains(where: { $0.url == url }) else { return }
+                                rows.scrollTo(url)
                             }
                             }
                         }
@@ -2279,7 +2279,7 @@ struct CardGridView: View {
             .background(MarqueeArea(marquee: marquee, browser: browser, press: pressEmptySpace))
             .overlay(alignment: .topLeading) { MarqueeOverlay(marquee: marquee) }
         }
-        .onChange(of: browser.reveal) { _, request in if let request { proxy.scrollTo(request.url) } }
+        .onReveal(in: browser) { proxy.scrollTo($0) }
         }
         }
     }
@@ -2702,7 +2702,7 @@ struct FileListView: View {
                     .background(MarqueeArea(marquee: marquee, browser: browser, press: pressEmptySpace))
                     .overlay(alignment: .topLeading) { MarqueeOverlay(marquee: marquee) }
                 }
-                .onChange(of: browser.reveal) { _, request in if let request { proxy.reveal(row: request.url) } }
+                .onReveal(in: browser) { proxy.reveal(row: $0) }
             }
         }
     }

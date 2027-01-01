@@ -28,7 +28,7 @@ enum SearchScope: String, CaseIterable, Hashable {
     }
 }
 
-enum SearchActionKind { case next, previous, open, reveal }
+enum SearchActionKind { case next, previous, open, reveal, copy }
 struct SearchAction: Equatable {
     let id = UUID()
     let kind: SearchActionKind
@@ -536,6 +536,7 @@ struct UniversalSearchField: View {
     @EnvironmentObject var window: WindowState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Bool
+    @State private var id = UUID()
 
     private var expanded: Bool { focused }
 
@@ -615,6 +616,11 @@ struct UniversalSearchField: View {
                 }
             }
         }
+        .onChange(of: focused) { _, focused in
+            if focused { window.focusedSearchField = id }
+            else if window.focusedSearchField == id { window.focusedSearchField = nil }
+        }
+        .onDisappear { if window.focusedSearchField == id { window.focusedSearchField = nil } }
         .onChange(of: window.searchTerm) { _, value in
             if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { window.showSearch = true }
         }
@@ -751,6 +757,7 @@ struct InlineSearchView: View {
             case .previous: moveSelection(-1)
             case .open: if let item = selectedResult { open(item) }
             case .reveal: if let item = selectedResult { reveal(item) }
+            case .copy: if let item = selectedResult { copy(item) }
             }
         }
         .onExitCommand { window.closeSearch() }
@@ -839,6 +846,7 @@ struct InlineSearchView: View {
     @ViewBuilder private func resultMenu(_ item: SearchResult) -> some View {
         Button("Open") { open(item) }
         if let url = item.url, url.isFileURL {
+            Button("Copy") { copy(item) }
             FileShareMenuItem(urls: [url], title: store.t("browser.share"))
             Button("Show in Folder") { reveal(item) }
             if store.showFavorites {
@@ -856,11 +864,16 @@ struct InlineSearchView: View {
         }
     }
 
+    /// Workspaces and tags are not files, and leave the clipboard as it is.
+    private func copy(_ result: SearchResult) {
+        guard let url = result.url, url.isFileURL else { return }
+        window.copyToClipboard(urls: [url], cut: false)
+    }
+
     private func reveal(_ result: SearchResult) {
         guard let url = result.url, url.isFileURL else { return }
         window.closeSearch()
-        window.openFolder(url.deletingLastPathComponent())
-        window.focusedBrowser.selection = [url]
+        window.showInFolder(url, isFolder: false)
     }
 
     private func open(_ result: SearchResult) {

@@ -291,7 +291,7 @@ struct ProtectionActionSheet: View {
             }.frame(maxHeight: 230)
             HStack {
                 if let output = firstOutput {
-                    Button("Show in Folder") { dismiss(); window.openFolder(output.deletingLastPathComponent()); window.focusedBrowser.selection = [output] }
+                    Button("Show in Folder") { dismiss(); window.showInFolder(output, isFolder: false) }
                     if !isProtecting { Button("Open Restored Item") { dismiss(); window.open([output]) } }
                 }
                 Spacer()

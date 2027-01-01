@@ -62,6 +62,8 @@ final class BrowserModel: ObservableObject {
     var cursor: (url: URL, section: Int)?
     var typing = TypeSelect()
     @Published var reveal: RevealRequest?
+    /// The last of these requests that a view on screen has followed.
+    var lastRevealed: UUID?
     /// An item whose name the view on screen should let the user edit in its place.
     @Published var renameRequest: URL?
     /// Width of the icon view's content.
@@ -468,8 +470,16 @@ final class BrowserModel: ObservableObject {
     /// Selects an item of this folder and scrolls to it: now, or once the folder
     /// has been listed.
     func selectWhenListed(_ url: URL) {
-        if item(for: url) != nil { selectFromKeyboard(url); return }
+        // By path: the address of a folder can end in a slash or not.
+        let path = url.standardizedFileURL.path
+        if let item = item(for: url) ?? items.first(where: { $0.url.standardizedFileURL.path == path }) {
+            selectFromKeyboard(item.url)
+            return
+        }
         selection = [url]
+        // The quick filter of a folder that is already open can hide it.
+        if !filter.isEmpty { filter = "" }
+        if !rawItems.isEmpty { Task { await reload() } }
         selectOnceListed = (directory.standardizedFileURL, url.standardizedFileURL.path)
     }
 

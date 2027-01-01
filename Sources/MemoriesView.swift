@@ -296,8 +296,7 @@ struct MemoriesView: View {
             Button("Open") { window.open([item.url]) }
             Button("Quick Look") { preview(item) }
             Button("Show in Enclosing Folder") {
-                window.openFolder(item.url.deletingLastPathComponent())
-                window.focusedBrowser.selection = [item.url]
+                window.showInFolder(item.url, isFolder: false)
             }
             FileShareMenuItem(urls: [item.url], title: store.t("browser.share"))
             Divider()

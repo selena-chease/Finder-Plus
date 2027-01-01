@@ -496,6 +496,9 @@ No case here sends anything to the Trash.
 | SE-05 | Snippet without contents search; blank search text | None; results cleared | ✓ |
 | SE-06 | Scope title with and without a folder name | `In “Trip”`; `Current folder` | ✓ |
 | SE-07 | As many matches as are shown at most, fewer, none | Only the first says that there are more | ✓ |
+| SE-08 | Copy in the search results, then after moving to the next one | The selected file or folder is on the clipboard (a private one) | ✓ |
+| SE-09 | Copy with the caret in the search field, with text selected in it, in another field, with search closed | The result only in the first case | ✓ |
+| SE-10 | Show in Folder for a result at the end of a long folder, in every view: the open folder, another one, and one with a quick filter that hides it; also a folder | It is selected and scrolled to | ✓ |
 | PV-01 | Preview UTF-16 text, also with a stray last byte | Readable | ✓ |
 | PV-02 | Preview a binary file named `.txt` | Not shown as text | ✓ |
 | PV-03 | Text of exactly 512 KB; longer, cut inside a letter | Whole; cut, with a note | ✓ |

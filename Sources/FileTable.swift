@@ -158,7 +158,7 @@ struct FileTable<Row: FileRow, Name: View>: View {
                 } primaryAction: { urls in
                     window.open(browser.inOrder(urls), in: browser)
                 }
-                .onChange(of: browser.reveal) { _, request in if let request { proxy.reveal(row: request.url) } }
+                .onReveal(in: browser) { proxy.reveal(row: $0) }
                 // Columns chosen in another pane.
                 .onChange(of: columns.layout) { if let layout, !columns.matches(layout) { self.layout = nil } }
                 .onChange(of: columns.shown, initial: true) { browser.loadDetails() }

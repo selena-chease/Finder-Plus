@@ -114,7 +114,7 @@ struct GalleryView: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
             }
-            .onChange(of: browser.reveal) { _, request in if let request { proxy.scrollTo(request.url) } }
+            .onReveal(in: browser) { proxy.scrollTo($0) }
             }
             .frame(height: 106)
             .background(Theme.sidebarBG.opacity(0.75))

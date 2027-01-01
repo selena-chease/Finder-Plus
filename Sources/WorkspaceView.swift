@@ -488,8 +488,7 @@ struct WorkspaceView: View {
             Button("Peek") { window.peek(url: item.url, in: window.focusedBrowser) }
             FileShareMenuItem(urls: [item.url], title: store.t("browser.share"))
             Button("Show in Folder") {
-                window.openFolder(item.url.deletingLastPathComponent())
-                window.focusedBrowser.selection = [item.url]
+                window.showInFolder(item.url, isFolder: false)
             }
             Button("Remove from Workspace") { removePath(item.url.path, from: wsID) }
         }

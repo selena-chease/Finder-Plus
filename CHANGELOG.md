@@ -1,5 +1,11 @@
 # Changes
 
+## Search, 1 January 2027
+
+- **Show in Folder** in the search results selects the file or folder and scrolls to it, in every view. Until now a long folder stayed at the top, and often nothing was selected.
+- The same goes for showing an item in its folder from Space Lens, the favorites in the sidebar, workspaces, Memories and password protection.
+- A file or folder in the search results can be copied: with **Copy** in its context menu, or with **⌘C** once it is selected, also while the keyboard is in the search field. Text selected in the field is still copied as text.
+
 ## The Finder Plus menu, 1 January 2027
 
 - **Empty Trash…** moved from the **File** menu to the **Finder Plus** menu, where Finder has it. **Free Up Space** is next to it, and still in **Go** too.

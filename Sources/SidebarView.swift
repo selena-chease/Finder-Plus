@@ -598,8 +598,7 @@ struct SidebarView: View {
                 .contextMenu {
                     Button(store.t("Open")) { openFavorite(url, folder: isFolder) }
                     Button("Show in Enclosing Folder") {
-                        window.openFolder(url.deletingLastPathComponent())
-                        window.focusedBrowser.selection = [url]
+                        window.showInFolder(url, isFolder: false)
                     }
                     FileShareMenuItem(urls: [url], title: store.t("browser.share"))
                     if isFolder {
