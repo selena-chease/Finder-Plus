@@ -31,3 +31,6 @@ venv/
 *.swp
 *.swo
 *~
+
+# Claude Code
+.claude/worktrees/
