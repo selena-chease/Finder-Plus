@@ -82,7 +82,7 @@ enum EditCommand {
 }
 
 extension BrowserModel {
-    /// Selects as a click on an icon does: `⌘` adds or removes it, `⇧` adds everything up to it.
+    /// Selects as a click on an icon does: `⌘` adds or removes it, `⇧` selects everything up to it.
     func click(_ item: FileItem, flags: NSEvent.ModifierFlags) {
         let shown = flags.contains(.shift) ? visibleItems : []
         if flags.contains(.command) {
@@ -94,12 +94,25 @@ extension BrowserModel {
         } else if flags.contains(.shift), let anchor,
                   let i = shown.firstIndex(of: item),
                   let j = shown.firstIndex(where: { $0.url == anchor }) {
-            selection.formUnion(shown[min(i, j)...max(i, j)].map(\.url))
+            selection = extended(selection, from: j, to: i, in: shown)
+            cursor = (item.url, 0)
+            return
         } else {
             selection = [item.url]
         }
         anchor = item.url
         cursor = (item.url, 0)
+    }
+
+    /// The selection with the range from the anchor moved to end at `end`, so that it can
+    /// also get shorter, as in Finder. What was added with `⌘` stays.
+    func extended(_ selection: Set<URL>, from start: Int, to end: Int, in shown: [FileItem]) -> Set<URL> {
+        var picked = selection
+        if let last = shown.firstIndex(where: { $0.url == cursor?.url }) {
+            let before = shown[min(start, last)...max(start, last)].map(\.url)
+            if picked.isSuperset(of: before) { picked.subtract(before) }
+        }
+        return picked.union(shown[min(start, end)...max(start, end)].map(\.url))
     }
 
     /// What a command on an item applies to: the whole selection when the item

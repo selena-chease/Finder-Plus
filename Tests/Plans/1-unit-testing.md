@@ -616,7 +616,7 @@ No case here sends anything to the Trash.
 | TV-04 | The Quick Look menu command after leaving the tag page | Off | ✓ |
 | TV-05 | Down and Space while the table of the tree has the keyboard | The next item is previewed | ✓ |
 | TV-06 | A tag page with a folder and files from two folders, one with two tags | All listed, folders first; every tag of an item is known | ✓ |
-| TV-07 | Click, `⇧`-click, `⌘`-click on and off, plain click | The selection changes as in a folder, and the file commands act on all of it | ✓ |
+| TV-07 | Click, `⇧`-click further and nearer, `⌘`-click on and off, plain click | A range also gets shorter and keeps what `⌘` added; the selection changes as in a folder, and the file commands act on all of it | ✓ |
 | TV-08 | `⇧↓`, Esc, a typed letter, Select All, Return | Extends; clears and turns the file commands off; selects by name; selects all; renames all | ✓ |
 | TV-09 | Share with several items selected, and during a search | All of them; none | ✓ |
 | TV-10 | Rename, Undo, duplicate a tagged and an untagged file | The page follows at once and selects the result; the untagged copy stays out | ✓ |

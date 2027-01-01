@@ -2568,14 +2568,22 @@ import UniformTypeIdentifiers
         page.click(item("a.txt"), flags: [])
         page.click(item("c.txt"), flags: .shift)
         let range = names(w.selectedFiles)
+        page.click(item("sub"), flags: .command)
+        page.click(item("a.txt"), flags: .command)
+        page.click(item("a.txt"), flags: .command)
+        page.click(item("c.txt"), flags: .shift)
+        page.click(item("b.txt"), flags: .shift)
+        let shorter = names(w.selectedFiles)
+        page.click(item("a.txt"), flags: [])
+        page.click(item("c.txt"), flags: .shift)
         page.click(item("b.txt"), flags: .command)
         let removed = names(w.selectedFiles)
         page.click(item("sub"), flags: .command)
         let added = names(w.selectedFiles)
         page.click(item("b.txt"), flags: [])
         let alone = names(w.selectedFiles)
-        Unit.check("TV-07", range == ["a.txt", "b.txt", "c.txt"] && removed == ["a.txt", "c.txt"] && added == ["sub", "a.txt", "c.txt"] && alone == ["b.txt"],
-                   [range, removed, added, alone])
+        Unit.check("TV-07", range == ["a.txt", "b.txt", "c.txt"] && shorter == ["sub", "a.txt", "b.txt"] && removed == ["a.txt", "c.txt"] && added == ["sub", "a.txt", "c.txt"] && alone == ["b.txt"],
+                   [range, shorter, removed, added, alone])
 
         func press(_ text: String, _ code: UInt16, _ modifiers: NSEvent.ModifierFlags = []) async {
             panel.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,

@@ -340,7 +340,7 @@ final class ColumnChain: ObservableObject {
             if picked.contains(item.url) { picked.remove(item.url) } else { picked.insert(item.url) }
             browser.anchor = item.url
         } else if let from = listed.firstIndex(where: { $0.url == browser.anchor }), let to = listed.firstIndex(of: item) {
-            picked.formUnion(listed[min(from, to)...max(from, to)].map(\.url))
+            picked = browser.extended(picked, from: from, to: to, in: listed)
         } else {
             picked.insert(item.url)
         }

@@ -316,7 +316,7 @@ struct InspectorTagsSection: View {
                     .font(.system(size: 7.5, weight: .bold))
                     .foregroundStyle(Theme.secondary)
                     .frame(width: 14, height: 14)
-                    .contentShape(Rectangle())
+                    .contentShape(Rectangle().inset(by: -3))
             }
             .buttonStyle(.plain)
             .help(L("Remove “\(name)” Tag"))

@@ -475,8 +475,9 @@ struct CalendarWidget: View {
                 .font(.system(size: 9, weight: .bold))
                 .foregroundStyle(Theme.secondary)
                 .frame(width: 18, height: 16)
-                .contentShape(Rectangle())
+                .contentShape(Rectangle().inset(by: -2))
         }
+        .help(label)
         .accessibilityLabel(Text(label))
     }
 }

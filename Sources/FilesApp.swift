@@ -844,6 +844,8 @@ struct FilesCommands: Commands {
                 .disabled(window?.canCompareFolders != true)
             Button(window?.showPreview == true ? "Hide Preview" : "Show Preview") { window?.showPreview.toggle() }
                 .keyboardShortcut("p", modifiers: [.command, .shift])
+                // Home and the tools have no inspector.
+                .disabled(window?.showsPanes != true)
             Menu("Layout") {
                 ForEach(PaneLayout.allCases) { layout in
                     Toggle(L10n.ui(layout.label), isOn: Binding(get: { window?.paneLayout == layout },
