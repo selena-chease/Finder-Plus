@@ -649,6 +649,7 @@ No case here sends anything to the Trash.
 | LC-05 | The choice after a restart, on the computer page, and after a reset | Kept; apart; back to the first three | ✓ |
 | LC-06 | Sort icons by comment | Comments are read for it | ✓ |
 | LC-07 | The table of Tree, sorted by name | The first column starts at the edge, with the line before it cut off; the rows are low | ✓ |
+| LC-08 | In the tree, click one of several selected rows, in two columns; then `⇧`, `⌘` and a click on the empty space | Only that row stays selected; the other clicks work as before | ✓ |
 | CV-01, 02 | Widths of the columns in Columns: too narrow, untouched, too wide; the room left for the preview | 140 to 600, remembered; the preview fills the rest, at least 300 | ✓ |
 | CV-03 | Select nothing, a file, two files, a folder and a file in a deeper column | A preview only for a single file | ✓ |
 | GV-01…04 | Height of the gallery's preview: at first, dragged past both ends, dragged to 300, in a pane too short to divide | 70%; both parts stay visible; 300; not divided | ✓ |

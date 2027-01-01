@@ -87,6 +87,7 @@ import UniformTypeIdentifiers
         try await galleryKeys(store, in: folder("gallerykeys", in: root))
         try await computerPage(store, in: folder("computer", in: root))
         small()
+        try await treeClicks(store, in: folder("treeclicks", in: root))
         try fm.removeItem(at: root)
         Unit.finish()
     }
@@ -1262,6 +1263,61 @@ import UniformTypeIdentifiers
         icons.sort(by: .comments, ascending: false)
         let sorted = await Unit.settle(3) { icons.items.first?.comments == "Final version" }
         Unit.check("LC-06", sorted, icons.items.map(\.name))
+    }
+
+    /// A table ignores plain clicks in a window that isn't active, and a test has none.
+    private final class ActiveWindow: NSWindow {
+        override var isKeyWindow: Bool { true }
+        override var isMainWindow: Bool { true }
+    }
+
+    /// Clicks on the rows of the tree. Runs last: the events it posts stop the run loop the tests live on.
+    @MainActor static func treeClicks(_ store: AppStore, in root: URL) async throws {
+        func find(_ view: NSView) -> NSTableView? { view as? NSTableView ?? view.subviews.lazy.compactMap(find).first }
+        _ = try folder("Sub", in: root)
+        try file("new.txt", in: root); try file("old.txt", in: root)
+        let w = await window(store, at: root), browser = w.focusedBrowser
+        browser.viewMode = .tree
+        browser.sort(by: .name, ascending: true)
+        await browser.reload()
+        let panel = ActiveWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 400), styleMask: [.titled], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.contentView = NSHostingView(rootView: FileTreeView(browser: browser).environmentObject(w).environmentObject(store).environmentObject(FolderStats()))
+        panel.contentView?.layoutSubtreeIfNeeded()
+        _ = await Unit.settle { panel.contentView.flatMap(find)?.numberOfRows ?? 0 > 0 }
+        guard let table = panel.contentView.flatMap(find) else { return Unit.check("LC-08", false, "no table") }
+        panel.orderFront(nil)
+        panel.makeFirstResponder(table)
+        func press(_ row: Int, x: CGFloat = 60, _ flags: NSEvent.ModifierFlags = []) async -> [String] {
+            let area = table.rect(ofRow: row), now = ProcessInfo.processInfo.systemUptime
+            func event(_ type: NSEvent.EventType, _ delay: Double) -> NSEvent? {
+                NSEvent.mouseEvent(with: type, location: table.convert(NSPoint(x: x, y: row < 0 ? table.bounds.maxY - 5 : area.midY), to: nil), modifierFlags: flags,
+                                   timestamp: now + delay, windowNumber: panel.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)
+            }
+            guard let down = event(.leftMouseDown, 0), let up = event(.leftMouseUp, 0.08) else { return [] }
+            // In a run loop of its own: an event posted to AppKit stops the current one, and the test would end.
+            CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue) {
+                MainActor.assumeIsolated {
+                    NSApp.postEvent(up, atStart: false)
+                    table.mouseDown(with: down)
+                }
+            }
+            let end = Date().addingTimeInterval(0.2)
+            while Date() < end { CFRunLoopRunInMode(.defaultMode, 0.02, false) }
+            // Longer than a double click.
+            try? await Task.sleep(for: .milliseconds(700))
+            return browser.visibleItems.filter { browser.selection.contains($0.url) }.map(\.name)
+        }
+        let names = browser.visibleItems.map(\.name)
+        var got = [await press(0), await press(2, .shift), await press(1)]
+        let drawn = Array(table.selectedRowIndexes)
+        // From there a range starts at the clicked row; another column does the same.
+        got += [await press(2, .shift), await press(2, x: 400), await press(0, .command), await press(0, .command), await press(2, .command)]
+        _ = await press(0); _ = await press(2, .shift)
+        got.append(await press(-1))
+        Unit.check("LC-08", names.count == 3 && drawn == [1] && got == [[names[0]], names, [names[1]], [names[1], names[2]], [names[2]],
+                                                                        [names[0], names[2]], [names[2]], [], []], [drawn, got] as [Any])
+        panel.close()
     }
 
     /// Widths and preview of the column view.

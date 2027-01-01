@@ -25,7 +25,9 @@ run() {
         -module-cache-path "$STAGE/module-cache" \
         "${sources[@]}" "$ROOT/Tests/UnitSupport.swift" "$ROOT/Tests/$1UnitTests.swift" \
         -o "$STAGE/$(name "$1")" >"$STAGE/$1.log" 2>&1 || return 1
-    CFFIXED_USER_HOME="$STAGE/$1-home" "$STAGE/$(name "$1")" >"$STAGE/$1.log" 2>&1
+    CFFIXED_USER_HOME="$STAGE/$1-home" "$STAGE/$(name "$1")" >"$STAGE/$1.log" 2>&1 || return 1
+    # A program that ends before its last test also exits with 0.
+    grep -q '^DONE' "$STAGE/$1.log"
 }
 pids=()
 for suite in "$@"; do run "$suite" & pids+=($!); done

@@ -135,6 +135,30 @@ struct FileTable<Row: FileRow, Name: View>: View {
                 set: { if let first = $0.first { browser.sort(by: first.key, ascending: first.order == .forward) } })
     }
 
+    /// Without the keys that change a selection, a click on one of several selected rows
+    /// selects that row only. On macOS 27.2 SwiftUI's table reports an empty selection instead.
+    private var selection: Binding<Set<URL>> {
+        Binding(get: { browser.selection }, set: { new in
+            if new.isEmpty, browser.selection.count > 1, let url = clickedRow, browser.selection.contains(url) {
+                browser.selection = [url]
+            } else {
+                browser.selection = new
+            }
+        })
+    }
+
+    /// The row under a plain click that is being handled.
+    private var clickedRow: URL? {
+        guard let event = NSApp.currentEvent, [.leftMouseDown, .leftMouseUp].contains(event.type),
+              event.modifierFlags.isDisjoint(with: [.command, .shift, .control]),
+              let content = event.window?.contentView else { return nil }
+        var view = content.hitTest(content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow)
+        while let current = view, !(current is NSTableView) { view = current.superview }
+        guard let table = view as? NSTableView else { return nil }
+        let row = table.row(at: table.convert(event.locationInWindow, from: nil))
+        return rows.indices.contains(row) ? rows[row].id : nil
+    }
+
     private var customization: Binding<TableColumnCustomization<Row>> {
         Binding(get: { layout ?? columns.layout(for: Row.self) },
                 set: { layout = $0; columns.save($0) })
@@ -168,7 +192,7 @@ struct FileTable<Row: FileRow, Name: View>: View {
     // A condition among the columns themselves needs macOS 14.4.
     @ViewBuilder private var table: some View {
         if browser.listsDrives {
-            Table(of: Row.self, selection: $browser.selection, sortOrder: sortOrder, columnCustomization: customization) {
+            Table(of: Row.self, selection: selection, sortOrder: sortOrder, columnCustomization: customization) {
                 nameColumn
                 dateColumn
                 createdColumn
@@ -176,7 +200,7 @@ struct FileTable<Row: FileRow, Name: View>: View {
                 kindColumn
             } rows: { tableRows }
         } else if browser.listsTagged {
-            Table(of: Row.self, selection: $browser.selection, sortOrder: sortOrder, columnCustomization: customization) {
+            Table(of: Row.self, selection: selection, sortOrder: sortOrder, columnCustomization: customization) {
                 nameColumn
                 locationColumn
                 kindColumn
@@ -192,7 +216,7 @@ struct FileTable<Row: FileRow, Name: View>: View {
                 }
             } rows: { tableRows }
         } else {
-            Table(of: Row.self, selection: $browser.selection, sortOrder: sortOrder, columnCustomization: customization) {
+            Table(of: Row.self, selection: selection, sortOrder: sortOrder, columnCustomization: customization) {
                 nameColumn
                 dateColumn
                 createdColumn

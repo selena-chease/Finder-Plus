@@ -4,6 +4,7 @@
 
 - Files dragged across the sidebar only mark the row they are over. Until now a row they had passed could stay marked, open its folder later, and open it again whenever the sidebar was shown.
 - **⇧**-click also makes a selected range shorter, in icons, list, columns and gallery, as it already did in the tree. What was added with **⌘** stays selected.
+- In **Tree**, clicking one of several selected items selects only that one. Until now nothing stayed selected.
 - A double click on the title bar fills the screen, or does what is chosen under **System Settings → Desktop & Dock**.
 - **View → Show Preview** is dimmed on Home and in the tools, where there is no inspector.
 - The small buttons for removing a tag, for the month in the calendar widget and for opening a folder in the tree are easier to hit. The calendar's have a tooltip.
