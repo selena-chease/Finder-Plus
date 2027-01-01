@@ -273,6 +273,7 @@ enum DirectoryLoader {
         .isDirectoryKey, .isPackageKey, .fileSizeKey, .totalFileAllocatedSizeKey,
         .contentModificationDateKey, .creationDateKey, .addedToDirectoryDateKey, .isHiddenKey,
         .typeIdentifierKey, .isAliasFileKey, .isSymbolicLinkKey, .isRegularFileKey, .hasHiddenExtensionKey,
+        .mayHaveExtendedAttributesKey,
     ]
 
     /// Folders macOS guards with a privacy prompt. Reading anything from them,
@@ -317,7 +318,39 @@ enum DirectoryLoader {
             keys: Array(keys),
             options: showHidden ? [] : [.skipsHiddenFiles]
         ) else { return [] }
-        return add(details, to: urls.compactMap { Task.isCancelled ? nil : item($0) })
+        return add(details, to: read(urls))
+    }
+
+    /// The items at these addresses, in the same order and without those that are gone.
+    /// Each is mostly a wait for the file system, so a large folder is read by several
+    /// cores at once.
+    static func read(_ urls: [URL]) -> [FileItem] {
+        guard urls.count >= parallelThreshold else { return urls.compactMap { Task.isCancelled ? nil : item($0) } }
+        return concurrently(ranges(of: urls.count)) { range, isCancelled in
+            urls[range].compactMap { isCancelled() ? nil : item($0) }
+        }.flatMap { $0 }
+    }
+
+    /// Fewer items are done sooner than they are handed out.
+    private static let parallelThreshold = 64
+
+    /// More parts than cores, so that one slow file doesn't leave the others idle.
+    private static func ranges(of count: Int) -> [Range<Int>] {
+        let parts = min(max(1, count / 32), ProcessInfo.processInfo.activeProcessorCount * 4)
+        return (0..<parts).map { count * $0 / parts..<count * ($0 + 1) / parts }
+    }
+
+    /// Works on all of these at once and returns the results in the same order.
+    private static func concurrently<Input, Output>(_ inputs: [Input], _ work: (Input, _ isCancelled: () -> Bool) -> Output) -> [Output] {
+        var results = [Output?](repeating: nil, count: inputs.count)
+        results.withUnsafeMutableBufferPointer { buffer in withUnsafeCurrentTask { task in
+            // Each round writes only its own result.
+            nonisolated(unsafe) let (buffer, task, inputs, work) = (buffer, task, inputs, work)
+            DispatchQueue.concurrentPerform(iterations: inputs.count) { index in
+                buffer[index] = work(inputs[index]) { task?.isCancelled == true }
+            }
+        } }
+        return results.compactMap { $0 }
     }
 
     /// What takes a look at every item apart, around 2 ms with Spotlight, and is
@@ -376,10 +409,11 @@ enum DirectoryLoader {
         // or the URL tag-name cache may lag behind a Finder tag edit.
         // Skip .photoslibrary packages so macOS never prompts for Photos permission.
         let isPhotosLibrary = u.pathExtension.lowercased() == "photoslibrary" || (isDir && defersTags(u))
+        // A file known to have no extended attributes has no tags either.
         // Nil when the tags can't be read; a file without tags reads as none. Only
         // the first asks the system instead: asking for every untagged file took
         // about as long as listing the folder.
-        let rawTags: [String]? = isPhotosLibrary ? [] : try? FinderTag.rawTags(on: u)
+        let rawTags: [String]? = isPhotosLibrary || rv.mayHaveExtendedAttributes == false ? [] : try? FinderTag.rawTags(on: u)
         let nativeTags = (rawTags ?? []).map(FinderTag.decode)
         let tagNames = rawTags == nil
             ? (try? u.resourceValues(forKeys: [.tagNamesKey]))?.tagNames ?? []
@@ -408,7 +442,7 @@ enum DirectoryLoader {
     }
 
     static func sort(_ items: [FileItem], by key: SortKey, ascending: Bool, foldersFirst: Bool = true) -> [FileItem] {
-        let sorted = items.sorted { a, b in
+        let isBefore = { (a: FileItem, b: FileItem) -> Bool in
             if foldersFirst, a.isBrowsable != b.isBrowsable { return a.isBrowsable }
             var result = ComparisonResult.orderedSame
             switch key {
@@ -437,7 +471,97 @@ enum DirectoryLoader {
             if result == .orderedSame { result = a.name.localizedStandardCompare(b.name) }
             return result == .orderedAscending
         }
+        // Comparing names the way Finder does is slow. A large folder is put roughly in
+        // order first, and then only needs one comparison for each item.
+        let sorted = items.count < 200 ? items.sorted(by: isBefore)
+            : RoughOrder.positions(of: items, by: key, foldersFirst: foldersFirst)
+                .sorted { isBefore(items[$0], items[$1]) }.map { items[$0] }
         return ascending ? sorted : sorted.reversed()
+    }
+}
+
+/// Nearly the order `DirectoryLoader.sort` is after, found without comparing any names.
+/// Where it is wrong, as with letters that an alphabet orders in its own way, the real
+/// sorting puts it right.
+private enum RoughOrder {
+    private struct Key {
+        let position: Int
+        let isFile: Bool
+        let value: Double
+        let name: [UInt8]
+    }
+
+    static func positions(of items: [FileItem], by key: SortKey, foldersFirst: Bool) -> [Int] {
+        let values = values(of: items, by: key)
+        return items.indices.map { index in
+            Key(position: index, isFile: foldersFirst && !items[index].isBrowsable, value: values?[index] ?? 0, name: spelling(items[index].name))
+        }.sorted { a, b in
+            if a.isFile != b.isFile { return b.isFile }
+            if a.value != b.value { return a.value < b.value }
+            return a.name.lexicographicallyPrecedes(b.name)
+        }.map(\.position)
+    }
+
+    /// What is sorted by before the name; `nil` when that is the name itself.
+    private static func values(of items: [FileItem], by key: SortKey) -> [Double]? {
+        func dates(_ date: (FileItem) -> Date?) -> [Double] { items.map { (date($0) ?? .distantPast).timeIntervalSinceReferenceDate } }
+        /// A folder has few kinds and extensions, so these are compared themselves.
+        func ranks(_ text: (FileItem) -> String) -> [Double] {
+            let texts = items.map(text)
+            let order = Set(texts).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+            let rank = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($1, Double($0)) })
+            return texts.map { rank[$0] ?? 0 }
+        }
+        switch key {
+        case .name: return nil
+        case .date: return dates(\.modified)
+        case .created: return dates(\.created)
+        case .added: return dates(\.added)
+        case .opened: return dates(\.opened)
+        case .size: return items.map { Double($0.size) }
+        case .kind: return ranks(\.kind)
+        case .ext: return ranks(\.ext)
+        case .location: return ranks { ($0.url.path as NSString).deletingLastPathComponent }
+        // Mostly empty, or different for every item.
+        case .version, .comments, .tags: return nil
+        }
+    }
+
+    /// Space, then punctuation, digits and letters, as macOS orders them.
+    private static let weights: [UInt8] = {
+        var weights = [UInt8](repeating: 0, count: 128)
+        for (index, character) in " _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$".utf8.enumerated() { weights[Int(character)] = UInt8(index + 1) }
+        for digit in 0..<10 { weights[48 + digit] = UInt8(50 + digit) }
+        for letter in 0..<26 {
+            weights[65 + letter] = UInt8(70 + letter)
+            weights[97 + letter] = UInt8(70 + letter)
+        }
+        return weights
+    }()
+
+    /// Bytes that compare like the name: without case and accents, and with the length
+    /// of every number in front of it, so that 10 comes after 9.
+    private static func spelling(_ name: String) -> [UInt8] {
+        let plain = name.utf8.allSatisfy { $0 < 128 } ? name : name.folding(options: [.diacriticInsensitive, .widthInsensitive], locale: nil)
+        let bytes = Array(plain.utf8)
+        var spelled: [UInt8] = []
+        spelled.reserveCapacity(bytes.count + 4)
+        var index = 0
+        while index < bytes.count {
+            guard (48...57).contains(bytes[index]) else {
+                // Letters of other scripts come after the Latin ones.
+                spelled.append(bytes[index] < 128 ? weights[Int(bytes[index])] : bytes[index])
+                index += 1
+                continue
+            }
+            var end = index
+            while end < bytes.count, (48...57).contains(bytes[end]) { end += 1 }
+            while index + 1 < end, bytes[index] == 48 { index += 1 }
+            spelled.append(50 + UInt8(min(end - index, 19)))
+            spelled += bytes[index..<end].map { $0 + 2 }
+            index = end
+        }
+        return spelled
     }
 }
 

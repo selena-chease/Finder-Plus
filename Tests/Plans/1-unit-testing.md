@@ -356,6 +356,15 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | BM-01 | Back, forward, then navigate elsewhere | Forward history cleared | ✓ |
 | BM-02 | `goUp` from a subfolder, and at `/` | Parent; no change | ✓ |
 | BM-03 | Navigate A → B → C quickly, before A loads | Items belong to C only | ✓ |
+| BM-04 | 1,500 mixed names (accents, numbers, signs, equal values) by every sort key, both ways, with and without folders first | The same order as sorting a few items at a time, and its exact reverse | ✓ |
+| BM-05 | A folder of 300 files read at once, one with a tag and one path that is gone | The same items in the same order as one by one; the tag is there | ✓ |
+| BM-06 | Back to a folder that changed meanwhile | The old items at once, then the new ones | ✓ |
+| BM-07 | `goUp` to a folder opened before | The folder just left is selected at once, and stays so | ✓ |
+| BM-08 | `arrival`: into a folder, back up, elsewhere, then a refresh | Forward, back, elsewhere; a refresh moves nothing | ✓ |
+| BM-09 | Another folder while a quick filter is on | All its items, and they stay | ✓ |
+| BM-10 | Back to a folder after sorting the other way, and after the folder is gone | The new order; empty | ✓ |
+| BM-11 | `tabDirection` for a tab before and after the active one | Back, forward | ✓ |
+| BM-12 | `WindowChrome.isTranslucent` with Reduce Transparency or Increase Contrast | Only without both | ✓ |
 | VS-01 | Unlock an unencrypted collection, `checkIdle(0)` | Unlocks without a password; never idles out | ✓ |
 | VS-02 | Encrypted collection: wrong password, right password, `checkIdle(0)` | Error, unlocked, locked with `entries` empty | ✓ |
 | SH-01 | `ShelfController.hold` with the same file in two calls | Held once | ✓ |

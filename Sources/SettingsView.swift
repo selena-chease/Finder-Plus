@@ -139,7 +139,7 @@ struct SettingsView: View {
         }
         .padding(.horizontal, 10)
         .frame(width: 210)
-        .background(Theme.sidebarBG)
+        .windowChrome()
     }
 
     private var settingsContent: some View {

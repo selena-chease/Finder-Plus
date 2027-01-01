@@ -26,6 +26,8 @@ struct BrowserContainerView: View {
                 paneGrid
                     .id(window.activeTabID)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .arrives(window.activeTabID, from: window.tabDirection)
+                    .clipped()
                     // The files get their final width at once and the inspector slides
                     // over the free space, like the sidebar.
                     .transaction(value: window.showPreview) { $0.animation = nil }
@@ -46,7 +48,7 @@ struct BrowserContainerView: View {
             }
             .clipped()
             .onGeometryChange(for: CGFloat.self) { InspectorWidth.limit(in: $0.size.width) } action: { inspectorLimit = $0 }
-            .animation(Theme.motion(.easeInOut(duration: 0.24), reduce: reduceMotion), value: window.showPreview)
+            .animation(Theme.motion(.smooth(duration: 0.28), reduce: reduceMotion), value: window.showPreview)
             Divider().overlay(Theme.stroke)
             if window.showsTag { TagStatusBar(browser: window.tagged) }
             else if window.focusedBrowser.showsComputer { ComputerStatusBar(model: window.focusedBrowser.drives) }
@@ -279,7 +281,7 @@ struct AppHeaderBar: View {
             .help(currentLocationHelp)
 
             // Main toolbar row: sidebar toggle & navigation on the left, actions + search on the right.
-            HStack(spacing: 10) {
+            GlassGroup { HStack(spacing: 10) {
                 HeaderButton(symbol: "sidebar.left",
                              title: window.showSidebar ? "Hide Sidebar" : "Show Sidebar",
                              active: window.showSidebar) {
@@ -343,13 +345,13 @@ struct AppHeaderBar: View {
 
                 UniversalSearchField(compact: true, receivesShortcut: true)
                     .frame(minWidth: narrow ? 130 : 190, maxWidth: 300)
-            }
+            } }
             .padding(.leading, 10)
             .padding(.trailing, 14)
             .padding(.top, 2)
             .padding(.bottom, 7)
         }
-        .background(Theme.sidebarBG)
+        .windowChrome()
         .overlay(alignment: .bottom) {
             Rectangle().fill(Theme.stroke).frame(height: 1)
         }
@@ -570,7 +572,8 @@ struct HeaderMenu<Content: View>: View {
         .fixedSize()
         .padding(.horizontal, 6)
         .frame(height: 30)
-        .background(RoundedRectangle(cornerRadius: 6).fill(active ? Theme.accentSoft : hovering && isEnabled ? Theme.strongFill : Color.clear))
+        .background(Capsule().fill(active ? Theme.accentSoft : hovering && isEnabled ? Theme.strongFill : Color.clear))
+        .animation(Theme.motion(.easeOut(duration: 0.12)), value: hovering)
         .onHover { hovering = $0 }
         .help(L10n.ui(title, locale))
         .accessibilityLabel(L10n.ui(title, locale))
@@ -578,9 +581,9 @@ struct HeaderMenu<Content: View>: View {
 }
 
 private extension View {
-    /// The rounded tray that holds related header buttons.
+    /// The piece of glass that holds related header buttons.
     func headerGroup() -> some View {
-        padding(2).background(RoundedRectangle(cornerRadius: 8).fill(Theme.subtleFill))
+        padding(2).liquidGlass(interactive: true, fill: Theme.subtleFill)
     }
 }
 
@@ -719,8 +722,12 @@ struct BrowserTopBar: View {
             case .icons, .groups:
                 HStack(spacing: 2) {
                     ForEach(ViewMode.allCases) { mode in
-                        HeaderButton(symbol: mode.symbol, title: mode.label, active: browser.viewMode == mode) { browser.show(mode) }
+                        HeaderButton(symbol: mode.symbol, title: mode.label, active: browser.viewMode == mode, marksActive: false) { browser.show(mode) }
                     }
+                }
+                .background {
+                    SlidingHighlight(x: ViewMode.allCases.firstIndex(of: browser.viewMode).map { CGFloat($0) * (HeaderButton.width + 2) },
+                                     width: HeaderButton.width) { Capsule().fill(Theme.accentSoft) }
                 }
                 .headerGroup()
                 HStack(spacing: 2) {
@@ -872,21 +879,30 @@ struct HeaderButton: View {
     let symbol: String
     let title: String
     var active = false
+    /// Off in a row whose highlight slides from one button to the next.
+    var marksActive = true
     let action: () -> Void
+    static let width: CGFloat = 32
     @State private var hovering = false
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.locale) private var locale
+
+    private var fill: Color {
+        if active { return marksActive ? Theme.accentSoft : .clear }
+        return hovering && isEnabled ? Theme.strongFill : .clear
+    }
 
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(active ? Theme.accentText : Theme.secondary)
-                .frame(width: 32, height: 30)
-                .background(RoundedRectangle(cornerRadius: 6).fill(active ? Theme.accentSoft : hovering && isEnabled ? Theme.strongFill : Color.clear))
+                .frame(width: Self.width, height: 30)
+                .background(Capsule().fill(fill))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .animation(Theme.motion(.easeOut(duration: 0.12)), value: hovering)
         .onHover { hovering = $0 }
         .help(L10n.ui(title, locale))
         .accessibilityLabel(L10n.ui(title, locale))
@@ -907,28 +923,41 @@ struct BrowserTabBar: View {
             }
         }
         .padding(.horizontal, store.tabStyle == .legacy ? 0 : 10)
-        .background(Theme.sidebarBG)
+        .windowChrome()
         .overlay(alignment: .bottom) {
             Rectangle().fill(Theme.stroke).frame(height: 1).allowsHitTesting(false)
         }
     }
 
+    private static let gap: CGFloat = 4
+
     private var glassBar: some View {
         HStack(spacing: 6) {
             TabScroller {
-                HStack(spacing: 3) {
+                HStack(spacing: Self.gap) {
                     ForEach(window.orderedTabs) { tab in
                         TabChip(tab: tab)
                             .id(tab.id)
                             .modifier(TabReorderDrop(tab: tab))
                     }
                 }
-                .padding(.top, 5)
+                .background { activeTab }
+                .padding(.vertical, 5)
                 .animatesTabs(window.orderedTabs)
             }
             HeaderButton(symbol: "plus", title: "New Tab") {
                 window.newTab()
             }
+            .headerGroup()
+        }
+    }
+
+    private var activeTab: some View {
+        let tabs = window.orderedTabs
+        let index = tabs.firstIndex { $0.id == window.activeTabID }
+        return SlidingHighlight(x: index.map { tabs[..<$0].reduce(0) { $0 + TabChip.width(of: $1) + Self.gap } },
+                                width: index.map { TabChip.width(of: tabs[$0]) } ?? 0) {
+            Color.clear.liquidGlass(fill: Theme.windowBG)
         }
     }
 }
@@ -1109,6 +1138,9 @@ struct TabChip: View {
         self.browser = tab.browser
     }
 
+    static let height: CGFloat = 30
+    static func width(of tab: TabModel) -> CGFloat { tab.pinned ? 112 : 174 }
+
     private var isActive: Bool { window.activeTabID == tab.id }
     private var tint: Color {
         TabColor.color(tab.colorName)
@@ -1125,7 +1157,7 @@ struct TabChip: View {
                         .foregroundStyle(isActive ? Theme.text : Theme.secondary).lineLimit(1)
                     Spacer(minLength: 0)
                 }
-                .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .leading)
                 .contentShape(Rectangle())
             }
             // On macOS 15 a plain button keeps the mouse, and the tab can't be dragged.
@@ -1154,13 +1186,10 @@ struct TabChip: View {
         }
         .padding(.leading, 10)
         .padding(.trailing, 4)
-        .frame(width: tab.pinned ? 112 : 174)
-        .frame(height: 34)
-        .background(
-            UnevenRoundedRectangle(topLeadingRadius: 8, topTrailingRadius: 8)
-                .fill(isActive ? Theme.windowBG : hovering ? Theme.strongFill : Theme.subtleFill)
-        )
-        .contentShape(Rectangle())
+        .frame(width: Self.width(of: tab), height: Self.height)
+        // The glass of the active tab lies behind the whole row and slides along it.
+        .background(Capsule().fill(isActive ? Color.clear : hovering ? Theme.strongFill : Theme.subtleFill))
+        .contentShape(Capsule())
         .onHover { hovering = $0 }
         .accessibilityAddTraits(isActive ? .isSelected : [])
         .modifier(TabContextMenu(tab: tab))
@@ -1194,6 +1223,11 @@ private struct FinderTabBar: View {
                                 .frame(width: width)
                                 .id(tab.id)
                                 .modifier(TabReorderDrop(tab: tab))
+                        }
+                    }
+                    .background {
+                        SlidingHighlight(x: tabs.firstIndex { $0.id == window.activeTabID }.map { CGFloat($0) * width }, width: width) {
+                            Color.clear.liquidGlass(fill: Theme.tabSelected)
                         }
                     }
                     .padding(Self.inset)
@@ -1314,13 +1348,9 @@ private struct FinderTab: View {
             .padding(.horizontal, 24)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {
-                if isActive, legacy {
-                    Theme.sidebarBG
-                } else if isActive {
-                    Capsule().fill(Theme.tabSelected)
-                        .overlay(Capsule().strokeBorder(
-                            LinearGradient(colors: [Theme.tabRim, Theme.tabRim.opacity(0.3), Theme.tabRim],
-                                           startPoint: .top, endPoint: .bottom), lineWidth: 0.75))
+                if isActive {
+                    // Otherwise the glass behind the row marks it.
+                    if legacy { Theme.sidebarBG }
                 } else if hovering {
                     shape.fill(Theme.subtleFill)
                 }
@@ -1444,7 +1474,8 @@ struct StatusBar: View {
             Spacer(minLength: 8)
 
             HStack(spacing: 6) {
-                Text(L("\(browser.items.count) items"))
+                // Not "0 items" for a folder that is still being read.
+                Text(browser.isLoading && browser.items.isEmpty ? L("Loading…") : L("\(browser.items.count) items"))
                 if !browser.selection.isEmpty {
                     let selected = browser.selectedItems
                     let total = selected.reduce(Int64(0)) { $0 + $1.size }
@@ -1466,7 +1497,7 @@ struct StatusBar: View {
         .padding(.leading, 12)
         .padding(.trailing, 8)
         .padding(.vertical, 3)
-        .background(Theme.sidebarBG.opacity(0.5))
+        .windowChrome()
         // Read again when the folder's contents change: copying or trashing in it
         // is what changes the space left.
         .task(id: browser.directory.path + "|\(browser.items.count)") {
@@ -1666,9 +1697,7 @@ struct TransferProgressBanner: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background(Capsule().fill(Theme.elevated))
-        .overlay(Capsule().strokeBorder(Theme.stroke))
-        .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+        .liquidGlass(floats: true)
     }
 }
 
@@ -1761,7 +1790,7 @@ struct BrowserPane: View {
         ZStack {
             Theme.windowBG
                 .onTapGesture(perform: deselect)
-            switch browser.viewMode {
+            Group { switch browser.viewMode {
             case .icons:
                 CardGridView(browser: browser, select: select, pressEmptySpace: pressEmptySpace, renamingURL: $renamingURL, renameText: $renameText, commitRename: commitRename)
             case .list:
@@ -1772,7 +1801,8 @@ struct BrowserPane: View {
                 ColumnBrowserView(browser: browser, chain: columns, paneIndex: paneIndex, takeKeyboard: takeKeyboardBack)
             case .gallery:
                 GalleryView(browser: browser, takeKeyboard: takeKeyboardBack)
-            }
+            } }
+            .arrives(browser.arrival, from: browser.arrival.direction)
             if browser.isLoading && browser.items.isEmpty {
                 LateSpinner()
             } else if browser.items.isEmpty && browser.treeRows.isEmpty && !browser.isLoading {
@@ -1786,6 +1816,8 @@ struct BrowserPane: View {
                 }
             }
         }
+        // What comes in from the side stays within the pane.
+        .clipped()
         // Items have their own menu; this one is for the empty space around them.
         .contentShape(Rectangle())
         .contextMenu { FolderContextMenu(directory: browser.directory, browser: browser) }

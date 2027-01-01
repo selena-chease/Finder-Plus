@@ -564,7 +564,7 @@ struct PageStatusBar: View {
         .padding(.leading, 12)
         .padding(.trailing, 8)
         .padding(.vertical, 3)
-        .background(Theme.sidebarBG.opacity(0.5))
+        .windowChrome()
     }
 }
 

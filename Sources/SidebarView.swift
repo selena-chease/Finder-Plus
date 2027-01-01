@@ -257,9 +257,8 @@ struct SidebarView: View {
             .accessibilityLabel(store.t("settings.title"))
             .padding(.trailing, 6)
             }
-            .background(Theme.sidebarBG)
         }
-        .background(Theme.sidebarBG)
+        .windowChrome()
         .onChange(of: window.showConnectServer) { _, show in
             if show {
                 window.showConnectServer = false
@@ -820,7 +819,9 @@ private extension View {
     /// The highlight of a selected row, as large as Finder's: the full height of
     /// the row, 4 points more than its content above and below.
     func sidebarHighlight(_ selected: Bool, outset: CGFloat) -> some View {
-        background(RoundedRectangle(cornerRadius: 8).fill(selected ? Theme.accentSoft : Color.clear)
+        background(RoundedRectangle(cornerRadius: 10).fill(Theme.accentSoft)
+            .opacity(selected ? 1 : 0)
+            .animation(Theme.motion(.easeOut(duration: 0.16)), value: selected)
             .padding(.horizontal, -outset).padding(.vertical, -4))
     }
 }

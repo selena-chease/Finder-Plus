@@ -85,7 +85,7 @@ struct FileShareToolbarButton: View {
             .font(.system(size: 13, weight: .medium))
             .foregroundStyle(urls.isEmpty ? Theme.tertiary : Theme.secondary)
             .frame(width: 32, height: 30)
-            .background(RoundedRectangle(cornerRadius: 6).fill(hovering && !urls.isEmpty ? Theme.strongFill : .clear))
+            .background(Capsule().fill(hovering && !urls.isEmpty ? Theme.strongFill : .clear))
             .contentShape(Rectangle())
     }
 }
@@ -104,7 +104,7 @@ struct AirDropToolbarButton: View {
                 .frame(width: 15, height: 15)
                 .foregroundStyle(Theme.secondary)
                 .frame(width: 32, height: 30)
-                .background(RoundedRectangle(cornerRadius: 6).fill(hovering ? Theme.strongFill : .clear))
+                .background(Capsule().fill(hovering ? Theme.strongFill : .clear))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -1,6 +1,6 @@
 # Finder Plus – részletes felhasználói útmutató
 
-2026. december 30. · Finder Plus 1.6
+2027. január 1. · Finder Plus 2.0
 
 Rövid bemutató a [README](README.md) fájlban olvasható (angolul). Az útmutató [angolul](USER_GUIDE.en.md) is elérhető.
 
@@ -30,7 +30,7 @@ Rövid bemutató a [README](README.md) fájlban olvasható (angolul). Az útmuta
 
 A Finder Plus egy natív macOS fájlkezelő: ugyanazokat a fájlokat mutatja, mint a Finder, de lapokkal, több panellel, halmazműveletekkel, tárhely-optimalizálással és titkosítással egészíti ki. A fájljai a helyükön maradnak; a program nem épít belőlük saját könyvtárat.
 
-Az útmutató az 1.6-os verzió forráskódja alapján készült. Minden funkciónál szerepel a használat, és az is, hogy a program mi alapján dönt.
+Az útmutató a 2.0-s verzió forráskódja alapján készült. Minden funkciónál szerepel a használat, és az is, hogy a program mi alapján dönt.
 
 ### Telepítés
 
@@ -94,7 +94,19 @@ A fejléc közepén az aktuális hely neve áll, bal oldalon az oldalsáv, valam
 
 Az új ablak a legutóbb használt ablak méretében nyílik meg, újraindítás után is. Az ablak 720 pont szélesre húzható össze, így egy MacBook képernyőjének felén is elfér. Az oldalak követik az ablakot: keskeny ablakban a Telepített csomagok oldal két sorban mutat egy csomagot, a Tárhelylencse a rajzot a lista fölé teszi, az MI-ügynökök oldalon a használat a helyi szerverek fölé kerül, az oldalcím melletti gombok pedig a cím alá. Ha egy oldalnak még így is több hely kell, mint amennyi az oldalsáv mellett marad, oldalra görgethető; az oldalsáv elrejtésével (**⌥⌘S**) több helyet kap.
 
-Az alsó állapotsor bal oldalán az útvonal látszik; bármelyik részére kattintva oda léphet. A felhőmappák a megszokott nevükön szerepelnek (például iCloud Drive vagy Google Drive), az indítólemez pedig `/` helyett a saját nevén. Jobb oldalon az elemek száma, a kijelölés mérete és a lemez szabad helye áll.
+Az alsó állapotsor bal oldalán az útvonal látszik; bármelyik részére kattintva oda léphet. A felhőmappák a megszokott nevükön szerepelnek (például iCloud Drive vagy Google Drive), az indítólemez pedig `/` helyett a saját nevén. Jobb oldalon az elemek száma, a kijelölés mérete és a lemez szabad helye áll. Amíg a program a mappát olvassa, a szám helyén a **Betöltés…** felirat látszik.
+
+### Megjelenés és mozgás
+
+A macOS 26-os és újabb változatain a fejléc gombcsoportjai, a keresőmező, a kiválasztott lap, a rövid üzenetek és a Bepillantás ablaka az Apple Liquid Glass üvegéből készülnek. A macOS 15-ön ugyanilyen alakúak, de egyszínűek. A fejlécen, az oldalsávon, a lapsávon és az állapotsoron kissé átdereng az íróasztal. A fájlok mindig egyszínű háttér előtt vannak.
+
+A mappa tartalma kissé jobbról csúszik be, ha mélyebbre vagy előre lép, és balról, ha visszalép. A lapok a választott lap felőli oldalról csúsznak be, a nézetek és az oldalak pedig áttűnnek. Közben is kattinthat és gépelhet.
+
+A program követi a macOS beállításait a **Rendszerbeállítások → Kisegítő lehetőségek** alatt: az **Átlátszóság csökkentése** vagy a **Kontraszt növelése** mellett ezek a sávok egyszínűek, a **Mozgás csökkentése** mellett pedig váltáskor semmi nem csúszik vagy tűnik be.
+
+### Korábban megnyitott mappák
+
+Ha visszatér egy mappába, az elemei azonnal megjelennek, úgy, ahogy a program legutóbb beolvasta őket. Ezután újra beolvassa a mappát, és megmutatja, ami változott, többnyire a másodperc töredéke alatt. Kilépésig legfeljebb 40 mappát jegyez meg, összesen 40 000 elemmel. Ebből semmi nem kerül a lemezre.
 
 ### A számítógép oldala
 

@@ -23,7 +23,7 @@ struct PeekView: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.55)
+            Color.black.opacity(0.4)
                 .ignoresSafeArea()
                 .onTapGesture { window.peekState = nil }
             if let state, let url {
@@ -34,6 +34,8 @@ struct PeekView: View {
                         CommonFilePreview(url: url, payload: currentPayload)
                             .id(url)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            // The file itself is read on a plain background.
+                            .background(Theme.card)
                         if showInfo {
                             Divider().overlay(Theme.stroke)
                             infoPanel(url: url)
@@ -44,10 +46,10 @@ struct PeekView: View {
                     footer(state: state)
                 }
                 .frame(maxWidth: 920, maxHeight: 650)
-                .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.stroke))
-                .shadow(color: .black.opacity(0.42), radius: 32, y: 12)
-                .clipShape(RoundedRectangle(cornerRadius: 14))
+                // Gray text on clear glass is hard to read over the darkened window.
+                .background(Theme.card.opacity(WindowChrome.cover))
+                .clipShape(RoundedRectangle(cornerRadius: 20))
+                .liquidGlass(RoundedRectangle(cornerRadius: 20), fill: Theme.card, floats: true)
                 .padding(30)
                 .task(id: url) { await load(url) }
             }
@@ -227,7 +229,6 @@ struct PeekView: View {
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Theme.sidebarBG.opacity(0.5))
     }
 
     private func infoRow(_ label: String, _ value: String) -> some View {

@@ -130,7 +130,7 @@ struct RootView: View {
             .background(Theme.windowBG)
             .clipped()
             .onChange(of: window.showSidebar) { _, show in
-                withAnimation(Theme.motion(.easeInOut(duration: 0.24), reduce: reduceMotion)) { sidebarShown = show }
+                withAnimation(Theme.motion(.smooth(duration: 0.28), reduce: reduceMotion)) { sidebarShown = show }
             }
         }
         .ignoresSafeArea(.container, edges: .top)
@@ -334,9 +334,7 @@ private struct WorkingToast: View {
         .foregroundStyle(Theme.text)
         .padding(.horizontal, 16)
         .padding(.vertical, 9)
-        .background(Capsule().fill(Theme.elevated))
-        .overlay(Capsule().strokeBorder(Theme.stroke))
-        .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+        .liquidGlass(floats: true)
         .accessibilityElement(children: .combine)
     }
 }
@@ -360,9 +358,7 @@ private struct StatusToast: View {
         .foregroundStyle(Theme.text)
         .padding(.horizontal, 16)
         .padding(.vertical, 9)
-        .background(Capsule().fill(Theme.elevated))
-        .overlay(Capsule().strokeBorder(Theme.stroke))
-        .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+        .liquidGlass(floats: true)
         .onHover { hovering = $0 }
         .task(id: [message, String(hovering)]) {
             guard !hovering else { return }
@@ -390,6 +386,7 @@ struct DetailView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .arrives(place)
         .background(Theme.windowBG)
         .onChange(of: store.showWorkspaces) { _, show in
             if !show, case .workspace = window.selection { window.selection = .home }
@@ -403,6 +400,14 @@ struct DetailView: View {
                 window.selection = window.sidebarItem(for: window.focusedBrowser.directory)
             }
         }
+    }
+
+    private enum Place: Equatable { case search, panes, page(SidebarItem) }
+
+    /// What fills the window. The panes bring in their own folders and tabs.
+    private var place: Place {
+        if window.showSearch && window.selection != .home { return .search }
+        return window.showsPanes ? .panes : .page(window.selection ?? .home)
     }
 
     /// Every page that is not a folder.

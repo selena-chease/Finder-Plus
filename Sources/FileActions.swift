@@ -597,7 +597,7 @@ private struct DragPicture: View {
 
     @ViewBuilder private var icon: some View {
         if !item.isBrowsable {
-            FileThumbnail(url: item.url, size: look.width, corner: look.corner, previews: previews, still: true)
+            FileThumbnail(url: item.url, size: look.width, corner: look.corner, previews: previews)
         } else if look.width < 20 {
             FolderGlyph(url: item.url, size: look.width * 0.84).frame(width: look.width, height: look.width * 0.72)
         } else {

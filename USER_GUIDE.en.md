@@ -1,6 +1,6 @@
 # Finder Plus – Detailed User Guide
 
-December 30, 2026 · Finder Plus 1.6
+January 1, 2027 · Finder Plus 2.0
 
 For a short introduction, see the [README](README.md). This guide is also available [in Hungarian](USER_GUIDE.hu.md).
 
@@ -30,7 +30,7 @@ For a short introduction, see the [README](README.md). This guide is also availa
 
 Finder Plus is a native macOS file manager. It shows the same files as Finder and adds tabs, multiple panes, set operations on folders, storage cleanup and encryption. Your files stay where they are; the app does not build a library of its own from them.
 
-This guide is based on the source code of version 1.6. For each feature it explains how to use it and how the app makes its decisions.
+This guide is based on the source code of version 2.0. For each feature it explains how to use it and how the app makes its decisions.
 
 ### Installation
 
@@ -94,7 +94,19 @@ The header shows the name of the current location in the middle, with the button
 
 A new window opens at the size of the one you used last, also after a restart. The window can be made as narrow as 720 points, so it fits on half of a MacBook screen. The pages follow: in a narrow window Installed lists each package on two lines, Space Lens shows the chart above the list, AI Agents puts the usage above the local servers, and buttons beside a page title move below it. Any page that still needs more room than is left beside the sidebar scrolls sideways; hiding the sidebar (**⌥⌘S**) gives it more.
 
-The status bar at the bottom shows the path on the left; click any part of it to go there. Cloud folders appear under their usual names, such as iCloud Drive or Google Drive, and the startup disk under its own name instead of `/`. On the right are the number of items, the size of the selection and the free space on the disk.
+The status bar at the bottom shows the path on the left; click any part of it to go there. Cloud folders appear under their usual names, such as iCloud Drive or Google Drive, and the startup disk under its own name instead of `/`. On the right are the number of items, the size of the selection and the free space on the disk. While a folder is being read, **Loading…** stands in place of the number.
+
+### Look and motion
+
+On macOS 26 and later, the button groups of the header, the search field, the selected tab, short messages and Peek are made of Apple's Liquid Glass. On macOS 15 they have the same shape in a plain color. A little of the desktop shines through the header, the sidebar, the tab bar and the status bar. Files are always on a plain background.
+
+The contents of a folder slide in a little from the right when you go deeper or forward, and from the left when you go back. Tabs slide in from the side of the tab you choose, and views and pages fade in. You can click and type meanwhile.
+
+The app follows the settings of macOS under **System Settings → Accessibility**: with **Reduce transparency** or **Increase contrast** these bars have a solid color, and with **Reduce motion** nothing slides or fades in when you switch.
+
+### Folders you have opened before
+
+When you return to a folder, its items appear at once, as they were when the app last read it. The app then reads the folder again and shows what has changed, usually within a fraction of a second. It remembers up to 40 folders, with 40,000 items in all, until you quit. Nothing of this is saved to disk.
 
 ### The Computer page
 

@@ -364,7 +364,16 @@ final class WindowState: ObservableObject {
     @Published private(set) var navIndex: Int = 0
     private var isNavigatingHistory = false
     @Published var tabs: [TabModel] = []
-    @Published var activeTabID: UUID?
+    @Published var activeTabID: UUID? {
+        didSet {
+            let order = orderedTabs.map(\.id)
+            guard activeTabID != oldValue, let old = order.firstIndex(where: { $0 == oldValue }),
+                  let new = order.firstIndex(where: { $0 == activeTabID }) else { tabDirection = .elsewhere; return }
+            tabDirection = new > old ? .forward : .back
+        }
+    }
+    /// The side the active tab is on, seen from the one before it.
+    private(set) var tabDirection = Arrival.Direction.elsewhere
     /// The tab being dragged in the tab bar.
     var draggedTab: UUID?
     @Published var showSidebar = true
@@ -816,7 +825,7 @@ final class WindowState: ObservableObject {
     /// Without a folder the new tab opens where the settings say.
     func newTab(directory: URL? = nil) {
         let computer = directory == nil && (store?.newTabLocation == .drives || activeTab?.showsComputer == true)
-        let tab = TabModel(directory: directory ?? focusedBrowser.directory, autoLoad: !computer)
+        let tab = TabModel(directory: directory ?? focusedBrowser.directory, autoLoad: false)
         if directory == nil, !computer { tab.browser.copyViewOptions(from: focusedBrowser) }
         for pane in [tab.browser] + tab.extraPanes { pane.showsComputer = computer }
         configureTab(tab)

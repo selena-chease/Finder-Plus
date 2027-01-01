@@ -261,12 +261,11 @@ enum Theme {
     static let subtleFill = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.06)
     static let strongFill = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.09, darkAlpha: 0.10)
 
-    // Finder-style tabs: the capsule behind all tabs, the selected tab and its rim.
+    // Finder-style tabs: the capsule behind all tabs, and the selected tab before macOS 26.
     static let tabTrack = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.07, darkAlpha: 0.09)
     static let tabSelected = dynamic(light: 0xFFFFFF, dark: 0xFFFFFF, darkAlpha: 0.07)
     /// Darkens the bar behind the inactive tabs of the Legacy style.
     static let tabLegacyTrack = dynamic(light: 0x000000, dark: 0x000000, lightAlpha: 0.08, darkAlpha: 0.30)
-    static let tabRim = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.10, darkAlpha: 0.28)
 
     // Slightly stronger zebra striping while retaining the browser's base
     // surface and the native selection highlight.
@@ -314,7 +313,7 @@ enum Theme {
     static let pink = Color(hex: 0xFF375F)
     static let teal = Color(hex: 0x64D2FF)
 
-    static let cardRadius: CGFloat = 12
+    static let cardRadius: CGFloat = 14
 }
 
 extension Color {
@@ -897,8 +896,6 @@ struct FileThumbnail: View {
     var size: CGFloat = 120
     var corner: CGFloat = 8
     var previews = FilePreviewStyle.filled
-    /// For a picture made at once, which can't wait for the thumbnail to load.
-    var still = false
     /// The file's date of change where the caller knows it: a file written over
     /// in place then gets a new thumbnail without first scrolling out of view.
     var modified: Date? = nil
@@ -920,7 +917,8 @@ struct FileThumbnail: View {
     private var style: FileThumbnailStyle { FileThumbnailStyle.forURL(effectiveURL) }
     private var shown: NSImage? {
         if loadedRequest == request { return image }
-        return still ? ThumbnailCache.shared.image(for: effectiveURL, size: size, style: previews) : nil
+        // Seen before: shown at once, and replaced if the file has changed since.
+        return ThumbnailCache.shared.image(for: effectiveURL, size: size, style: previews)
     }
 
     var body: some View {

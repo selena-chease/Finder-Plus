@@ -1,5 +1,25 @@
 # Changes
 
+## Version 2.0, 1 January 2027
+
+Faster folders:
+
+- A folder you have already opened shows its items at once when you go back to it, switch to it or open it in a new tab. The app reads the folder again in the background and adds what has changed.
+- Large folders open about twice as fast the first time: 10,000 items took about 0.5 seconds and now take about 0.2. Sorting 10,000 items takes about a seventh of the time it did.
+- While a folder is being read, the status bar says **Loading…** instead of "0 items".
+
+New look, based on Apple's Liquid Glass:
+
+- On macOS 26 and later, the button groups of the toolbar, the search field, the selected tab, short messages and Peek are made of glass. On macOS 15 they have the same shape in a plain color.
+- A little of the desktop shines through the toolbar, the sidebar, the tab bar and the status bar. Your files stay on a plain background, so names and pictures are as easy to read as before.
+- With **Reduce transparency** or **Increase contrast** turned on in System Settings, these bars have a solid color.
+
+Smoother switching:
+
+- The contents of a folder slide in a little from the right when you go deeper or forward, and from the left when you go back. Tabs do the same in the direction of the tab you choose. Views and pages fade in.
+- The mark of the selected tab and of the selected view slides to its new place.
+- None of this makes you wait: you can click and type right away. With **Reduce motion** turned on, nothing slides or fades in when you switch.
+
 ## Right-clicking an item, 1 January 2027
 
 - A right-click changes the selection as it does in Finder. In **Icons** and **Gallery**, and on the drives of the Computer page, it selects the item. Until now the item was not marked, and other files could stay selected.

@@ -1,6 +1,6 @@
 # Finder Plus Roadmap
 
-What to build next, in priority order. The baseline is v1.6; see the [README](README.md) for what already ships.
+What to build next, in priority order. The baseline is v2.0; see the [README](README.md) for what already ships.
 
 This is a proposal, not a commitment: version numbers show order, not dates, and what a release left open stays listed under its theme. Items marked **Gap** describe current behaviour found in the source code.
 
@@ -22,8 +22,8 @@ Every item should keep the promises the app already makes:
 | **1.5** | Everyday gaps and power tools | Transfer queue, saved searches, archive browsing, faster selection and navigation |
 | **1.6** | Distribution and polish | Signed releases, updates, full translation, accessibility |
 | **1.7** | Media and documents | PDF tools, richer previews, photo review and metadata, Memories, video and audio |
-| **2.0** | Automation and sync | Folder rules, two-way folder sync, Shortcuts support |
-| **2.1** | Storage, security and developer tools | Drive care, app uninstaller, vault upgrades, project tools |
+| **2.1** | Automation and sync | Folder rules, two-way folder sync, Shortcuts support |
+| **2.2** | Storage, security and developer tools | Drive care, app uninstaller, vault upgrades, project tools |
 | **Later** | Exploration | On-device intelligence, remote protocols, extensions |
 
 ## 1.5: Everyday gaps and power tools
@@ -99,7 +99,7 @@ Every item should keep the promises the app already makes:
 
 - [ ] **Complete localization** (M). The menu bar changes language only after a relaunch, although Settings says the change is immediate. Have native speakers review the wording.
 - [ ] **Accessibility pass** (M). VoiceOver labels, full keyboard access, contrast, and consistent Reduce Motion and Reduce Transparency support.
-- [ ] **Large-folder performance** (L). Set targets for folders with 10,000 and 100,000 items, then profile loading, scrolling and memory.
+- [ ] **Very large folders** (M). A folder of 10,000 items opens in about 0.2 seconds. Set a target for 100,000 items too, then profile scrolling and memory.
 - [ ] **Incremental refresh** (M). **Gap:** any change re-reads the whole folder. Update only what changed, including in expanded columns.
 - [ ] **Durable notes and bookmarks** (M). **Gap:** folder notes are stored by path, so moving or renaming a folder outside Finder Plus disconnects them.
 - [ ] **First-run guide** (S). Explain optional permissions and offer Finder-like or multi-pane starting layouts.
@@ -152,7 +152,7 @@ These extend the existing image conversion, size reduction and Peek tools. Editi
 - [ ] **Share a memory** (M). Export it as a PDF album, a video or a folder of copies, with its cover, story and notes.
 - [ ] **Suggested memories** (M). Propose a collection when a chosen folder holds many photos from the same few days.
 
-## 2.0: Automation and sync
+## 2.1: Automation and sync
 
 ### Automation
 
@@ -181,7 +181,7 @@ These extend the existing image conversion, size reduction and Peek tools. Editi
 - [ ] **Sync speed limit** (S). Keep a network usable while a large sync runs.
 - [ ] **Conflicted copies** (M). Find duplicates that cloud services leave behind after a conflict, compare each pair and keep the right one.
 
-## 2.1: Storage, security and developer tools
+## 2.2: Storage, security and developer tools
 
 ### Storage
 

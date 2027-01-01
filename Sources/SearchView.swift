@@ -602,10 +602,10 @@ struct UniversalSearchField: View {
         .padding(.horizontal, compact ? 9 : 14)
         .frame(height: compact ? 34 : 50)
         .frame(maxWidth: compact ? 300 : .infinity)
-        .background(RoundedRectangle(cornerRadius: compact ? 8 : 11).fill(Theme.elevated))
+        .modifier(SearchFieldBackground(floats: compact))
         .overlay {
-            RoundedRectangle(cornerRadius: compact ? 8 : 11)
-                .strokeBorder(expanded ? Theme.accent.opacity(0.75) : Theme.stroke, lineWidth: expanded ? 1.5 : 1)
+            Capsule()
+                .strokeBorder(expanded ? Theme.accent.opacity(0.75) : Color.clear, lineWidth: 1.5)
                 .animation(Theme.motion(.easeInOut(duration: 0.2), reduce: reduceMotion), value: expanded)
         }
         .background(SearchOutsideClickMonitor(active: focused))
@@ -634,6 +634,16 @@ struct UniversalSearchField: View {
         .onChange(of: window.showSearch) { _, active in
             if !active { focused = false }
         }
+    }
+}
+
+/// Glass in the toolbar. On Home the field lies in a card, where glass has nothing to show.
+private struct SearchFieldBackground: ViewModifier {
+    let floats: Bool
+
+    func body(content: Content) -> some View {
+        if floats { content.liquidGlass() }
+        else { content.background(Capsule().fill(Theme.elevated)).overlay(Capsule().strokeBorder(Theme.stroke)) }
     }
 }
 

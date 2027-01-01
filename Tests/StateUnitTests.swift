@@ -33,6 +33,9 @@ import Foundation
         try await paneComparison(store, in: folder("compare-panes", in: root))
         try await history(store, in: folder("history", in: root))
         try await navigation(in: folder("navigation", in: root))
+        try largeFolders(in: folder("large", in: root))
+        try await rememberedFolders(in: folder("remembered", in: root))
+        tabDirections(store, in: root)
         try await keyboard(in: folder("keyboard", in: root))
         try await cloudSync(in: folder("cloud", in: root))
         try await cloudTags(in: folder("cloud-tags", in: root))
@@ -1210,6 +1213,114 @@ import Foundation
         let parent = path(browser.directory), top = BrowserModel(directory: URL(fileURLWithPath: "/"), autoLoad: false)
         top.goUp()
         Unit.check("BM-02", parent == path(root) && top.directory.path == "/" && !top.canGoBack, parent)
+    }
+
+    /// Large folders are read and sorted another way than small ones, to the same result.
+    static func largeFolders(in root: URL) throws {
+        let words = ["Csaba", "cukor", "Cézár", "czech", "Gyula", "gömb", "Árvíz", "alma", "Zsófi", "zebra", "_x", "-x", "(x)", "x y", "x_y", "x-y", "日本", "Ωmega", "🎉", "résumé", "RESUME", "nj", "ß"]
+        let names = (0..<1_500).map { index in
+            let word = words[index % words.count]
+            return [word + " \(index * 7 % 1_000)", "\(index % 120) " + word, word + "00\(index % 30)-\(index)", word + ".\(index)"][index % 4]
+        }
+        let tags = [["Red"], [], ["Blue", "Red"]]
+        func item(_ name: String, _ index: Int) -> FileItem {
+            FileItem(url: root.appendingPathComponent("\(index % 3)/" + name), name: name, isDirectory: index % 9 == 0, isPackage: false, isHidden: false,
+                     size: Int64(index % 50), modified: index % 11 == 0 ? nil : Date(timeIntervalSince1970: Double(index % 40)), created: nil,
+                     kind: ["Dokument", "Ábra", "app"][index % 3], tags: tags[index % 3], comments: index % 5 == 0 ? "c\(index % 20)" : nil)
+        }
+        let items = names.enumerated().map { item($1, $0) }
+        /// The slow way: each item put behind the last one that doesn't come after it, by lists too short for the other way.
+        func merged(_ items: [FileItem], _ sort: ([FileItem]) -> [FileItem]) -> [FileItem] {
+            guard items.count > 50 else { return sort(items) }
+            var left = merged(Array(items[..<(items.count / 2)]), sort)[...], right = merged(Array(items[(items.count / 2)...]), sort)[...]
+            var result: [FileItem] = []
+            while let l = left.first, let r = right.first {
+                if sort([l, r])[0].url == l.url { result.append(l); left.removeFirst() } else { result.append(r); right.removeFirst() }
+            }
+            return result + left + right
+        }
+        var wrong: [String] = []
+        for key in SortKey.allCases {
+            for foldersFirst in [true, false] {
+                let sort = { DirectoryLoader.sort($0, by: key, ascending: true, foldersFirst: foldersFirst) }
+                let fast = sort(items)
+                if fast.map(\.url) != merged(items, sort).map(\.url) { wrong.append(key.rawValue) }
+                if DirectoryLoader.sort(items, by: key, ascending: false, foldersFirst: foldersFirst).map(\.url) != fast.map(\.url).reversed() { wrong.append("-" + key.rawValue) }
+            }
+        }
+        Unit.check("BM-04", wrong.isEmpty, wrong)
+
+        let many = try folder("many", in: root)
+        for index in 0..<300 { try file("qa-\(index)", in: many, String(repeating: "x", count: index)) }
+        try FinderTag.set(FinderTagDefinition(name: "qa-tag", colorIndex: 2), enabled: true, on: many.appendingPathComponent("qa-7"))
+        let urls = try fm.contentsOfDirectory(at: many, includingPropertiesForKeys: nil)
+        let gone = many.appendingPathComponent("gone"), read = DirectoryLoader.read([gone] + urls)
+        let listed = DirectoryLoader.load(many, showHidden: false)
+        Unit.check("BM-05", read == urls.compactMap { DirectoryLoader.item($0) } && read.count == 300
+            && Set(listed.map(\.name)) == Set(urls.map(\.lastPathComponent)) && listed.filter { $0.tags == ["qa-tag"] }.map(\.name) == ["qa-7"],
+            [read.count, listed.count])
+    }
+
+    /// A folder opened before shows what it held at once, and then what it holds now.
+    @MainActor static func rememberedFolders(in root: URL) async throws {
+        let a = try folder("a", in: root), inner = try folder("a/inner", in: root), b = try folder("b", in: root)
+        let gone = try file("gone", in: a)
+        try file("stays", in: a); try file("x", in: inner); try file("only-b", in: b)
+        let browser = BrowserModel(directory: root, autoLoad: false)
+        func names() -> [String] { browser.items.map(\.name) }
+        func open(_ folder: URL, _ expected: [String]) async -> Bool {
+            browser.navigate(to: folder)
+            return await Unit.settle { names() == expected && !browser.isLoading }
+        }
+        let first = await open(a, ["gone", "inner", "stays"])
+        let into = browser.arrival
+        let second = await open(inner, ["x"])
+        let deeper = browser.arrival
+        try fm.removeItem(at: gone)
+        try file("new", in: a)
+        browser.goUp()
+        let atOnce = names(), selected = browser.selection.map(path), way = browser.arrival
+        let fresh = await Unit.settle { names() == ["inner", "new", "stays"] }
+        Unit.check("BM-06", first && second && atOnce == ["gone", "inner", "stays"] && fresh, [atOnce, names()])
+        Unit.check("BM-07", selected == [path(inner)] && browser.selection.map(path) == [path(inner)], selected)
+
+        // The items come in once for each folder: a refresh doesn't move them again.
+        let third = await open(b, ["only-b"])
+        let aside = browser.arrival
+        await browser.reload()
+        Unit.check("BM-08", third && [into, deeper, way, aside].map(\.direction) == [.forward, .forward, .back, .elsewhere] && browser.arrival == aside,
+                   [into, deeper, way, aside].map(\.direction))
+
+        // A filter that was on hides nothing of the folder opened next.
+        browser.filter = "nothing"
+        browser.navigate(to: a)
+        let unfiltered = names()
+        try await Task.sleep(nanoseconds: 300_000_000)
+        Unit.check("BM-09", unfiltered == ["inner", "new", "stays"] && names() == unfiltered, [unfiltered, names()])
+
+        // Sorted another way meanwhile; then the folder is gone.
+        browser.goBack()
+        browser.sortAscending = false
+        browser.goForward()
+        let sorted = await Unit.settle { names() == ["stays", "new", "inner"] }
+        _ = await open(b, ["only-b"])
+        try fm.removeItem(at: a)
+        browser.goBack()
+        let emptied = await Unit.settle { browser.items.isEmpty && browser.obstacle == .missing }
+        _ = await open(b, ["only-b"])
+        browser.goBack()
+        Unit.check("BM-10", sorted && emptied && browser.items.isEmpty, names())
+    }
+
+    @MainActor static func tabDirections(_ store: AppStore, in root: URL) {
+        let w = window(store, root)
+        w.newTab(directory: root); w.newTab(directory: root)
+        let tabs = w.orderedTabs.map(\.id)
+        let seen = [tabs[0], tabs[2], tabs[1], tabs[1]].map { id -> Arrival.Direction in w.activateTab(id); return w.tabDirection }
+        Unit.check("BM-11", Array(seen.prefix(3)) == [.back, .forward, .back], seen)
+        Unit.check("BM-12", WindowChrome.isTranslucent(reduceTransparency: false, increasedContrast: false)
+            && !WindowChrome.isTranslucent(reduceTransparency: true, increasedContrast: false)
+            && !WindowChrome.isTranslucent(reduceTransparency: false, increasedContrast: true))
     }
 
     // MARK: Vault and shelf

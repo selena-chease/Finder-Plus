@@ -51,6 +51,10 @@ final class BrowserModel: ObservableObject {
     /// Goes up after every reload in column view, whose deeper columns are read apart from the listing.
     @Published private(set) var columnReloads = 0
     @Published private var listing = Listing()
+    /// How the folder on screen was reached, or anew for another view of it. It changes together with the listing, so
+    /// a view that follows it moves the new items and never an empty pane.
+    private(set) var arrival = Arrival()
+    private var pendingArrival: Arrival.Direction?
     var items: [FileItem] { listing.items }
     private var scan: Task<[FileItem], Never>?
     private var preparation: Task<Listing?, Never>?
@@ -85,6 +89,7 @@ final class BrowserModel: ObservableObject {
                 let kept = selection.filter { listing.index[$0] != nil }
                 if kept.count != selection.count { selection = kept }
             }
+            if viewMode != oldValue { arrival = Arrival() }
             // Icons can mix folders with files; the other views keep them first.
             if [viewMode, oldValue].contains(.tree) || [viewMode, oldValue].contains(.icons) { resort() }
         }
@@ -92,7 +97,7 @@ final class BrowserModel: ObservableObject {
     @Published var sortKey: SortKey = .name { didSet { resort(); loadDetails() } }
     @Published var sortAscending = true { didSet { resort() } }
     @Published var grouping: Grouping = .none { didSet { if grouping != oldValue { resort() } } }
-    @Published var filter = "" { didSet { resort() } }
+    @Published var filter = "" { didSet { if filter != oldValue { resort() } } }
     @Published var showHidden = false { didSet { Task { await reload() } } }
     @Published var isLoading = false
     /// Why the open folder shows nothing, when it isn't just empty.
@@ -138,8 +143,15 @@ final class BrowserModel: ObservableObject {
     func ensureLoaded() {
         guard !hasLoadedOnce else { return }
         hasLoadedOnce = true
-        Task { await reload() }
+        openDirectory()
+    }
+
+    /// Shows what the folder held when it was listed last, and reads it again.
+    private func openDirectory(_ direction: Arrival.Direction? = nil) {
+        pendingArrival = direction
+        showRemembered()
         startWatching()
+        Task { await reload() }
     }
 
     func copyViewOptions(from other: BrowserModel) {
@@ -161,6 +173,7 @@ final class BrowserModel: ObservableObject {
     /// Redraws titles and rereads item names after the app's language changed.
     func languageChanged() {
         objectWillChange.send()
+        RecentListings.shared.removeAll()
         if hasLoadedOnce { Task { await reload() } }
     }
     var canGoBack: Bool { !backStack.isEmpty }
@@ -257,17 +270,18 @@ final class BrowserModel: ObservableObject {
     var folders: [FileItem] { listing.folders }
     var files: [FileItem] { listing.files }
     var dateGroups: [(label: String, items: [FileItem])] { listing.dateGroups }
-    var tagGroups: [TagGroup] { listing.tagGroups }
+    /// Ready in the listing while it is grouped by tags.
+    var tagGroups: [TagGroup] { listing.tagGroups ?? Self.tags(items) }
     /// The sections of every other grouping.
     var itemGroups: [(label: String, items: [FileItem])] { listing.itemGroups }
 
-    private struct Listing {
+    fileprivate struct Listing {
         var items: [FileItem] = []
         var index: [URL: Int] = [:]
         var folders: [FileItem] = []
         var files: [FileItem] = []
         var dateGroups: [(label: String, items: [FileItem])] = []
-        var tagGroups: [TagGroup] = []
+        var tagGroups: [TagGroup]?
         var itemGroups: [(label: String, items: [FileItem])] = []
         var treeRows: [TreeRow] = []
         var treeIndex: [URL: Int] = [:]
@@ -416,12 +430,12 @@ final class BrowserModel: ObservableObject {
             backStack.append(directory)
             forwardStack.removeAll()
         }
+        let direction = Arrival.Direction(from: directory, to: target)
         directory = target
         selection = []
         filter = ""
         store?.addRecent(target)
-        startWatching()
-        Task { await reload() }
+        openDirectory(direction)
     }
 
     /// The drive this folder is on got another path.
@@ -436,8 +450,7 @@ final class BrowserModel: ObservableObject {
         guard moved(directory) != directory else { return }
         directory = moved(directory)
         guard hasLoadedOnce else { return }
-        startWatching()
-        Task { await reload() }
+        openDirectory()
     }
 
     func goBack() {
@@ -445,8 +458,7 @@ final class BrowserModel: ObservableObject {
         forwardStack.append(directory)
         directory = url
         selection = []
-        startWatching()
-        Task { await reload() }
+        openDirectory(.back)
     }
 
     func goForward() {
@@ -454,8 +466,7 @@ final class BrowserModel: ObservableObject {
         backStack.append(directory)
         directory = url
         selection = []
-        startWatching()
-        Task { await reload() }
+        openDirectory(.forward)
     }
 
     func goUp() {
@@ -622,13 +633,8 @@ final class BrowserModel: ObservableObject {
             await loadTree()
             guard token == loadToken else { return }
         }
-        if let wanted = selectOnceListed {
-            selectOnceListed = nil
-            if wanted.folder == url.standardizedFileURL, selection.allSatisfy({ $0.standardizedFileURL.path == wanted.path }),
-               let item = loaded.first(where: { $0.url.standardizedFileURL.path == wanted.path }) {
-                selectFromKeyboard(item.url)
-            }
-        }
+        selectWanted(among: loaded)
+        selectOnceListed = nil
         // Items that left the folder (trashed, moved, renamed) must not stay
         // selected, or the next action would target paths that no longer exist.
         if !selection.isEmpty {
@@ -657,6 +663,63 @@ final class BrowserModel: ObservableObject {
             guard token == loadToken else { return }
         }
         await readDeferredTags(of: loaded, token: token)
+    }
+
+    /// Selects what `goUp` or `selectWhenListed` asked for, if these items have it.
+    private func selectWanted(among items: [FileItem]) {
+        guard let wanted = selectOnceListed, wanted.folder == directory.standardizedFileURL,
+              selection.allSatisfy({ $0.standardizedFileURL.path == wanted.path }),
+              let item = items.first(where: { $0.url.standardizedFileURL.path == wanted.path }) else { return }
+        selectOnceListed = nil
+        selectFromKeyboard(item.url)
+    }
+
+    // MARK: - Folders listed before
+
+    /// What the order and the sections of a listing depend on, besides its items.
+    fileprivate struct Arrangement: Equatable {
+        let key: SortKey, ascending: Bool, grouping: Grouping, mixed: Bool
+    }
+
+    /// The arrangement now; `nil` where the listing also depends on something else: the
+    /// open folders of a tree, a filter, a comparison, or today's date.
+    private var arrangement: Arrangement? {
+        guard viewMode != .tree, matches.isEmpty, filter.isEmpty,
+              ![.date, .modified, .added].contains(grouping) else { return nil }
+        return Arrangement(key: sortKey, ascending: sortAscending, grouping: grouping, mixed: grouping == .none && viewMode == .icons)
+    }
+
+    /// Fills the pane with the items the folder had last time, while `reload` looks for
+    /// changes. Going back, or between two folders, then needs no wait at all.
+    private func showRemembered() {
+        guard !listsDrives, !listsTagged, rawItems.isEmpty,
+              let known = RecentListings.shared.listing(of: directory, showHidden: showHidden),
+              neededDetails.isSubset(of: known.details) else { return }
+        rawItems = known.items
+        loadedDetails = known.details
+        listingChanges.send()
+        if let arranged = known.arranged, known.arrangement == arrangement {
+            // One still on its way, such as for a filter just cleared, knows no items yet.
+            preparation?.cancel()
+            preparation = nil
+            arrive()
+            listing = arranged
+            selectWanted(among: known.items)
+        } else { resort() }
+    }
+
+    private func remember() {
+        guard !listsDrives, !listsTagged, hasLoadedOnce else { return }
+        let arrangement = arrangement
+        RecentListings.shared.note(.init(items: rawItems, details: loadedDetails ?? [], arrangement: arrangement,
+                                         arranged: arrangement == nil ? nil : listing), of: directory, showHidden: showHidden)
+    }
+
+    /// The listing about to be shown is the first one of the folder just opened.
+    private func arrive() {
+        guard let direction = pendingArrival else { return }
+        pendingArrival = nil
+        arrival = Arrival(direction: direction)
     }
 
     /// Tags of the privacy-guarded folders in this listing, filled in once the
@@ -785,14 +848,16 @@ final class BrowserModel: ObservableObject {
             let treeIndex = Dictionary(rowsOfTree.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { first, _ in first })
             guard !Task.isCancelled else { return nil }
             return Listing(items: sorted, index: index, folders: sorted.filter(\.isBrowsable), files: files,
-                           dateGroups: group == .date ? Self.dates(sorted) { $0.created ?? $0.modified } : [], tagGroups: Self.tags(sorted),
+                           dateGroups: group == .date ? Self.dates(sorted) { $0.created ?? $0.modified } : [], tagGroups: group == .tags ? Self.tags(sorted) : nil,
                            itemGroups: Self.sections(sorted, by: group), treeRows: rowsOfTree, treeIndex: treeIndex)
         }
         preparation = task
         return Task { [weak self] in
             guard let result = await task.value, !task.isCancelled, self?.revision == id else { return }
+            self?.arrive()
             self?.listing = result
             self?.preparation = nil
+            self?.remember()
         }
     }
 
@@ -848,6 +913,77 @@ final class BrowserModel: ObservableObject {
                 self.watchSource = source
             }
         }
+    }
+}
+
+/// How a pane got to the folder it shows.
+struct Arrival: Equatable {
+    enum Direction {
+        /// Deeper into the folders or ahead in the history, and the way back.
+        case forward, back
+        /// To a folder somewhere else.
+        case elsewhere
+
+        init(from old: URL, to new: URL) {
+            let (old, new) = (old.standardizedFileURL.path, new.standardizedFileURL.path)
+            func holds(_ folder: String, _ item: String) -> Bool { item.hasPrefix(folder == "/" ? folder : folder + "/") }
+            self = holds(old, new) ? .forward : holds(new, old) ? .back : .elsewhere
+        }
+    }
+
+    let id = UUID()
+    var direction = Direction.elsewhere
+}
+
+/// The folders listed last, in any window. They are only shown until the folder has
+/// been read again, so what is kept here can be out of date but never stays so.
+@MainActor
+private final class RecentListings {
+    static let shared = RecentListings()
+    private static let maxFolders = 40, maxItems = 40_000
+
+    struct Entry {
+        let items: [FileItem]
+        let details: Set<SortKey>
+        let arrangement: BrowserModel.Arrangement?
+        let arranged: BrowserModel.Listing?
+    }
+    private struct Key: Hashable { let path: String, showHidden: Bool }
+
+    private var entries: [Key: Entry] = [:]
+    /// The one used last at the end.
+    private var order: [Key] = []
+    private var count = 0
+
+    func listing(of folder: URL, showHidden: Bool) -> Entry? {
+        let key = Key(path: folder.path, showHidden: showHidden)
+        guard let entry = entries[key] else { return nil }
+        order.removeAll { $0 == key }
+        order.append(key)
+        return entry
+    }
+
+    func note(_ entry: Entry, of folder: URL, showHidden: Bool) {
+        let key = Key(path: folder.path, showHidden: showHidden)
+        forget(key)
+        // An empty folder is read at once, and one that can't be read looks empty too.
+        guard !entry.items.isEmpty, entry.items.count <= Self.maxItems else { return }
+        entries[key] = entry
+        order.append(key)
+        count += entry.items.count
+        while order.count > Self.maxFolders || count > Self.maxItems { forget(order[0]) }
+    }
+
+    func removeAll() {
+        entries = [:]
+        order = []
+        count = 0
+    }
+
+    private func forget(_ key: Key) {
+        guard let old = entries.removeValue(forKey: key) else { return }
+        count -= old.items.count
+        order.removeAll { $0 == key }
     }
 }
 
