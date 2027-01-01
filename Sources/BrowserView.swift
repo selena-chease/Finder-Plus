@@ -1776,6 +1776,15 @@ struct BrowserPane: View {
     }
 
     var body: some View {
+        keyboardPane(observedPane(paneContent))
+            .takesFiles(Rectangle(), filled: false) { urls in
+                let copy = NSEvent.modifierFlags.contains(.option)
+                window.drop(urls, onto: browser.directory, copy: copy)
+                return true
+            }
+    }
+
+    private var paneContent: some View {
         ZStack {
             Theme.windowBG
                 .onTapGesture(perform: deselect)
@@ -1821,102 +1830,115 @@ struct BrowserPane: View {
         }
         .focusable()
         .focused($hasKeyboard)
-        .onChange(of: browser.selection) { _, selection in
-            // The tree takes the keyboard by itself; icons and the list do it on a click.
-            guard isFocused, window.peekState == nil, !selection.isEmpty, browser.viewMode == .columns || browser.viewMode == .gallery else { return }
-            // The filter being typed hid some of what was selected.
-            guard !(browser.isFiltering && Keyboard.isTyping) else { return }
-            hasKeyboard = true
-        }
         .focusEffectDisabled()
         // An opened folder and a pane reached with Tab can be used from the keyboard at once.
         .onAppear(perform: takeKeyboard)
-        .onChange(of: browser.directory) { _, _ in takeKeyboard() }
-        .onChange(of: isFocused) { _, _ in if NSApp.currentEvent?.type == .keyDown { takeKeyboard() } }
-        // The table takes the keyboard with it when another view replaces it.
-        .onChange(of: browser.viewMode) { _, _ in if !Keyboard.isTyping { takeKeyboardBack() } }
-        // A table gets it back from Peek.
-        .onChange(of: window.peekState == nil) { _, closed in if closed, !window.peekOpenedFromTable { takeKeyboardBack() } }
-        .onChange(of: renamingURL == nil) { _, ended in if ended { takeKeyboardBack() } }
-        .onChange(of: window.filesFocusRequest) { _, request in
-            guard let request, isFocused else { return }
-            takeKeyboardFromFilter(selectsFirst: request.selectsFirst)
-        }
-        .onChange(of: browser.renameRequest) { _, request in
-            guard let request else { return }
-            browser.renameRequest = nil
-            window.focusedPaneIndex = paneIndex
-            // A name still being typed for another item is kept, not dropped.
-            if renamingURL != nil, renamingURL != request { commitRename() }
-            browser.selection = [request]
-            renameText = request.lastPathComponent
-            renamingURL = request
-            // The name field only exists for an icon on screen.
-            browser.reveal = RevealRequest(url: request)
-        }
-        .onKeyPress(phases: [.down, .repeat], action: navigate)
-        .onKeyPress(.space) {
-            guard isFocused, window.peekState == nil, !window.showSearch, renamingURL == nil, !Keyboard.isTyping else { return .ignored }
-            let listed = browser.viewMode == .columns ? columns.typingItems(in: browser) : browser.visibleItems
-            if browser.continuesTyping(with: " ", among: listed) {
-                type(" ")
-                return .handled
+    }
+
+    private func observedPane<Content: View>(_ content: Content) -> some View {
+        content
+            .onChange(of: browser.selection) { _, selection in
+                // The tree takes the keyboard by itself; icons and the list do it on a click.
+                guard isFocused, window.peekState == nil, !selection.isEmpty, browser.viewMode == .columns || browser.viewMode == .gallery else { return }
+                // The filter being typed hid some of what was selected.
+                guard !(browser.isFiltering && Keyboard.isTyping) else { return }
+                hasKeyboard = true
             }
-            // The first one as listed: a set has no order of its own.
-            guard let url = browser.selectedItems.first?.url ?? browser.selection.first else { return .ignored }
-            window.quickPreview(url: url, in: browser)
-            return .handled
-        }
-        .onKeyPress(.return) {
-            guard !Keyboard.isTyping else { return .ignored }
-            if isFocused, browser.selection.count > 1, renamingURL == nil {
-                window.batchRename(Array(browser.selection))
-                return .handled
+            .onChange(of: browser.directory) { _, _ in takeKeyboard() }
+            .onChange(of: isFocused) { _, _ in if NSApp.currentEvent?.type == .keyDown { takeKeyboard() } }
+            // The table takes the keyboard with it when another view replaces it.
+            .onChange(of: browser.viewMode) { _, _ in if !Keyboard.isTyping { takeKeyboardBack() } }
+            // A table gets it back from Peek.
+            .onChange(of: window.peekState == nil) { _, closed in if closed, !window.peekOpenedFromTable { takeKeyboardBack() } }
+            .onChange(of: renamingURL == nil) { _, ended in if ended { takeKeyboardBack() } }
+            .onChange(of: window.filesFocusRequest) { _, request in
+                guard let request, isFocused else { return }
+                takeKeyboardFromFilter(selectsFirst: request.selectsFirst)
             }
-            guard isFocused, renamingURL == nil, browser.selection.count == 1, let url = browser.selection.first,
-                  let item = browser.item(for: url) ?? DirectoryLoader.item(url) else { return .ignored }
-            // Edit the on-disk name: the display name can hide the extension.
-            if browser.viewMode == .icons {
-                renameText = url.lastPathComponent
-                renamingURL = url
+            .onChange(of: browser.renameRequest) { _, request in
+                guard let request else { return }
+                browser.renameRequest = nil
+                window.focusedPaneIndex = paneIndex
+                // A name still being typed for another item is kept, not dropped.
+                if renamingURL != nil, renamingURL != request { commitRename() }
+                browser.selection = [request]
+                renameText = request.lastPathComponent
+                renamingURL = request
                 // The name field only exists for an icon on screen.
-                browser.reveal = RevealRequest(url: url)
-            } else {
-                window.sheet = .rename(item)
+                browser.reveal = RevealRequest(url: request)
             }
+    }
+
+    private func keyboardPane<Content: View>(_ content: Content) -> some View {
+        content
+            .onKeyPress(phases: [.down, .repeat], action: navigate)
+            .onKeyPress(.space, action: handleSpaceKey)
+            .onKeyPress(.return, action: handleReturnKey)
+            .onKeyPress(.escape, action: handleEscapeKey)
+            .onKeyPress(keys: Self.deleteKeys, action: handleDeleteKey)
+            .onKeyPress(keys: [.tab], action: handleTabKey)
+    }
+
+    private func handleSpaceKey() -> KeyPress.Result {
+        guard isFocused, window.peekState == nil, !window.showSearch, renamingURL == nil, !Keyboard.isTyping else { return .ignored }
+        let listed = browser.viewMode == .columns ? columns.typingItems(in: browser) : browser.visibleItems
+        if browser.continuesTyping(with: " ", among: listed) {
+            type(" ")
             return .handled
         }
-        .onKeyPress(.escape) {
-            guard isFocused, renamingURL != nil || !Keyboard.isTyping else { return .ignored }
-            if renamingURL != nil {
-                renamingURL = nil
-            } else if browser.selection.isEmpty, browser.isFiltering {
-                browser.endFilter()
-            } else {
-                browser.selection = []
-            }
+        // The first one as listed: a set has no order of its own.
+        guard let url = browser.selectedItems.first?.url ?? browser.selection.first else { return .ignored }
+        window.quickPreview(url: url, in: browser)
+        return .handled
+    }
+
+    private func handleReturnKey() -> KeyPress.Result {
+        guard !Keyboard.isTyping else { return .ignored }
+        if isFocused, browser.selection.count > 1, renamingURL == nil {
+            window.batchRename(Array(browser.selection))
             return .handled
         }
-        .onKeyPress(keys: Self.deleteKeys) { press in
-            // While a name is typed, `⌘⌫` deletes text and must not touch the file.
-            guard isFocused, renamingURL == nil, !Keyboard.isTyping, press.modifiers.contains(.command) else { return .ignored }
-            if window.isTrash(browser.directory) { window.putBack(Array(browser.selection)) }
-            else { window.trash(urls: Array(browser.selection)) }
+        guard isFocused, renamingURL == nil, browser.selection.count == 1, let url = browser.selection.first,
+              let item = browser.item(for: url) ?? DirectoryLoader.item(url) else { return .ignored }
+        // Edit the on-disk name: the display name can hide the extension.
+        if browser.viewMode == .icons {
+            renameText = url.lastPathComponent
+            renamingURL = url
+            // The name field only exists for an icon on screen.
+            browser.reveal = RevealRequest(url: url)
+        } else {
+            window.sheet = .rename(item)
+        }
+        return .handled
+    }
+
+    private func handleEscapeKey() -> KeyPress.Result {
+        guard isFocused, renamingURL != nil || !Keyboard.isTyping else { return .ignored }
+        if renamingURL != nil {
+            renamingURL = nil
+        } else if browser.selection.isEmpty, browser.isFiltering {
+            browser.endFilter()
+        } else {
+            browser.selection = []
+        }
+        return .handled
+    }
+
+    private func handleDeleteKey(_ press: KeyPress) -> KeyPress.Result {
+        // While a name is typed, `⌘⌫` deletes text and must not touch the file.
+        guard isFocused, renamingURL == nil, !Keyboard.isTyping, press.modifiers.contains(.command) else { return .ignored }
+        if window.isTrash(browser.directory) { window.putBack(Array(browser.selection)) }
+        else { window.trash(urls: Array(browser.selection)) }
+        return .handled
+    }
+
+    private func handleTabKey(_ press: KeyPress) -> KeyPress.Result {
+        guard renamingURL == nil, !press.modifiers.contains(.control), !press.modifiers.contains(.command) else { return .ignored }
+        if window.paneLayout != .single {
+            window.cyclePaneFocus()
             return .handled
         }
-        .onKeyPress(keys: [.tab]) { press in
-            guard renamingURL == nil, !press.modifiers.contains(.control), !press.modifiers.contains(.command) else { return .ignored }
-            if window.paneLayout != .single {
-                window.cyclePaneFocus()
-                return .handled
-            }
-            return .ignored
-        }
-        .takesFiles(Rectangle(), filled: false) { urls in
-            let copy = NSEvent.modifierFlags.contains(.option)
-            window.drop(urls, onto: browser.directory, copy: copy)
-            return true
-        }
+        return .ignored
     }
 
     /// The Delete key types U+007F, while SwiftUI's `.delete` is U+0008.

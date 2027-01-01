@@ -853,8 +853,15 @@ final class AppStore: ObservableObject {
 
     /// The rows under Locations in their default order. The iPhone is listed only while it is connected.
     func locationRows(phoneConnected: Bool) -> [String] {
-        (showAirDrop ? [Self.airDropRow] : []) + ["applications"] + (iCloudDrive == nil ? [] : ["icloud"]) + userFolders.map { "user:" + $0.path }
-            + (phoneConnected ? ["iphone"] : []) + ["trash"] + customLocationPaths.map { "custom:" + $0 }
+        var rows: [String] = []
+        if showAirDrop { rows.append(Self.airDropRow) }
+        rows.append("applications")
+        if iCloudDrive != nil { rows.append("icloud") }
+        rows.append(contentsOf: userFolders.map { "user:" + $0.path })
+        if phoneConnected { rows.append("iphone") }
+        rows.append("trash")
+        rows.append(contentsOf: customLocationPaths.map { "custom:" + $0 })
+        return rows
     }
 
     /// Whether a path is on a drive that is mounted now, from what macOS last
