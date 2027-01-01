@@ -487,6 +487,13 @@ struct ComputerDrivesView: View {
         }
     }
 
+    private func selectTile(_ item: FileItem) {
+        model.selection = [item.url]
+        model.anchor = item.url
+        model.cursor = (item.url, 0)
+        hasKeyboard = true
+    }
+
     private func tile(_ item: FileItem) -> some View {
         let isSelected = model.selection.contains(item.url)
         return VStack(spacing: 8) {
@@ -515,14 +522,10 @@ struct ComputerDrivesView: View {
         .fileOSCard(selected: isSelected && !FinderSelection.isOn, chrome: store.showItemCards)
         .contentShape(Rectangle())
         .onClick(
-            select: {
-                model.selection = [item.url]
-                model.anchor = item.url
-                model.cursor = (item.url, 0)
-                hasKeyboard = true
-            },
+            select: { selectTile(item) },
             open: { window.open([item.url], in: model) }
         )
+        .selectsOnContextClick(item, in: model) { selectTile(item) }
         .contextMenu { DriveMenuItems(items: [item]) }
         .takesFiles(into: item, in: model, window)
     }

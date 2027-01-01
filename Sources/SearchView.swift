@@ -816,15 +816,19 @@ struct InlineSearchView: View {
                         if view == .list {
                             LazyVStack(spacing: 5) {
                                 ForEach(items) { item in
-                                    interactive(SearchRowView(result: item, term: request.term, selected: item.id == selectedID, model: model) { reveal(item) }, item)
+                                    interactive(SearchRowView(result: item, term: request.term, selected: item.id == selectedID, model: model) { reveal(item) }
+                                        .outlinedOnContextClick(cornerRadius: Theme.cardRadius) { item.id == selectedID }, item)
                                 }
                             }
                             .padding(.horizontal, 14)
                         } else {
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: view == .icons ? 220 : 155), spacing: 10)], spacing: 10) {
                                 ForEach(items) { item in
-                                    if view == .icons { interactive(SearchCard(result: item, selected: item.id == selectedID), item) }
-                                    else { interactive(SearchMediaCard(result: item, selected: item.id == selectedID), item) }
+                                    Group {
+                                        if view == .icons { interactive(SearchCard(result: item, selected: item.id == selectedID), item) }
+                                        else { interactive(SearchMediaCard(result: item, selected: item.id == selectedID), item) }
+                                    }
+                                    .selectsOnContextClick(isSelected: { item.id == selectedID }) { selectedID = item.id }
                                 }
                             }
                             .padding(.horizontal, 14)

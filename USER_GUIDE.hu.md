@@ -133,6 +133,13 @@ Az új lap alapesetben az aktív panel másolata: ugyanaz a mappa, ugyanazzal a 
 
 Ikonnézetben az üres területről indított húzás minden elemet kijelöl, amelyet a téglalap érint. A húzott elem ikonja akkora marad, mint a nézetben, és több elem az egymáshoz képesti helyét is megtartja. Üres területnek számít a kártyákon az ikon és a név körüli margó is. A **Hagyományos Finder** mappaikonokkal a kijelölés is olyan, mint a Finderben: szürke lap az ikon és színes sáv a név mögött. A **⇧** megtartja a korábbi kijelölést, a **⌘** megfordítja az érintett elemekét; a nézet szélénél a mappa magától gördül.
 
+A jobb gombos kattintás, vagy a kattintás lenyomott **⌃** billentyűvel, úgy működik, mint a Finderben:
+
+- **Kijelölt elemen:** a menü minden kijelölt elemre vonatkozik.
+- **Más elemen, ikon- vagy galérianézetben:** csak azt az elemet jelöli ki. Lenyomott **⌘** billentyűvel a kijelölés nem változik.
+- **Más elemen, listában, oszlopokban vagy fában:** a kijelölés nem változik. A menü csak arra az elemre vonatkozik, amelyre kattintott; ezt keret jelzi, amíg a menü nyitva van.
+- **Üres területen:** a kijelölés nem változik, és a menü a mappára vonatkozik.
+
 A kijelölés billentyűzettel is mozgatható, és a nézet követi:
 
 - **Nyilak:** a szomszédos elemre lépnek. Listában és fában a ↑ és ↓, galériában a ← és →, oszlopokban a ← és → a szülő-, illetve az almappába visz.

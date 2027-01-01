@@ -1,5 +1,11 @@
 # Changes
 
+## Right-clicking an item, 1 January 2027
+
+- A right-click changes the selection as it does in Finder. In **Icons** and **Gallery**, and on the drives of the Computer page, it selects the item. Until now the item was not marked, and other files could stay selected.
+- In **List** and **Columns** the selection stays as it is, and the item you right-clicked gets an outline while its menu is open, as it already did in **Tree**.
+- The search results do the same: cards are selected, rows get an outline.
+
 ## History, 1 January 2027
 
 - New page: **History** lists the last 50 file operations of the window, newest first, with the time and the files. Open it with **Edit → Show History**, **⌥⌘Z** or from **Tools** in the sidebar.

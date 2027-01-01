@@ -138,6 +138,7 @@ For each, answer yes or no with evidence:
 | FX-08 | `⇧⌘N`, `⌘T`, `⌘W`, `⌘1`–`⌘4`, Space, Return | `⌘3` is Gallery and `⌘4` is Columns here, the reverse of Finder. Record as a decision for the user |
 | FX-09 | Right-click a file inside a multi-selection | Acts on the whole selection in Icons, List, Tree and Gallery. *Suspected bug:* Columns still passes only the clicked file (`BrowserView.swift:1579`) |
 | FX-10 | `⇧⌘D`, `⌃⌘A`, `⌃⌘N` | Duplicate, Make Alias, New Folder with Selection. In Finder, `⌘D` duplicates; here it toggles Dual Pane. Record as a decision |
+| FX-11 | Right-click a file outside the selection | As in Finder: Icons and Gallery select it; List, Columns and Tree keep the selection and outline the file while the menu is open |
 
 FX-01 and FX-02 are already on the roadmap. Report them once as confirmed, not as new bugs. **FX-09 matters most:** a menu that acts on fewer or more files than are highlighted is a FAIL.
 

@@ -133,6 +133,13 @@ By default, a new tab is a copy of the active pane: the same folder in the same 
 
 In icon view, dragging from empty space selects every item the rectangle touches. The icon you drag keeps its size, and several items keep their positions relative to each other. The margin around the icon and name on a card also counts as empty space. With **Traditional Finder** folder icons, the selection looks like Finder's too: a gray plate behind the icon and a colored bar behind the name. **⇧** keeps the previous selection, and **⌘** inverts the items touched. The folder scrolls by itself at the edge of the view.
 
+A right-click, or a click with **⌃** held, works as in Finder:
+
+- **On a selected item:** the menu is for everything that is selected.
+- **On another item in Icons or Gallery:** selects that item alone. With **⌘** held, the selection stays as it is.
+- **On another item in List, Columns or Tree:** the selection stays as it is. The menu is only for the item you clicked, which has an outline while the menu is open.
+- **On empty space:** the selection stays as it is, and the menu is for the folder.
+
 You can also move the selection with the keyboard, and the view follows it:
 
 - **Arrow keys:** move to the neighboring item. Use ↑ and ↓ in List and Tree, and ← and → in Gallery. In Columns, ← and → go to the parent folder and into the subfolder.

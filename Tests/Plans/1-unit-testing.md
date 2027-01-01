@@ -552,6 +552,10 @@ No case here sends anything to the Trash.
 | QK-11 | Create PDF with a password-protected PDF | Refused with a reason; no PDF | ✓ |
 | QK-12 | Two workflows with similar names, one turned off | Only the one with exactly that name is hidden | ✓ |
 | QK-13 | Convert in the context menu of a picture | Convert Images and Reduce File Size | ✓ |
+| CC-01 | Right-click in Icons: on an item with nothing selected, inside a selection, outside it with `⌃`-click, `⌘` and `⇧`; a plain click | The item is selected alone; a selection that has it stays, and so does any with `⌘`; a plain click is not taken for one | ✓ |
+| CC-02 | The same in Gallery | The same | ✓ |
+| CC-03 | Right-click in List, outside and inside a selection of two | The selection stays; the item outside has an outline until the menu closes, the one inside has none | ✓ |
+| CC-04 | The same in Columns | The same | ✓ |
 | CM-01 | Context menu of a folder, two folders, a file, a folder and a file | Open in with New Window, New Tab and New Panel, for folders only | ✓ |
 | CM-02 | Context menu of a file | The commands in their order and groups, with the row of tags; both commands of Convert dimmed for a text | ✓ |
 | CM-03 | Advanced Operations of a file, of a folder and a file, of folders | Flat Copy only for the two; no such submenu for folders alone | ✓ |

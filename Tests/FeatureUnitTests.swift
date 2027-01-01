@@ -72,6 +72,7 @@ import UniformTypeIdentifiers
         try await sidebarDrops(store, in: folder("sidebardrops", in: root))
         try await springLoading(store, in: folder("spring", in: root))
         try await contextMenu(store, in: folder("contextmenu", in: root))
+        try await contextClick(store, in: folder("contextclick", in: root))
         try await tagPage(store, in: folder("tagpage", in: root))
         try await tagFiles(store, in: folder("tagfiles", in: root))
         try await tagDrops(store, in: folder("tagdrops", in: root))
@@ -2081,6 +2082,78 @@ import UniformTypeIdentifiers
         w.selection = .home
         w.tagged.selection = []
         panel.contentView = nil
+    }
+
+    /// What a right-click does to the selection, in each view, as measured in Finder.
+    @MainActor static func contextClick(_ store: AppStore, in root: URL) async throws {
+        for name in ["a.txt", "b.txt", "c.txt", "d.txt"] { try file(name, in: root) }
+        try folder("sub", in: root)
+        let w = await window(store, at: root), browser = w.focusedBrowser
+        let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.contentView = NSHostingView(rootView: BrowserContainerView().environmentObject(w).environmentObject(store).environmentObject(FolderStats()))
+        defer { panel.contentView = nil }
+        func url(_ name: String) -> URL { browser.items.first { $0.name == name }!.url }
+        func selected() -> [String] { browser.selection.map(\.lastPathComponent).sorted() }
+        func source(_ name: String) -> DragSourceView? {
+            DragSourceView.live.allObjects.first { $0.window === panel && $0.browser === browser && $0.url == url(name) && $0.bounds.width > 0 }
+        }
+        func picture() -> Data? {
+            guard let view = panel.contentView, let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
+            view.cacheDisplay(in: view.bounds, to: image)
+            return image.tiffRepresentation
+        }
+        /// The selection while the menu of the item is open.
+        func open(_ name: String, _ flags: NSEvent.ModifierFlags = [], type: NSEvent.EventType = .rightMouseDown) async -> [String] {
+            guard let source = source(name),
+                  let event = NSEvent.mouseEvent(with: type, location: source.convert(NSPoint(x: source.bounds.midX, y: source.bounds.midY), to: nil),
+                                                 modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                                                 context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { return ["no event"] }
+            ContextClickView.menuOpened(by: event)
+            try? await Task.sleep(for: .milliseconds(150))
+            return selected()
+        }
+        func select(_ names: [String]) async {
+            browser.selection = Set(names.map(url))
+            browser.anchor = names.last.map(url)
+            try? await Task.sleep(for: .milliseconds(400))
+        }
+        for (id, mode) in [("CC-01", ViewMode.icons), ("CC-02", .gallery)] {
+            browser.viewMode = mode
+            guard await Unit.settle(4, { source("d.txt") != nil && source("sub") != nil }) else { Unit.check(id, false, "no items"); continue }
+            try? await Task.sleep(for: .milliseconds(300))
+            await select([])
+            var got = [await open("a.txt")]
+            ContextClickView.menuClosed()
+            got.append(selected())
+            await select(["b.txt", "c.txt"])
+            got.append(await open("c.txt"))
+            got.append(await open("d.txt", .command))
+            got.append(await open("sub", .control, type: .leftMouseDown))
+            await select(["a.txt", "b.txt"])
+            got.append(await open("d.txt", .shift))
+            await select(["a.txt", "b.txt"])
+            // A plain click opens no menu of an item.
+            got.append(await open("d.txt", type: .leftMouseDown))
+            ContextClickView.menuClosed()
+            Unit.check(id, got == [["a.txt"], ["a.txt"], ["b.txt", "c.txt"], ["b.txt", "c.txt"], ["sub"], ["d.txt"], ["a.txt", "b.txt"]], got)
+        }
+        for (id, mode) in [("CC-03", ViewMode.list), ("CC-04", .columns)] {
+            browser.viewMode = mode
+            guard await Unit.settle(4, { source("d.txt") != nil && source("sub") != nil }) else { Unit.check(id, false, "no items"); continue }
+            await select(["b.txt", "c.txt"])
+            try? await Task.sleep(for: .milliseconds(500))
+            let before = picture()
+            let other = await open("d.txt"), outlined = picture()
+            ContextClickView.menuClosed()
+            try? await Task.sleep(for: .milliseconds(150))
+            let after = picture()
+            let inside = await open("c.txt"), plain = picture()
+            ContextClickView.menuClosed()
+            let kept = other == ["b.txt", "c.txt"] && inside == other && selected() == other
+            let marks = before != nil && outlined != before && after == before && plain == before
+            Unit.check(id, kept && marks, [other, inside, [outlined != before, after == before, plain == before]] as [Any])
+        }
     }
 
     /// A tag page in a window that is never shown.

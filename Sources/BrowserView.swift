@@ -2029,6 +2029,8 @@ struct ColumnBrowserView: View {
                                         // Keeps a click from reaching the empty space behind.
                                         .onTapGesture {}
                                         .fileDragSource(item, in: browser, look: DragLook(width: 15, leading: 15)) { choose(item, atColumn: idx, proxy) }
+                                        // The folder whose column is open is filled with the accent already.
+                                        .outlinedOnContextClick(cornerRadius: 6, margin: 5, color: isSelected ? Theme.onAccent : Theme.accent) { browser.selection.contains(item.url) }
                                         .contextMenu { ItemContextMenu(urls: browser.targets(clicked: item.url), browser: browser) }
                                         .takesFiles(into: item, RoundedRectangle(cornerRadius: 6), in: browser, window,
                                                     open: opening(item, atColumn: idx, proxy, isOpen: isNextDir))
@@ -2346,6 +2348,7 @@ private struct IconCell: View, Equatable {
             .onTapGesture(count: 2) { window.open([item.url], in: browser) }
             .fileDragSource(item, in: browser, hitArea: hitArea,
                             look: DragLook(width: width, top: IconHitArea.verticalPadding + hitArea.topGap)) { if !renaming { select() } }
+            .selectsOnContextClick(item, in: browser, hitArea: hitArea, select: select)
             .contextMenu { SelectionContextMenu(url: item.url, browser: browser) }
     }
 
@@ -2742,6 +2745,7 @@ private struct ListCard: View, Equatable {
             .contentShape(Rectangle())
             .onTapGesture(count: 2, perform: open)
             .fileDragSource(item, in: browser, look: DragLook(width: 28, leading: 12, nameSize: 12.5, corner: 5, tint: tint), select: select)
+            .outlinedOnContextClick(cornerRadius: Theme.cardRadius) { browser.selection.contains(item.url) }
             .contextMenu { SelectionContextMenu(url: item.url, browser: browser) }
             .takesFiles(into: item, in: browser, window)
     }
