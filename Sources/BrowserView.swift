@@ -258,6 +258,8 @@ struct AppHeaderBar: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: titlebarHeight)
+            .contentShape(Rectangle())
+            .onTapGesture(count: 2) { NSApp.keyWindow?.titlebarDoubleClick() }
             .background(WindowTitlebarMetricsReader(titlebarHeight: $titlebarHeight))
             .help(currentLocationHelp)
 
@@ -338,6 +340,17 @@ struct AppHeaderBar: View {
         }
         // Only the search field gives way, and only once the menus no longer do.
         .onGeometryChange(for: Bool.self) { $0.size.width < 770 } action: { narrow = $0 }
+    }
+}
+
+private extension NSWindow {
+    /// What a double click on a title bar does, as chosen in System Settings › Desktop & Dock.
+    func titlebarDoubleClick() {
+        switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
+        case "None": break
+        case "Minimize": performMiniaturize(nil)
+        default: performZoom(nil)
+        }
     }
 }
 

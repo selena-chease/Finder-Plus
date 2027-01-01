@@ -90,7 +90,7 @@ struct FileTreeView: View {
                         .rotationEffect(.degrees(row.isExpanded ? 90 : 0))
                         .animation(Theme.motion(.easeInOut(duration: 0.15)), value: row.isExpanded)
                         .frame(width: 16, height: 18)
-                        .contentShape(Rectangle())
+                        .contentShape(Rectangle().inset(by: -2))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(L10n.ui(row.isExpanded ? "Collapse" : "Expand", store.locale) + " " + row.item.name)

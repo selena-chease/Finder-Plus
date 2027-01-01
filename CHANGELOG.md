@@ -1,5 +1,13 @@
 # Changes
 
+## Selecting, dragging and the title bar, 1 January 2027
+
+- Files dragged across the sidebar only mark the row they are over. Until now a row they had passed could stay marked, open its folder later, and open it again whenever the sidebar was shown.
+- **⇧**-click also makes a selected range shorter, in icons, list, columns and gallery, as it already did in the tree. What was added with **⌘** stays selected.
+- A double click on the title bar fills the screen, or does what is chosen under **System Settings → Desktop & Dock**.
+- **View → Show Preview** is dimmed on Home and in the tools, where there is no inspector.
+- The small buttons for removing a tag, for the month in the calendar widget and for opening a folder in the tree are easier to hit. The calendar's have a tooltip.
+
 ## Pages and search in tabs, 1 January 2027
 
 - Every page except **Home** now opens in a tab: Free Up Space, Space Lens, Synchronization, History, AirDrop, workspaces, collections, All Tags, Markdown files and the rest. The tab bar stays in place, and the tab shows the name and icon of the page.
