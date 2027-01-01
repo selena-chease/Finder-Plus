@@ -265,7 +265,7 @@ Háttérnek kilenc beépített rajz közül választhat (Sarki fény, Rét, Éjf
 
 A Finder Plus kétféleképpen keres: az aktuális mappában közvetlenül a lemezt olvassa végig, minden más esetben a macOS Spotlight indexét kérdezi le. Ezért adhat a két mód eltérő eredményt ugyanarra a szóra.
 
-A keresőt a **⌘K** vagy a **⌘F** nyitja meg. A keresés a gépelés után kb. negyed másodperccel magától indul. A ↑ és ↓ billentyűvel lépkedhet a találatok között, a **Return** megnyitja a kijelöltet, a **⌥Return** a tartalmazó mappában mutatja meg, kijelölve és odagörgetve, a **⌘C** a fájlt vagy mappát másolja, az **Esc** bezárja a keresőt. Ha a keresőmezőben szöveg van kijelölve, a **⌘C** azt másolja. A **Másolás** a találatok helyi menüjében is ott van.
+A keresőt a **⌘F** nyitja meg. A keresés a gépelés után kb. negyed másodperccel magától indul. A ↑ és ↓ billentyűvel lépkedhet a találatok között, a **Return** megnyitja a kijelöltet, a **⌥Return** a tartalmazó mappában mutatja meg, kijelölve és odagörgetve, a **⌘C** a fájlt vagy mappát másolja, az **Esc** bezárja a keresőt. Ha a keresőmezőben szöveg van kijelölve, a **⌘C** azt másolja. A **Másolás** a találatok helyi menüjében is ott van.
 
 ### Keresés az aktuális mappában
 
@@ -280,6 +280,20 @@ Ha egy mappából indítja a keresést, a hatókör alapból maga a mappa („It
 | Milyen a sorrend? | Elöl a mappa közvetlen elemei, azon belül a mappák, majd név szerint. |
 
 A **Fájltartalom** kapcsolóval a szöveges fájlok belsejében is keres. Ilyenkor minden fájlnak az első 100 000 bájtját olvassa be, és csak ezeket a típusokat: txt, md, markdown, swift, py, js, ts, json, xml, yml, yaml, sh, c, h, m, csv, log, toml, html, css. PDF- és Word-fájlok tartalmát ez a mód nem látja; ahhoz az **Összes fájl** hatókör kell.
+
+### A megnyitott mappa szűrése
+
+A **⌘K** hatására a keresőmező keresés helyett a megnyitott mappát szűri. A mappa nézete, sorrendje és csoportosítása megmarad, és csak azok az elemek látszanak, amelyek nevében szerepel a szöveg. A kis- és nagybetű, illetve az ékezet nem számít. Az állapotsor mutatja, mennyi maradt, például „12 / 340 elem”.
+
+A mező elején lévő gomb is vált a kettő között, a keresésre pedig a **⌘F** is visszavált. A beírt szöveg megmarad, így ugyanazt a szót az almappákban is megkeresheti.
+
+- A **Return** vagy a **↓** a fájlokra lép, és kijelöli az elsőt, ha nincs kijelölt elem.
+- Az **Esc** vagy a mezőben lévő × ismét minden fájlt megmutat. Ugyanez történik, ha másik mappát nyit meg.
+- A szűrő által elrejtett elemek kijelölése megszűnik, így egyetlen parancs sem érhet el olyan fájlt, amelyet nem lát.
+- A szűrő csak a megnyitott mappát nézi. A fa nézet a kibontott mappákban is szűr, az oszlopnézet pedig azt az oszlopot szűri, amelyikben a kijelölés van.
+- Több panel esetén mindegyiknek saját szűrője van. A mező az aktív panelét mutatja; a másik szűrt panelt egy címke jelzi a sarokban.
+
+A szűrő mappákban működik. A Kezdőlapon, a számítógép oldalán és a címkék oldalán használja a keresőt.
 
 ### Keresés az egész gépen
 
@@ -876,7 +890,8 @@ A fájlműveletek parancsai a kijelölt elemekre hatnak; szöveg írása közben
 
 | Művelet | Billentyű |
 | --- | --- |
-| Keresés | ⌘K vagy ⌘F |
+| Keresés | ⌘F |
+| A megnyitott mappa szűrése | ⌘K |
 | Ugrás mappára | ⌘L |
 | Vissza, előre, szülőmappa | ⌘\[ , ⌘\] , ⌘↑ |
 | Kezdőlap, a számítógép oldala | ⇧⌘H, ⇧⌘C |

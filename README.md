@@ -114,7 +114,8 @@ open "Finder Plus.app"
 
 | Keys | Action |
 | --- | --- |
-| `⌘F` or `⌘K` | Search |
+| `⌘F` | Search |
+| `⌘K` | Filter the open folder |
 | `Space`, `⌘Y` | Peek, Quick Look |
 | `⌘1` to `⌘5` | Icons, list, gallery, columns, tree |
 | `⌘D` | Split into two panes |

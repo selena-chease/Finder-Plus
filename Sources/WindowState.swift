@@ -546,6 +546,8 @@ final class WindowState: ObservableObject {
     }
     @Published var searchFocusRequest = UUID()
     @Published var searchAction: SearchAction?
+    /// Gives the keyboard from the search field to the files of the active pane.
+    @Published var filesFocusRequest: FilesFocusRequest?
     /// The search field that has the keyboard; Home has one besides that of the header.
     var focusedSearchField: UUID?
     @Published var showNewWorkspace = false
@@ -883,9 +885,47 @@ final class WindowState: ObservableObject {
         activateTab(ordered[next].id)
     }
 
+    /// Whether the search field filters the active pane rather than searching.
+    var isFiltering: Bool { isBrowsingFolder && !showSearch && focusedBrowser.isFiltering }
+
     func focusSearch() {
+        if !showSearch {
+            // What was typed as a filter is searched for.
+            if isFiltering {
+                let term = focusedBrowser.filter
+                focusedBrowser.endFilter()
+                searchTerm = term
+            }
+        }
         showSearch = true
         searchFocusRequest = UUID()
+    }
+
+    /// Lets the search field filter the open folder, by what was being searched for if anything.
+    func focusFilter() {
+        guard isBrowsingFolder else { return }
+        if showSearch {
+            focusedBrowser.startFilter(searchTerm)
+            closeSearch()
+        } else if !isFiltering {
+            focusedBrowser.startFilter()
+        }
+        searchFocusRequest = UUID()
+    }
+
+    /// The button in the search field. Without a text it only changes what the field does.
+    func switchSearchField() {
+        if !isFiltering { focusFilter() }
+        else if focusedBrowser.filterTerm.isEmpty {
+            focusedBrowser.endFilter()
+            searchFocusRequest = UUID()
+        } else { focusSearch() }
+    }
+
+    /// Shows all files again and goes back to them.
+    func closeFilter() {
+        focusedBrowser.endFilter()
+        filesFocusRequest = FilesFocusRequest(selectsFirst: false)
     }
 
     func closeSearch() {

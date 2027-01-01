@@ -80,6 +80,7 @@ final class BrowserModel: ObservableObject {
             } else if oldValue == .tree {
                 treeChildren = [:]
             }
+            if filteredColumn != nil, viewMode != .columns { endFilter() }
             if viewMode != oldValue, [.tree, .columns].contains(oldValue) {
                 // Items inside expanded folders and deeper columns are not visible in the other views.
                 let kept = selection.filter { listing.index[$0] != nil }
@@ -92,7 +93,14 @@ final class BrowserModel: ObservableObject {
     @Published var sortKey: SortKey = .name { didSet { resort(); loadDetails() } }
     @Published var sortAscending = true { didSet { resort() } }
     @Published var grouping: Grouping = .none { didSet { if grouping != oldValue { resort() } } }
+    /// Only items with this in their name are listed. Typed in the search field.
     @Published var filter = "" { didSet { resort() } }
+    /// Whether the search field filters this pane instead of searching.
+    @Published private(set) var isFiltering = false
+    /// The deeper column the filter is for; `nil` when it is for the listing itself.
+    @Published private(set) var filteredColumn: URL?
+    /// The latest sorting and filtering, to wait for.
+    private var sorting: Task<Void, Never>?
     @Published var showHidden = false { didSet { Task { await reload() } } }
     @Published var isLoading = false
     /// Why the open folder shows nothing, when it isn't just empty.
@@ -263,6 +271,8 @@ final class BrowserModel: ObservableObject {
 
     private struct Listing {
         var items: [FileItem] = []
+        /// How many there are without the filter.
+        var total = 0
         var index: [URL: Int] = [:]
         var folders: [FileItem] = []
         var files: [FileItem] = []
@@ -399,7 +409,7 @@ final class BrowserModel: ObservableObject {
         backStack = []
         forwardStack = []
         selection = []
-        if !filter.isEmpty { filter = "" }
+        endFilter()
         let target = url.standardizedFileURL
         guard target != directory.standardizedFileURL else { return }
         hasLoadedOnce = false
@@ -418,7 +428,7 @@ final class BrowserModel: ObservableObject {
         }
         directory = target
         selection = []
-        filter = ""
+        endFilter()
         store?.addRecent(target)
         startWatching()
         Task { await reload() }
@@ -445,6 +455,7 @@ final class BrowserModel: ObservableObject {
         forwardStack.append(directory)
         directory = url
         selection = []
+        endFilter()
         startWatching()
         Task { await reload() }
     }
@@ -454,6 +465,7 @@ final class BrowserModel: ObservableObject {
         backStack.append(directory)
         directory = url
         selection = []
+        endFilter()
         startWatching()
         Task { await reload() }
     }
@@ -478,7 +490,7 @@ final class BrowserModel: ObservableObject {
         }
         selection = [url]
         // The quick filter of a folder that is already open can hide it.
-        if !filter.isEmpty { filter = "" }
+        endFilter()
         if !rawItems.isEmpty { Task { await reload() } }
         selectOnceListed = (directory.standardizedFileURL, url.standardizedFileURL.path)
     }
@@ -769,13 +781,13 @@ final class BrowserModel: ObservableObject {
         let id = UUID()
         revision = id
         let source = matches.isEmpty ? rawItems : rawItems.filter { !matches.contains($0.url) }, key = sortKey, ascending = sortAscending
-        let term = filter.trimmingCharacters(in: .whitespaces)
+        let term = filteredColumn == nil ? filterTerm : ""
         let group = grouping, isTree = viewMode == .tree
         let mixed = grouping == .none && viewMode == .icons && !listsTagged
         let children = treeChildren, expanded = expandedFolders, scattered = listsTagged
         let task = Task.detached(priority: .userInitiated) { () -> Listing? in
             guard !Task.isCancelled else { return nil }
-            let matches = term.isEmpty ? source : source.filter { $0.name.localizedCaseInsensitiveContains(term) }
+            let matches = term.isEmpty ? source : source.filter { $0.matches(filter: term) }
             let sorted = DirectoryLoader.sort(matches, by: key, ascending: ascending, foldersFirst: !mixed)
             guard !Task.isCancelled else { return nil }
             let files = sorted.filter { !$0.isBrowsable }
@@ -784,16 +796,76 @@ final class BrowserModel: ObservableObject {
                                                     filter: term, by: key, ascending: ascending, scattered: scattered) : []
             let treeIndex = Dictionary(rowsOfTree.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { first, _ in first })
             guard !Task.isCancelled else { return nil }
-            return Listing(items: sorted, index: index, folders: sorted.filter(\.isBrowsable), files: files,
+            return Listing(items: sorted, total: source.count, index: index, folders: sorted.filter(\.isBrowsable), files: files,
                            dateGroups: group == .date ? Self.dates(sorted) { $0.created ?? $0.modified } : [], tagGroups: Self.tags(sorted),
                            itemGroups: Self.sections(sorted, by: group), treeRows: rowsOfTree, treeIndex: treeIndex)
         }
         preparation = task
-        return Task { [weak self] in
+        let done = Task { [weak self] in
             guard let result = await task.value, !task.isCancelled, self?.revision == id else { return }
             self?.listing = result
             self?.preparation = nil
+            self?.deselectFilteredOut()
         }
+        sorting = done
+        return done
+    }
+
+    // MARK: - Filter
+
+    /// The filter as it is compared with the names.
+    var filterTerm: String { filter.trimmingCharacters(in: .whitespaces) }
+
+    /// The folder whose items the filter narrows down.
+    var filterTitle: String { filteredColumn?.displayName ?? title }
+
+    /// How many items the filter leaves, and of how many. In the tree and in a
+    /// deeper column it is not the listing alone that is filtered.
+    var filterCount: (shown: Int, total: Int)? {
+        guard !filterTerm.isEmpty, filteredColumn == nil, viewMode != .tree else { return nil }
+        return (items.count, listing.total)
+    }
+
+    /// Lets the search field filter this pane: in column view, the column with the selection.
+    func startFilter(_ text: String = "") {
+        isFiltering = true
+        filteredColumn = viewMode == .columns ? columns?.deeperColumn(in: self) : nil
+        if filter != text { filter = text }
+    }
+
+    func endFilter() {
+        if isFiltering { isFiltering = false }
+        let wasDeeper = filteredColumn != nil
+        if wasDeeper { filteredColumn = nil }
+        if !filter.isEmpty || wasDeeper { filter = "" }
+    }
+
+    /// Waits until the listing shows what was last asked for.
+    func settled() async {
+        while let task = sorting {
+            await task.value
+            if task == sorting { return }
+        }
+    }
+
+    /// Ends the filter if it would hide one of these: something just made must be seen.
+    func endFilter(hiding paths: Set<String>) async {
+        let term = filterTerm
+        guard !term.isEmpty, filteredColumn == nil, !paths.isEmpty,
+              rawItems.contains(where: { !$0.matches(filter: term) && paths.contains($0.url.standardizedFileURL.path) }) else { return }
+        endFilter()
+        await settled()
+    }
+
+    /// Nothing may stay selected out of sight, where ⌘⌫ would still reach it.
+    private func deselectFilteredOut() {
+        guard !filterTerm.isEmpty, !selection.isEmpty else { return }
+        if viewMode == .columns, let columns {
+            columns.deselectFilteredOut(in: self)
+            return
+        }
+        let kept = selection.filter { viewMode == .tree ? listing.treeIndex[$0] != nil : listing.index[$0] != nil }
+        if kept.count != selection.count { selection = kept }
     }
 
     // MARK: - Live refresh (always opens fd off the main thread to avoid TCC/I/O freezes)

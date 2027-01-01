@@ -21,7 +21,7 @@ enum FileTree {
         func visit(_ items: [FileItem], depth: Int, showAll: Bool) {
             for item in DirectoryLoader.sort(items, by: key, ascending: ascending) {
                 if Task.isCancelled { return }
-                let shown = showAll || item.name.localizedCaseInsensitiveContains(term)
+                let shown = showAll || item.matches(filter: term)
                 let isExpanded = item.isBrowsable && expanded.contains(item.url)
                 let position = rows.count
                 rows.append(TreeRow(item: item, depth: depth, isExpanded: isExpanded))

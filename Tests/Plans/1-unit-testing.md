@@ -522,6 +522,17 @@ No case here sends anything to the Trash.
 | SE-08 | Copy in the search results, then after moving to the next one | The selected file or folder is on the clipboard (a private one) | ✓ |
 | SE-09 | Copy with the caret in the search field, with text selected in it, in another field, with search closed | The result only in the first case | ✓ |
 | SE-10 | Show in Folder for a result at the end of a long folder, in every view: the open folder, another one, and one with a quick filter that hides it; also a folder | It is selected and scrolled to | ✓ |
+| FI-01 | ⌘K while searching | The text becomes the filter; search closes | ✓ |
+| FI-02 | Filter by a word with accents in some names | Found without regard to case and accents; counted | ✓ |
+| FI-03 | ⌘F while filtering | The text is searched for; the folder is whole again | ✓ |
+| FI-04 | The button in an empty field, twice | Filter, then search, without a results page | ✓ |
+| FI-05 | Filter with a hidden item selected | Only what is shown stays selected | ✓ |
+| FI-06 | New Folder the filter would hide | Shown and selected; the filter ends | ✓ |
+| FI-07 | Rename an item so that it no longer matches | It leaves the list; the filter stays | ✓ |
+| FI-08 | Open another folder, go back | No filter | ✓ |
+| FI-09 | ⌘K on Home | Nothing | ✓ |
+| FI-10 | Filter with the selection in a deeper column | Only that column is filtered | ✓ |
+| FI-11 | Filter hides the folder whose column is open | Its column closes, nothing is selected | ✓ |
 | PV-01 | Preview UTF-16 text, also with a stray last byte | Readable | ✓ |
 | PV-02 | Preview a binary file named `.txt` | Not shown as text | ✓ |
 | PV-03 | Text of exactly 512 KB; longer, cut inside a letter | Whole; cut, with a note | ✓ |

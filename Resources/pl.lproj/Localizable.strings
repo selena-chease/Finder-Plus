@@ -1168,6 +1168,12 @@
 "Waiting for its folders to be available" = "Czeka, aż foldery będą dostępne";
 "Runs while Finder Plus is open. A missed sync runs at the next start, or as soon as its drive is connected." = "Działa, gdy Finder Plus jest otwarty. Pominięta synchronizacja uruchomi się przy następnym starcie lub po podłączeniu dysku.";
 "In shorter months it runs on the last day." = "W krótszych miesiącach działa ostatniego dnia.";
+"Filter %@" = "Filtruj %@";
+"Close filter" = "Zamknij filtr";
+"%lld of %lld items" = "%lld z %lld elementów";
+"Search instead (⌘F)" = "Szukaj zamiast tego (⌘F)";
+"Filter this folder instead (⌘K)" = "Filtruj ten folder zamiast tego (⌘K)";
+"Filter the open folder by name" = "Filtruj otwarty folder według nazwy";
 "History" = "Historia";
 "Show History" = "Pokaż historię";
 "What this window did with your files, newest first. Undoing an older step also undoes everything after it." = "Co to okno zrobiło z plikami, od najnowszych. Cofnięcie starszego kroku cofa też wszystkie późniejsze.";

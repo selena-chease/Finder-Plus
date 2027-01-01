@@ -1168,6 +1168,12 @@
 "Waiting for its folders to be available" = "正在等待文件夹可用";
 "Runs while Finder Plus is open. A missed sync runs at the next start, or as soon as its drive is connected." = "在 Finder Plus 打开时运行。错过的同步会在下次启动时或驱动器连接后立即运行。";
 "In shorter months it runs on the last day." = "较短的月份在最后一天运行。";
+"Filter %@" = "筛选 %@";
+"Close filter" = "关闭筛选";
+"%lld of %lld items" = "%lld / %lld 项";
+"Search instead (⌘F)" = "改为搜索 (⌘F)";
+"Filter this folder instead (⌘K)" = "改为筛选此文件夹 (⌘K)";
+"Filter the open folder by name" = "按名称筛选打开的文件夹";
 "History" = "历史记录";
 "Show History" = "显示历史记录";
 "What this window did with your files, newest first. Undoing an older step also undoes everything after it." = "此窗口对文件执行的操作，最新的在最前。撤销较早的步骤也会撤销其后的所有步骤。";

@@ -1575,6 +1575,93 @@ import UniformTypeIdentifiers
             && SearchScope.all.title(for: "Trip") == "All files")
         try await copyFromSearch(in: root)
         try await showFromSearch(in: root)
+        try await filterField(in: folder("filter", in: root))
+    }
+
+    @MainActor static func filterField(in root: URL) async throws {
+        let sub = try folder("Résumés", in: root)
+        for name in ["resume old.txt", "Résumé.txt", "photo.png"] { try file(name, in: root) }
+        for name in ["deep resume.txt", "deep photo.png"] { try file(name, in: sub) }
+        let store = AppStore()
+        let w = await window(store, at: root), b = w.focusedBrowser
+        b.viewMode = .list
+        _ = await Unit.settle { b.items.count == 4 }
+        func listed() -> [String] { names(b.items.map(\.url)) }
+
+        // Search stays the default; the filter takes its text and gives it back.
+        let first = !w.isFiltering
+        w.focusSearch()
+        w.searchTerm = "resume"
+        w.focusFilter()
+        await b.settled()
+        let taken = w.isFiltering && !w.showSearch && w.searchTerm.isEmpty && b.filter == "resume"
+        Unit.check("FI-01", first && taken, [first, taken])
+        Unit.check("FI-02", listed() == ["resume old.txt", "Résumé.txt", "Résumés"].sorted() && b.filterCount?.shown == 3 && b.filterCount?.total == 4, listed())
+        w.focusSearch()
+        await b.settled()
+        Unit.check("FI-03", w.showSearch && w.searchTerm == "resume" && !b.isFiltering && b.items.count == 4, [w.searchTerm, "\(b.items.count)"])
+        w.closeSearch()
+
+        // Without a text, the button only changes what the field does.
+        w.switchSearchField()
+        let empty = w.isFiltering && !w.showSearch
+        w.switchSearchField()
+        Unit.check("FI-04", empty && !w.isFiltering && !w.showSearch)
+
+        // What is hidden can't stay selected.
+        let photo = b.items.first { $0.name.hasPrefix("photo") }!.url, old = b.items.first { $0.name.hasPrefix("resume") }!.url
+        b.selection = [photo, old]
+        w.focusFilter()
+        b.filter = "resume"
+        await b.settled()
+        Unit.check("FI-05", b.selection == [old], b.selection)
+
+        // Something new is shown even if the filter would hide it.
+        w.newFolder(in: root, named: "zz new")
+        let shown = await Unit.settle { names(b.selection) == ["zz new"] }
+        Unit.check("FI-06", shown && !b.isFiltering && b.items.count == 5, listed())
+
+        // A rename keeps the filter.
+        w.focusFilter()
+        b.filter = "resume"
+        await b.settled()
+        w.rename(old, to: "other.txt")
+        let gone = await Unit.settle { b.items.count == 2 }
+        Unit.check("FI-07", gone && b.filter == "resume", listed())
+
+        // Another folder is not filtered, nor the first one on the way back.
+        w.openFolder(sub)
+        let opened = !b.isFiltering && b.filter.isEmpty
+        w.focusFilter()
+        b.filter = "photo"
+        w.goBack()
+        Unit.check("FI-08", opened && !b.isFiltering && b.filter.isEmpty)
+        w.selection = .home
+        w.focusFilter()
+        Unit.check("FI-09", !w.isFiltering && !b.isFiltering)
+
+        // Columns: the one with the selection is filtered.
+        w.openFolder(root)
+        _ = await Unit.settle { b.items.count == 5 }
+        b.viewMode = .columns
+        let chain = ColumnChain()
+        b.columns = chain
+        chain.reset(to: b.directory)
+        let parent = b.items.first { $0.name == "Résumés" }!
+        chain.select(parent, atColumn: 0, in: b)
+        _ = await Unit.settle { chain.items(1, of: b).count == 2 }
+        chain.select(chain.items(1, of: b).first { $0.name.contains("photo") }!, atColumn: 1, in: b)
+        b.startFilter("resume")
+        await b.settled()
+        let deeper = names(chain.items(1, of: b).map(\.url))
+        Unit.check("FI-10", b.items.count == 5 && deeper == ["deep resume.txt"] && b.selection.isEmpty, deeper)
+        b.endFilter()
+        chain.select(parent, atColumn: 0, in: b)
+        b.startFilter("other")
+        await b.settled()
+        Unit.check("FI-11", names(b.items.map(\.url)) == ["other.txt"] && chain.folders.count == 1 && b.selection.isEmpty, chain.folders)
+        b.startFilter("")
+        b.viewMode = .list
     }
 
     /// Search covers the folder, as in the window, until a result is shown in it.

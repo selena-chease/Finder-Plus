@@ -1168,6 +1168,12 @@
 "Waiting for its folders to be available" = "Várakozik, amíg a mappái elérhetők nem lesznek";
 "Runs while Finder Plus is open. A missed sync runs at the next start, or as soon as its drive is connected." = "Akkor fut, amikor a Finder Plus nyitva van. A kimaradt szinkron a következő indításkor fut le, vagy amint a meghajtója csatlakozik.";
 "In shorter months it runs on the last day." = "Rövidebb hónapban az utolsó napon fut.";
+"Filter %@" = "Szűrés: %@";
+"Close filter" = "Szűrő bezárása";
+"%lld of %lld items" = "%lld / %lld elem";
+"Search instead (⌘F)" = "Keresés inkább (⌘F)";
+"Filter this folder instead (⌘K)" = "Inkább a mappa szűrése (⌘K)";
+"Filter the open folder by name" = "A megnyitott mappa szűrése név szerint";
 "History" = "Előzmények";
 "Show History" = "Előzmények megjelenítése";
 "What this window did with your files, newest first. Undoing an older step also undoes everything after it." = "Amit ez az ablak a fájljaival tett, a legújabbal kezdve. Egy régebbi lépés visszavonása az utána következőket is visszavonja.";

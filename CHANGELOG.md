@@ -26,6 +26,13 @@
 - **Undo** and **Redo** work up to any operation in the list. Undoing an older one also undoes everything after it, and the button says how many steps that is. If one of them can't be undone, it stops there and says why.
 - Undone operations stay in the list, marked **Undone**, until you do something new.
 
+## Filter in the search field, 1 January 2027
+
+- The search field can filter the open folder instead of searching. **⌘K** or the button at the start of the field switches to the filter, **⌘F** or the same button back to search, and the text you typed comes along. Search stays the default.
+- The filter leaves the items with the text in their name, in the folder's own view and order. Neither capitalization nor accents matter. The status bar says how many are left.
+- **Return** or **↓** goes to the files, and **Esc** shows all of them again. Opening another folder ends the filter.
+- **⌘K** no longer opens search; that is **⌘F** now.
+
 ## Search, 1 January 2027
 
 - **Show in Folder** in the search results selects the file or folder and scrolls to it, in every view. Until now a long folder stayed at the top, and often nothing was selected.

@@ -26,6 +26,12 @@ struct FileItem: Identifiable, Hashable {
 
     var id: URL { url }
 
+    /// Without regard to case or accents, as in a search. The name on disk counts
+    /// too: the one shown can lack the extension.
+    func matches(filter term: String) -> Bool {
+        name.localizedStandardContains(term) || url.lastPathComponent.localizedStandardContains(term)
+    }
+
     func with(tags: [String], colors: [String: Int]) -> FileItem {
         FileItem(url: url, name: name, isDirectory: isDirectory, isPackage: isPackage, isHidden: isHidden,
                  size: size, modified: modified, created: created, kind: kind, tags: tags, tagColorIndices: colors,

@@ -813,6 +813,9 @@ struct FilesCommands: Commands {
             Divider()
             Button("Find…") { window?.focusSearch() }
                 .keyboardShortcut("f")
+            Button("Filter") { window?.focusFilter() }
+                .keyboardShortcut("k")
+                .disabled(window?.isBrowsingFolder != true)
         }
         // Added to the menus macOS makes; a menu of the same name would appear twice.
         CommandGroup(before: .sidebar) {
@@ -976,8 +979,6 @@ struct FilesCommands: Commands {
             Divider()
             Button("Go to Folder…") { window?.showGoToFolder = true }
                 .keyboardShortcut("l")
-            Button("Search") { window?.focusSearch() }
-                .keyboardShortcut("k")
             Button("Home") { window?.closeSearch(); window?.selection = .home }
                 .keyboardShortcut("h", modifiers: [.command, .shift])
             Button(ComputerInfo.displayName) { window?.closeSearch(); window?.selection = .computer }

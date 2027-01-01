@@ -265,7 +265,7 @@ For the backdrop, choose one of nine built-in drawings (Aurora, Meadow, Midnight
 
 Finder Plus searches in two ways: in the current folder it reads the disk directly, and in every other case it queries the macOS Spotlight index. This is why the two can give different results for the same word.
 
-**⌘K** or **⌘F** opens search. The search starts by itself about a quarter of a second after you stop typing. Move between the results with ↑ and ↓. **Return** opens the selected result, **⌥Return** shows it in its folder, selected and scrolled to, **⌘C** copies the file or folder, and **Esc** closes search. If text is selected in the search field, **⌘C** copies that text. **Copy** is in the context menu of the results too.
+**⌘F** opens search. The search starts by itself about a quarter of a second after you stop typing. Move between the results with ↑ and ↓. **Return** opens the selected result, **⌥Return** shows it in its folder, selected and scrolled to, **⌘C** copies the file or folder, and **Esc** closes search. If text is selected in the search field, **⌘C** copies that text. **Copy** is in the context menu of the results too.
 
 ### Searching the current folder
 
@@ -280,6 +280,20 @@ If you start a search from a folder, the scope is that folder by default (“In 
 | In what order? | Items directly in the folder first, folders before files, then by name. |
 
 With the **File contents** switch it also searches inside text files. It then reads the first 100,000 bytes of each file, and only of these types: txt, md, markdown, swift, py, js, ts, json, xml, yml, yaml, sh, c, h, m, csv, log, toml, html, css. This mode can't see inside PDF and Word files; for those, use the **All files** scope.
+
+### Filtering the open folder
+
+**⌘K** makes the search field filter the open folder instead of searching. The folder keeps its view, order and groups, and only the items with the text in their name stay. Neither capitalization nor accents matter. The status bar shows how many are left, such as “12 of 340 items”.
+
+The button at the start of the field also switches between the two, and so does **⌘F** back to search. The text you typed comes along, so you can look for the same word in the subfolders.
+
+- **Return** or **↓** goes to the files and selects the first one if none is selected.
+- **Esc**, or the × in the field, shows all files again. Opening another folder does too.
+- Items that the filter hides are deselected, so no command reaches a file you can't see.
+- The filter looks only at the open folder. Tree view also looks inside the folders you have expanded, and column view filters the column with the selection.
+- With several panes each has its own filter. The field shows that of the active pane; a label in the corner marks another pane that is filtered.
+
+The filter works in folders. On Home, the computer page and the page of a tag, use search.
 
 ### Searching the whole Mac
 
@@ -876,7 +890,8 @@ The file shortcuts act on the selected items; while you are typing text, ⌘C, �
 
 | Action | Keys |
 | --- | --- |
-| Search | ⌘K or ⌘F |
+| Search | ⌘F |
+| Filter the open folder | ⌘K |
 | Go to Folder | ⌘L |
 | Back, forward, enclosing folder | ⌘\[ , ⌘\] , ⌘↑ |
 | Home, Computer page | ⇧⌘H, ⇧⌘C |
