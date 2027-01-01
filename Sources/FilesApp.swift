@@ -734,6 +734,16 @@ struct FilesCommands: Commands {
     var body: some Commands {
         // Commands that would do nothing are dimmed.
         let can = FileCommandState(window)
+        // In the menu with the app's name, where Finder has Empty Trash.
+        CommandGroup(before: .systemServices) {
+            Button("Empty Trash…") { window?.confirmEmptyTrash() }
+                .keyboardShortcut(.delete, modifiers: [.command, .shift])
+                .disabled(window == nil)
+            // Also in Go, which has the shortcut.
+            Button(store?.t("sidebar.freeUpSpace") ?? "Free Up Space") { window?.closeSearch(); window?.selection = .smartClean }
+                .disabled(window == nil)
+            Divider()
+        }
         CommandGroup(replacing: .newItem) {
             Button("New Window") { openWindow(id: "main") }
                 .keyboardShortcut("n")
@@ -920,13 +930,6 @@ struct FilesCommands: Commands {
                 .disabled(!can.actOnFiles)
             Button("Put Back") { window?.putBack(window?.selectedFiles ?? []) }
                 .disabled(!can.putBack)
-            Divider()
-            Button("Empty Trash…") { window?.confirmEmptyTrash() }
-                .keyboardShortcut(.delete, modifiers: [.command, .shift])
-                .disabled(window == nil)
-            // Also in Go, which has the shortcut.
-            Button(store?.t("sidebar.freeUpSpace") ?? "Free Up Space") { window?.closeSearch(); window?.selection = .smartClean }
-                .disabled(window == nil)
             Divider()
             Button("Compress") { window?.compressSelection() }
                 .disabled(!can.actOnFiles)

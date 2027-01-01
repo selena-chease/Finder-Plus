@@ -349,7 +349,7 @@ The app shows the test home's Trash. The setup script put `qa-returning.txt` the
 2. Undo. → In the Trash again.
 3. Create `Beta/qa-returning.txt` from the shell, then Put Back. → Returns as `qa-returning 2.txt`; the new file isn't touched.
 4. Put an unrecorded file in `$QA/home/.Trash` from the shell, then Put Back. → Says the original location isn't known; the file stays.
-5. File → Empty Trash…. → Warns that it is permanent and names connected drives. **Choose Cancel.** → The Trash is unchanged.
+5. Finder Plus → Empty Trash…. → Warns that it is permanent and names connected drives. **Choose Cancel.** → The Trash is unchanged.
 
 ### US-24 Get Info (P1)
 1. Select `qa-plain.txt`, Get Info. → Size and dates match `stat`.

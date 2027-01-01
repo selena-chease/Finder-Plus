@@ -488,7 +488,7 @@ Nem vonható vissza:
 
 A tárhelytisztítás semmit sem töröl magától: kilenc kategóriában javaslatot tesz, és csak a jóváhagyott kategóriák elemeit helyezi a Kukába. Egyetlen kivétel van: a Kuka kategória véglegesen töröl.
 
-Megnyitás: **⌥⌘K**, Eszközök az oldalsávon, vagy **Fájl → Tárhelytisztítás**. A vizsgálat megnyitáskor elindul.
+Megnyitás: **⌥⌘K**, Eszközök az oldalsávon, vagy **Finder Plus → Tárhelytisztítás**. A vizsgálat megnyitáskor elindul.
 
 ### Menete
 

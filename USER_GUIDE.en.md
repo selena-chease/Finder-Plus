@@ -488,7 +488,7 @@ These can't be undone:
 
 Free Up Space never deletes anything by itself: it makes suggestions in nine categories and moves only the items of the categories you approve to the Trash. There is one exception: the Trash category deletes permanently.
 
-Open it with **⌥⌘K**, under Tools in the sidebar, or with **File → Free Up Space**. The scan starts when you open it.
+Open it with **⌥⌘K**, under Tools in the sidebar, or with **Finder Plus → Free Up Space**. The scan starts when you open it.
 
 ### Steps
 
