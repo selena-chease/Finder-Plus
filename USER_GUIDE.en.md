@@ -65,6 +65,7 @@ File management, search, image conversion and encryption run entirely on your Ma
 - Discovering and mounting network servers starts only when you ask for it.
 - [Sync between your Macs](#sync-between-your-macs) is off by default. When it is on, the app writes a single file to your iCloud Drive, which macOS uploads.
 - Remote images in Markdown documents are blocked until you load them one by one.
+- **Push** and **Pull** in the [Git menu](#git) connect to the server of the repository, only when you choose them.
 
 ## The interface
 
@@ -805,6 +806,22 @@ If you prefer Finder's window, choose **Built-in** under AirDrop in **Settings �
 **⌥⇧⌘T** opens the current folder in the terminal app you chose, and **⌥⇧⌘E** opens it in the editor. If a folder is selected, they use that one. **Copy Path** in the context menu copies the path of the selected items, or in the empty space that of the current folder.
 
 Opening a `.sh`, `.bash`, `.zsh` or `.command` file **runs** the script in its own folder, with the interpreter given in its first line (`#!`). If you only want to look at it, choose **Advanced Operations → Edit Script** in the context menu. If scripts should always open in the editor, turn off **Run scripts when opened** in Settings; you can then run them with **Advanced Operations → Run in Terminal** in the context menu. The app asks before running a script downloaded from the internet.
+
+### Git
+
+The **Git** menu in the menu bar works with the repository of the open folder, also when you are in one of its subfolders. Its first line shows the repository and the branch. Outside a repository the commands are dimmed.
+
+- **Commit…** lists the changed files of the whole repository and saves them as a commit. Files that Git ignores are not listed.
+- The message is already filled in, such as "Update README.md", "Add 2 files" or "Update 3 files". It is in English, as is usual for commits. Press **Return** to keep it, or type your own; **⌥Return** starts a new line.
+- If you staged some changes with another tool, only those are committed, unless you tick **Include changes that are not staged**.
+- **Commit and Push** also sends the commit to the server.
+- **Push** sends your commits. A branch that isn't on the server yet is added there. The app never overwrites newer commits on the server; it asks you to pull first.
+- **Pull** gets the new commits and merges them into your branch, or rebases if Git is set up that way. If both sides changed the same lines, everything stays as it was and the app names the files. Resolve such a conflict in an editor or in Terminal.
+- **Cancel** in the message at the bottom stops a push or a pull.
+
+Git can run programs that come with a repository, so the app asks once for each repository before it uses Git there. Allow it only if you trust where the folder came from.
+
+The app uses the Git installed on your Mac, with its settings and sign-in. It can't ask for a password: if the server needs one, sign in once in Terminal. **⌘Z** doesn't undo a commit, a push or a pull.
 
 ### Installed packages
 

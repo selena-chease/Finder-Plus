@@ -48,6 +48,7 @@ import UniformTypeIdentifiers
         try await fileActions(store, in: folder("actions", in: root))
         try await pages(store, in: folder("pages", in: root))
         try await airDrop(store, in: folder("airdrop", in: root))
+        try await git(store, in: folder("git", in: root))
         try await hiddenSelection(store, in: folder("hidden", in: root))
         try await sheets(store, in: folder("sheets", in: root))
         try await renaming(store, in: folder("renaming", in: root))
@@ -627,6 +628,162 @@ import UniformTypeIdentifiers
 
     /// The File menu works on every page, so its commands must not reach a selection nobody can see.
     /// Nothing is sent: both ways out to macOS are replaced.
+    /// With real repositories, a folder as the server, and none of the user's Git settings.
+    @MainActor static func git(_ store: AppStore, in root: URL) async throws {
+        let person = "[user]\n name = QA\n email = qa@example.com\n[init]\n defaultBranch = main\n"
+        let settings = try file("gitconfig", in: root, person), nobody = try file("nobody", in: root, "")
+        let usual = ["GIT_CONFIG_GLOBAL": settings.path, "GIT_CONFIG_NOSYSTEM": "1", "HOME": root.path]
+        let realAsk = GitPermission.ask
+        Git.environment = usual
+        defer { Git.environment = [:]; GitPermission.ask = realAsk }
+        guard let program = Git.program() else { return Unit.check("GT-01", false, "Git is not installed") }
+        @discardableResult func git(_ arguments: String..., at folder: URL) -> String {
+            let process = Process(), out = Pipe()
+            process.executableURL = URL(fileURLWithPath: program)
+            process.arguments = ["-C", folder.path] + arguments
+            process.environment = ProcessInfo.processInfo.environment.merging(usual) { $1 }
+            process.standardOutput = out
+            process.standardError = FileHandle.nullDevice
+            try? process.run()
+            let data = out.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        func problem(_ work: () throws -> Void) -> GitError? { Unit.error(work) as? GitError }
+        func read(_ name: String, in folder: URL) -> String? { try? String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8) }
+        func hook(_ text: String, in repository: URL) throws {
+            let hook = try file("pre-commit", in: folder(".git/hooks", in: repository), "#!/bin/sh\n" + text + "\n")
+            try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: hook.path)
+        }
+
+        let server = try folder("server.git", in: root), mine = try folder("mine", in: root)
+        git("init", "--bare", at: server)
+        git("init", at: mine)
+        let deep = try folder("sub/deeper", in: mine), me = Git(root: mine)
+        let found = GitRepository.containing(deep)
+        Unit.check("GT-01", found.map { path($0.root) } == path(mine) && found?.branch == "main"
+            && GitRepository.containing(root) == nil && GitRepository.containing(mine.appendingPathComponent(".git/hooks")) == nil, found as Any)
+
+        // Nothing committed yet, then a first commit of everything.
+        let empty = problem { try me.commit("x", all: true) }, unborn = problem { _ = try me.push() }
+        try file("a b.txt", in: mine, "one\ntwo\nthree\n"); try file("gone.txt", in: mine); try file("old name.txt", in: mine, "a longer text that stays the same\n")
+        try file("skip.log", in: mine); try file(".gitignore", in: mine, "*.log\n")
+        let first = try me.commit("First", all: true)
+        Unit.check("GT-02", empty == .nothingToCommit && unborn == .noCommits && first == 4 && git("log", "--format=%s %an", at: mine) == "First QA"
+            && !git("ls-files", at: mine).contains("skip.log"), [empty as Any, unborn as Any, first])
+
+        // Every kind of change, and a repository inside this one, which stays out.
+        try file("a b.txt", in: mine, "one\n2\nthree\n"); try fm.removeItem(at: mine.appendingPathComponent("gone.txt"))
+        git("mv", "old name.txt", "new name.txt", at: mine)
+        try file("ő new.txt", in: mine)
+        git("init", "inner", at: mine); try file("x.txt", in: mine.appendingPathComponent("inner"))
+        let state = try me.state()
+        let kinds = Dictionary(uniqueKeysWithValues: state.changes.map { ($0.path, $0.kind) })
+        Unit.check("GT-03", kinds == ["a b.txt": .changed, "gone.txt": .deleted, "new name.txt": .renamed, "ő new.txt": .added]
+            && state.changes.first { $0.kind == .renamed }?.oldPath == "old name.txt" && state.hasStaged && state.branch == "main", state)
+        let single = state.changes.map { Git.standardMessage(for: [$0]) }.sorted()
+        Unit.check("GT-04", single == ["Add ő new.txt", "Delete gone.txt", "Rename old name.txt to new name.txt", "Update a b.txt"]
+            && Git.standardMessage(for: state.changes) == "Update 4 files" && Git.standardMessage(for: []) == ""
+            && Git.standardMessage(for: [1, 2].map { GitChange(path: "\($0)", staged: "?", unstaged: "?") }) == "Add 2 files", single)
+
+        // Only what is staged, then a hook that refuses, then the rest.
+        let staged = try me.commit("Staged", all: false), left = try me.state().changes.map(\.path).sorted()
+        git("add", "a b.txt", at: mine)
+        let index = git("diff", "--cached", "--name-only", at: mine)
+        try hook("echo not today >&2; exit 1", in: mine)
+        let refused = problem { try me.commit("Refused", all: true) }
+        let kept = git("diff", "--cached", "--name-only", at: mine) == index && git("log", "-1", "--format=%s", at: mine) == "Staged"
+        Unit.check("GT-05", staged == 1 && left == ["a b.txt", "gone.txt", "ő new.txt"] && refused == .failed("not today") && kept, [staged, left, refused as Any, kept])
+        // Cancel while the hook runs.
+        try hook("sleep 20", in: mine)
+        let slow = Git(root: mine), begun = Date()
+        DispatchQueue.global().asyncAfter(deadline: .now() + 1.5) { slow.cancel.cancel() }
+        let stopped = Unit.error { try slow.commit("Slow", all: true) } is CancellationError
+        Unit.check("GT-06", stopped && Date().timeIntervalSince(begun) < 12 && git("diff", "--cached", "--name-only", at: mine) == index
+            && !exists(".git/index.lock", in: mine), [stopped, Date().timeIntervalSince(begun)])
+        try fm.removeItem(at: mine.appendingPathComponent(".git/hooks/pre-commit"))
+        Git.environment["GIT_CONFIG_GLOBAL"] = nobody.path
+        let unknown = problem { try me.commit("Who", all: true) }
+        Git.environment = usual
+        let rest = try me.commit("-Rest\n\n# kept", all: true)
+        Unit.check("GT-07", unknown == .noIdentity && rest == 3 && git("log", "-1", "--format=%B", at: mine) == "-Rest\n\n# kept"
+            && git("ls-files", "inner", at: mine).isEmpty && git("status", "--porcelain", "-uno", at: mine).isEmpty, [unknown as Any, rest])
+
+        // The server: a new branch, nothing to send, one commit, and newer commits there.
+        let alone = problem { _ = try me.push() }, aloneToo = problem { _ = try me.pull() }
+        git("remote", "add", "origin", server.path, at: mine)
+        let early = problem { _ = try me.pull() }
+        let new = try me.push(), again = try me.push()
+        git("clone", server.path, root.appendingPathComponent("theirs").path, at: root)
+        let theirs = root.appendingPathComponent("theirs"), them = Git(root: theirs)
+        try file("c.txt", in: mine); try me.commit("C", all: true)
+        let sent = try me.push()
+        Unit.check("GT-08", alone == .noRemote && aloneToo == .noRemote && early == .notOnServer("main") && new == .init(commits: 0, branch: "origin/main", isNew: true)
+            && again == .init(commits: 0, branch: "origin/main") && sent == .init(commits: 1, branch: "origin/main"), [alone as Any, early as Any, new, again, sent])
+        try file("d.txt", in: theirs); try them.commit("D", all: true)
+        let behind = problem { _ = try them.push() }
+        // Both sides have a commit: merged, and sent together with the merge.
+        let merged = try them.pull(), both = try them.push(), got = try me.pull(), nothing = try me.pull()
+        Unit.check("GT-09", behind == .behind("main") && merged.commits == 1 && exists("c.txt", in: theirs) && both.commits == 2
+            && got.commits == 2 && exists("d.txt", in: mine) && nothing.commits == 0, [behind as Any, merged, both, got, nothing])
+
+        // The same line on both sides, with another change that isn't committed: all stays as it was.
+        try file("a b.txt", in: theirs, "one\ntheirs\nthree\n"); try them.commit("Theirs", all: true); _ = try them.push()
+        try file("c.txt", in: mine, "not committed")
+        let over = try me.pull()
+        try file("a b.txt", in: theirs, "one\ntheirs again\nthree\n"); try them.commit("Theirs again", all: true); _ = try them.push()
+        try file("a b.txt", in: mine, "one\nunsaved\nthree\n")
+        let local = problem { _ = try me.pull() }, untouched = read("a b.txt", in: mine) == "one\nunsaved\nthree\n"
+        Unit.check("GT-10", over.commits == 1 && local == .localChanges && untouched && read("c.txt", in: mine) == "not committed", [over, local as Any, untouched])
+        git("commit", "-m", "Mine", "a b.txt", at: mine)
+        let head = git("rev-parse", "HEAD", at: mine)
+        func asBefore() -> Bool {
+            git("rev-parse", "HEAD", at: mine) == head && git("branch", "--show-current", at: mine) == "main" && read("a b.txt", in: mine) == "one\nunsaved\nthree\n"
+                && read("c.txt", in: mine) == "not committed" && git("status", "--porcelain", "-uno", at: mine) == "M c.txt" && !exists(".git/MERGE_HEAD", in: mine) && !exists(".git/rebase-merge", in: mine)
+        }
+        let clash = problem { _ = try me.pull() }, mergeUndone = asBefore()
+        git("config", "pull.rebase", "true", at: mine); git("config", "rebase.autoStash", "true", at: mine)
+        let clashToo = problem { _ = try me.pull() }, rebaseUndone = asBefore()
+        Unit.check("GT-11", clash == .conflicts(["a b.txt"]) && mergeUndone && clashToo == .conflicts(["a b.txt"]) && rebaseUndone,
+                   [clash as Any, mergeUndone, clashToo as Any, rebaseUndone, git("status", at: mine)])
+
+        // A merge started elsewhere is left alone, and its conflicts are not committed.
+        git("config", "--unset", "pull.rebase", at: mine); git("merge", "origin/main", at: mine)
+        let open = problem { try me.commit("Marks", all: true) }, openToo = problem { _ = try me.pull() }
+        Unit.check("GT-12", open == .unresolved(["a b.txt"]) && openToo == .unresolved(["a b.txt"]) && exists(".git/MERGE_HEAD", in: mine), [open as Any, openToo as Any])
+        git("merge", "--abort", at: mine)
+        git("worktree", "add", "-b", "side", root.appendingPathComponent("side").path, at: mine)
+        let side = GitRepository.containing(root.appendingPathComponent("side"))
+        git("checkout", "--detach", at: mine)
+        let loose = [problem { try me.commit("x", all: true) }, problem { _ = try me.push() }, problem { _ = try me.pull() }]
+        Unit.check("GT-13", side?.branch == "side" && GitRepository.containing(mine)?.branch == nil && loose == [.noBranch, .noBranch, .noBranch], [side as Any, loose])
+        git("checkout", "main", at: mine)
+
+        // The window: asks once, and only acts in a repository.
+        var asked = 0, answer = false
+        GitPermission.ask = { _ in asked += 1; return answer }
+        let w = await window(store, at: theirs)
+        w.lookForRepository()
+        let ready = await Unit.settle { w.canUseGit }
+        w.showCommit()
+        let declined = asked == 1 && w.sheet == nil
+        answer = true
+        w.showCommit()
+        var offered = false
+        if case .commit(let repository)? = w.sheet { offered = path(repository.root) == path(theirs) }
+        w.sheet = nil
+        try file("e.txt", in: theirs); try them.commit("E", all: true)
+        w.gitPush()
+        let busy = !w.canUseGit && w.workingNotes.count == 1
+        let pushed = await Unit.settle { w.statusMessage == "Pushed 1 commits to origin/main" || w.statusMessage == "Pushed 1 commit to origin/main" }
+        let free = await Unit.settle { w.canUseGit && w.workingNotes.isEmpty }
+        w.openFolder(root)
+        let outside = await Unit.settle { w.repository == nil && !w.canUseGit }
+        w.gitPull()
+        Unit.check("GT-14", ready && declined && offered && busy && pushed && free && outside && asked == 2 && w.errorMessage == nil,
+                   [ready, declined, offered, busy, pushed, free, outside, asked, w.statusMessage as Any, w.errorMessage as Any] as [Any])
+    }
+
     @MainActor static func airDrop(_ store: AppStore, in root: URL) async throws {
         let realDeliver = AirDrop.deliver, realFinder = AirDrop.openFinderWindow, chosen = store.finderAirDrop
         defer { AirDrop.deliver = realDeliver; AirDrop.openFinderWindow = realFinder; store.finderAirDrop = chosen }

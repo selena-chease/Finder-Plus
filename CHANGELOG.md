@@ -1,5 +1,12 @@
 # Changes
 
+## Git menu, 1 January 2027
+
+- The new **Git** menu in the menu bar works with the repository of the open folder: **Commit…**, **Push** and **Pull**. Its first line shows the repository and the branch; outside a repository the commands are dimmed.
+- **Commit…** lists the changed files and already has a message, such as "Update 3 files". Press **Return** to keep it, or type your own. **Commit and Push** does both.
+- If a pull can't combine your commits with those on the server, everything stays as it was, and the app names the files.
+- The app asks once for each repository before it uses Git there.
+
 ## Version 2.0, 1 January 2027
 
 Faster folders:

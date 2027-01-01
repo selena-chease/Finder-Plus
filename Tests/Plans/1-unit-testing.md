@@ -460,6 +460,20 @@ No case here sends anything to the Trash.
 | AD-06 | Two files are sent while a third was added | Only the third is left; nothing changes on the disk | ✓ |
 | AD-07 | Send when a file is gone | Nothing is sent, the file leaves the list; the next Send works | ✓ |
 | AD-09 | Files dropped on AirDrop in the sidebar, with Custom and with Built-in | They wait on the page; macOS's sheet | ✓ |
+| GT-01 | The repository of a subfolder, of a folder outside one and of `.git` itself | The nearest folder with `.git` and its branch; none; none | ✓ |
+| GT-02 | Commit and push with nothing there, then a first commit | A reason for each; everything but ignored files | ✓ |
+| GT-03 | Changed, deleted, renamed and new files with spaces and accents, and a repository inside | Each kind once; the inner repository is left out | ✓ |
+| GT-04 | The standard message for one file of each kind, several and none | Add, Delete, Rename or Update, with the name or the number | ✓ |
+| GT-05 | Commit only what is staged; commit everything when a hook refuses | The rest stays; what was staged before is staged again | ✓ |
+| GT-06 | Cancel while a hook runs | Stops in time, nothing committed, no lock left | ✓ |
+| GT-07 | Commit without a name and address; a message starting with `-` and with a `#` line | A reason; the message is kept as typed | ✓ |
+| GT-08 | Push and pull without a server, a new branch, nothing to send, one commit | A reason; added; 0; 1 | ✓ |
+| GT-09 | Push when the server is newer, then pull with commits on both sides | Refused; merged and sent | ✓ |
+| GT-10 | Pull with uncommitted changes, to other files and to the same one | Pulled; refused. The changes stay | ✓ |
+| GT-11 | Pull with the same line changed on both sides, with merge and with rebase | The file is named and everything is as before | ✓ |
+| GT-12 | Commit and pull during a conflict from elsewhere | Refused, and the merge is left alone | ✓ |
+| GT-13 | A worktree, and no branch checked out | Its branch; all three refused | ✓ |
+| GT-14 | The window: refuse and allow Git, push, leave the repository | Asked until allowed, then not again; busy while pushing; dimmed outside | ✓ |
 | AD-08 | Received files among downloads from a browser, plain files and a received folder | Only those from AirDrop, at most the limit; none for a missing folder | ✓ |
 | PG-15 | Click a favorite, a tag and the computer page that another tab already shows, with one and two panes and from Home | It opens in the selected tab and pane; the other tab stays as it was | ✓ |
 | SH-01 | Press the default button of the New Folder sheet | The folder is made; no crash | ✓ |

@@ -65,6 +65,7 @@ A fájlkezelés, a keresés, a képkonvertálás és a titkosítás teljes egés
 - A hálózati szerverek keresése és csatolása csak akkor indul, ha Ön kéri.
 - A Mac gépek közötti [szinkronizálás](#szinkronizálás-a-mac-gépek-között) alapesetben ki van kapcsolva. Bekapcsolva a program egyetlen fájlt ír az Ön iCloud Drive-jába, ezt a macOS tölti fel.
 - A Markdown-dokumentumok távoli képeit letiltja, amíg egyenként be nem tölti őket.
+- A [Git menü](#git) **Push** és **Pull** parancsa a tároló szerveréhez kapcsolódik, de csak akkor, ha Ön kiadja.
 
 ## A felület
 
@@ -805,6 +806,22 @@ Ha inkább a Finder ablakát használná, a **Beállítások → Ablak és lapok
 A **⌥⇧⌘T** a kiválasztott Terminalt, a **⌥⇧⌘E** a szerkesztőt nyitja meg az aktuális mappában. Ha ki van jelölve egy mappa, azt használják. A helyi menü **Útvonal másolása** parancsa a kijelölt elemek útvonalát másolja, az üres területen pedig az aktuális mappáét.
 
 Egy `.sh`, `.bash`, `.zsh` vagy `.command` fájl megnyitása **lefuttatja** a szkriptet a saját mappájában, az első sorában (`#!`) megadott értelmezővel. Ha csak megnézné, válassza a helyi menü **Speciális műveletek → Szkript szerkesztése** parancsát. Ha a szkripteknek mindig a szerkesztőben kell megnyílniuk, kapcsolja ki a **Szkriptek futtatása megnyitáskor** beállítást; futtatni ekkor a helyi menü **Speciális műveletek → Futtatás a Terminalban** parancsával lehet. Az internetről letöltött szkriptnél a program előbb rákérdez.
+
+### Git
+
+A menüsor **Git** menüje a megnyitott mappa tárolójával dolgozik, akkor is, ha annak egy almappájában van. Az első sora a tárolót és az ágat mutatja. Tárolón kívül a parancsok halványak.
+
+- A **Commit…** felsorolja a teljes tároló módosult fájljait, és commitként menti őket. A Git által figyelmen kívül hagyott fájlok nem szerepelnek a listában.
+- Az üzenet már ki van töltve, például „Update README.md”, „Add 2 files” vagy „Update 3 files”. Angol nyelvű, ahogy a commitoknál szokás. A **Return** elfogadja, de sajátot is írhat; az **⌥Return** új sort kezd.
+- Ha egy másik eszközzel már előkészített (staged) módosításokat, csak azok kerülnek a commitba, hacsak be nem jelöli **A nem előkészített (unstaged) módosítások is** négyzetet.
+- A **Commit és push** a commitot a szerverre is elküldi.
+- A **Push** elküldi a commitjait. Ha az ág még nincs a szerveren, létrehozza ott. A program sosem írja felül a szerver újabb commitjait, hanem előbb pullt kér.
+- A **Pull** letölti az új commitokat, és egyesíti őket az Ön ágával, vagy rebase-t végez, ha a Git így van beállítva. Ha mindkét oldalon ugyanazok a sorok változtak, minden marad, ahogy volt, és a program megnevezi a fájlokat. Az ilyen ütközést egy szerkesztőben vagy a Terminalban oldhatja fel.
+- Az alul megjelenő üzenet **Mégsem** gombja leállítja a pusht vagy a pullt.
+
+A Git lefuttathatja a tárolóhoz tartozó programokat, ezért a program tárolónként egyszer rákérdez, mielőtt ott Gitet használna. Csak akkor engedélyezze, ha megbízik a mappa forrásában.
+
+A program a Macre telepített Gitet használja, annak beállításaival és bejelentkezésével. Jelszót nem tud kérni: ha a szervernek szüksége van rá, jelentkezzen be egyszer a Terminalban. A **⌘Z** nem vonja vissza a commitot, a pusht és a pullt.
 
 ### Telepített csomagok
 

@@ -32,6 +32,10 @@ enum GitStatus {
         let gitDir = dir.appendingPathComponent(".git")
         guard let rv = try? gitDir.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
               rv.isDirectory == true, rv.isSymbolicLink != true else { return nil }
+        return localBranch(gitDirectory: gitDir)
+    }
+
+    static func localBranch(gitDirectory gitDir: URL) -> String? {
         let fd = open(gitDir.appendingPathComponent("HEAD").path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
         guard fd >= 0 else { return nil }
         let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)

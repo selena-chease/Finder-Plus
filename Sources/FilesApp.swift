@@ -152,6 +152,7 @@ struct RootView: View {
             Task.detached(priority: .utility) { Unfinished.sweep() }
         }
         .onChange(of: store.language) { window.languageChanged() }
+        .onChange(of: window.folderOnScreen, initial: true) { window.lookForRepository() }
         .onOpenURL { url in if ProtectedArchive.isProtected(url) { window.unlock([url]) } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
             SyncRunner.shared.cancelAll()
@@ -161,6 +162,8 @@ struct RootView: View {
             store.cloud.finishBeforeQuit()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            // The branch may have been switched in Terminal.
+            window.lookForRepository()
             // Finder may have changed a file's tags while this app was inactive.
             switch window.selection {
             case .folder, .location, .trash, .network, .tag:
@@ -176,7 +179,7 @@ struct RootView: View {
                     TransferProgressBanner(progress: progress).transition(.fromBelow)
                 }
                 if let note = window.workingNotes.last {
-                    WorkingToast(text: note.text).transition(.fromBelow)
+                    WorkingToast(note: note).transition(.fromBelow)
                 }
                 if let message = window.statusMessage {
                     StatusToast(message: message, window: window).transition(.fromBelow)
@@ -323,19 +326,25 @@ private extension AnyTransition {
 /// stays while the pointer is over it, so Undo doesn't go away under the click.
 /// Names an operation that is still running.
 private struct WorkingToast: View {
-    let text: String
+    let note: WorkingNote
     @EnvironmentObject var store: AppStore
 
     var body: some View {
         HStack(spacing: 9) {
             ProgressView().controlSize(.small)
-            Text(L10n.ui(text, store.locale)).font(.system(size: 12, weight: .medium))
+            Text(L10n.ui(note.text, store.locale)).font(.system(size: 12, weight: .medium))
+            if let flag = note.cancelFlag {
+                Button("Cancel") { flag.cancel() }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Theme.redText)
+            }
         }
         .foregroundStyle(Theme.text)
         .padding(.horizontal, 16)
         .padding(.vertical, 9)
         .liquidGlass(floats: true)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: note.cancelFlag == nil ? .combine : .contain)
     }
 }
 
@@ -1027,6 +1036,21 @@ struct FilesCommands: Commands {
                 Text("No workspaces yet")
             }
         }
+        }
+        CommandMenu("Git") {
+            // Says what the commands below apply to.
+            if let repository = window?.repository, window?.folderOnScreen != nil {
+                Text(verbatim: [repository.root.labelName, repository.branch].compactMap { $0 }.joined(separator: " · "))
+            } else {
+                Text("Not a Git repository")
+            }
+            Divider()
+            Button("Commit…") { window?.showCommit() }
+                .disabled(window?.canUseGit != true)
+            Button("Push") { window?.gitPush() }
+                .disabled(window?.canUseGit != true)
+            Button("Pull") { window?.gitPull() }
+                .disabled(window?.canUseGit != true)
         }
     }
 

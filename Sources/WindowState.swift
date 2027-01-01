@@ -319,6 +319,7 @@ enum BrowserSheet: Identifiable {
     case info([URL])
     case customizeFolder([URL])
     case archiveContents(URL)
+    case commit(GitRepository)
 
     var id: String {
         switch self {
@@ -333,6 +334,7 @@ enum BrowserSheet: Identifiable {
         case .info(let urls): return "info-" + urls.map(\.path).joined(separator: "|")
         case .customizeFolder(let urls): return "customizeFolder-" + urls.map(\.path).joined(separator: "|")
         case .archiveContents(let url): return "archiveContents-" + url.path
+        case .commit(let repository): return "commit-" + repository.root.path
         }
     }
 }
@@ -393,6 +395,10 @@ final class ProgressThrottle: @unchecked Sendable {
 struct WorkingNote: Identifiable, Equatable {
     let id = UUID()
     let text: String
+    /// Stops it, for work that can be stopped.
+    var cancelFlag: CancellationFlag?
+
+    static func == (one: WorkingNote, other: WorkingNote) -> Bool { one.id == other.id }
 }
 
 struct TransferProgress: Identifiable {
@@ -545,6 +551,11 @@ final class WindowState: ObservableObject {
     @Published var statusMessage: String?
     /// What is being done at the moment, by operations that say so and take a while.
     @Published var workingNotes: [WorkingNote] = []
+    /// The Git repository of the folder on screen; see `lookForRepository`.
+    @Published var repository: GitRepository?
+    var repositoryLookup: Task<Void, Never>?
+    /// Whether a push or pull is under way in this window.
+    @Published var usesGit = false
     /// The status message whose operation `undoLast` can undo; the toast
     /// offers Undo only for that message.
     @Published var undoableMessage: String?
@@ -749,6 +760,7 @@ final class WindowState: ObservableObject {
                 if changed === self.focusedBrowser, self.isBrowsingFolder {
                     self.updateSidebarSelection(for: changed.directory)
                     self.store?.lastFolder = changed.directory.path
+                    self.lookForRepository()
                 }
                 self.persistTabs()
             }

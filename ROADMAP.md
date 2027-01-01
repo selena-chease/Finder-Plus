@@ -212,7 +212,7 @@ These extend the existing image conversion, size reduction and Peek tools. Editi
 
 ### Developer tools
 
-- [ ] **Git in the browser** (M). Add file status badges and a diff preview, asking per folder before Git runs.
+- [ ] **Git in the browser** (M). Commit, push and pull are in the **Git** menu. Add file status badges and a diff preview, only in repositories where the user has allowed Git.
 - [ ] **Outdated packages** (M). Show available updates on request, with copyable commands. Finder Plus still never runs them.
 - [ ] **Restore a package list** (S). Turn a saved list into install commands for a new Mac.
 - [ ] **Project clean-up** (M). Find `node_modules`, `.build` and similar folders in old projects, with size and last use.

@@ -3393,6 +3393,7 @@ struct BrowserSheetView: View {
         case .info(let urls): FileInfoSheet(urls: urls)
         case .customizeFolder(let urls): CustomizeFolderSheet(urls: urls)
         case .archiveContents(let url): ArchiveContentsSheet(url: url)
+        case .commit(let repository): CommitSheet(repository: repository)
         }
     }
 }
