@@ -530,8 +530,8 @@ No case here sends anything to the Trash.
 | OW-07 | Two files of one type, one of them with an app of its own | No common default | ✓ |
 | QK-01 | Installed Automator workflows: for any file, folders and pictures, for text, for Safari, of another kind, turned off in both ways, twice by the same name, damaged | Only those that take files in Finder and are on, by name, each once | ✓ |
 | QK-02 | Which of them take a text file, a file without extension, a folder, two pictures, a picture and a folder | Those that take every item | ✓ |
-| QK-03 | Finder's own actions for a picture, a picture and a PDF, a PDF, a text file, a folder, nothing, and with Rotate turned off for Finder | Rotate Left, Create PDF and Remove Background where they fit | ✓ |
-| QK-04 | Rotate Left on PNG, JPEG, TIFF and HEIC in all eight orientations, then Undo | A quarter to the left, tag kept; Undo restores the original byte for byte | ✓ |
+| QK-03 | Finder's own actions for a picture, a picture and a PDF, a PDF, a text file, a folder, nothing, and with Rotate turned off for Finder | Rotate Left, Rotate Right, Create PDF and Remove Background where they fit | ✓ |
+| QK-04 | Rotate Left and Rotate Right on PNG, JPEG, TIFF and HEIC in all eight orientations, then Undo | A quarter to that side, tag kept; Undo restores the original byte for byte | ✓ |
 | QK-05 | Rotate Left on a broken picture, and when the original can't go to the Trash | Reported; nothing changed or left behind | ✓ |
 | QK-06 | Create PDF from a picture, from two pictures and a PDF, and with a broken picture | One page; three pages; no PDF | ✓ |
 | QK-07 | The Quick Actions menu of a picture and a folder, a protected file, a file in the Trash | There for the first two only | ✓ |
@@ -540,12 +540,22 @@ No case here sends anything to the Trash.
 | QK-10 | Rotate Left and Create PDF with a TIFF of three pages | Every page turned; three pages | ✓ |
 | QK-11 | Create PDF with a password-protected PDF | Refused with a reason; no PDF | ✓ |
 | QK-12 | Two workflows with similar names, one turned off | Only the one with exactly that name is hidden | ✓ |
-| CM-01 | Context menu of a folder, two folders, a file, a folder and a file | Open in after Open, with New Window, New Tab and New Panel, for folders only | ✓ |
-| CM-02 | The same menus: Share, Open in Terminal and in Editor, and what moved to Advanced Operations | Not in the main menu | ✓ |
-| CM-03 | Advanced Operations of the same items | Paste into Folder and Tidy only for one folder; Flat Copy only with a folder | ✓ |
+| QK-13 | Convert in the context menu of a picture | Convert Images and Reduce File Size | ✓ |
+| CM-01 | Context menu of a folder, two folders, a file, a folder and a file | Open in with New Window, New Tab and New Panel, for folders only | ✓ |
+| CM-02 | Context menu of a file | The commands in their order and groups, with the row of tags; both commands of Convert dimmed for a text | ✓ |
+| CM-03 | Advanced Operations of a file, of a folder and a file, of folders | Flat Copy only for the two; no such submenu for folders alone | ✓ |
 | CM-04 | Open in > New Panel with one, two and four panes, with new panes set to the computer page | The folder in an added, focused pane; the others stay; off with four | ✓ |
 | CM-05 | Open in > New Tab | A new tab at the folder with one pane | ✓ |
 | CM-06 | Open in > New Window for two folders, then another new window | Each folder in a window of its own with nothing to go Back to; the other window opens as usual | ✓ |
+| CM-07 | Context menu of a folder's empty space | New Folder and New File, Paste, Show Info, the four submenus, Terminal and Editor, Finder, with a line between the groups | ✓ |
+| CM-08 | A choice in each of View, Sorting, Grouping and Panels there | Applied and ticked; grouping changes to icons | ✓ |
+| CM-09 | Context menu of a folder, and of two | The commands in their order and groups, with the row of tags; Rename 2 Items for two | ✓ |
+| CM-10 | A tag in the row that one of two folders has: choose it twice | Added to both, then removed from both; ticked only when all have it; at most seven tags | ✓ |
+| CM-11 | Paste on a folder, and on two | Copied into the folder; dimmed for two | ✓ |
+| CM-12 | Customize Folder with an emoji, a symbol and neither; text with and without emoji | Stored as Finder does and read back; removed; only the last emoji is taken | ✓ |
+| CM-13 | File › Selected Folders for one folder, two, a folder and a file, nothing | Tidy for one, Set Operations for two; not there with a file | ✓ |
+| CM-14 | Add to in the three menus; Favorites and Pinned for two folders, one of them there already, then again; a workspace | The same four entries, Pinned dimmed for a file; the missing one added and ticked, then taken out; the file in the workspace | ✓ |
+| CM-15 | Panels in the menu of the empty space; the saved layouts of the View menu, with none and with one | Only the arrangements and Swap Panes; Save Current Layout, then also the layout by name and Clear | ✓ |
 | TV-01 | Arrow keys and End on a tag page, in each of its five views | The selection moves as in a folder view | ✓ |
 | TV-02 | Space on a tag page | Peek opens the selected item and can step through the others | ✓ |
 | TV-03 | Space with Quick Look chosen in Settings, Space again, then the menu command | Opens, closes, opens | ✓ |

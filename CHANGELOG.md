@@ -1,5 +1,30 @@
 # Changes
 
+## Add to, 1 January 2027
+
+- **Rename** is between **Cut** and **Duplicate** in the context menus of files and folders, also for several items.
+- New Quick Action for pictures: **Rotate Right**.
+- **Quick Actions** is right above **Add to** in all three context menus. In the empty space it is for the folder you are in.
+- **Copy Path** comes right after **Show Info** in all three context menus. In the empty space it copies the path of the folder you are in.
+- The context menus of files, folders and the empty space have the same submenu, **Add to**, with **Collections**, **Workspace**, **Favorites** and **Pinned**. A tick shows what is there already; choosing it again removes it. Only folders can be pinned to Home.
+
+## The context menu of files, 1 January 2027
+
+- The context menu of a file is in a new order, in the same groups as that of a folder, with **Make Alias**, **Share** and the row of tags. New submenu: **Convert**, with **Convert Images…** and **Reduce File Size…**.
+- **Advanced Operations** now also holds **Extract**, **Show Archive Contents…**, **Edit Script** and unlocking.
+
+## The context menu of folders, 1 January 2027
+
+- The context menu of a folder is shorter and in a new order, in groups. **Make Alias**, **Paste** (into that folder), **Share**, **Open in Terminal**, **Open in Editor** and **Open in Finder** are now in it directly.
+- Tags are a row of colored dots, as in Finder: the first seven of the **All Tags** page. A click adds or removes one. The inspector has all of them.
+- New: **Customize Folder…** puts an emoji or a symbol on the folder, which Finder shows too. Needs macOS 26 or later.
+- New submenu **File → Selected Folders** with what the context menu no longer has: **Flat Copy**, **Set Operations** and **Tidy This Folder…**.
+
+## The menu of the empty space, 1 January 2027
+
+- The context menu of a folder's empty space is in a new order, in groups. New in it are **View**, **Sorting**, **Grouping** and **Panels**, with the choices of the toolbar, and **Open in Finder**, which opens the folder in Finder.
+- **View → Layout** in the menu bar has **Save Current Layout…** and **Saved Layouts** too.
+
 ## Open in, 1 January 2027
 
 - The context menu of a folder has a new submenu, **Open in**, with **New Window**, **New Tab** and **New Panel**. It replaces **Open in New Tab** and **Open in New Panel**. **New Window** opens the folder in a window of its own.

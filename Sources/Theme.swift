@@ -32,6 +32,8 @@ enum FilePreviewStyle: String, CaseIterable {
     static let shared = IconRefresh()
     private(set) var generation = 0
 
+    func refresh() { generation += 1 }
+
     private init() {
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.generation += 1 }

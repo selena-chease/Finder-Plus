@@ -214,17 +214,17 @@ enum ImageTools {
         url.isFileURL && ["jpg", "jpeg", "heic", "png", "tif", "tiff"].contains(url.pathExtension.lowercased())
     }
 
-    /// Turns pictures a quarter to the left under their own name. The originals
+    /// Turns pictures a quarter to the left or right under their own name. The originals
     /// go to the Trash, from where Undo brings them back.
-    static func rotateLeft(_ urls: [URL], cancelFlag: CancellationFlag? = nil,
-                           onProgress: ((Int, Int, String) -> Void)? = nil,
-                           trash: ([URL]) throws -> [FileJournalEntry] = { try FileOps.trash($0) }) -> FileToolResult {
+    static func rotate(_ urls: [URL], right: Bool, cancelFlag: CancellationFlag? = nil,
+                       onProgress: ((Int, Int, String) -> Void)? = nil,
+                       trash: ([URL]) throws -> [FileJournalEntry] = { try FileOps.trash($0) }) -> FileToolResult {
         each(urls, cancelFlag: cancelFlag, onProgress: onProgress) { link, result in
             // Turn the picture itself, not a link to it.
             let url = link.resolvingSymlinksInPath()
             // The copy below would be locked too, and stay behind.
             if try url.resourceValues(forKeys: [.isUserImmutableKey]).isUserImmutable == true { throw FileOpsError.locked(url.lastPathComponent) }
-            let data = try rotatedLeft(url)
+            let data = try rotated(url, right: right)
             let stage = url.deletingLastPathComponent().appendingPathComponent(".finderplus-image-\(UUID().uuidString)")
             defer { try? FileManager.default.removeItem(at: stage) }
             // A copy keeps the tags, permissions and creation date.
@@ -242,11 +242,13 @@ enum ImageTools {
         }
     }
 
-    private static func rotatedLeft(_ url: URL) throws -> Data {
+    private static func rotated(_ url: URL, right: Bool) throws -> Data {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), let type = CGImageSourceGetType(source) else { throw ImageToolError.unreadable }
         func turned(_ index: Int) -> Int {
             let found = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any] ?? [:]
-            return [1: 8, 8: 3, 3: 6, 6: 1, 2: 5, 5: 4, 4: 7, 7: 2][found[kCGImagePropertyOrientation] as? Int ?? 1] ?? 8
+            let now = found[kCGImagePropertyOrientation] as? Int ?? 1
+            return right ? [1: 6, 6: 3, 3: 8, 8: 1, 2: 7, 7: 4, 4: 5, 5: 2][now] ?? 6
+                : [1: 8, 8: 3, 3: 6, 6: 1, 2: 5, 5: 4, 4: 7, 7: 2][now] ?? 8
         }
         let data = NSMutableData(), count = CGImageSourceGetCount(source)
         guard let destination = CGImageDestinationCreateWithData(data, type, count, nil) else { throw ImageToolError.unwritable }

@@ -814,6 +814,12 @@ struct FilesCommands: Commands {
                     Toggle(L10n.ui(layout.label), isOn: Binding(get: { window?.paneLayout == layout },
                                                                 set: { _ in window?.setPaneLayout(layout) }))
                 }
+                if let window, let store {
+                    Divider()
+                    SavedLayoutItems().environmentObject(window).environmentObject(store)
+                        // They are for the panes on screen, which Home and the tools don't have.
+                        .disabled(!window.showsPanes)
+                }
             }
             .disabled(window == nil)
             Divider()
@@ -888,6 +894,11 @@ struct FilesCommands: Commands {
             }
             .keyboardShortcut("t", modifiers: [.command, .option])
             .disabled(window?.canUseFolderBehind == false)
+            if let window, let store, FolderOperationItems.apply(to: can.files, in: window) {
+                Menu(store.t("Selected Folders")) {
+                    FolderOperationItems(urls: can.files).environmentObject(window).environmentObject(store)
+                }
+            }
             Button(window.map { $0.renamesInPlace($0.shownBrowser) } == true ? "Rename" : "Rename…") {
                 if let window, let item = window.itemToRename { window.beginRename(item, in: window.shownBrowser) }
             }

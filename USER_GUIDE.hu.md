@@ -173,7 +173,7 @@ Az iCloud Drive is úgy működik, mint a Finderben: megjeleníti az olyan progr
 
 ### Több panel egy ablakban
 
-A **⌘D** két panelre osztja az ablakot; a Panelelrendezés menüben egymás alatti, három- és négypaneles elrendezés is van. A **Tab** a következő panelre lép, a **⌘U** felcseréli őket. Az **F5** a kijelölt elemeket a következő panel mappájába másolja, az **F6** áthelyezi. Az elemeket húzással is átviheti egyik panelből a másikba. Minden lapnak saját elrendezése van. A gyakran használt elrendezést a **Jelenlegi elrendezés mentése…** paranccsal elmentheti; ez a panelek mappáit is megjegyzi.
+A **⌘D** két panelre osztja az ablakot; a Panelelrendezés menüben egymás alatti, három- és négypaneles elrendezés is van. A **Tab** a következő panelre lép, a **⌘U** felcseréli őket. Az **F5** a kijelölt elemeket a következő panel mappájába másolja, az **F6** áthelyezi. Az elemeket húzással is átviheti egyik panelből a másikba. Minden lapnak saját elrendezése van. A gyakran használt elrendezést a **Jelenlegi elrendezés mentése…** paranccsal elmentheti, ebben a menüben vagy a **Nézet → Elrendezés** alatt; ez a panelek mappáit is megjegyzi.
 
 Hogy a felosztáskor megjelenő új panelek mit mutassanak, a **Beállítások → Ablak és lapok → Panelek** részben választhatja ki:
 
@@ -317,7 +317,7 @@ flowchart LR
 ### Használat
 
 1. Jelöljön ki legalább két mappát.
-2. Jobb kattintás, majd **Halmazműveletek**, és válassza ki a műveletet.
+2. Nyissa meg a **Fájl → Kijelölt mappák → Halmazműveletek** almenüt, és válassza ki a műveletet.
 3. Az eredmény a vágólapra kerül. Illessze be **⌘V**-vel oda, ahová szeretné, akár a Finderben is.
 
 Az eredeti mappák nem változnak. Ha nincs eredmény, a vágólap is a régi marad.
@@ -329,7 +329,7 @@ Az eredeti mappák nem változnak. Ha nincs eredmény, a vágólap is a régi ma
 | Metszet | Ami minden kijelölt mappában azonosan megvan. A példány az első mappából származik. | 2 vagy több |
 | Unió | Minden. Az azonos fájl egyszer szerepel; az azonos nevű, de eltérő tartalmúból mindkét változat megmarad („név 2.txt”). | 2 vagy több |
 | Különbség | Ami a megnevezett mappában megvan, de a másikban nincs, vagy ott más a tartalma. Mindkét irányban kérhető. | Pontosan 2 |
-| Lapos másolás (a **Speciális műveletek** menüben) | Minden fájl bármilyen mélységből, mappák nélkül egy szintre rendezve. Az ütköző nevek sorszámot kapnak. | 1 vagy több |
+| Lapos másolás (a **Fájl → Kijelölt mappák** menüben is) | Minden fájl bármilyen mélységből, mappák nélkül egy szintre rendezve. Az ütköző nevek sorszámot kapnak. | 1 vagy több |
 
 ### Példa
 
@@ -445,7 +445,7 @@ Jobb kattintás a mappára, majd **Megnyitás itt → Új ablak**, **Új lap** v
 
 Jobb kattintás a fájlra, majd **Gyorsműveletek**:
 
-- **Forgatás balra:** a kép a saját nevén fordul el, az eredeti a Kukába kerül, ezért a **⌘Z** visszahozza. Többoldalas TIFF-nek minden oldala elfordul; a zárolt képhez a program nem nyúl.
+- **Forgatás balra** és **Forgatás jobbra:** a kép a saját nevén fordul el, az eredeti a Kukába kerül, ezért a **⌘Z** visszahozza. Többoldalas TIFF-nek minden oldala elfordul; a zárolt képhez a program nem nyúl.
 - **PDF létrehozása:** a kijelölt képekből és PDF-ekből egyetlen PDF készül az első fájl mellé. Jelszóval védett PDF nem használható hozzá.
 - **Háttér eltávolítása:** a kép főszereplője átlátszó hátterű PNG-be kerül, az eredeti megmarad.
 - Alattuk az Automatorban készített saját gyorsműveletei állnak, ha a kijelölt fájlokkal használhatók.
@@ -454,7 +454,17 @@ Amit a macOS beállításaiban a Finderhez kikapcsolt, az itt sem jelenik meg. A
 
 ### Speciális műveletek
 
-A helyi menü **Speciális műveletek** pontjában található a lapos másolás, a beillesztés a mappába, az alias létrehozása, az új mappa a kijelölt elemekkel, a mappa rendbetétele és a jelszavas védelem.
+A fájlok helyi menüjének **Speciális műveletek** pontjában található az új mappa a kijelölt elemekkel és a jelszavas védelem. Archívumoknál és szkripteknél a kibontás, a szerkesztés és a futtatás is itt van. A képek és PDF-ek átalakítása és kicsinyítése a **Konvertálás** almenüben érhető el.
+
+### Hozzáadás ehhez
+
+A fájlok, a mappák és az üres terület helyi menüjében is megvan a **Hozzáadás ehhez** almenü: fotógyűjtemény, munkaterület, **Kedvencek**, mappáknál pedig a **Rögzítettek** a Kezdőlapon. A pipa azt jelzi, hogy az elem már ott van; ha újra kiválasztja, lekerül onnan.
+
+### Mappák
+
+A mappák helyi menüjében színes körök sora mutatja az **Összes címke** oldal első hét címkéjét; egy kattintás felteszi vagy leveszi a címkét. A **Mappa testreszabása…** emojit vagy szimbólumot tesz a mappára, amelyet a Finder is megjelenít (macOS 26-tól). A **Beillesztés** a vágólap fájljait a mappába teszi.
+
+A **Fájl → Kijelölt mappák** almenüben található a lapos másolás, a halmazműveletek és a mappa rendbetétele. Az új mappa a kijelölt elemekkel és a jelszavas védelem szintén a **Fájl** menüben van.
 
 ### Infó megjelenítése
 
@@ -550,7 +560,7 @@ Mappára kattintva beljebb lép, fájlra kattintva kijelöli azt. Az **Áttekint
 
 ## Mappák rendbetétele
 
-A **Rendrakás** (**⌥⌘T**) egy mappa különálló fájljait típus szerinti almappákba helyezi. A Letöltésekhez készült, de bármelyik mappán működik: jobb kattintás, majd **Speciális műveletek → A mappa rendbetétele…**.
+A **Rendrakás** (**⌥⌘T**) egy mappa különálló fájljait típus szerinti almappákba helyezi. A Letöltésekhez készült, de bármelyik mappán működik: jelölje ki, majd **Fájl → Kijelölt mappák → A mappa rendbetétele…**.
 
 A besorolás kizárólag a kiterjesztés alapján történik, a program nem olvas bele a fájlokba. Az almappák neve a lemezen angol:
 
@@ -620,7 +630,7 @@ Az ütemezett szinkron kérdés nélkül felülírja a célban lévő régebbi m
 A Finder Plus a macOS saját címkéit használja, ezért a Finderben adott címke itt is látszik, és fordítva. Kivétel a szín: azt a Finder Plus külön tárolja, és a Finderben nem változik meg.
 
 - Új címkét az oldalsáv **Címkék** fejlécén vagy az **Összes címke** oldalon hozhat létre, fájl kijelölése nélkül is. A Finderben akkor jelenik meg, ha hozzáadja egy fájlhoz vagy mappához.
-- Címkét a fájl helyi menüjében, a **Címkék** pontban vagy az infópanelen adhat vagy vehet el. Több kijelölt fájlnál a pipa azt jelzi, hogy mindegyiken rajta van a címke, a vonal azt, hogy csak némelyiken. A menü az **Összes címke** oldal sorrendjét követi; az oldalsávról elrejtett címkék a végén, az **Összes megjelenítése** almenüben vannak.
+- Címkét a helyi menü színes köreivel vagy az infópanelen adhat vagy vehet el. Több kijelölt fájlnál a pipa azt jelzi, hogy mindegyiken rajta van a címke, a vonal azt, hogy csak némelyiken. A szín nélküli címke üres karika. A sorban az **Összes címke** oldal első hét, az oldalsávról el nem rejtett címkéje látható; az infópanelen mindegyik megvan.
 - Az oldalsáv címkéjére kattintva a program minden ilyen fájlt felsorol. A címke a kiválasztott lapon nyílik meg, a **Vissza** a korábbi mappához visz; a Kezdőlapon választott címke saját lapot kap. A kereséshez a program a Spotlight indexét használja. Az elemek mellett – a lista- és az oszlopnézet kivételével – minden címkéjük színes köre látszik.
 - A címke oldalán ugyanúgy dolgozhat a fájlokkal, mint egy mappában: a **⌘**, a **⇧** vagy egy húzott téglalap több elemet jelöl ki, az üres területre kattintás megszünteti a kijelölést, és ugyanaz a húzás, a másolás, a kivágás, az átnevezés, a helyi menü és a billentyűk (nyilak, Home, End, **Szóköz**, **⌘A**, **⌘Y**, **⌘↓**) is. A helyi menü végén két további pont van: **Megjelenítés a mappában** és a címke eltávolítása. Beilleszteni csak egy ott felsorolt mappába lehet, mert az oldal maga nem mappa.
 - A címke oldalán ugyanaz az öt nézet van, mint egy mappában; a felső sávon vagy a **⌘1**–**⌘5** billentyűkkel választható, és a címkék oldalai közösen jegyzik meg. Fanézetben a megnyitott címkézett mappában lévő címkézett fájl csak a mappán belül látszik. Listában minden elem külön kártyán látszik a mappájával, a méretével és a dátumával; a **Megjelenítés** megnyitja a mappáját. A felső sávon rendezni és csoportosítani is lehet. Galériában az előnézet alatti sáv mutatja, hol van a fájl.
@@ -734,9 +744,9 @@ A **Megosztás** a macOS saját megosztási menüje, és a teljes kijelölést e
 
 ### Terminal, szerkesztő és szkriptek
 
-A **⌥⇧⌘T** a kiválasztott Terminalt, a **⌥⇧⌘E** a szerkesztőt nyitja meg az aktuális mappában. Ha ki van jelölve egy mappa, azt használják. A helyi menü **Útvonal másolása** parancsa a kijelölt elemek útvonalát másolja.
+A **⌥⇧⌘T** a kiválasztott Terminalt, a **⌥⇧⌘E** a szerkesztőt nyitja meg az aktuális mappában. Ha ki van jelölve egy mappa, azt használják. A helyi menü **Útvonal másolása** parancsa a kijelölt elemek útvonalát másolja, az üres területen pedig az aktuális mappáét.
 
-Egy `.sh`, `.bash`, `.zsh` vagy `.command` fájl megnyitása **lefuttatja** a szkriptet a saját mappájában, az első sorában (`#!`) megadott értelmezővel. Ha csak megnézné, válassza a **Szkript szerkesztése** parancsot. Ha a szkripteknek mindig a szerkesztőben kell megnyílniuk, kapcsolja ki a **Szkriptek futtatása megnyitáskor** beállítást; futtatni ekkor a helyi menü **Futtatás a Terminalban** parancsával lehet. Az internetről letöltött szkriptnél a program előbb rákérdez.
+Egy `.sh`, `.bash`, `.zsh` vagy `.command` fájl megnyitása **lefuttatja** a szkriptet a saját mappájában, az első sorában (`#!`) megadott értelmezővel. Ha csak megnézné, válassza a helyi menü **Speciális műveletek → Szkript szerkesztése** parancsát. Ha a szkripteknek mindig a szerkesztőben kell megnyílniuk, kapcsolja ki a **Szkriptek futtatása megnyitáskor** beállítást; futtatni ekkor a helyi menü **Speciális műveletek → Futtatás a Terminalban** parancsával lehet. Az internetről letöltött szkriptnél a program előbb rákérdez.
 
 ### Telepített csomagok
 

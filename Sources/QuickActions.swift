@@ -103,6 +103,7 @@ enum QuickActionSettings {
 /// Finder's own Quick Actions, which macOS doesn't offer to other apps.
 enum BuiltInQuickAction: String, CaseIterable, Identifiable {
     case rotateLeft = "Rotate Left"
+    case rotateRight = "Rotate Right"
     case createPDF = "Create PDF"
     case removeBackground = "Remove Background"
 
@@ -110,7 +111,8 @@ enum BuiltInQuickAction: String, CaseIterable, Identifiable {
 
     private var setting: String {
         switch self {
-        case .rotateLeft: return "APPEXTENSION-com.apple.finder.RotateQuickAction"
+        // macOS has one switch for both directions.
+        case .rotateLeft, .rotateRight: return "APPEXTENSION-com.apple.finder.RotateQuickAction"
         case .createPDF: return "APPEXTENSION-com.apple.finder.CreatePDFQuickAction"
         case .removeBackground: return "is.workflow.actions.image.removebackground"
         }
@@ -123,7 +125,7 @@ enum BuiltInQuickAction: String, CaseIterable, Identifiable {
     private func takes(_ urls: [URL]) -> Bool {
         guard !urls.isEmpty else { return false }
         switch self {
-        case .rotateLeft: return urls.allSatisfy(ImageTools.canRotate)
+        case .rotateLeft, .rotateRight: return urls.allSatisfy(ImageTools.canRotate)
         // A single PDF is one already.
         case .createPDF: return urls.allSatisfy(ImageTools.isCompressible) && (urls.count > 1 || ImageTools.isImage(urls[0]))
         case .removeBackground: return urls.allSatisfy(ImageTools.isImage)
@@ -159,13 +161,13 @@ extension WindowState {
         let urls = shownOrder(urls), suffix = store.t("background removed")
         let done: String
         switch action {
-        case .rotateLeft: done = "Rotated pictures: %d"
+        case .rotateLeft, .rotateRight: done = "Rotated pictures: %d"
         case .createPDF: done = "Created PDFs: %d"
         case .removeBackground: done = "Backgrounds removed: %d"
         }
         runFileTool(label: action.rawValue, done: done, showsSizes: false, total: urls.count, store: store) { flag, progress in
             switch action {
-            case .rotateLeft: return ImageTools.rotateLeft(urls, cancelFlag: flag, onProgress: progress)
+            case .rotateLeft, .rotateRight: return ImageTools.rotate(urls, right: action == .rotateRight, cancelFlag: flag, onProgress: progress)
             case .createPDF: return ImageTools.createPDF(urls, cancelFlag: flag, onProgress: progress)
             case .removeBackground: return ImageTools.removeBackground(urls, suffix: suffix, cancelFlag: flag, onProgress: progress)
             }

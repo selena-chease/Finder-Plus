@@ -173,7 +173,7 @@ iCloud Drive also works as in Finder: it shows the folders of apps such as Pages
 
 ### Several panes in one window
 
-**⌘D** splits the window into two panes. The Pane layout menu also has stacked, three-pane and four-pane layouts. **Tab** moves to the next pane, and **⌘U** swaps the panes. **F5** copies the selected items to the folder of the next pane, and **F6** moves them there. You can also drag items from one pane to another. Each tab has its own arrangement. Save a layout you use often with **Save Current Layout…**; this also remembers the folders of the panes.
+**⌘D** splits the window into two panes. The Pane layout menu also has stacked, three-pane and four-pane layouts. **Tab** moves to the next pane, and **⌘U** swaps the panes. **F5** copies the selected items to the folder of the next pane, and **F6** moves them there. You can also drag items from one pane to another. Each tab has its own arrangement. Save a layout you use often with **Save Current Layout…** in that menu or under **View → Layout**; this also remembers the folders of the panes.
 
 Choose what the added panes show under **Settings → Window & Tabs → Panes**:
 
@@ -317,7 +317,7 @@ flowchart LR
 ### How to use it
 
 1. Select at least two folders.
-2. Right-click, choose **Set Operations**, then choose the operation.
+2. Open **File → Selected Folders → Set Operations**, then choose the operation.
 3. The result goes to the clipboard. Paste it with **⌘V** wherever you like, including in Finder.
 
 The original folders do not change. If there is no result, the clipboard also stays as it was.
@@ -329,7 +329,7 @@ The original folders do not change. If there is no result, the clipboard also st
 | Intersection | Whatever is identical in every selected folder. The copy comes from the first folder. | 2 or more |
 | Union | Everything. Identical files appear once; if files have the same name but different contents, both versions are kept (“name 2.txt”). | 2 or more |
 | Difference | Whatever is in the named folder but is missing from the other, or has different contents there. Available in both directions. | Exactly 2 |
-| Flat Copy (in the **Advanced Operations** menu) | Every file from any depth, on one level and without folders. Clashing names get a number. | 1 or more |
+| Flat Copy (also under **File → Selected Folders**) | Every file from any depth, on one level and without folders. Clashing names get a number. | 1 or more |
 
 ### Example
 
@@ -445,7 +445,7 @@ Right-click the folder, then choose **Open in → New Window**, **New Tab** or *
 
 Right-click a file, then choose **Quick Actions**:
 
-- **Rotate Left:** the rotated picture keeps its name and the original goes to the Trash, so **⌘Z** brings it back. In a TIFF with several pages, every page is rotated. The app does not touch a locked picture.
+- **Rotate Left** and **Rotate Right:** the rotated picture keeps its name and the original goes to the Trash, so **⌘Z** brings it back. In a TIFF with several pages, every page is rotated. The app does not touch a locked picture.
 - **Create PDF:** makes a single PDF from the selected pictures and PDFs, next to the first file. Password-protected PDFs can't be used.
 - **Remove Background:** saves the main subject of the picture as a PNG with a transparent background and keeps the original.
 - Below these are the Quick Actions you made in Automator, if they can be used with the selected files.
@@ -454,7 +454,17 @@ Actions you turned off for Finder in the macOS settings are not shown here eithe
 
 ### Advanced Operations
 
-The **Advanced Operations** submenu of the context menu contains Flat Copy, Paste into Folder, Make Alias, New Folder with Selection, tidying the folder and password protection.
+The **Advanced Operations** submenu in the context menu of files contains New Folder with Selection and password protection. For archives and scripts it also has the commands to extract, edit or run them. Pictures and PDFs are converted or made smaller under **Convert**.
+
+### Add to
+
+The context menus of files, folders and the empty space contain **Add to**: a photo collection, a workspace, **Favorites**, or for folders **Pinned** on Home. A tick shows that the item is there already; choose it again to remove it.
+
+### Folders
+
+The context menu of a folder has a row of colored dots for the first seven tags of the **All Tags** page; a click adds or removes one. **Customize Folder…** puts an emoji or a symbol on the folder, which Finder shows too (macOS 26 or later). **Paste** puts the files of the clipboard into the folder.
+
+**File → Selected Folders** contains Flat Copy, Set Operations and tidying the folder. **New Folder with Selection…** and **Protect Selection…** are in the **File** menu as well.
 
 ### Get Info
 
@@ -550,7 +560,7 @@ Click a folder to go into it; click a file to select it. **Review and Remove** f
 
 ## Tidying folders
 
-**Tidy** (**⌥⌘T**) sorts the loose files of a folder into subfolders by type. It was made for Downloads but works on any folder: right-click it, then choose **Advanced Operations → Tidy This Folder…**.
+**Tidy** (**⌥⌘T**) sorts the loose files of a folder into subfolders by type. It was made for Downloads but works on any folder: select it, then choose **File → Selected Folders → Tidy This Folder…**.
 
 Files are sorted by extension only; the app does not look inside them. The names of the subfolders are the same in every language of the app:
 
@@ -620,7 +630,7 @@ A scheduled sync overwrites older copies in the target without asking, as one st
 Finder Plus uses the tags of macOS, so a tag you add in Finder also appears here, and the other way round. The color is an exception: Finder Plus stores it separately, and it does not change in Finder.
 
 - Create a new tag from the **Tags** header in the sidebar or on the **All Tags** page, even without selecting a file. It appears in Finder once you add it to a file or folder.
-- Add or remove tags under **Tags** in the context menu of a file or in the inspector. With several files selected, a checkmark means that all of them have the tag, and a dash means that only some do. The menu follows the order of the **All Tags** page; tags hidden from the sidebar are under **Show All** at the end.
+- Add or remove tags with the row of dots in the context menu or in the inspector. With several files selected, a checkmark means that all of them have the tag, and a dash means that only some do. A tag without a color is a ring. The row has the first seven tags of the **All Tags** page that are not hidden from the sidebar; the inspector has all of them.
 - Click a tag in the sidebar to list every file that has it. The tag opens in the selected tab, and **Back** returns to the previous folder; a tag chosen on Home gets its own tab. The app uses the Spotlight index to find the files. The colored circles of all their tags are shown next to the items, except in List and Columns.
 - On a tag page you can work with files as you do in a folder. **⌘**, **⇧** or a dragged rectangle selects several items, and clicking empty space clears the selection. Dragging, copying, cutting, renaming, the context menu and the keys (arrow keys, Home, End, **Space**, **⌘A**, **⌘Y**, **⌘↓**) also work the same way. The context menu has two more commands at the end: **Show in Folder** and one that removes the tag. You can paste only into a folder listed there, because the page itself is not a folder.
 - A tag page has the same five views as a folder, chosen in the bar at the top or with **⌘1**–**⌘5**; tag pages remember theirs together. In Tree, a tagged file inside an open tagged folder is shown in that folder only. List shows each item on a card with its folder, size and date; **Show** opens that folder. The bar also sorts and groups the items. In Gallery, the bar under the preview shows where the file is.
@@ -734,9 +744,9 @@ Only the first 512 KB of a text file is shown. The app displays pictures, PDFs, 
 
 ### Terminal, editor and scripts
 
-**⌥⇧⌘T** opens the current folder in the terminal app you chose, and **⌥⇧⌘E** opens it in the editor. If a folder is selected, they use that one. **Copy Path** in the context menu copies the path of the selected items.
+**⌥⇧⌘T** opens the current folder in the terminal app you chose, and **⌥⇧⌘E** opens it in the editor. If a folder is selected, they use that one. **Copy Path** in the context menu copies the path of the selected items, or in the empty space that of the current folder.
 
-Opening a `.sh`, `.bash`, `.zsh` or `.command` file **runs** the script in its own folder, with the interpreter given in its first line (`#!`). If you only want to look at it, choose **Edit Script**. If scripts should always open in the editor, turn off **Run scripts when opened** in Settings; you can then run them with **Run in Terminal** in the context menu. The app asks before running a script downloaded from the internet.
+Opening a `.sh`, `.bash`, `.zsh` or `.command` file **runs** the script in its own folder, with the interpreter given in its first line (`#!`). If you only want to look at it, choose **Advanced Operations → Edit Script** in the context menu. If scripts should always open in the editor, turn off **Run scripts when opened** in Settings; you can then run them with **Advanced Operations → Run in Terminal** in the context menu. The app asks before running a script downloaded from the internet.
 
 ### Installed packages
 

@@ -334,12 +334,12 @@ iPhone import, SMB servers and Bonjour discovery. Check only that each page open
 7. Undo. → Both trees match the saved listings.
 
 ### US-22 Folder set operations (P1)
-In `Sets`, select `qa-One` and `qa-Two`, right-click → Set Operations. Paste each result into a new, empty folder.
+In `Sets`, select `qa-One` and `qa-Two`, then File → Selected Folders → Set Operations. Paste each result into a new, empty folder.
 
 1. **Union.** → `sub/same.txt` once, both `only-` files, both versions of `differs.txt` (one named `differs 2.txt`).
 2. **Intersection.** → Only `sub/same.txt`.
 3. **Difference: Only in “qa-One”.** → `only-One.txt` and `differs.txt` with the content `One`.
-4. **Advanced Operations → Flat Copy.** → Six files side by side, no folders. Equal files are kept too: `same.txt` and `same 2.txt`.
+4. **File → Selected Folders → Flat Copy.** → Six files side by side, no folders. Equal files are kept too: `same.txt` and `same 2.txt`.
 5. After every operation: → `qa-One` and `qa-Two` are unchanged.
 
 ### US-23 Trash (P0)

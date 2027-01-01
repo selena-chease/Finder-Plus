@@ -2493,7 +2493,7 @@ import UniformTypeIdentifiers
         func builtIn(_ urls: [URL], _ active: [String: Any] = [:]) -> [String] { BuiltInQuickAction.available(for: urls, active: active).map(\.rawValue) }
         let offered = [builtIn([photo]), builtIn([photo, pdf]), builtIn([pdf]), builtIn([text]), builtIn([photo, text]), builtIn([sub]), builtIn([]),
                        builtIn([photo], ["APPEXTENSION-com.apple.finder.RotateQuickAction": false, "is.workflow.actions.image.removebackground": true])]
-        Unit.check("QK-03", offered == [["Rotate Left", "Create PDF", "Remove Background"], ["Create PDF"], [], [], [], [], [], ["Create PDF", "Remove Background"]], offered)
+        Unit.check("QK-03", offered == [["Rotate Left", "Rotate Right", "Create PDF", "Remove Background"], ["Create PDF"], [], [], [], [], [], ["Create PDF", "Remove Background"]], offered)
 
         // Turning keeps the tags and is undone from the Trash.
         let trash = try folder("trash", in: root), turning = try folder("turning", in: root)
@@ -2508,17 +2508,24 @@ import UniformTypeIdentifiers
                 let url = try picture("\(orientation).\(ext)", in: turning, type: type, orientation: orientation)
                 try FinderTag.set(FinderTagDefinition(name: "QA keep", colorIndex: 4), enabled: true, on: url)
                 let before = colours(url), original = try Data(contentsOf: url)
-                let result = ImageTools.rotateLeft([url], trash: { try FileOps.trash($0, moveToTrash: bin) })
+                let result = ImageTools.rotate([url], right: false, trash: { try FileOps.trash($0, moveToTrash: bin) })
                 let turned = colours(url) == turnedLeft(before) && FinderTag.names(on: url) == ["QA keep"] && result.failures.isEmpty
                 try FileOps.undo(result.journal, moveToTrash: bin)
                 if !turned || (try? Data(contentsOf: url)) != original { wrong.append(url.lastPathComponent) }
+                // A quarter to the right, and then one to the left, is where it was.
+                let other = ImageTools.rotate([url], right: true, trash: { try FileOps.trash($0, moveToTrash: bin) })
+                let right = colours(url)
+                try FileOps.undo(other.journal, moveToTrash: bin)
+                if !other.failures.isEmpty || right == before || turnedLeft(right) != before || (try? Data(contentsOf: url)) != original {
+                    wrong.append("right " + url.lastPathComponent)
+                }
             }
         }
         let kept = try fm.contentsOfDirectory(atPath: turning.path).count
         Unit.check("QK-04", wrong.isEmpty && kept == 32, wrong)
         let fake = try file("fake.png", in: root)
-        let failed = ImageTools.rotateLeft([fake], trash: { try FileOps.trash($0, moveToTrash: bin) })
-        let stuck = ImageTools.rotateLeft([photo], trash: { _ in throw CocoaError(.fileWriteNoPermission) })
+        let failed = ImageTools.rotate([fake], right: false, trash: { try FileOps.trash($0, moveToTrash: bin) })
+        let stuck = ImageTools.rotate([photo], right: false, trash: { _ in throw CocoaError(.fileWriteNoPermission) })
         let left = try fm.contentsOfDirectory(atPath: root.path), untouched = try String(contentsOf: fake, encoding: .utf8) == "x"
         Unit.check("QK-05", failed.failures.count == 1 && failed.journal.isEmpty && untouched
             && stuck.failures.count == 1 && exists("photo.png", in: root) && !left.contains { $0.hasPrefix(".finderplus") })
@@ -2527,8 +2534,8 @@ import UniformTypeIdentifiers
         let shut = try picture("shut.png", in: turning, type: .png), readOnly = try picture("read.png", in: turning, type: .png)
         try fm.setAttributes([.immutable: true], ofItemAtPath: shut.path)
         try fm.setAttributes([.posixPermissions: 0o444], ofItemAtPath: readOnly.path)
-        let refused = ImageTools.rotateLeft([shut], trash: { try FileOps.trash($0, moveToTrash: bin) })
-        let turnedReadOnly = ImageTools.rotateLeft([readOnly], trash: { try FileOps.trash($0, moveToTrash: bin) })
+        let refused = ImageTools.rotate([shut], right: false, trash: { try FileOps.trash($0, moveToTrash: bin) })
+        let turnedReadOnly = ImageTools.rotate([readOnly], right: false, trash: { try FileOps.trash($0, moveToTrash: bin) })
         try fm.setAttributes([.immutable: false], ofItemAtPath: shut.path)
         let mode = try fm.attributesOfItem(atPath: readOnly.path)[.posixPermissions] as? Int
         let remains = try fm.contentsOfDirectory(atPath: turning.path).filter { $0.hasPrefix(".") }
@@ -2552,7 +2559,7 @@ import UniformTypeIdentifiers
             }
         }
         let scanned = ImageTools.createPDF([scan]).journal.first.flatMap { PDFDocument(url: $0.to) }
-        _ = ImageTools.rotateLeft([scan], trash: { try FileOps.trash($0, moveToTrash: bin) })
+        _ = ImageTools.rotate([scan], right: false, trash: { try FileOps.trash($0, moveToTrash: bin) })
         Unit.check("QK-10", scanned?.pageCount == 3 && scanPages(kCGImagePropertyOrientation) == [8, 8, 8] && scanPages(kCGImagePropertyPixelWidth) == [40, 60, 80]
             && scanPages(kCGImagePropertyTIFFCompression) == [5, 5, 5], [scanned?.pageCount as Any, scanPages(kCGImagePropertyOrientation), scanPages(kCGImagePropertyTIFFCompression)])
 
@@ -2580,8 +2587,10 @@ import UniformTypeIdentifiers
         let w = await window(store, at: root)
         let locked = try file("secret.txt.finderlock", in: root)
         let shown = titles(submenu("Quick Actions", of: itemMenu([photo], w, store)))
+        let convert = submenu("Convert", of: itemMenu([photo], w, store))
+        Unit.check("QK-13", titles(convert) == ["Convert Images…", "Reduce File Size…"] && convert?.items.allSatisfy(\.isEnabled) == true, titles(convert))
         let without = [[locked], [store.trashURL.appendingPathComponent("gone.txt")]].map { titles(itemMenu($0, w, store)).contains("Quick Actions") }
-        Unit.check("QK-07", Array(shown.prefix(3)) == ["Rotate Left", "Create PDF", "Remove Background"] && without == [false, false]
+        Unit.check("QK-07", Array(shown.prefix(4)) == ["Rotate Left", "Rotate Right", "Create PDF", "Remove Background"] && without == [false, false]
             && titles(submenu("Quick Actions", of: itemMenu([sub], w, store))).isEmpty == false, [shown])
         let real = WorkflowAction.run
         var sent: [String] = [], accepts = true
@@ -2915,18 +2924,75 @@ import UniformTypeIdentifiers
         guard #available(macOS 14.4, *) else { return }
         let a = try folder("a", in: root), b = try folder("b", in: root), text = try file("note.txt", in: root)
         let w = await window(store, at: root)
-        let moved = ["Flat Copy (Files Only)", "Paste into Folder", "Make Alias", "New Folder with Selection…", "Tidy This Folder…", "Password Protect…"]
-        let removed = ["Share", "Share…", store.t("browser.share"), "Open in Terminal", "Open in Editor"]
         func check(_ urls: [URL]) -> (top: [String], advanced: [String], places: [String]) {
             let menu = itemMenu(urls, w, store)
             return (titles(menu), titles(submenu("Advanced Operations", of: menu)), titles(submenu("Open in", of: menu)))
         }
         let one = check([a]), two = check([a, b]), single = check([text]), mixed = check([a, text])
-        Unit.check("CM-01", Array(one.top.prefix(2)) == ["Open", "Open in"] && one.places == ["New Window", "New Tab", "New Panel"] && two.places == one.places
+        Unit.check("CM-01", one.places == ["New Window", "New Tab", "New Panel"] && two.places == one.places
             && !single.top.contains("Open in") && !mixed.top.contains("Open in"), [one.top, one.places, single.top])
-        Unit.check("CM-02", [one, two, single, mixed].allSatisfy { Set($0.top).isDisjoint(with: moved + removed) }, [one.top, two.top])
-        Unit.check("CM-03", one.advanced == moved && two.advanced == [moved[0], moved[2], moved[3], moved[5]]
-            && single.advanced == [moved[2], moved[3], moved[5]] && mixed.advanced == two.advanced, [one.advanced, two.advanced, single.advanced, mixed.advanced])
+        let always = ["New Folder with Selection…", "Password Protect…"]
+        func basic(_ names: [String]) -> [String] { names.filter { !$0.isEmpty } }
+        Unit.check("CM-03", basic(single.advanced) == always && one.advanced.isEmpty && two.advanced.isEmpty
+            && basic(mixed.advanced) == ["Flat Copy (Files Only)", always[0]] + always.dropFirst(), [single.advanced, mixed.advanced])
+
+        // The menu of folders. The row of tags has no title of its own.
+        try FinderTag.set(FinderTagDefinition(name: "CM tag", colorIndex: 4), enabled: true, on: a)
+        await w.focusedBrowser.reload()
+        store.sidebarGroupOrders["tags"] = ["CM tag"]
+        let catalogued = await Unit.settle { FinderTagCatalog.shared.tags.contains { $0.name == "CM tag" } }
+        func layout(_ menu: NSMenu) -> [String] { menu.items.map { $0.isSeparatorItem ? "-" : $0.submenu?.presentationStyle == .palette ? "tags" : $0.title == "Rename…" ? "Rename" : $0.title } }
+        let customize = FolderBadge.isSupported ? ["Customize Folder…"] : []
+        let whole = layout(itemMenu([a], w, store))
+        let expected = ["Open", "Open in", "-", "Copy", "Cut", "Rename", "Duplicate", "Make Alias", "Compress", "Paste", "Move to Trash", "-", "Peek", "Quick Look", "Show Info", "Copy Path", "-",
+                        store.t("browser.share"), "-", "tags"] + customize + ["-", "Open in Terminal", "Open in Editor", "-", "Quick Actions", "Add to", "-", "Open in Finder"]
+        Unit.check("CM-09", catalogued && whole.map { $0.hasPrefix("Share") ? store.t("browser.share") : $0 } == expected
+            && layout(itemMenu([a, b], w, store)) == whole.map { $0 == "Rename" ? "Rename 2 Items…" : $0 }, whole)
+        let plain = itemMenu([text], w, store), ofFile = layout(plain)
+        Unit.check("CM-02", ofFile.map { $0.hasPrefix("Share") ? store.t("browser.share") : $0 }
+            == ["Open", "Open With", "-", "Copy", "Cut", "Rename", "Duplicate", "Make Alias", "Compress", "Move to Trash", "-", "Peek", "Quick Look", "Show Info", "Copy Path", "-",
+                store.t("browser.share"), "-", "tags", "-", "Advanced Operations", "Convert", "-", "Quick Actions", "Add to", "-", "Open in Finder"]
+            && submenu("Convert", of: plain)?.items.map(\.isEnabled) == [false, false], ofFile)
+        func dots(_ urls: [URL]) -> NSMenu? {
+            let menu = itemMenu(urls, w, store).items.first { $0.submenu?.presentationStyle == .palette }?.submenu
+            menu?.update()
+            return menu
+        }
+        func dot(_ urls: [URL]) -> NSMenuItem? { dots(urls)?.items.first { $0.title == "CM tag" } }
+        let before = [dot([a])?.state, dot([b])?.state, dot([a, b])?.state] == [.on, .off, .off] && dot([a])?.image?.isTemplate == false
+        if let menu = dots([a, b]), let index = menu.items.firstIndex(where: { $0.title == "CM tag" }) { menu.performActionForItem(at: index) }
+        let given = await Unit.settle { FinderTag.names(on: b) == ["CM tag"] && dot([a, b])?.state == .on }
+        if let menu = dots([a, b]), let index = menu.items.firstIndex(where: { $0.title == "CM tag" }) { menu.performActionForItem(at: index) }
+        let taken = await Unit.settle { FinderTag.names(on: a).isEmpty && FinderTag.names(on: b).isEmpty }
+        Unit.check("CM-10", before && given && taken && (dots([a])?.items.count ?? 0) <= TagDotsMenuItem.limit, [before, given, taken])
+        store.sidebarGroupOrders["tags"] = nil
+        func paste(_ urls: [URL]) -> (NSMenu, Int)? {
+            let menu = itemMenu(urls, w, store)
+            return menu.items.firstIndex { $0.title == "Paste" }.map { (menu, $0) }
+        }
+        w.copyToClipboard(urls: [text], cut: false)
+        if let (menu, index) = paste([a]) { menu.performActionForItem(at: index) }
+        let pasted = await Unit.settle { exists("note.txt", in: a) }
+        Unit.check("CM-11", pasted && exists("note.txt", in: root) && paste([a, b]).map { $0.0.items[$0.1].isEnabled } == false, pasted)
+
+        // Customize Folder, and the commands that are only in the File menu.
+        let none = FolderBadge.read(on: b)
+        try FolderBadge.set(.emoji("🚀"), on: b)
+        let rocket = FolderBadge.read(on: b)
+        try FolderBadge.set(.symbol("star"), on: b)
+        let star = FolderBadge.read(on: b)
+        try FolderBadge.set(nil, on: b)
+        try FolderBadge.set(nil, on: b)
+        Unit.check("CM-12", none == nil && rocket == .emoji("🚀") && star == .symbol("star") && FolderBadge.read(on: b) == nil
+            && ["a", "1", "", "a🚀", "🚀👨‍👩‍👧", "❤️"].map(FolderBadge.lastEmoji) == [nil, nil, nil, "🚀", "👨‍👩‍👧", "❤️"], [rocket, star] as [Any])
+        func fileMenu(_ urls: [URL]) -> [String] {
+            let menu = NSHostingMenu(rootView: FolderOperationItems(urls: urls).environmentObject(w).environmentObject(store))
+            menu.update()
+            return menu.items.filter { !$0.isSeparatorItem }.map(\.title)
+        }
+        Unit.check("CM-13", fileMenu([a]) == ["Flat Copy (Files Only)", "Tidy This Folder…"]
+            && fileMenu([a, b]) == ["Flat Copy (Files Only)", "Set Operations"]
+            && FolderOperationItems.apply(to: [a, b], in: w) && !FolderOperationItems.apply(to: [a, text], in: w) && !FolderOperationItems.apply(to: [], in: w), [fileMenu([a]), fileMenu([a, b])])
 
         func choose(_ name: String, _ urls: [URL]) {
             guard let menu = submenu("Open in", of: itemMenu(urls, w, store)) else { return }
@@ -2966,6 +3032,74 @@ import UniformTypeIdentifiers
         Unit.check("CM-06", asked && there && opened[2].selection == .home && store.foldersForNewWindows.isEmpty, [asked, there])
         store.restoreTabs = restores
         store.newWindowLocation = location
+
+        // The menu of the empty space.
+        w.setPaneLayout(.single)
+        w.openFolder(root)
+        let page = w.focusedBrowser
+        func empty() -> NSMenu {
+            let menu = NSHostingMenu(rootView: FolderContextMenu(directory: root, browser: page).environmentObject(w).environmentObject(store))
+            menu.update()
+            return menu
+        }
+        let space = empty().items.map { $0.isSeparatorItem ? "-" : $0.title }
+        Unit.check("CM-07", space == ["New Folder", "New File", "-", "Paste", "-", "Show Info", "Copy Path", "-", "View", "Sorting", "Grouping", "Panels", "-",
+                                      "Open in Terminal", "Open in Editor", "-", "Quick Actions", "Add to", "-", "Open in Finder"], space)
+        // Add to, the same in all three.
+        let kept = (store.workspaces, store.folderBookmarks, store.pinnedFolders)
+        store.folderBookmarks = []
+        store.pinnedFolders = []
+        store.workspaces = []
+        func addTo(_ menu: NSMenu) -> NSMenu { submenu("Add to", of: menu) ?? NSMenu() }
+        let menus = [empty(), itemMenu([a], w, store), itemMenu([text], w, store)].map(addTo)
+        let same = menus.allSatisfy { titles($0) == ["Collections", "Workspace", "Favorites", "Pinned"] }
+            && menus.map { $0.items.last?.isEnabled } == [true, true, false]
+            && titles(submenu("Workspace", of: menus[0])) == ["No workspaces"]
+        func add(_ name: String, _ urls: [URL]) {
+            let menu = addTo(itemMenu(urls, w, store))
+            if let index = menu.items.firstIndex(where: { $0.title == name }) { menu.performActionForItem(at: index) }
+        }
+        store.toggleBookmark(a)
+        add("Favorites", [a, b])
+        add("Pinned", [a, b])
+        let both = [a, b].allSatisfy { store.isBookmarked($0) && store.isPinned($0) }
+            && addTo(itemMenu([a, b], w, store)).items.suffix(2).allSatisfy { $0.state == .on }
+        add("Favorites", [a, b])
+        add("Pinned", [a])
+        let less = ![a, b].contains(where: store.isBookmarked) && !store.isPinned(a) && store.isPinned(b)
+        store.workspaces = [Workspace(name: "CM space", cover: "Purple")]
+        if let menu = submenu("Workspace", of: addTo(itemMenu([text], w, store))), titles(menu) == ["CM space"] { menu.performActionForItem(at: 0) }
+        let placed = store.workspaces.first?.paths.map { URL(fileURLWithPath: $0).lastPathComponent } == ["note.txt"]
+        Unit.check("CM-14", same && both && less && placed, [same, both, less, placed, menus.map { titles($0) }] as [Any])
+        (store.workspaces, store.folderBookmarks, store.pinnedFolders) = kept
+        func pick(_ name: String, in title: String) -> Bool {
+            guard let menu = submenu(title, of: empty()), let index = menu.items.firstIndex(where: { $0.title == name }) else { return false }
+            menu.performActionForItem(at: index)
+            return submenu(title, of: empty())?.items.first { $0.title == name }?.state == .on
+        }
+        let old = (page.viewMode, page.sortKey, page.sortAscending, page.grouping)
+        page.sortAscending = true
+        let listed = pick("List", in: "View") && page.viewMode == .list
+        let sorted = pick("Size", in: "Sorting") && page.sortKey == .size
+        _ = pick("Sort Descending", in: "Sorting")
+        let grouped = pick("Kind", in: "Grouping") && page.grouping == .kind && page.viewMode == .icons
+        let split = pick("Stacked", in: "Panels") && w.paneLayout == .dualVertical
+        let names = ["View", "Sorting", "Grouping", "Panels"].map { titles(submenu($0, of: empty())) }
+        store.savedLayouts = []
+        let noSaves = titles(submenu("Panels", of: empty())) == PaneLayout.allCases.map(\.label) + ["Swap Panes"]
+        func layouts() -> NSMenu {
+            let menu = NSHostingMenu(rootView: SavedLayoutItems().environmentObject(w).environmentObject(store))
+            menu.update()
+            return menu
+        }
+        let first2 = titles(layouts())
+        w.saveCurrentLayout(named: "CM layout")
+        let listedLayouts = titles(submenu("Saved Layouts", of: layouts()))
+        Unit.check("CM-15", noSaves && first2 == ["Save Current Layout…"] && listedLayouts.filter { !$0.isEmpty } == ["CM layout", "Clear Saved Layouts"], [noSaves, first2, listedLayouts] as [Any])
+        store.savedLayouts = []
+        Unit.check("CM-08", listed && sorted && !page.sortAscending && grouped && split, [listed, sorted, page.sortAscending, grouped, split, names] as [Any])
+        w.setPaneLayout(.single)
+        (page.viewMode, page.sortKey, page.sortAscending, page.grouping) = old
     }
 
     // MARK: Shell, Git, disk

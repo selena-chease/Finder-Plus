@@ -416,6 +416,73 @@ private struct FolderHierarchyMenuItems: View {
     }
 }
 
+/// How many of the items have each tag.
+@MainActor private func tagCounts(of urls: [URL], in listing: BrowserModel) -> [String: Int] {
+    var counts: [String: Int] = [:]
+    for url in urls {
+        // The listing already knows these; only items from elsewhere need the disk.
+        for name in Set(listing.item(for: url)?.tags ?? FinderTag.names(on: url)) { counts[name, default: 0] += 1 }
+    }
+    return counts
+}
+
+/// The first tags as a row of dots, as in Finder. The inspector has all of them.
+struct TagDotsMenuItem: View {
+    let urls: [URL]
+    let browser: BrowserModel?
+    @EnvironmentObject var store: AppStore
+    @EnvironmentObject var window: WindowState
+    @ObservedObject private var tagCatalog = FinderTagCatalog.shared
+    /// As many as Finder has in its menu.
+    static let limit = 7
+
+    var body: some View {
+        let counts = tagCounts(of: urls, in: browser ?? window.focusedBrowser)
+        let tags = store.tagsInOrder(tagCatalog.tags).filter { !store.isSidebarHidden("tags", $0.name) }.prefix(Self.limit)
+        if !tags.isEmpty {
+            ControlGroup {
+                ForEach(tags) { tag in
+                    let assigned = counts[tag.name] ?? 0, all = assigned == urls.count
+                    Toggle(isOn: Binding(get: { all }, set: { _ in window.setTag(tag, enabled: !all, on: urls) })) {
+                        Label { Text(tag.name) } icon: {
+                            Image(nsImage: Self.dot(FinderTag.color(for: tag.name).map { NSColor($0) }, mark: all ? "checkmark" : assigned > 0 ? "minus" : nil))
+                        }
+                    }
+                    .help(tag.name)
+                }
+            }
+            .controlGroupStyle(.palette)
+        }
+    }
+
+    /// A tag without a colour is a ring. The mark says that all of the items have the tag, or only some.
+    static func dot(_ color: NSColor?, mark: String?) -> NSImage {
+        let image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
+            let circle = NSBezierPath(ovalIn: rect.insetBy(dx: 1.5, dy: 1.5))
+            if let color { color.setFill(); circle.fill() }
+            else { NSColor.secondaryLabelColor.setStroke(); circle.stroke() }
+            let style = NSImage.SymbolConfiguration(pointSize: 8, weight: .bold)
+                .applying(.init(paletteColors: [color == nil ? .labelColor : .white]))
+            if let mark, let symbol = NSImage(systemSymbolName: mark, accessibilityDescription: nil)?.withSymbolConfiguration(style) {
+                symbol.draw(in: NSRect(x: rect.midX - symbol.size.width / 2, y: rect.midY - symbol.size.height / 2,
+                                       width: symbol.size.width, height: symbol.size.height))
+            }
+            return true
+        }
+        image.isTemplate = false
+        return image
+    }
+}
+
+extension WindowState {
+    func setTag(_ tag: FinderTagDefinition, enabled: Bool, on urls: [URL]) {
+        perform {
+            for url in urls { try FinderTag.set(tag, enabled: enabled, on: url) }
+            return L("Updated tags on \(urls.count) item\(L10n.s(urls.count))")
+        }
+    }
+}
+
 /// Finder's tags with their state on the given items, in the order of the All Tags
 /// page. Those hidden from the sidebar are only in the "Show All" menu below. Choosing
 /// one adds it to all of the items, or removes it when all of them have it.
@@ -426,18 +493,8 @@ struct FinderTagMenuItems: View {
     @EnvironmentObject var window: WindowState
     @ObservedObject private var tagCatalog = FinderTagCatalog.shared
 
-    private var tagCounts: [String: Int] {
-        let listing = browser ?? window.focusedBrowser
-        var counts: [String: Int] = [:]
-        for url in urls {
-            // The listing already knows these; only items from elsewhere need the disk.
-            for name in Set(listing.item(for: url)?.tags ?? FinderTag.names(on: url)) { counts[name, default: 0] += 1 }
-        }
-        return counts
-    }
-
     var body: some View {
-        let counts = tagCounts
+        let counts = tagCounts(of: urls, in: browser ?? window.focusedBrowser)
         let all = store.tagsInOrder(tagCatalog.tags)
         let shown = all.filter { !store.isSidebarHidden("tags", $0.name) }
         toggles(shown, counts)
@@ -463,12 +520,7 @@ struct FinderTagMenuItems: View {
         ForEach(tags) { tag in
             let assigned = counts[tag.name] ?? 0
             let allAssigned = !urls.isEmpty && assigned == urls.count
-            let all = Binding(get: { allAssigned }, set: { _ in
-                window.perform {
-                    for url in urls { try FinderTag.set(tag, enabled: !allAssigned, on: url) }
-                    return L("Updated tags on \(urls.count) item\(L10n.s(urls.count))")
-                }
-            })
+            let all = Binding(get: { allAssigned }, set: { _ in window.setTag(tag, enabled: !allAssigned, on: urls) })
             // A check mark when all have the tag, a dash when only some do.
             Toggle(sources: [all, .constant(assigned > 0)], isOn: \.self) {
                 Label { Text(tag.name) } icon: { Image(nsImage: TagMenuItems.swatch(NSColor(tag.color))) }
@@ -666,24 +718,24 @@ struct BrowserTopBar: View {
             case .icons, .groups:
                 HStack(spacing: 2) {
                     ForEach(ViewMode.allCases) { mode in
-                        HeaderButton(symbol: mode.symbol, title: mode.label, active: browser.viewMode == mode) { select(mode) }
+                        HeaderButton(symbol: mode.symbol, title: mode.label, active: browser.viewMode == mode) { browser.show(mode) }
                     }
                 }
                 .headerGroup()
                 HStack(spacing: 2) {
-                    HeaderMenu(symbol: "arrow.up.arrow.down", title: L10n.ui("Sort by") + " · " + sortTitle(browser.sortKey)) { sortPicker }
+                    HeaderMenu(symbol: "arrow.up.arrow.down", title: L10n.ui("Sort by") + " · " + L10n.ui(browser.sortKey.label, store.locale)) { SortMenuItems(browser: browser, direction: false) }
                     HeaderButton(symbol: browser.sortAscending ? "arrow.up" : "arrow.down",
                                  title: browser.sortAscending ? "Sort Descending" : "Sort Ascending") {
                         browser.sortAscending.toggle()
                     }
-                    HeaderMenu(symbol: "rectangle.3.group", title: L10n.ui("Group by") + " · " + groupTitle(browser.grouping),
-                               active: browser.grouping != .none) { groupPicker }
+                    HeaderMenu(symbol: "rectangle.3.group", title: L10n.ui("Group by") + " · " + L10n.ui(browser.grouping.rawValue, store.locale),
+                               active: browser.grouping != .none) { GroupMenuItems(browser: browser) }
                 }
                 .headerGroup()
                 HStack(spacing: 2) { paneButtons }.headerGroup()
             case .compact:
                 HStack(spacing: 2) {
-                    HeaderMenu(symbol: browser.viewMode.symbol, title: "View as") { viewPicker }
+                    HeaderMenu(symbol: browser.viewMode.symbol, title: "View as") { ViewMenuItems(browser: browser) }
                     HeaderMenu(symbol: "arrow.up.arrow.down", title: L10n.ui("Sort by") + " · " + L10n.ui("Group by"),
                                active: browser.grouping != .none) { arrangeItems }
                     paneButtons
@@ -691,10 +743,10 @@ struct BrowserTopBar: View {
                 .headerGroup()
             case .menus:
                 HeaderMenu(symbol: browser.viewMode.symbol, title: "View") {
-                    viewPicker
+                    ViewMenuItems(browser: browser)
                     arrangeItems
                     Divider()
-                    Menu("Pane layout") { layoutItems }
+                    Menu("Pane layout") { LayoutMenuItems() }
                     Toggle("Inspector", isOn: $window.showPreview)
                 }
                 .headerGroup()
@@ -703,58 +755,67 @@ struct BrowserTopBar: View {
     }
 
     @ViewBuilder private var paneButtons: some View {
-        HeaderMenu(symbol: window.paneLayout.symbol, title: "Pane layout", active: window.paneLayout != .single) { layoutItems }
+        HeaderMenu(symbol: window.paneLayout.symbol, title: "Pane layout", active: window.paneLayout != .single) { LayoutMenuItems() }
         HeaderButton(symbol: "sidebar.right", title: "Toggle Inspector", active: window.showPreview) {
             window.showPreview.toggle()
         }
     }
 
-    private func select(_ mode: ViewMode) {
-        browser.viewMode = mode
-        if mode != .icons { browser.grouping = .none }
+    @ViewBuilder private var arrangeItems: some View {
+        SortMenuItems(browser: browser)
+        GroupMenuItems(browser: browser)
     }
+}
 
-    private func selectGroup(_ group: Grouping) {
-        // First the view: the drives come back to icons grouped by kind.
-        if group != .none { browser.viewMode = .icons }
-        browser.grouping = group
-    }
+// The choices of the top bar, also used by the menu of a folder's empty space.
 
-    private func groupTitle(_ group: Grouping) -> String {
-        L10n.ui(group.rawValue, store.locale)
-    }
+struct ViewMenuItems: View {
+    @ObservedObject var browser: BrowserModel
 
-    private func sortTitle(_ key: SortKey) -> String {
-        L10n.ui(key.label, store.locale)
-    }
-
-    // The same choices, whether they have a menu of their own or share one.
-
-    private var viewPicker: some View {
-        Picker("View as", selection: Binding(get: { browser.viewMode }, set: select)) {
+    var body: some View {
+        Picker("View as", selection: Binding(get: { browser.viewMode }, set: browser.show)) {
             ForEach(ViewMode.allCases) { mode in Label(L10n.ui(mode.label), systemImage: mode.symbol).tag(mode) }
         }.pickerStyle(.inline)
     }
+}
 
-    private var sortPicker: some View {
+struct SortMenuItems: View {
+    @ObservedObject var browser: BrowserModel
+    /// The top bar has a button of its own for the direction when there is room.
+    var direction = true
+    @EnvironmentObject var store: AppStore
+
+    var body: some View {
         Picker("Sort by", selection: $browser.sortKey) {
-            ForEach(browser.listsDrives ? SortKey.forDrives : browser.listsTagged ? SortKey.allCases : SortKey.forFolders) { key in Text(sortTitle(key)).tag(key) }
+            ForEach(browser.listsDrives ? SortKey.forDrives : browser.listsTagged ? SortKey.allCases : SortKey.forFolders) { key in
+                Text(L10n.ui(key.label, store.locale)).tag(key)
+            }
+        }.pickerStyle(.inline)
+        if direction {
+            Button(browser.sortAscending ? "Sort Descending" : "Sort Ascending") { browser.sortAscending.toggle() }
+        }
+    }
+}
+
+struct GroupMenuItems: View {
+    @ObservedObject var browser: BrowserModel
+    @EnvironmentObject var store: AppStore
+
+    var body: some View {
+        Picker("Group by", selection: Binding(get: { browser.grouping }, set: browser.group(by:))) {
+            ForEach(browser.listsDrives ? Grouping.forDrives : Grouping.allCases) { group in
+                Text(L10n.ui(group.rawValue, store.locale)).tag(group)
+            }
         }.pickerStyle(.inline)
     }
+}
 
-    private var groupPicker: some View {
-        Picker("Group by", selection: Binding(get: { browser.grouping }, set: selectGroup)) {
-            ForEach(browser.listsDrives ? Grouping.forDrives : Grouping.allCases) { group in Text(groupTitle(group)).tag(group) }
-        }.pickerStyle(.inline)
-    }
+struct LayoutMenuItems: View {
+    /// The context menu leaves them out; they are in the toolbar and the View menu.
+    var saved = true
+    @EnvironmentObject var window: WindowState
 
-    @ViewBuilder private var arrangeItems: some View {
-        sortPicker
-        Button(browser.sortAscending ? "Sort Descending" : "Sort Ascending") { browser.sortAscending.toggle() }
-        groupPicker
-    }
-
-    @ViewBuilder private var layoutItems: some View {
+    var body: some View {
         Picker("Pane layout", selection: Binding(get: { window.paneLayout }, set: { window.setPaneLayout($0) })) {
             ForEach(PaneLayout.allCases) { layout in
                 Label(L10n.ui(layout.label), systemImage: layout.symbol).tag(layout)
@@ -766,7 +827,18 @@ struct BrowserTopBar: View {
             Divider()
             Button("Swap Panes") { window.swapPanes() }
         }
-        Divider()
+        if saved {
+            Divider()
+            SavedLayoutItems()
+        }
+    }
+}
+
+struct SavedLayoutItems: View {
+    @EnvironmentObject var window: WindowState
+    @EnvironmentObject var store: AppStore
+
+    var body: some View {
         Button("Save Current Layout…") { window.showSaveLayout = true }
         if !store.savedLayouts.isEmpty {
             Menu("Saved Layouts") {
@@ -777,6 +849,20 @@ struct BrowserTopBar: View {
                 Button("Clear Saved Layouts") { store.savedLayouts = [] }
             }
         }
+    }
+}
+
+extension BrowserModel {
+    /// Only icons are grouped.
+    func show(_ mode: ViewMode) {
+        viewMode = mode
+        if mode != .icons { grouping = .none }
+    }
+
+    func group(by group: Grouping) {
+        // First the view: the drives come back to icons grouped by kind.
+        if group != .none { viewMode = .icons }
+        grouping = group
     }
 }
 
@@ -1701,7 +1787,7 @@ struct BrowserPane: View {
         }
         // Items have their own menu; this one is for the empty space around them.
         .contentShape(Rectangle())
-        .contextMenu { FolderContextMenu(directory: browser.directory) }
+        .contextMenu { FolderContextMenu(directory: browser.directory, browser: browser) }
         .safeAreaInset(edge: .top, spacing: 0) {
             if window.isTrash(browser.directory) { TrashBar(isEmpty: browser.items.isEmpty) }
         }
@@ -2868,15 +2954,16 @@ struct NameCell: View {
 /// The menu of a folder's empty space.
 struct FolderContextMenu: View {
     let directory: URL
-    var browser: BrowserModel? = nil
+    let browser: BrowserModel
     @EnvironmentObject var window: WindowState
+    @EnvironmentObject var store: AppStore
 
     var body: some View {
         // Nothing can be created or pasted among the drives.
-        if let browser, browser.listsDrives, directory == browser.directory {
+        if browser.listsDrives, directory == browser.directory {
             Button("Connect to Server…") { window.showConnectServer = true }
             Button("Refresh") { window.refresh() }
-        } else if let browser, browser.listsTagged, directory == browser.directory {
+        } else if browser.listsTagged, directory == browser.directory {
             // The page of a tag is not a folder either.
             Button("Refresh") { window.refresh() }
         } else { folderItems }
@@ -2887,13 +2974,27 @@ struct FolderContextMenu: View {
             Button("Empty Trash…") { window.confirmEmptyTrash() }
             Divider()
         }
-        Button("New Folder…") { window.sheet = .newFolder(directory) }
+        Button(store.t("New Folder")) { window.sheet = .newFolder(directory) }
         Button("New File") { window.newFile(in: directory) }
+        Divider()
         Button("Paste") { window.paste(into: directory) }
-        Button("Get Info") { window.showInfo([directory]) }
+        Divider()
+        Button(store.t("Show Info")) { window.showInfo([directory]) }
+        CopyPathButton(urls: [directory])
+        Divider()
+        // The names of the submenus say what the lists in them are for.
+        Menu("View") { ViewMenuItems(browser: browser).labelsHidden() }
+        Menu(store.t("Sorting")) { SortMenuItems(browser: browser).labelsHidden() }
+        Menu(store.t("Grouping")) { GroupMenuItems(browser: browser).labelsHidden() }
+        Menu(store.t("Panels")) { LayoutMenuItems(saved: false) }
         Divider()
         Button("Open in Terminal") { window.openInTerminal(directory: directory) }
         Button("Open in Editor") { window.openInEditor(directory: directory) }
+        Divider()
+        if !window.isTrash(directory) { Menu(store.t("Quick Actions")) { QuickActionMenuItems(urls: [directory]) } }
+        AddToMenu(urls: [directory], folders: true)
+        Divider()
+        Button(store.t("Open in Finder")) { NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: directory.path) }
     }
 }
 
@@ -2933,134 +3034,227 @@ struct ItemContextMenu: View {
 
     var body: some View {
         let drives = browser?.listsDrives == true ? urls.compactMap(item).filter { $0.drive != nil } : []
-        if drives.isEmpty { fileItems } else { DriveMenuItems(items: drives) }
+        if !drives.isEmpty { DriveMenuItems(items: drives) }
+        else if !urls.isEmpty, urls.allSatisfy(isFolder) { folderItems }
+        else { fileItems }
     }
 
-    @ViewBuilder private var fileItems: some View {
-        let shareURLs = shareURLs
-        let scripts = urls.filter(ScriptRunner.isScript)
+    /// Only folders were clicked. What else can be done with them is in the File menu.
+    @ViewBuilder private var folderItems: some View {
         let inTrash = urls.allSatisfy { window.isTrash($0.deletingLastPathComponent()) }
-        Button(L10n.ui(store.runScriptsOnOpen && !scripts.isEmpty && scripts.count == urls.count ? "Run in Terminal" : "Open", store.locale)) { window.open(urls, in: browser) }
-        if !urls.isEmpty, urls.allSatisfy(isFolder) {
-            Menu(store.t("Open in")) {
-                Button("New Window") {
-                    for url in urls {
-                        store.foldersForNewWindows.append(url)
-                        openWindow(id: "main")
-                    }
+        Button(store.t("Open")) { window.open(urls, in: browser) }
+        Menu(store.t("Open in")) {
+            Button("New Window") {
+                for url in urls {
+                    store.foldersForNewWindows.append(url)
+                    openWindow(id: "main")
                 }
-                Button("New Tab") { urls.forEach(window.openInNewTab) }
-                Button(store.t("New Panel")) { urls.forEach(window.openInNewPanel) }
-                    .disabled(!window.canAddPanels(urls.count))
             }
-        }
-        if canOpenWith {
-            Menu("Open With") { OpenWithMenuItems(urls: urls) }
-        }
-        if !scripts.isEmpty {
-            if store.runScriptsOnOpen { Button("Edit Script") { window.editFiles(scripts) } }
-            else { Button("Run in Terminal") { scripts.forEach(ScriptRunner.run) } }
-        }
-        Button("Peek") {
-            if let url = urls.first { window.peek(url: url, in: browser ?? window.focusedBrowser) }
-        }
-        Button("Quick Look") { if let url = urls.first { window.quickLook(url, in: browser) } }
-        if urls.contains(where: ProtectedArchive.isProtected) {
-            Button("Unlock Protected Items…") { window.unlock(urls.filter(ProtectedArchive.isProtected)) }
+            Button("New Tab") { urls.forEach(window.openInNewTab) }
+            Button(store.t("New Panel")) { urls.forEach(window.openInNewPanel) }
+                .disabled(!window.canAddPanels(urls.count))
         }
         Divider()
         Button("Copy") { window.copyToClipboard(urls: urls, cut: false) }
         Button("Cut") { window.copyToClipboard(urls: urls, cut: true) }
-        FolderSetMenuItems(urls: urls, isFolder: isFolder)
-        if inTrash {
-            Button("Put Back") { window.putBack(urls) }
-        } else {
+        renameItem
+        if !inTrash {
             Button("Duplicate") { window.duplicate(urls) }
-            Button("Move to Trash") { window.trash(urls: urls) }
+            Button("Make Alias") { window.makeAliases(urls) }
         }
-        Button("Get Info") { window.showInfo(urls) }
-        Menu("Tags") { FinderTagMenuItems(urls: urls, browser: browser) }
-        if store.showFavorites {
-            let allBookmarked = !urls.isEmpty && urls.allSatisfy { store.isBookmarked($0) }
-            Button(allBookmarked ? store.t("sidebar.removeFromBookmarks") : store.t("sidebar.addToBookmarks")) {
-                for url in urls {
-                    if allBookmarked { store.toggleBookmark(url) }
-                    else { store.bookmarkFolder(url) }
-                }
-            }
-            .disabled(urls.isEmpty)
-        }
-        if store.showCollections {
-            let memories = store.collections.filter(\.isMemories)
-            if !memories.isEmpty {
-                Menu("Add to Collection") {
-                    ForEach(memories) { collection in
-                        Button(collection.name) {
-                            let added = store.addToCollection(urls, id: collection.id)
-                            window.statusMessage = added > 0 ? L("Added \(added) to “\(collection.name)”") : L("Already in “\(collection.name)”")
-                        }
-                    }
-                }
-                .disabled(urls.isEmpty)
-            }
-        }
-        Divider()
-        if urls.count == 1, let url = urls.first {
-            Button(browser.map(window.renamesInPlace) == true ? "Rename" : "Rename…") {
-                // The listing doesn't have the files of a deeper column.
-                if let item = item(url) ?? DirectoryLoader.item(url) { window.beginRename(item, in: browser) }
-            }
-            if isFolder(url) {
-                Button(store.isPinned(url) ? "Unpin from Home" : "Pin to Home") { store.togglePin(url) }
-            }
-            Button("Copy Path") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(url.path, forType: .string)
-            }
-        }
-        if store.showWorkspaces, !store.workspaces.isEmpty {
-            Menu("Add to Workspace") {
-                ForEach(store.workspaces) { workspace in
-                    Button(workspace.name) {
-                        for url in urls { store.addWorkspaceURL(url, to: workspace.id) }
-                        window.statusMessage = L("Added to \(workspace.name)")
-                    }
-                }
-            }
-        }
-        advancedItems(inTrash: inTrash)
-        // These act on the whole selection when it was right-clicked.
-        if hasQuickActions { Menu(store.t("Quick Actions")) { QuickActionMenuItems(urls: shareURLs) } }
-        FileToolMenuItems(urls: shareURLs, window: window, store: store)
         Button("Compress") { window.compress(urls: urls) }
-        let archives = urls.filter(ArchiveFormat.isArchive)
-        if !archives.isEmpty {
-            Button("Extract") { window.extract(archives) }
-            if urls.count == 1 { Button("Show Archive Contents…") { window.sheet = .archiveContents(archives[0]) } }
+        // Into the folder that was clicked.
+        Button("Paste") { window.paste(into: urls[0]) }
+            .disabled(urls.count != 1)
+        if inTrash { Button("Put Back") { window.putBack(urls) } }
+        else { Button("Move to Trash") { window.trash(urls: urls) } }
+        Divider()
+        Button("Peek") { window.peek(url: urls[0], in: browser ?? window.focusedBrowser) }
+        Button("Quick Look") { window.quickLook(urls[0], in: browser) }
+        Button(store.t("Show Info")) { window.showInfo(urls) }
+        CopyPathButton(urls: urls)
+        Divider()
+        FileShareMenuItem(urls: shareURLs, title: store.t("browser.share"))
+        Divider()
+        TagDotsMenuItem(urls: urls, browser: browser)
+        if FolderBadge.isSupported {
+            Button { window.sheet = .customizeFolder(urls) } label: { Label(store.t("Customize Folder…"), systemImage: "tag") }
+                .labelStyle(.titleAndIcon)
         }
         Divider()
-        Button("Show in Finder") {
-            NSWorkspace.shared.activateFileViewerSelecting(urls)
+        Button("Open in Terminal") { urls.forEach { window.openInTerminal(directory: $0) } }
+        Button("Open in Editor") { urls.forEach { window.openInEditor(directory: $0) } }
+        Divider()
+        if hasQuickActions { Menu(store.t("Quick Actions")) { QuickActionMenuItems(urls: shareURLs) } }
+        AddToMenu(urls: urls, folders: true)
+        Divider()
+        Button(store.t("Open in Finder")) {
+            for url in urls { NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: url.path) }
         }
         if let tag = browser?.tagName { TagPageMenuItems(urls: urls, tagName: tag) }
     }
 
-    @ViewBuilder private func advancedItems(inTrash: Bool) -> some View {
-        let single = urls.count == 1 ? urls.first.flatMap { isFolder($0) ? $0 : nil } : nil
-        let unprotected = urls.contains { !ProtectedArchive.isProtected($0) }
-        if unprotected || !inTrash {
-            Menu(store.t("Advanced Operations")) {
-                if urls.contains(where: isFolder) {
-                    Button("Flat Copy (Files Only)") { window.copyFolderSet(.flat, of: urls) }
-                }
-                if let single { Button("Paste into Folder") { window.paste(into: single) } }
-                if !inTrash {
-                    Button("Make Alias") { window.makeAliases(urls) }
-                    Button("New Folder with Selection…") { window.newFolderWithSelection(urls) }
-                }
-                if let single { Button("Tidy This Folder…") { window.tidyFolder(single) } }
-                if unprotected { Button("Password Protect…") { window.protect(urls) } }
+    @ViewBuilder private var fileItems: some View {
+        let scripts = urls.filter(ScriptRunner.isScript)
+        let inTrash = urls.allSatisfy { window.isTrash($0.deletingLastPathComponent()) }
+        let shareURLs = shareURLs
+        // Opening a script can run it, and the command says so.
+        Button(L10n.ui(store.runScriptsOnOpen && !scripts.isEmpty && scripts.count == urls.count ? "Run in Terminal" : "Open", store.locale)) { window.open(urls, in: browser) }
+        if canOpenWith {
+            Menu("Open With") { OpenWithMenuItems(urls: urls) }
+        }
+        Divider()
+        Button("Copy") { window.copyToClipboard(urls: urls, cut: false) }
+        Button("Cut") { window.copyToClipboard(urls: urls, cut: true) }
+        renameItem
+        if !inTrash {
+            Button("Duplicate") { window.duplicate(urls) }
+            Button("Make Alias") { window.makeAliases(urls) }
+        }
+        Button("Compress") { window.compress(urls: urls) }
+        if inTrash { Button("Put Back") { window.putBack(urls) } }
+        else { Button("Move to Trash") { window.trash(urls: urls) } }
+        Divider()
+        Button("Peek") {
+            if let url = urls.first { window.peek(url: url, in: browser ?? window.focusedBrowser) }
+        }
+        Button("Quick Look") { if let url = urls.first { window.quickLook(url, in: browser) } }
+        Button(store.t("Show Info")) { window.showInfo(urls) }
+        CopyPathButton(urls: urls)
+        Divider()
+        FileShareMenuItem(urls: shareURLs, title: store.t("browser.share"))
+        Divider()
+        TagDotsMenuItem(urls: urls, browser: browser)
+        Divider()
+        Menu(store.t("Advanced Operations")) { advancedItems(scripts: scripts, inTrash: inTrash) }
+        // These act on the whole selection when it was right-clicked.
+        Menu(store.t("Convert")) {
+            Button(store.t("Convert Images…")) { window.convertImages(shareURLs) }
+                .disabled(!shareURLs.contains(where: ImageTools.isImage))
+            Button(store.t("Reduce File Size…")) { window.reduceFileSize(shareURLs) }
+                .disabled(!shareURLs.contains(where: ImageTools.isCompressible))
+        }
+        Divider()
+        if hasQuickActions { Menu(store.t("Quick Actions")) { QuickActionMenuItems(urls: shareURLs) } }
+        AddToMenu(urls: urls, folders: false)
+        Divider()
+        Button(store.t("Open in Finder")) { NSWorkspace.shared.activateFileViewerSelecting(urls) }
+        if let tag = browser?.tagName { TagPageMenuItems(urls: urls, tagName: tag) }
+    }
+
+    @ViewBuilder private var renameItem: some View {
+        if urls.count > 1 {
+            Button(String(format: store.t("Rename %d Items…"), urls.count)) { window.batchRename(urls) }
+        } else if let url = urls.first {
+            Button(browser.map(window.renamesInPlace) == true ? "Rename" : "Rename…") {
+                // The listing doesn't have the files of a deeper column.
+                if let item = item(url) ?? DirectoryLoader.item(url) { window.beginRename(item, in: browser) }
             }
+        }
+    }
+
+    /// What is not needed as often.
+    @ViewBuilder private func advancedItems(scripts: [URL], inTrash: Bool) -> some View {
+        let archives = urls.filter(ArchiveFormat.isArchive)
+        if !scripts.isEmpty {
+            if store.runScriptsOnOpen { Button("Edit Script") { window.editFiles(scripts) } }
+            else { Button("Run in Terminal") { scripts.forEach(ScriptRunner.run) } }
+        }
+        if !archives.isEmpty {
+            Button("Extract") { window.extract(archives) }
+            if urls.count == 1 { Button("Show Archive Contents…") { window.sheet = .archiveContents(archives[0]) } }
+        }
+        if urls.contains(where: isFolder) {
+            Button("Flat Copy (Files Only)") { window.copyFolderSet(.flat, of: urls) }
+        }
+        if !inTrash { Button("New Folder with Selection…") { window.newFolderWithSelection(urls) } }
+        if urls.contains(where: { !ProtectedArchive.isProtected($0) }) { Button("Password Protect…") { window.protect(urls) } }
+        if urls.contains(where: ProtectedArchive.isProtected) {
+            Button("Unlock Protected Items…") { window.unlock(urls.filter(ProtectedArchive.isProtected)) }
+        }
+    }
+}
+
+/// Collections, a workspace, Favorites and the folders pinned to Home: the same in the
+/// menus of files, folders and the empty space. What is turned off in Settings is left out.
+struct AddToMenu: View {
+    let urls: [URL]
+    /// Only folders can be pinned.
+    let folders: Bool
+    @EnvironmentObject var window: WindowState
+    @EnvironmentObject var store: AppStore
+
+    var body: some View {
+        Menu(store.t("Add to")) {
+            if store.showCollections {
+                let collections = store.collections.filter(\.isMemories)
+                Menu(store.t("Collections")) {
+                    ForEach(collections) { collection in
+                        Button { add(toCollection: collection) } label: { Text(verbatim: collection.name) }
+                    }
+                    if collections.isEmpty { Button(store.t("No collections")) {}.disabled(true) }
+                }
+            }
+            if store.showWorkspaces {
+                Menu(store.t("Workspace")) {
+                    ForEach(store.workspaces) { workspace in
+                        Button {
+                            for url in urls { store.addWorkspaceURL(url, to: workspace.id) }
+                            window.statusMessage = L("Added to \(workspace.name)")
+                        } label: { Text(verbatim: workspace.name) }
+                    }
+                    if store.workspaces.isEmpty { Button(store.t("No workspaces")) {}.disabled(true) }
+                }
+            }
+            if store.showFavorites {
+                toggle("Favorites", has: store.isBookmarked, change: store.toggleBookmark)
+            }
+            toggle("Pinned", has: store.isPinned, change: store.togglePin)
+                .disabled(!folders)
+        }
+    }
+
+    private func add(toCollection collection: FileCollection) {
+        let added = store.addToCollection(urls, id: collection.id)
+        window.statusMessage = added > 0 ? L("Added \(added) to “\(collection.name)”") : L("Already in “\(collection.name)”")
+    }
+
+    /// Ticked when all of the items are there; then it takes them out again.
+    private func toggle(_ title: String, has: @escaping (URL) -> Bool, change: @escaping (URL) -> Void) -> some View {
+        let all = !urls.isEmpty && urls.allSatisfy(has)
+        return Toggle(store.t(title), isOn: Binding(get: { all }, set: { _ in
+            for url in urls where has(url) == all { change(url) }
+        }))
+    }
+}
+
+struct CopyPathButton: View {
+    let urls: [URL]
+
+    var body: some View {
+        Button("Copy Path") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(urls.map(\.path).joined(separator: "\n"), forType: .string)
+        }
+    }
+}
+
+/// What the context menu of folders leaves out and no other menu has; in the File menu.
+struct FolderOperationItems: View {
+    let urls: [URL]
+    @EnvironmentObject var window: WindowState
+    @EnvironmentObject var store: AppStore
+
+    /// Whether these are folders, and only folders.
+    @MainActor static func apply(to urls: [URL], in window: WindowState) -> Bool {
+        !urls.isEmpty && urls.allSatisfy { window.shownBrowser.item(for: $0)?.isBrowsable ?? $0.isBrowsableDirectory }
+    }
+
+    var body: some View {
+        Button("Flat Copy (Files Only)") { window.copyFolderSet(.flat, of: urls) }
+        FolderSetMenuItems(urls: urls, isFolder: { _ in true })
+        if urls.count == 1, let url = urls.first {
+            Button("Tidy This Folder…") { window.tidyFolder(url) }
         }
     }
 }
@@ -3088,6 +3282,7 @@ struct BrowserSheetView: View {
         case .reduceFileSize(let urls): ReduceFileSizeSheet(urls: urls)
         case .newFolderWithItems(let urls): NewFolderSheet(parent: urls[0].enclosingFolder, items: urls)
         case .info(let urls): FileInfoSheet(urls: urls)
+        case .customizeFolder(let urls): CustomizeFolderSheet(urls: urls)
         case .archiveContents(let url): ArchiveContentsSheet(url: url)
         }
     }

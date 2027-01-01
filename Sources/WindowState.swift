@@ -239,6 +239,7 @@ enum BrowserSheet: Identifiable {
     case reduceFileSize([URL])
     case newFolderWithItems([URL])
     case info([URL])
+    case customizeFolder([URL])
     case archiveContents(URL)
 
     var id: String {
@@ -252,6 +253,7 @@ enum BrowserSheet: Identifiable {
         case .reduceFileSize(let urls): return "reduceFileSize-" + urls.map(\.path).joined(separator: "|")
         case .newFolderWithItems(let urls): return "newFolderWithItems-" + urls.map(\.path).joined(separator: "|")
         case .info(let urls): return "info-" + urls.map(\.path).joined(separator: "|")
+        case .customizeFolder(let urls): return "customizeFolder-" + urls.map(\.path).joined(separator: "|")
         case .archiveContents(let url): return "archiveContents-" + url.path
         }
     }
