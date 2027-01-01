@@ -1,5 +1,9 @@
 # Changes
 
+## The File menu, 1 January 2027
+
+- **Free Up Space** is now in the **File** menu too, next to **Empty Trash…**, in a group of their own.
+
 ## Add to, 1 January 2027
 
 - **Rename** is between **Cut** and **Duplicate** in the context menus of files and folders, also for several items.

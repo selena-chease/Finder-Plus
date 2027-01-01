@@ -920,8 +920,13 @@ struct FilesCommands: Commands {
                 .disabled(!can.actOnFiles)
             Button("Put Back") { window?.putBack(window?.selectedFiles ?? []) }
                 .disabled(!can.putBack)
+            Divider()
             Button("Empty Trash…") { window?.confirmEmptyTrash() }
                 .keyboardShortcut(.delete, modifiers: [.command, .shift])
+                .disabled(window == nil)
+            // Also in Go, which has the shortcut.
+            Button(store?.t("sidebar.freeUpSpace") ?? "Free Up Space") { window?.closeSearch(); window?.selection = .smartClean }
+                .disabled(window == nil)
             Divider()
             Button("Compress") { window?.compressSelection() }
                 .disabled(!can.actOnFiles)
