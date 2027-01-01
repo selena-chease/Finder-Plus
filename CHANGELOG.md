@@ -7,6 +7,7 @@
 - A double click on the title bar fills the screen, or does what is chosen under **System Settings → Desktop & Dock**.
 - **View → Show Preview** is dimmed on Home and in the tools, where there is no inspector.
 - The small buttons for removing a tag, for the month in the calendar widget and for opening a folder in the tree are easier to hit. The calendar's have a tooltip.
+- A file that another app adds to a folder just as you open it always shows. Until now it could stay missing until the folder changed again.
 
 ## Pages and search in tabs, 1 January 2027
 

@@ -122,6 +122,10 @@ final class BrowserModel: ObservableObject {
     private var selectOnceListed: (folder: URL, path: String)?
     /// The folder is being opened for watching; see `startWatching`.
     private var watchPending = false
+    /// When the folder last changed, as read before the listing and after watching began.
+    private var listedChange: FolderChange?, watchedChange: FolderChange?
+    /// Waits before opening the folder for watching; set by the tests.
+    static var watchDelay: Duration = .zero
     private var hasLoadedOnce = false
     /// The latest saved layout to choose this pane's folder: see `applySavedLayout`.
     var placement: UUID?
@@ -590,15 +594,20 @@ final class BrowserModel: ObservableObject {
         // listing turns out to have changed.
         let volumes = listsDrives ? store?.volumes ?? [] : nil, network = store?.showNetwork ?? true
         let tag = listsTagged ? tagName ?? "" : nil, candidates = tagCandidates
+        let change = Task.detached(priority: .userInitiated) { volumes == nil && tag == nil ? FolderChange(of: url) : nil }
         let task = Task.detached(priority: .userInitiated) {
             if let tag { return DirectoryLoader.add(details, to: Self.tagged(tag, among: candidates)) }
+            _ = await change.value
             return volumes.map { ComputerVolumeItem.listing(volumes: $0, network: network) }
                 ?? DirectoryLoader.load(url, showHidden: hidden, details: details)
         }
         scan = task
         var fresh = await task.value
+        let changed = await change.value
         guard token == loadToken else { return }
         scan = nil
+        listedChange = changed
+        refreshIfMissed()
         // Tags of privacy-guarded folders arrive separately (see below); until
         // they are read again, the ones already known stay on screen.
         let known = Dictionary(rawItems.filter { !$0.tags.isEmpty && $0.isBrowsable && DirectoryLoader.defersTags($0.url) }
@@ -876,9 +885,11 @@ final class BrowserModel: ObservableObject {
         let token = UUID()
         watchToken = token
         watchPending = true
-        let path = directory.path
+        watchedChange = nil
+        let folder = directory, path = folder.path, delay = Self.watchDelay
 
         Task.detached(priority: .utility) { [weak self] in
+            if delay > .zero { try? await Task.sleep(for: delay) }
             let fd = open(path, O_EVTONLY)
             await MainActor.run { [weak self] in
                 guard let self, self.watchToken == token else {
@@ -903,23 +914,55 @@ final class BrowserModel: ObservableObject {
                         source.cancel()
                         self.watchSource = nil
                     }
-                    // Changes that keep coming, such as files being copied in by
-                    // another app, show every 0.3 s rather than once they stop.
-                    guard self.refreshTask == nil else { return }
-                    self.refreshTask = Task {
-                        try? await Task.sleep(nanoseconds: 300_000_000)
-                        self.refreshTask = nil
-                        guard !Task.isCancelled else { return }
-                        await self.reload()
-                    }
+                    self.refreshSoon()
                 }
                 source.setCancelHandler {
                     close(fd)
                 }
                 source.resume()
                 self.watchSource = source
+                Task { [weak self] in
+                    let change = await Task.detached(priority: .utility) { FolderChange(of: folder) }.value
+                    guard let self, self.watchToken == token else { return }
+                    self.watchedChange = change
+                    self.refreshIfMissed()
+                }
             }
         }
+    }
+
+    /// Changes that keep coming, such as files being copied in by another app,
+    /// show every 0.3 s rather than once they stop.
+    private func refreshSoon() {
+        guard refreshTask == nil else { return }
+        refreshTask = Task {
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            refreshTask = nil
+            guard !Task.isCancelled else { return }
+            await reload()
+        }
+    }
+
+    /// The folder is listed before it is watched, so a change in between is never
+    /// reported. Checked once, when both are done.
+    private func refreshIfMissed() {
+        guard let listedChange, let watchedChange, listedChange.folder == watchedChange.folder else { return }
+        self.watchedChange = nil
+        if listedChange != watchedChange { refreshSoon() }
+    }
+}
+
+/// When something was last added to, removed from or renamed in a folder.
+private struct FolderChange: Equatable, Sendable {
+    let folder: URL
+    private let seconds: Int, nanoseconds: Int
+
+    init?(of folder: URL) {
+        var info = stat()
+        guard stat(folder.path, &info) == 0 else { return nil }
+        self.folder = folder
+        seconds = info.st_mtimespec.tv_sec
+        nanoseconds = info.st_mtimespec.tv_nsec
     }
 }
 

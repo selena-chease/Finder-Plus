@@ -141,6 +141,14 @@ import UniformTypeIdentifiers
         } else {
             Unit.check("BF-07 context action follows display order", false, "no listed items")
         }
+        // A file that arrives after the listing and before the folder is watched.
+        BrowserModel.watchDelay = .milliseconds(700)
+        defer { BrowserModel.watchDelay = .zero }
+        browser.navigate(to: b)
+        let opened = await Unit.settle { shown() == ["other.txt"] && !browser.isLoading }
+        try file("between.txt", in: b)
+        let caught = await Unit.settle(4) { shown() == ["other.txt", "between.txt"] }
+        Unit.check("BF-29 a change before watching begins is shown", opened && caught, [opened, caught, shown()] as [Any])
     }
 
     @MainActor static func sharing(in root: URL) async throws {
