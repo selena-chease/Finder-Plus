@@ -23,7 +23,7 @@ and bounded search and preview behavior.
 - Run `./Scripts/test_unit.sh Feature` twice, record all failed checks, and
   leave production code unchanged. If an unrelated Feature case crashes, use
   `FINDER_PLUS_BASIC_ONLY=1 ./Scripts/test_unit.sh Feature` to run only BF-01
-  through BF-28. Run the other suites when the environment permits. Do not
+  through BF-29. Run the other suites when the environment permits. Do not
   treat compilation or permission failures as successful tests.
 
 ## Cases
@@ -54,6 +54,7 @@ and bounded search and preview behavior.
 | BF-25–26 | Preview RTF and video URLs | Routes to native Quick Look and media preview respectively |
 | BF-27 | Scan no supplied disks, then duplicate startup-disk URLs | Exactly one startup disk in each case |
 | BF-28 | Inspect startup-disk metadata | Valid capacity, startup category, not ejectable |
+| BF-29 | Add a file after the folder is listed and before it is watched | File appears without manual refresh |
 
 ## Scope limits
 
