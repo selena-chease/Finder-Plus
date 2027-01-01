@@ -692,6 +692,7 @@ import Foundation
         state.showPreviewByDefault = true
         state.nativeQuickPreview = true
         state.finderInfoWindow = true
+        state.finderAirDrop = true
         state.showItemCards = false
         state.showFolderInfoButton = false
         state.showFolderSizes = false
@@ -704,6 +705,7 @@ import Foundation
         state.showCollections = false
         state.showFavorites = false
         state.showNetwork = false
+        state.showAirDrop = false
         state.persistedTabs = [PersistedTab(path: "/t", pinned: true, title: "T", color: "Red", paneLayout: "single", panePaths: ["/t"], focusedPaneIndex: 0)]
         state.activeTabIndex = 0
         state.enabledWidgets = ["todo"]
@@ -777,8 +779,8 @@ import Foundation
 
         try Data(#"{"folderBookmarks":[],"workspaces":[],"webBookmarks":[],"networkServers":[],"pinnedFolders":[],"recentPaths":[],"folderNotes":{}}"#.utf8).write(to: url)
         let old = AppStore()
-        Unit.check("AS-14", old.appearance == "dark" && old.iconDensity == "medium" && old.restoreTabs && old.showItemCards && old.showFolderInfoButton && old.showFolderSizes && old.detectIPhone && !old.openShelfAtNotch && !old.finderInfoWindow
-            && old.showSidebarShelf && old.showWorkspaces && old.showCollections && old.showFavorites && old.showNetwork
+        Unit.check("AS-14", old.appearance == "dark" && old.iconDensity == "medium" && old.restoreTabs && old.showItemCards && old.showFolderInfoButton && old.showFolderSizes && old.detectIPhone && !old.openShelfAtNotch && !old.finderInfoWindow && !old.finderAirDrop
+            && old.showSidebarShelf && old.showWorkspaces && old.showCollections && old.showFavorites && old.showNetwork && old.showAirDrop
             && old.tabBarPosition == "top" && old.language == "system" && old.themeAccent == Theme.defaultAccent
             && old.enabledWidgets == HomeWidgets.defaults && old.collections.isEmpty
             && !fm.enumeratorNames(support).contains { $0.hasPrefix("store.corrupt-") })
@@ -790,8 +792,15 @@ import Foundation
         try JSONEncoder().encode(before).write(to: url)
         let split = AppStore()
         let rows = split.locationRows(phoneConnected: true).filter { $0 != "icloud" }.map { ($0 as NSString).lastPathComponent }
-        Unit.check("AS-17", rows == ["applications", "Downloads", "Desktop", "Pictures", "Music", "Documents", "iphone", "trash", "custom"]
+        Unit.check("AS-17", rows == [AppStore.airDropRow, "applications", "Downloads", "Desktop", "Pictures", "Music", "Documents", "iphone", "trash", "custom"]
             && !split.locationRows(phoneConnected: false).contains("iphone"), rows)
+        // Hidden and shown again, the AirDrop row keeps its place among the others.
+        split.sidebarGroupOrders["locations"] = ["applications", AppStore.airDropRow, "trash"]
+        split.showAirDrop = false
+        let without = split.sidebarOrder("locations", ids: split.locationRows(phoneConnected: false))
+        split.showAirDrop = true
+        let with = split.sidebarOrder("locations", ids: split.locationRows(phoneConnected: false))
+        Unit.check("AS-37", !without.contains(AppStore.airDropRow) && Array(with.prefix(2)) == ["applications", AppStore.airDropRow], [without, with])
 
         // A row let go past its group goes to the nearer end of it.
         typealias Order = SidebarOrdering
@@ -1309,7 +1318,16 @@ import Foundation
         let emptied = await Unit.settle { browser.items.isEmpty && browser.obstacle == .missing }
         _ = await open(b, ["only-b"])
         browser.goBack()
-        Unit.check("BM-10", sorted && emptied && browser.items.isEmpty, names())
+        let back = names()
+        _ = await open(inner.deletingLastPathComponent().deletingLastPathComponent(), ["b"])
+        _ = await open(b, ["only-b"])
+        browser.startFilter("nothing")
+        let hidden = await Unit.settle { names().isEmpty && browser.filterCount?.total == 1 }
+        browser.goBack()
+        let restored = names()
+        browser.goForward()
+        Unit.check("BM-13", hidden && restored == ["b"] && names() == ["only-b"] && !browser.isFiltering && browser.filterCount == nil, [restored, names()])
+        Unit.check("BM-10", sorted && emptied && back.isEmpty, back)
     }
 
     @MainActor static func tabDirections(_ store: AppStore, in root: URL) {
@@ -1318,6 +1336,15 @@ import Foundation
         let tabs = w.orderedTabs.map(\.id)
         let seen = [tabs[0], tabs[2], tabs[1], tabs[1]].map { id -> Arrival.Direction in w.activateTab(id); return w.tabDirection }
         Unit.check("BM-11", Array(seen.prefix(3)) == [.back, .forward, .back], seen)
+        // A page or a search in the same tab comes from no side, and going to another tab does.
+        w.selection = .smartClean
+        let page = w.tabDirection
+        w.activateTab(tabs[2])
+        let other = w.tabDirection
+        w.focusSearch()
+        let search = w.tabDirection
+        w.activateTab(tabs[1])
+        Unit.check("BM-14", [page, other, search, w.tabDirection] == [.elsewhere, .forward, .elsewhere, .back] && w.selection == .smartClean, [page, other, search, w.tabDirection])
         Unit.check("BM-12", WindowChrome.isTranslucent(reduceTransparency: false, increasedContrast: false)
             && !WindowChrome.isTranslucent(reduceTransparency: true, increasedContrast: false)
             && !WindowChrome.isTranslucent(reduceTransparency: false, increasedContrast: true))

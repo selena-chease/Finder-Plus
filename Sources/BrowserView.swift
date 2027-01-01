@@ -13,10 +13,6 @@ struct BrowserContainerView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if store.tabBarPosition != "side" {
-                BrowserTabBar()
-            }
-            Divider().overlay(Theme.stroke)
             if window.paneLayout != .single {
                 DualPaneActionBar(browser: window.showsTag ? window.tagged : window.focusedBrowser,
                                   otherBrowser: window.otherShowsTag ? window.tagged : window.otherBrowser)
@@ -222,26 +218,13 @@ struct AppHeaderBar: View {
         switch window.selection {
         case .home: return store.t("Home")
         case .computer: return store.sidebarLabel("drives", "computer", default: ComputerInfo.displayName)
-        case .smartDownloads: return L("Tidy \((window.tidyTargetURL ?? store.downloadsURL).displayName)")
-        case .smartClean: return store.t("sidebar.freeUpSpace")
-        case .packages: return store.t("sidebar.installed")
-        case .aiAgents: return store.t("AI Agents")
-        case .spaceLens: return store.t("sidebar.spaceLens")
-        case .sync: return store.t("Synchronization")
-        case .aboutMac: return store.t("sidebar.aboutMac")
-        case .history: return store.t("History")
-        case .iphone: return store.t("Your iPhone")
         case .trash: return store.t("sidebar.trash")
-        case .vault(let id): return store.collections.first { $0.id == id }.map { L10n.ui($0.name) } ?? L("Collections")
-        case .workspace(let id):
-            return store.workspaces.first(where: { $0.id == id })?.name ?? store.t("Workspaces")
-        case .allTags: return L("All Tags")
         case .tag(let name):
             return name
-        case .markdown(let url):
-            return url.labelName
         case .folder, .location, .network, .none:
             return browser.title
+        case .some(let page):
+            return store.title(of: page, tidying: window.tidyTargetURL) ?? browser.title
         }
     }
 
@@ -343,7 +326,7 @@ struct AppHeaderBar: View {
                 }
                 Spacer(minLength: 0).layoutPriority(-1)
 
-                UniversalSearchField(compact: true, receivesShortcut: true)
+                UniversalSearchField(browser: browser, compact: true, receivesShortcut: true)
                     .frame(minWidth: narrow ? 130 : 190, maxWidth: 300)
             } }
             .padding(.leading, 10)
@@ -910,6 +893,20 @@ struct HeaderButton: View {
     }
 }
 
+/// The tabs above what the active one shows, the same for every page but Home.
+struct TabbedPage<Content: View>: View {
+    @EnvironmentObject var store: AppStore
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if store.tabBarPosition != "side" { BrowserTabBar() }
+            Divider().overlay(Theme.stroke)
+            content.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
 struct BrowserTabBar: View {
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
@@ -1131,6 +1128,8 @@ struct TabChip: View {
     @ObservedObject var tab: TabModel
     @ObservedObject var browser: BrowserModel
     @EnvironmentObject var window: WindowState
+    // The names of workspaces and collections come from here.
+    @EnvironmentObject var store: AppStore
     @State private var hovering = false
 
     init(tab: TabModel) {
@@ -1318,6 +1317,8 @@ private struct FinderTab: View {
     let showsSeparator: Bool
     let legacy: Bool
     @EnvironmentObject var window: WindowState
+    // The names of workspaces and collections come from here.
+    @EnvironmentObject var store: AppStore
     @State private var hovering = false
 
     init(tab: TabModel, showsSeparator: Bool, legacy: Bool = false) {
@@ -1474,8 +1475,14 @@ struct StatusBar: View {
             Spacer(minLength: 8)
 
             HStack(spacing: 6) {
-                // Not "0 items" for a folder that is still being read.
-                Text(browser.isLoading && browser.items.isEmpty ? L("Loading…") : L("\(browser.items.count) items"))
+                if browser.isLoading && browser.items.isEmpty {
+                    // Not "0 items" for a folder that is still being read.
+                    Text(L("Loading…"))
+                } else if let count = browser.filterCount {
+                    Text(L("\(count.shown) of \(count.total) items"))
+                } else {
+                    Text(L("\(browser.items.count) items"))
+                }
                 if !browser.selection.isEmpty {
                     let selected = browser.selectedItems
                     let total = selected.reduce(Int64(0)) { $0 + $1.size }
@@ -1829,11 +1836,17 @@ struct BrowserPane: View {
                 Rectangle().fill(Theme.accent).frame(height: 2)
             }
         }
+        .overlay(alignment: .bottomTrailing) {
+            // The search field and the status bar are about the active pane only.
+            if !isFocused, !browser.filterTerm.isEmpty { FilterBadge(browser: browser).padding(10) }
+        }
         .focusable()
         .focused($hasKeyboard)
         .onChange(of: browser.selection) { _, selection in
             // The tree takes the keyboard by itself; icons and the list do it on a click.
             guard isFocused, window.peekState == nil, !selection.isEmpty, browser.viewMode == .columns || browser.viewMode == .gallery else { return }
+            // The filter being typed hid some of what was selected.
+            guard !(browser.isFiltering && Keyboard.isTyping) else { return }
             hasKeyboard = true
         }
         .focusEffectDisabled()
@@ -1846,6 +1859,10 @@ struct BrowserPane: View {
         // A table gets it back from Peek.
         .onChange(of: window.peekState == nil) { _, closed in if closed, !window.peekOpenedFromTable { takeKeyboardBack() } }
         .onChange(of: renamingURL == nil) { _, ended in if ended { takeKeyboardBack() } }
+        .onChange(of: window.filesFocusRequest) { _, request in
+            guard let request, isFocused else { return }
+            takeKeyboardFromFilter(selectsFirst: request.selectsFirst)
+        }
         .onChange(of: browser.renameRequest) { _, request in
             guard let request else { return }
             browser.renameRequest = nil
@@ -1894,6 +1911,8 @@ struct BrowserPane: View {
             guard isFocused, renamingURL != nil || !Keyboard.isTyping else { return .ignored }
             if renamingURL != nil {
                 renamingURL = nil
+            } else if browser.selection.isEmpty, browser.isFiltering {
+                browser.endFilter()
             } else {
                 browser.selection = []
             }
@@ -1963,6 +1982,18 @@ struct BrowserPane: View {
         }
     }
 
+    private func takeKeyboardFromFilter(selectsFirst: Bool) {
+        Task {
+            // Return can come before the last letters have filtered the list.
+            await browser.settled()
+            if selectsFirst, browser.selection.isEmpty {
+                if browser.viewMode == .columns { columns.selectFirstFiltered(in: browser) }
+                else if let first = browser.visibleItems.first { browser.selectFromKeyboard(first.url) }
+            }
+            takeKeyboardBack()
+        }
+    }
+
     /// Never takes the keyboard from a text field or from the table itself.
     private func takeKeyboard() {
         let responder = NSApp.keyWindow?.firstResponder
@@ -1992,6 +2023,30 @@ struct BrowserPane: View {
         browser.click(item, flags: NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags)
         if !isFocused { window.focusedPaneIndex = paneIndex }
         if !hasKeyboard { hasKeyboard = true }
+    }
+}
+
+/// Says that a pane that isn't active lists only some of its files.
+private struct FilterBadge: View {
+    @ObservedObject var browser: BrowserModel
+
+    var body: some View {
+        Button { browser.endFilter() } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "line.3.horizontal.decrease")
+                Text(verbatim: browser.filterTerm).lineLimit(1).frame(maxWidth: 140).fixedSize(horizontal: true, vertical: false)
+                Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.secondary)
+            }
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(Theme.text)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .liquidGlass(floats: true)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help("Close filter")
+        .accessibilityLabel("Close filter")
     }
 }
 
@@ -2134,6 +2189,10 @@ struct ColumnBrowserView: View {
             browser.columnFolder = nil
         }
         .onChange(of: browser.directory) { _, folder in chain.reset(to: folder) }
+        // A filter goes with its column.
+        .onChange(of: chain.folders) { _, folders in
+            if let filtered = browser.filteredColumn, !folders.contains(filtered) { browser.endFilter() }
+        }
         // The first column follows the browser's own listing. Reload the deeper
         // ones with it, so trashed, renamed or moved items don't linger.
         .onChange(of: browser.columnReloads) { _, _ in chain.reloadDeeper(of: browser) }

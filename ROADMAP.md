@@ -69,7 +69,6 @@ Every item should keep the promises the app already makes:
 - [ ] **Change the Drop Shelf shortcut** (S). **Gap:** `⌥Space` is fixed and claimed system-wide, so it can clash with other launchers. Let it be changed or turned off.
 - [ ] **Keep Drop Shelf items** (S). **Gap:** the Holding tray is emptied when the app quits.
 - [ ] **Select by pattern** (S). Select by extension, wildcard, date or size, and invert the selection.
-- [ ] **Quick filter bar** (S). Type to narrow the current folder in place, without starting a search.
 - [ ] **Frequent folders** (M). Jump to often-used folders by typing part of a name, ranked locally by use.
 - [ ] **Navigation history menu** (S). Hold Back or Forward to choose from recent folders.
 - [ ] **Spring-loaded folders** (S). Hover over a folder, tab or sidebar item while dragging to open it.
@@ -285,7 +284,6 @@ All three are small and close everyday differences from Finder.
 
 Each is an S item with visible everyday value, useful between larger pieces of work:
 
-- Quick filter bar
 - Keep Drop Shelf items
 - Change the Drop Shelf shortcut
 - Copy path formats

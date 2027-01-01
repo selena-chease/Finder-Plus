@@ -34,6 +34,12 @@ struct SearchAction: Equatable {
     let kind: SearchActionKind
 }
 
+struct FilesFocusRequest: Equatable {
+    let id = UUID()
+    /// Selects the first file if none is selected, for the arrow keys to go on from.
+    let selectsFirst: Bool
+}
+
 struct SearchResult: Identifiable, Hashable {
     /// In the order the results are shown.
     enum Kind: String, CaseIterable {
@@ -527,8 +533,10 @@ final class SearchModel: NSObject, ObservableObject {
     }
 }
 
-// The same query is edited in the permanent header and in Home.
+// The same query is edited in the permanent header and in Home. In a folder the
+// field can filter instead: then it edits the filter of the active pane.
 struct UniversalSearchField: View {
+    @ObservedObject var browser: BrowserModel
     var compact = false
     var receivesShortcut = false
     var prefersInitialFocus = false
@@ -540,7 +548,15 @@ struct UniversalSearchField: View {
 
     private var expanded: Bool { focused }
 
+    private var filtering: Bool { window.isFiltering }
+
+    private var text: Binding<String> {
+        guard filtering else { return $window.searchTerm }
+        return Binding(get: { browser.filter }, set: { if browser.isFiltering, $0 != browser.filter { browser.filter = $0 } })
+    }
+
     private var placeholderText: String {
+        if filtering { return L("Filter \(browser.filterTitle)") }
         if compact {
             if window.isBrowsingFolder && window.searchScope == .currentFolder {
                 return L("Search \(window.focusedBrowser.title)")
@@ -552,19 +568,30 @@ struct UniversalSearchField: View {
 
     var body: some View {
         HStack(spacing: compact ? 7 : 10) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: compact ? 13 : 17, weight: .medium))
-                .foregroundStyle(expanded ? Theme.accentText : Theme.tertiary)
-            TextField(placeholderText, text: $window.searchTerm)
+            if compact && window.isBrowsingFolder {
+                SearchModeButton(filtering: filtering, highlighted: expanded) { window.switchSearchField() }
+                    .padding(.leading, -5)
+                    .padding(.trailing, -3)
+            } else {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: compact ? 13 : 17, weight: .medium))
+                    .foregroundStyle(expanded ? Theme.accentText : Theme.tertiary)
+            }
+            TextField(placeholderText, text: text)
                 .textFieldStyle(.plain)
                 .font(.system(size: compact ? 12 : 15))
                 .foregroundStyle(Theme.text)
                 .focused($focused)
                 .onSubmit {
-                    if window.showSearch { window.searchAction = SearchAction(kind: .open) }
+                    if filtering { window.filesFocusRequest = FilesFocusRequest(selectsFirst: true) }
+                    else if window.showSearch { window.searchAction = SearchAction(kind: .open) }
                     else { window.showSearch = true }
                 }
                 .onKeyPress(.downArrow) {
+                    if filtering {
+                        window.filesFocusRequest = FilesFocusRequest(selectsFirst: true)
+                        return .handled
+                    }
                     guard window.showSearch else { return .ignored }
                     window.searchAction = SearchAction(kind: .next)
                     return .handled
@@ -579,21 +606,18 @@ struct UniversalSearchField: View {
                     window.searchAction = SearchAction(kind: .reveal)
                     return .handled
                 }
-                .onExitCommand { window.closeSearch(); focused = false }
+                .onExitCommand(perform: close)
 
-            if window.showSearch || !window.searchTerm.isEmpty {
-                Button {
-                    window.closeSearch()
-                    focused = false
-                } label: {
+            if filtering || window.showSearch || !window.searchTerm.isEmpty {
+                Button(action: close) {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(Theme.secondary)
                         .frame(width: 24, height: 24)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help("Close search")
-                .accessibilityLabel("Close search")
+                .help(filtering ? "Close filter" : "Close search")
+                .accessibilityLabel(filtering ? "Close filter" : "Close search")
                 .transition(.opacity)
             } else {
                 Color.clear.frame(width: 24, height: 24).accessibilityHidden(true)
@@ -632,8 +656,37 @@ struct UniversalSearchField: View {
             }
         }
         .onChange(of: window.showSearch) { _, active in
-            if !active { focused = false }
+            // The filter took over, and typing goes on.
+            if !active, !window.isFiltering { focused = false }
         }
+    }
+
+    private func close() {
+        if filtering { window.closeFilter() } else { window.closeSearch() }
+        focused = false
+    }
+}
+
+/// Shows whether the search field searches or filters, and changes it.
+private struct SearchModeButton: View {
+    let filtering: Bool
+    let highlighted: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: filtering ? "line.3.horizontal.decrease" : "magnifyingglass")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(filtering || highlighted ? Theme.accentText : hovering ? Theme.secondary : Theme.tertiary)
+                .frame(width: 24, height: 24)
+                .background(Circle().fill(hovering ? Theme.strongFill : filtering ? Theme.accentSoft : Color.clear))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(filtering ? "Search instead (⌘F)" : "Filter this folder instead (⌘K)")
+        .accessibilityLabel(filtering ? "Search instead (⌘F)" : "Filter this folder instead (⌘K)")
     }
 }
 
@@ -652,10 +705,14 @@ struct InlineSearchView: View {
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
     @StateObject private var model = SearchModel()
-    @State private var includeContents = false
-    @State private var kindFilter: SearchResult.Kind?
     @State private var selectedID: String?
     @State private var scrollID: String?
+
+    private var includeContents: Bool { window.search.includesContents }
+    private var kindFilter: SearchResult.Kind? {
+        get { window.search.kind }
+        nonmutating set { window.search.kind = newValue }
+    }
 
     private struct Request: Hashable {
         let term: String
@@ -692,7 +749,7 @@ struct InlineSearchView: View {
                 }
                 .labelsHidden()
                 .frame(width: 155)
-                Chip(label: "File contents", active: includeContents) { includeContents.toggle() }
+                Chip(label: "File contents", active: includeContents) { window.search.includesContents.toggle() }
                 Button { window.closeSearch() } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 11, weight: .semibold))
@@ -746,7 +803,6 @@ struct InlineSearchView: View {
             model.prepareForSearch(pending: !trimmed.isEmpty || (current.scope != .all && current.scope != .currentFolder))
             selectedID = nil
             scrollID = nil
-            kindFilter = nil
             // Typing quickly no longer creates dozens of overlapping queries.
             do { try await Task.sleep(nanoseconds: 240_000_000) } catch { return }
             guard !Task.isCancelled else { return }
@@ -755,6 +811,8 @@ struct InlineSearchView: View {
                          workspaces: store.workspaces, bookmarks: store.folderBookmarks,
                          tags: FinderTagCatalog.shared.tags.map(\.name), scope: current.scope, currentFolder: folderURL, volumes: store.volumes)
         }
+        // Not when the search is brought back with its tab.
+        .onChange(of: request) { _, _ in kindFilter = nil }
         .onDisappear { model.stop() }
         .onChange(of: shown.map(\.id)) { _, ids in
             if let selectedID, ids.contains(selectedID) { return }

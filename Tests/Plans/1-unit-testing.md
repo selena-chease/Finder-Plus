@@ -255,7 +255,8 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | AS-13 | Encode a `PersistedState` with **every** field set to a non-default value, load through `AppStore`, flush, decode | All fields equal. Guards against a setting missing from `init` or `save` | ✓ |
 | AS-14 | Decode a store with only the required keys | Loads with documented defaults | ✓ |
 | AS-15 | `resetToDefaults()` on the AS-13 store | Favorites, tags, network, workspaces, collections, notes, syncs and open tabs kept; every other field equals a first start | ✓ |
-| AS-17 | `locationRows` with and without a phone | Applications, (iCloud Drive), Downloads, Desktop, Pictures, Music, Documents, iPhone if connected, Trash, added folders | ✓ |
+| AS-17 | `locationRows` with and without a phone | AirDrop, Applications, (iCloud Drive), Downloads, Desktop, Pictures, Music, Documents, iPhone if connected, Trash, added folders | ✓ |
+| AS-37 | Hide AirDrop in the sidebar, then show it | Gone; back in its own place | ✓ |
 | AS-18 | `quickPreview` on the same file three times, then on another twice, with Quick Look chosen | Opens, closes, opens, switches, closes | ✓ |
 | AS-20 | `nearestEnd` for a sidebar row dropped over a group below, above, its own, and with no rows | End, start, `nil`, `nil` | ✓ |
 | AS-21 | `reorderSidebar` while some saved rows are away | They keep their place in the saved order | ✓ |
@@ -364,6 +365,8 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | BM-09 | Another folder while a quick filter is on | All its items, and they stay | ✓ |
 | BM-10 | Back to a folder after sorting the other way, and after the folder is gone | The new order; empty | ✓ |
 | BM-11 | `tabDirection` for a tab before and after the active one | Back, forward | ✓ |
+| BM-13 | Back and forward between folders opened before while the search field filters | All items at once, and no filter | ✓ |
+| BM-14 | `tabDirection` after opening a page and a search in the same tab, and after going to other tabs | Elsewhere for the first two; the side of the tab | ✓ |
 | BM-12 | `WindowChrome.isTranslucent` with Reduce Transparency or Increase Contrast | Only without both | ✓ |
 | VS-01 | Unlock an unencrypted collection, `checkIdle(0)` | Unlocks without a password; never idles out | ✓ |
 | VS-02 | Encrypted collection: wrong password, right password, `checkIdle(0)` | Error, unlocked, locked with `entries` empty | ✓ |
@@ -449,6 +452,15 @@ No case here sends anything to the Trash.
 | PG-12 | The computer page without and with a drive selected, while searching, and after leaving it: Open, Get Info, Quick Look, Favorites, Terminal, sharing | They act on the selected drive, and never on the folder behind the page | ✓ |
 | PG-13 | The computer page in a tab: switch away and back, New Tab, open a folder, Back, restore, and from a tag page | The tab keeps the page and its title until a folder is opened in it; New Tab copies it; the page takes the place of the tag in the same tab | ✓ |
 | PG-14 | Get Info set to Finder Plus, then to Finder: one item, the folder on screen, 11 items, and when Finder refuses | The app's own sheet; Finder's window; the sheet for more than 10 items and when Finder refuses | ✓ |
+| AD-01 | AirDrop with nothing selected: Custom while searching, Built-in, and without a window | The page, with search closed; Finder's window; Finder's window | ✓ |
+| AD-02 | AirDrop with a file, and when AirDrop can't take it | macOS's sheet, no page; the page | ✓ |
+| AD-03 | Add a link, files twice and a file already listed to the page | The link is refused; each file once | ✓ |
+| AD-04 | Send when AirDrop is off, then when it is on | A note; the whole list is handed over and stays until it is sent | ✓ |
+| AD-05 | Cancel in the sheet; a failure | No note; a note. The files stay in both cases | ✓ |
+| AD-06 | Two files are sent while a third was added | Only the third is left; nothing changes on the disk | ✓ |
+| AD-07 | Send when a file is gone | Nothing is sent, the file leaves the list; the next Send works | ✓ |
+| AD-09 | Files dropped on AirDrop in the sidebar, with Custom and with Built-in | They wait on the page; macOS's sheet | ✓ |
+| AD-08 | Received files among downloads from a browser, plain files and a received folder | Only those from AirDrop, at most the limit; none for a missing folder | ✓ |
 | PG-15 | Click a favorite, a tag and the computer page that another tab already shows, with one and two panes and from Home | It opens in the selected tab and pane; the other tab stays as it was | ✓ |
 | SH-01 | Press the default button of the New Folder sheet | The folder is made; no crash | ✓ |
 | SH-02 | The same for New Folder with Selection | Both files are inside | ✓ |
@@ -475,6 +487,13 @@ No case here sends anything to the Trash.
 | TB-06 | The computer page in one of two panes: focus, commands, copy to it, Swap Panes, open a drive, Up, Back, one pane again, restore, a saved layout | Only that pane is at the page; nothing acts on the folder behind it; it is kept by swapping, restoring and saved layouts | ✓ |
 | TB-07 | New Tab with each choice of New tabs show; Open in New Tab; a layout chosen with no tab open | The active pane's folder with its view; the computer page; the folder asked for; a folder | ✓ |
 | TB-08 | A new window with each kind of New windows show: Home, the computer page, a folder, a missing folder; beside restored tabs, twice; with the last folder opened on launch | Opens there with nothing to go Back to; Home when missing; restored tabs stay and one tab is added once; the last folder in the first window only | ✓ |
+| TB-09 | Open every page but Home, then Home and the folder; read unknown and damaged saved names | One tab with the title and icon of the page; it stays while Home is shown; the folder comes back; unknown names are ignored | ✓ |
+| TB-10 | Pages in two tabs: New Tab, switch, Back twice, close both, then open a page with no tab left | New Tab shows the folder; each tab keeps its page; Back goes to the tab the page was in; Home after the last one; a new tab for the page | ✓ |
+| TB-11 | A search in a tab: switch away and back, duplicate, close, Home with a search of its own, open a folder; Back from another tab | The tab is named after the search and keeps its term, scope and filters; other tabs and Home are not affected; opening something ends it; Back brings it back | ✓ |
+| TB-12 | Markdown files and Tidy in two tabs | Each goes back to its own folder; each tidies its own folder | ✓ |
+| TB-13 | Open a page and Tidy from Home twice, then a page from the sidebar | A tab of its own, once; the sidebar uses the selected tab | ✓ |
+| TB-14 | Restore tabs with a workspace over two panes, Tidy and a search; turn workspaces off; delete the workspace | Pages and panes come back; the search term is not saved; without the workspace the tab shows its folder | ✓ |
+| TB-15 | Two drawn search tabs with different result filters; switch between them, then type | Each keeps its filter; a new term clears only that one | ✓ |
 | TS-01 | Files held over a tab, over it only briefly, and from one tab to the next | Opens after the delay; passing over opens nothing; the last tab counts | ✓ |
 | TS-02 | A file and a tab dragged over the real tab bar, in its three styles | The file opens the tab and stays where it is; the tab goes behind the one it is dropped on | ✓ |
 | TS-03 | Other text dropped on a tab after a tab was dragged | No tab moves | ✓ |
@@ -516,6 +535,17 @@ No case here sends anything to the Trash.
 | SE-08 | Copy in the search results, then after moving to the next one | The selected file or folder is on the clipboard (a private one) | ✓ |
 | SE-09 | Copy with the caret in the search field, with text selected in it, in another field, with search closed | The result only in the first case | ✓ |
 | SE-10 | Show in Folder for a result at the end of a long folder, in every view: the open folder, another one, and one with a quick filter that hides it; also a folder | It is selected and scrolled to | ✓ |
+| FI-01 | ⌘K while searching | The text becomes the filter; search closes | ✓ |
+| FI-02 | Filter by a word with accents in some names | Found without regard to case and accents; counted | ✓ |
+| FI-03 | ⌘F while filtering | The text is searched for; the folder is whole again | ✓ |
+| FI-04 | The button in an empty field, twice | Filter, then search, without a results page | ✓ |
+| FI-05 | Filter with a hidden item selected | Only what is shown stays selected | ✓ |
+| FI-06 | New Folder the filter would hide | Shown and selected; the filter ends | ✓ |
+| FI-07 | Rename an item so that it no longer matches | It leaves the list; the filter stays | ✓ |
+| FI-08 | Open another folder, go back | No filter | ✓ |
+| FI-09 | ⌘K on Home | Nothing | ✓ |
+| FI-10 | Filter with the selection in a deeper column | Only that column is filtered | ✓ |
+| FI-11 | Filter hides the folder whose column is open | Its column closes, nothing is selected | ✓ |
 | PV-01 | Preview UTF-16 text, also with a stray last byte | Readable | ✓ |
 | PV-02 | Preview a binary file named `.txt` | Not shown as text | ✓ |
 | PV-03 | Text of exactly 512 KB; longer, cut inside a letter | Whole; cut, with a note | ✓ |

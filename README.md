@@ -27,7 +27,7 @@ Finder Plus keeps the familiarity of Finder and puts the tools you usually need 
 ## Features
 
 - **Fast and native:** Liquid Glass controls on macOS 26 and later, folders you have opened before shown at once, and 10,000 items listed in about 0.2 seconds
-- **Tabs and panes:** pin, color and restore tabs, and split any window into two, three or four panes
+- **Tabs and panes:** folders, tools, workspaces and searches all open in tabs; pin, color and restore them, and split any window into two, three or four panes
 - **Drag and drop:** hold files over a folder, drive or tab until it opens, then drop them there or deeper inside
 - **Compare folders:** see what is missing, newer or different between two panes, then copy only that
 - **Five views:** icons, list, gallery, columns and a tree whose folders expand in place, with columns you choose and sort by in list and tree
@@ -115,7 +115,8 @@ open "Finder Plus.app"
 
 | Keys | Action |
 | --- | --- |
-| `⌘F` or `⌘K` | Search |
+| `⌘F` | Search |
+| `⌘K` | Filter the open folder |
 | `Space`, `⌘Y` | Peek, Quick Look |
 | `⌘1` to `⌘5` | Icons, list, gallery, columns, tree |
 | `⌘D` | Split into two panes |

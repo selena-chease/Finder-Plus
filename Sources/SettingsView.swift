@@ -525,6 +525,17 @@ struct SettingsView: View {
                     .fixedSize()
                     .accessibilityLabel(L("Get Info"))
                 }
+                Divider().overlay(Theme.hairline)
+                settingsRow("AirDrop", subtitle: "Custom is the AirDrop page of Finder Plus. Built-in is Finder’s own AirDrop window.") {
+                    Picker("", selection: $store.finderAirDrop) {
+                        Text(L("Custom")).tag(false)
+                        Text(L("Built-in")).tag(true)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                    .accessibilityLabel("AirDrop")
+                }
             }
 
             SettingsCard(title: store.t("settings.inSidebar").uppercased()) {
@@ -599,6 +610,8 @@ struct SettingsView: View {
                 settingsToggle(store.t("Network"), subtitle: "Show Network in the sidebar and menus", isOn: $store.showNetwork)
                 Divider().overlay(Theme.hairline)
                 settingsToggle("iPhone", subtitle: L("Look for a connected iPhone and show it in the sidebar"), isOn: $store.detectIPhone)
+                Divider().overlay(Theme.hairline)
+                settingsToggle("AirDrop", subtitle: L("Show AirDrop in the sidebar"), isOn: $store.showAirDrop)
             }
 
             Text(L("Hiding a feature removes it from the sidebar and menus without deleting your saved items. Turn it back on anytime."))
@@ -615,10 +628,12 @@ struct SettingsView: View {
     private var shortcutsPane: some View {
         VStack(alignment: .leading, spacing: 16) {
             SettingsCard(title: "NAVIGATION & SEARCH") {
-                shortcutRow("⌘F / ⌘K", store.t("settings.sc.findAnything"))
+                shortcutRow("⌘F", store.t("settings.sc.findAnything"))
+                shortcutRow("⌘K", store.t("Filter the open folder by name"))
                 shortcutRow("⌘L", store.t("settings.sc.goToFolder"))
                 shortcutRow("Space / ⌘Y", store.t("settings.sc.peek"))
                 shortcutRow("⇧⌘H", store.t("settings.sc.goHome"))
+                shortcutRow("⇧⌘R", store.t("AirDrop"))
                 shortcutRow("⌃1–⌃9", store.t("settings.sc.switchWorkspace"))
                 shortcutRow("⌘T / ⌘W", store.t("settings.sc.newCloseTab"))
                 shortcutRow("⌃Tab / ⌃⇧Tab", store.t("settings.sc.nextPrevTab"))

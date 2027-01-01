@@ -79,7 +79,8 @@ Az oldalsáv csoportjai: Kezdőlap, Helyek, Meghajtók, Munkaterületek, Gyűjte
 - A **Kedvencek** közé ejtett fájl vagy mappa mindig új kedvenc lesz ott, ahol a vonal látszik. Az eredeti a helyén marad, és nem kerül a mutató alatti mappába.
 - A szélességét a szélének húzásával állíthatja be, a program megjegyzi. A szélére duplán kattintva visszaáll az eredeti szélesség.
 - A leválasztható meghajtók sora végén kiadás gomb van.
-- Az AirDrop a fejlécben a **Megosztás** gomb mellett és a **Fájl** menüben van: a kijelölt fájlokat elküldi, kijelölés nélkül a Finder AirDrop-ablakát nyitja meg.
+- Az AirDrop a fejlécben a **Megosztás** gomb mellett és a **Fájl** menüben van: a kijelölt fájlokat elküldi, kijelölés nélkül az [AirDrop-oldalt](#airdrop) nyitja meg, vagy a Finder AirDrop-ablakát, ha a Beállításokban azt választotta.
+- A **Helyek** alatti **AirDrop** ugyanezt nyitja meg. A ráejtett fájlok az AirDrop-oldalon várnak, amíg el nem küldi őket; ha a Finder ablakát választotta, rögtön a macOS küldőablaka nyílik meg. A sor a **Beállítások → Funkciók** lapon vagy a helyi menüjének **Eltávolítás az oldalsávról** parancsával rejthető el.
 - A Meghajtók csoport első sora a Mac neve: ez a [számítógép oldalát](#a-számítógép-oldala) nyitja meg.
 - Az iPhone csak akkor látszik a Helyek között, ha csatlakoztatva van.
 - Jobb kattintással átnevezheti vagy eltávolíthatja őket. Az átnevezés csak az oldalsáv feliratát érinti, a mappát nem.
@@ -126,6 +127,10 @@ A **⇧⌘C** vagy az oldalsávon a Mac neve egy oldalon mutatja az indítóleme
 Minden lap saját mappával, nézettel és panelelrendezéssel rendelkezik. Új lap: **⌘T** vagy a **+** gomb, bezárás: **⌘W**, váltás: **⌃Tab** és **⌃⇧Tab**. Jobb kattintással rögzítheti, megkettőzheti, átnevezheti vagy színezheti a lapot. Húzással átrendezheti a lapokat: egy vonal mutatja, hová kerül a lap. A rögzített lapot a ⌘W nem zárja be. A program alapesetben a következő indításkor visszaállítja a lapokat.
 
 Amire az oldalsávon kattint, az mindig a kiválasztott lapon és panelen nyílik meg, akkor is, ha egy másik lap már ugyanazt mutatja.
+
+A **Kezdőlap** kivételével minden oldal lapon jelenik meg: a mappák, a számítógép oldala és a címkék mellett a Tárhelytisztítás, a Tárhelylencse, a munkaterületek, a gyűjtemények, a Markdown-fájlok és a többi eszköz is. Egy eszköz vagy munkaterület az egész lapot kitölti; a **Vissza** az ott lévő mappához vagy felosztott panelekhez visz vissza. A Kezdőlap kártyái saját lapon nyitják meg az oldalukat, vagy arra a lapra visznek, amelyik már mutatja.
+
+A [keresés találatai](#keresés-és-gyorskeresők) is a kiválasztott lapon jelennek meg, és a lap a keresésről kapja a nevét. Minden lap megőrzi a saját keresését, amíg egy másikon dolgozik. A Kezdőlapon indított keresés a Kezdőlapon marad. A program az oldalakat a lapokkal együtt visszaállítja, a kereséseket viszont nem menti: az ilyen lap a mappájával nyílik meg.
 
 Fájlt vagy mappát másik lapra is húzhat: tartsa egy pillanatig a lap füle fölött, és amikor a lap megnyílik, engedje el a mappában vagy annak egyik almappáján. Ha magán a fülön engedi el, semmi nem kerül át.
 
@@ -273,7 +278,7 @@ Háttérnek kilenc beépített rajz közül választhat (Sarki fény, Rét, Éjf
 
 A Finder Plus kétféleképpen keres: az aktuális mappában közvetlenül a lemezt olvassa végig, minden más esetben a macOS Spotlight indexét kérdezi le. Ezért adhat a két mód eltérő eredményt ugyanarra a szóra.
 
-A keresőt a **⌘K** vagy a **⌘F** nyitja meg. A keresés a gépelés után kb. negyed másodperccel magától indul. A ↑ és ↓ billentyűvel lépkedhet a találatok között, a **Return** megnyitja a kijelöltet, a **⌥Return** a tartalmazó mappában mutatja meg, kijelölve és odagörgetve, a **⌘C** a fájlt vagy mappát másolja, az **Esc** bezárja a keresőt. Ha a keresőmezőben szöveg van kijelölve, a **⌘C** azt másolja. A **Másolás** a találatok helyi menüjében is ott van.
+A keresőt a **⌘F** nyitja meg. A keresés a gépelés után kb. negyed másodperccel magától indul. A ↑ és ↓ billentyűvel lépkedhet a találatok között, a **Return** megnyitja a kijelöltet, a **⌥Return** a tartalmazó mappában mutatja meg, kijelölve és odagörgetve, a **⌘C** a fájlt vagy mappát másolja, az **Esc** bezárja a keresőt. Ha a keresőmezőben szöveg van kijelölve, a **⌘C** azt másolja. A **Másolás** a találatok helyi menüjében is ott van.
 
 ### Keresés az aktuális mappában
 
@@ -288,6 +293,20 @@ Ha egy mappából indítja a keresést, a hatókör alapból maga a mappa („It
 | Milyen a sorrend? | Elöl a mappa közvetlen elemei, azon belül a mappák, majd név szerint. |
 
 A **Fájltartalom** kapcsolóval a szöveges fájlok belsejében is keres. Ilyenkor minden fájlnak az első 100 000 bájtját olvassa be, és csak ezeket a típusokat: txt, md, markdown, swift, py, js, ts, json, xml, yml, yaml, sh, c, h, m, csv, log, toml, html, css. PDF- és Word-fájlok tartalmát ez a mód nem látja; ahhoz az **Összes fájl** hatókör kell.
+
+### A megnyitott mappa szűrése
+
+A **⌘K** hatására a keresőmező keresés helyett a megnyitott mappát szűri. A mappa nézete, sorrendje és csoportosítása megmarad, és csak azok az elemek látszanak, amelyek nevében szerepel a szöveg. A kis- és nagybetű, illetve az ékezet nem számít. Az állapotsor mutatja, mennyi maradt, például „12 / 340 elem”.
+
+A mező elején lévő gomb is vált a kettő között, a keresésre pedig a **⌘F** is visszavált. A beírt szöveg megmarad, így ugyanazt a szót az almappákban is megkeresheti.
+
+- A **Return** vagy a **↓** a fájlokra lép, és kijelöli az elsőt, ha nincs kijelölt elem.
+- Az **Esc** vagy a mezőben lévő × ismét minden fájlt megmutat. Ugyanez történik, ha másik mappát nyit meg.
+- A szűrő által elrejtett elemek kijelölése megszűnik, így egyetlen parancs sem érhet el olyan fájlt, amelyet nem lát.
+- A szűrő csak a megnyitott mappát nézi. A fa nézet a kibontott mappákban is szűr, az oszlopnézet pedig azt az oszlopot szűri, amelyikben a kijelölés van.
+- Több panel esetén mindegyiknek saját szűrője van. A mező az aktív panelét mutatja; a másik szűrt panelt egy címke jelzi a sarokban.
+
+A szűrő mappákban működik. A Kezdőlapon, a számítógép oldalán és a címkék oldalán használja a keresőt.
 
 ### Keresés az egész gépen
 
@@ -768,6 +787,17 @@ A `.md` fájlok beépített szerkesztőben nyílnak meg, Előnézet, Szerkeszté
 
 A **Megosztás** a macOS saját megosztási menüje, és a teljes kijelölést egyben adja át. A fejlécben, a **Fájl** menüben, a Bepillantásban és a helyi menükben található, és nem érhető el, ha nincs kijelölt vagy előnézetben megnyitott fájl. A mellette lévő **AirDrop** gomb ugyanezeket a fájlokat közvetlenül AirDroppal küldi el.
 
+### AirDrop
+
+Az **Ugrás → AirDrop** (**⇧⌘R**) az AirDrop-oldalt nyitja meg. Ugyanezt teszi az oldalsáv **AirDrop** sora, valamint a fejléc AirDrop gombja, ha nincs kijelölt elem.
+
+- **Küldés:** húzzon fájlokat és mappákat az oldalra, vagy kattintson a **Kiválasztás…** gombra. Ezek a **Küldésre kész** listába kerülnek, és más mappákból is tehet hozzájuk. A **Küldés…** a macOS ablakát nyitja meg, ahol az eszközt választhatja ki. Az elküldött fájlok lekerülnek a listáról; ha megszakítja a küldést, ott maradnak. Maguk a fájlok a helyükön maradnak.
+- A **Fogadott fájlok** a Letöltések mappa utolsó 20, AirDroppal érkezett elemét mutatja, a legújabbal kezdve. Dupla kattintással megnyithatja, vagy megjelenítheti a mappájában.
+- Az **AirDrop-beállítások** a Rendszerbeállításokat nyitja meg, ahol megadhatja, ki küldhet fájlokat erre a Macre.
+- **A Finder AirDrop-ablaka** gomb a Finder ablakát nyitja meg, amely a közeli eszközöket mutatja. Ezt a listát a macOS más alkalmazásnak nem adja át, ezért az oldal nem tudja megjeleníteni.
+
+Ha inkább a Finder ablakát használná, a **Beállítások → Ablak és lapok** lapon az AirDropnál válassza a **Beépített** lehetőséget. A gomb és a menü ezután azt nyitja meg.
+
 ## Fejlesztői eszközök
 
 ### Terminal, szerkesztő és szkriptek
@@ -824,12 +854,14 @@ A beállítások (**⌘,**) hét lapon vannak: Általános, Megjelenés, Ablak �
 | Információs panel megjelenítése alapértelmezetten | Ablak és lapok |  |
 | Gyors előnézet | Ablak és lapok | A Szóköz a Bepillantást vagy a macOS Gyorsnézetét nyissa meg |
 | Infó megjelenítése | Ablak és lapok | A Finder Plus vagy a Finder ablakában |
+| AirDrop | Ablak és lapok | Az Egyéni a Finder Plus AirDrop-oldala, a Beépített a Finder AirDrop-ablaka |
 | Ejtőpolc az oldalsávon | Ablak és lapok |  |
 | Az új ablakok tartalma | Ablak és lapok | A Kezdőlap, a számítógép meghajtóinak oldala, az Íróasztal, a Dokumentumok, a Letöltések vagy egy választott mappa. Indításkor az utolsó mappa az első, ha annak megnyitását választotta; a visszaállított lapok az oldal mellett maradnak |
 | Az új lapok tartalma | Ablak és lapok | Az aktív panel másolata vagy a számítógép meghajtóinak oldala |
 | Az új panelek tartalma | Ablak és lapok | Mit mutassanak a lap felosztásakor hozzáadott panelek |
 | Munkaterületek, Gyűjtemények, Kedvencek, Hálózat | Funkciók | Kikapcsolva eltűnnek az oldalsávról és a menükből; a mentett elemek megmaradnak |
 | iPhone | Funkciók | Csatlakoztatott iPhone keresése és megjelenítése az oldalsávon |
+| AirDrop | Funkciók | Az AirDrop megjelenítése az oldalsávon. Kikapcsolva a fejlécben és a menükben továbbra is ott van |
 | Ejtőpolc megnyitása a notchnál | Funkciók | Notchos Macen az egér vagy a húzott fájlok notchhoz mozgatása megnyitja a polcot. Alapból kikapcsolva |
 | Lapsáv helye és stílusa | Ablak és lapok | Felül vagy az oldalsávban; a felső lapok Liquid Glass, Finder vagy Klasszikus (macOS Sequoia) stílusúak |
 
@@ -872,10 +904,12 @@ A fájlműveletek parancsai a kijelölt elemekre hatnak; szöveg írása közben
 
 | Művelet | Billentyű |
 | --- | --- |
-| Keresés | ⌘K vagy ⌘F |
+| Keresés | ⌘F |
+| A megnyitott mappa szűrése | ⌘K |
 | Ugrás mappára | ⌘L |
 | Vissza, előre, szülőmappa | ⌘\[ , ⌘\] , ⌘↑ |
 | Kezdőlap, a számítógép oldala | ⇧⌘H, ⇧⌘C |
+| AirDrop | ⇧⌘R |
 | Új ablak, új lap | ⌘N, ⌘T |
 | Új mappa, új mappa a kijelöltekkel | ⇧⌘N, ⌃⌘N |
 | Új munkaterület, váltás munkaterületre | ⌥⌘N, ⌃1–⌃9 |

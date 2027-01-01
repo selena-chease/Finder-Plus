@@ -236,6 +236,9 @@ extension WindowState {
                 // Compared by path: a listing writes folders with a trailing slash.
                 let paths = Set(select(journal).map(\.standardizedFileURL.path))
                 let listing = shownBrowser
+                // A file renamed in its folder may leave the filtered list; the filter stays for the next one.
+                let renamed = journal.allSatisfy { $0.kind == .moved && $0.from.deletingLastPathComponent().path == $0.to.deletingLastPathComponent().path }
+                if !renamed { await listing.endFilter(hiding: paths) }
                 let made = paths.isEmpty ? [] : listing.visibleItems.map(\.url).filter { paths.contains($0.standardizedFileURL.path) }
                 if !made.isEmpty { listing.selection = Set(made) }
                 then(made)

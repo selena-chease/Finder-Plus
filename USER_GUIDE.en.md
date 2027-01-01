@@ -79,7 +79,8 @@ The sidebar groups are Home, Locations, Drives, Workspaces, Collections, Favorit
 - A file or folder dropped anywhere in **Favorites** always becomes a new favorite where the line shows. The original stays where it is and does not go into the folder under the pointer.
 - Drag the edge of the sidebar to set its width, which the app remembers. Double-click the edge to return to the original width.
 - Drives that can be ejected have an eject button at the end of their row.
-- AirDrop is next to the **Share** button in the header and in the **File** menu. It sends the selected files; with nothing selected, it opens Finder's AirDrop window.
+- AirDrop is next to the **Share** button in the header and in the **File** menu. It sends the selected files; with nothing selected, it opens the [AirDrop page](#airdrop), or Finder's AirDrop window if you chose that in Settings.
+- **AirDrop** under **Locations** opens the same. Files dropped on it wait on the AirDrop page until you send them; with Finder's window chosen, the macOS window for sending opens at once. Hide the row in **Settings → Features**, or with **Remove from Sidebar** in its context menu.
 - The first row of the Drives group is the name of your Mac. It opens the [Computer page](#the-computer-page).
 - Your iPhone appears under Locations only while it is connected.
 - Right-click a row to rename or remove it. Renaming changes only the label in the sidebar, not the folder.
@@ -126,6 +127,10 @@ When you return to a folder, its items appear at once, as they were when the app
 Each tab has its own folder, view and pane layout. Open a tab with **⌘T** or the **+** button, close it with **⌘W**, and switch with **⌃Tab** and **⌃⇧Tab**. Right-click a tab to pin, duplicate, rename or color it. Drag tabs to reorder them: a line shows where the tab will go. ⌘W does not close a pinned tab. By default, the app restores your tabs the next time it starts.
 
 Whatever you click in the sidebar opens in the selected tab and pane, even if another tab already shows the same thing.
+
+Every page except **Home** is in a tab: folders, the Computer page and tags, and also Free Up Space, Space Lens, workspaces, collections, Markdown files and the other tools. A tool or a workspace fills the whole tab; **Back** returns to the folder or the split panes that were there. Cards on Home open their page in a tab of its own, or go to the tab that already shows it.
+
+[Search results](#search-and-quick-filters) are in the selected tab as well, and the tab is named after the search. Each tab keeps its own search while you work in another one. A search started on Home stays on Home. Pages are restored together with their tabs, but searches are not saved: such a tab opens with its folder.
 
 You can also drag a file or folder to another tab: hold it over the tab for a moment, and when the tab opens, drop it in the folder or on one of its subfolders. If you let go on the tab itself, nothing is moved.
 
@@ -273,7 +278,7 @@ For the backdrop, choose one of nine built-in drawings (Aurora, Meadow, Midnight
 
 Finder Plus searches in two ways: in the current folder it reads the disk directly, and in every other case it queries the macOS Spotlight index. This is why the two can give different results for the same word.
 
-**⌘K** or **⌘F** opens search. The search starts by itself about a quarter of a second after you stop typing. Move between the results with ↑ and ↓. **Return** opens the selected result, **⌥Return** shows it in its folder, selected and scrolled to, **⌘C** copies the file or folder, and **Esc** closes search. If text is selected in the search field, **⌘C** copies that text. **Copy** is in the context menu of the results too.
+**⌘F** opens search. The search starts by itself about a quarter of a second after you stop typing. Move between the results with ↑ and ↓. **Return** opens the selected result, **⌥Return** shows it in its folder, selected and scrolled to, **⌘C** copies the file or folder, and **Esc** closes search. If text is selected in the search field, **⌘C** copies that text. **Copy** is in the context menu of the results too.
 
 ### Searching the current folder
 
@@ -288,6 +293,20 @@ If you start a search from a folder, the scope is that folder by default (“In 
 | In what order? | Items directly in the folder first, folders before files, then by name. |
 
 With the **File contents** switch it also searches inside text files. It then reads the first 100,000 bytes of each file, and only of these types: txt, md, markdown, swift, py, js, ts, json, xml, yml, yaml, sh, c, h, m, csv, log, toml, html, css. This mode can't see inside PDF and Word files; for those, use the **All files** scope.
+
+### Filtering the open folder
+
+**⌘K** makes the search field filter the open folder instead of searching. The folder keeps its view, order and groups, and only the items with the text in their name stay. Neither capitalization nor accents matter. The status bar shows how many are left, such as “12 of 340 items”.
+
+The button at the start of the field also switches between the two, and so does **⌘F** back to search. The text you typed comes along, so you can look for the same word in the subfolders.
+
+- **Return** or **↓** goes to the files and selects the first one if none is selected.
+- **Esc**, or the × in the field, shows all files again. Opening another folder does too.
+- Items that the filter hides are deselected, so no command reaches a file you can't see.
+- The filter looks only at the open folder. Tree view also looks inside the folders you have expanded, and column view filters the column with the selection.
+- With several panes each has its own filter. The field shows that of the active pane; a label in the corner marks another pane that is filtered.
+
+The filter works in folders. On Home, the computer page and the page of a tag, use search.
 
 ### Searching the whole Mac
 
@@ -768,6 +787,17 @@ Only the first 512 KB of a text file is shown. The app displays pictures, PDFs, 
 
 **Share** is the standard macOS share menu and passes on the whole selection together. It is in the header, the **File** menu, Peek and the context menus, and it is not available when nothing is selected or open in a preview. The **AirDrop** button next to it sends the same files directly with AirDrop.
 
+### AirDrop
+
+**Go → AirDrop** (**⇧⌘R**) opens the AirDrop page. So do **AirDrop** in the sidebar, and the AirDrop button in the header while nothing is selected.
+
+- **To send:** drop files and folders on the page, or click **Choose…**. They are listed under **Ready to Send**, and you can add more from other folders. **Send…** opens the macOS window where you pick the device. Once they are sent, they leave the list; if you cancel, they stay. The files themselves stay where they are.
+- **Received** shows the last 20 items in Downloads that came with AirDrop, the latest first. Double-click one to open it, or show it in its folder.
+- **AirDrop Settings** opens System Settings, where you choose who can send files to this Mac.
+- **Finder's AirDrop** opens the AirDrop window of Finder, which shows the devices nearby. macOS doesn't give other apps that list, so the page can't show it.
+
+If you prefer Finder's window, choose **Built-in** under AirDrop in **Settings → Window & Tabs**. The button and the menu then open that one.
+
 ## Developer tools
 
 ### Terminal, editor and scripts
@@ -824,6 +854,7 @@ Settings (**⌘,**) has seven pages: General, Appearance, Window & Tabs, Feature
 | Show Inspector by default | Window & Tabs |  |
 | Quick Preview | Window & Tabs | Whether Space opens Peek or the Quick Look of macOS |
 | Get Info | Window & Tabs | In the window of Finder Plus or of Finder |
+| AirDrop | Window & Tabs | Custom is the AirDrop page of Finder Plus, Built-in the AirDrop window of Finder |
 | Drop Shelf in sidebar | Window & Tabs |  |
 | New windows show | Window & Tabs | Home, the Computer drives page, Desktop, Documents, Downloads or a folder you choose. At launch, the last folder comes first if you chose to open it; restored tabs stay beside the page |
 | New tabs show | Window & Tabs | A duplicate of the active pane or the Computer drives page |
@@ -831,6 +862,7 @@ Settings (**⌘,**) has seven pages: General, Appearance, Window & Tabs, Feature
 | Tab bar position and Tab style | Window & Tabs | At the top or in the sidebar; tabs at the top have a Liquid Glass, Finder or Legacy (macOS Sequoia) style |
 | Workspaces, Collections, Favorites, Network | Features | When off, they disappear from the sidebar and the menus; saved items are kept |
 | iPhone | Features | Looks for a connected iPhone and shows it in the sidebar |
+| AirDrop | Features | Shows AirDrop in the sidebar. When off, it is still in the header and the menus |
 | Open Drop Shelf at the notch | Features | On a Mac with a notch: moving the mouse or dragging files to the notch opens the shelf. Off by default |
 
 ### Sync between your Macs
@@ -872,10 +904,12 @@ The file shortcuts act on the selected items; while you are typing text, ⌘C, �
 
 | Action | Keys |
 | --- | --- |
-| Search | ⌘K or ⌘F |
+| Search | ⌘F |
+| Filter the open folder | ⌘K |
 | Go to Folder | ⌘L |
 | Back, forward, enclosing folder | ⌘\[ , ⌘\] , ⌘↑ |
 | Home, Computer page | ⇧⌘H, ⇧⌘C |
+| AirDrop | ⇧⌘R |
 | New window, new tab | ⌘N, ⌘T |
 | New folder, new folder with selection | ⇧⌘N, ⌃⌘N |
 | New workspace, switch workspace | ⌥⌘N, ⌃1–⌃9 |

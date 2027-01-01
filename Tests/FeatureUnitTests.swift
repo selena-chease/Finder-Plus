@@ -47,6 +47,7 @@ import UniformTypeIdentifiers
         L10n.setActive(language: "en")
         try await fileActions(store, in: folder("actions", in: root))
         try await pages(store, in: folder("pages", in: root))
+        try await airDrop(store, in: folder("airdrop", in: root))
         try await hiddenSelection(store, in: folder("hidden", in: root))
         try await sheets(store, in: folder("sheets", in: root))
         try await renaming(store, in: folder("renaming", in: root))
@@ -56,6 +57,7 @@ import UniformTypeIdentifiers
         try await unreadable(store, in: folder("unreadable", in: root))
         tabs(store, in: root)
         try await newPanes(store, in: root)
+        try await pageTabs(store, in: folder("pagetabs", in: root))
         try await listColumns(store, in: folder("columns", in: root))
         try await columnView(store, in: folder("columnview", in: root))
         try places(store, in: folder("places", in: root))
@@ -616,6 +618,94 @@ import UniformTypeIdentifiers
     }
 
     /// The File menu works on every page, so its commands must not reach a selection nobody can see.
+    /// Nothing is sent: both ways out to macOS are replaced.
+    @MainActor static func airDrop(_ store: AppStore, in root: URL) async throws {
+        let realDeliver = AirDrop.deliver, realFinder = AirDrop.openFinderWindow, chosen = store.finderAirDrop
+        defer { AirDrop.deliver = realDeliver; AirDrop.openFinderWindow = realFinder; store.finderAirDrop = chosen }
+        var sent: [[URL]] = [], finder = 0, accepts = true
+        AirDrop.deliver = { urls, _ in
+            guard !urls.isEmpty, accepts else { return false }
+            sent.append(urls)
+            return true
+        }
+        AirDrop.openFinderWindow = { finder += 1 }
+        let a = try file("a.txt", in: root), b = try file("b.txt", in: root)
+        let w = await window(store, at: root)
+
+        store.finderAirDrop = false
+        w.showSearch = true
+        AirDrop.start([], in: w)
+        let page = w.selection == .airDrop && !w.showSearch && finder == 0
+        w.openFolder(root)
+        store.finderAirDrop = true
+        AirDrop.start([], in: w)
+        let builtIn = w.selection != .airDrop && finder == 1
+        store.finderAirDrop = false
+        AirDrop.start([], in: nil)
+        Unit.check("AD-01", page && builtIn && finder == 2, [page, builtIn, finder == 2])
+        AirDrop.start([a], in: w)
+        let direct = sent == [[a]] && w.selection != .airDrop
+        accepts = false
+        AirDrop.start([a], in: w)
+        Unit.check("AD-02", direct && w.selection == .airDrop, direct)
+
+        let tray = w.airDrop
+        let link = URL(string: "https://example.com")!
+        let refusedLink = !tray.add([link])
+        tray.add([b, a, a]); tray.add([a])
+        Unit.check("AD-03", refusedLink && names(tray.files) == ["a.txt", "b.txt"], tray.files)
+        tray.send()
+        let unavailable = tray.note == .unavailable && tray.files.count == 2
+        accepts = true; sent = []
+        tray.send()
+        let asked = sent.map(names) == [["a.txt", "b.txt"]] && tray.note == nil && tray.files.count == 2
+        Unit.check("AD-04", unavailable && asked, [unavailable, asked])
+        tray.failed(CocoaError(.userCancelled))
+        let cancelled = tray.note == nil && tray.files.count == 2
+        tray.failed(CocoaError(.fileReadNoPermission))
+        let failed = tray.note?.isError == true && tray.files.count == 2
+        Unit.check("AD-05", cancelled && failed, [cancelled, failed])
+        // One more was added while the two were on their way.
+        let c = try file("c.txt", in: root)
+        tray.add([c])
+        tray.finished([a as NSURL, b as NSURL])
+        Unit.check("AD-06", names(tray.files) == ["c.txt"] && tray.note == .sent && exists("a.txt", in: root), tray.files)
+        tray.add([a])
+        try fm.removeItem(at: c)
+        sent = []
+        tray.send()
+        let held = sent.isEmpty && tray.note == .missing && names(tray.files) == ["a.txt"]
+        tray.send()
+        Unit.check("AD-07", held && sent.map(names) == [["a.txt"]], held)
+        tray.clear()
+        // Files dropped on the row in the sidebar.
+        sent = []
+        w.openFolder(root)
+        AirDrop.take([b], in: w)
+        let collected = w.selection == .airDrop && names(tray.files) == ["b.txt"] && sent.isEmpty
+        tray.clear(); w.openFolder(root)
+        store.finderAirDrop = true
+        AirDrop.take([b], in: w)
+        store.finderAirDrop = false
+        Unit.check("AD-09", collected && sent == [[b]] && tray.files.isEmpty && w.selection != .airDrop, [collected, sent == [[b]]])
+
+        func arrive(_ url: URL, from agent: String) throws {
+            var url = url, values = URLResourceValues()
+            values.quarantineProperties = [kLSQuarantineAgentNameKey as String: agent]
+            try url.setResourceValues(values)
+        }
+        let downloads = try folder("downloads", in: root)
+        try arrive(file("photo.heic", in: downloads), from: AirDropArrival.agent)
+        try arrive(file("web.zip", in: downloads), from: "Safari")
+        _ = try file("plain.txt", in: downloads)
+        let received = try folder("trip", in: downloads)
+        try arrive(file("inside.txt", in: received), from: AirDropArrival.agent)
+        try arrive(received, from: AirDropArrival.agent)
+        let found = AirDropArrival.recent(in: downloads)
+        Unit.check("AD-08", names(found.map(\.url)) == ["photo.heic", "trip"] && found.first { $0.isFolder }?.url.lastPathComponent == "trip"
+            && AirDropArrival.recent(in: downloads, limit: 1).count == 1 && AirDropArrival.recent(in: root.appendingPathComponent("none")).isEmpty, found)
+    }
+
     @MainActor static func hiddenSelection(_ store: AppStore, in root: URL) async throws {
         let plain = try file("plain.txt", in: root), other = try folder("other", in: root), w = await window(store, at: root)
         // A file that isn't there: a command that reaches it fails, and nothing real can land in the Trash.
@@ -852,6 +942,203 @@ import UniformTypeIdentifiers
         focus.append(w.focusedPaneIndex)
         Unit.check("TB-04", focus == [1, 2, 0, 1, 2, 0, 0], focus)
         store.persistedTabs = []
+    }
+
+    // MARK: - Pages and searches in tabs
+
+    @MainActor static func pageTabs(_ store: AppStore, in root: URL) async throws {
+        let sub = try folder("Sub", in: root), note = try file("note.md", in: root), second = try file("second.md", in: root)
+        let workspace = Workspace(name: "Thesis", cover: "Purple")
+        let saved = (store.workspaces, store.restoreTabs, store.showWorkspaces)
+        store.workspaces = [workspace]
+        store.persistedTabs = []
+        defer {
+            (store.workspaces, store.restoreTabs, store.showWorkspaces) = saved
+            store.persistedTabs = []
+        }
+        func fresh(restoring: Bool = false) -> WindowState {
+            if !restoring { store.persistedTabs = [] }
+            let w = WindowState(initialDirectory: root, autoLoad: false)
+            w.attach(store: store)
+            return w
+        }
+
+        // Every page but Home names the tab it opens in, and closing it leaves the folder.
+        let w = fresh()
+        w.openFolder(root)
+        let pages: [SidebarItem] = [.smartDownloads, .smartClean, .packages, .aiAgents, .spaceLens, .sync, .aboutMac, .history, .airDrop,
+                                    .workspace(workspace.id), .allTags, .markdown(note)]
+        var wrong: [String] = []
+        for page in pages {
+            w.selection = page
+            guard let tab = w.activeTab, w.tabs.count == 1, tab.page == page, tab.title == store.title(of: page), tab.symbol == store.symbol(of: page),
+                  page.pageID.flatMap(SidebarItem.init(pageID:)) == page else { wrong.append("\(page)"); continue }
+        }
+        w.selection = .home
+        let keptAtHome = w.activeTab?.page == .markdown(note)
+        w.openFolder(root)
+        Unit.check("TB-09", wrong.isEmpty && keptAtHome && w.activeTab?.page == nil && w.activeTab?.title == root.lastPathComponent
+            && SidebarItem.home.pageID == nil && SidebarItem(pageID: "workspace:x") == nil && SidebarItem(pageID: "markdown:relative") == nil
+            && SidebarItem(pageID: "later") == nil, [wrong, keptAtHome, w.activeTab?.title as Any])
+
+        // Another tab keeps its page, and Back finds the tab a page was in.
+        let first = w.activeTab!
+        w.selection = .packages
+        w.newTab()
+        let newIsFolder = w.isBrowsingFolder && w.activeTab?.page == nil && w.tabs.count == 2
+        let other = w.activeTab!
+        w.selection = .history
+        w.activateTab(first.id)
+        let back = w.selection == .packages
+        w.goBack()
+        let history = w.activeTabID == other.id && w.selection == .history
+        w.goBack()
+        let folder = w.activeTabID == other.id && w.isBrowsingFolder && other.page == nil && first.page == .packages
+        w.closeTab(other.id)
+        let closed = w.selection == .packages
+        w.closeTab(first.id)
+        let none = w.selection == .home && w.tabs.isEmpty
+        w.selection = .sync
+        Unit.check("TB-10", newIsFolder && back && history && folder && closed && none && w.tabs.count == 1 && w.activeTab?.page == .sync,
+                   [newIsFolder, back, history, folder, closed, none, w.tabs.count])
+
+        // A search belongs to its tab.
+        let s = fresh()
+        s.openFolder(root)
+        let searched = s.activeTab!
+        s.focusSearch()
+        let empty = searched.title == L("Search") && searched.symbol == "magnifyingglass"
+        s.searchTerm = "thesis"
+        s.search.includesContents = true
+        s.searchScope = .all
+        s.newTab(directory: sub)
+        let clean = !s.showSearch && s.searchTerm.isEmpty && s.searchScope == .currentFolder && searched.title == L("Search “\("thesis")”")
+        let request = s.searchFocusRequest
+        s.activateTab(searched.id)
+        let again = s.showSearch && s.searchTerm == "thesis" && s.searchScope == .all && s.search.includesContents && s.searchFocusRequest != request
+        s.duplicateTab(searched.id)
+        let copied = s.tabs.count == 3 && s.activeTabID != searched.id && s.searchTerm == "thesis"
+        s.closeSearch()
+        let apart = s.isBrowsingFolder && s.activeTab?.title == root.lastPathComponent && searched.search.isShown
+        s.activateTab(searched.id)
+        // Home has a search of its own.
+        s.selection = .home
+        let home = !s.showSearch && s.searchTerm.isEmpty
+        s.focusSearch(); s.searchTerm = "at home"
+        s.activateTab(searched.id)
+        let kept = s.searchTerm == "thesis"
+        s.selection = .home
+        let homeEnded = !s.showSearch
+        s.activateTab(searched.id)
+        // Back to the tab brings its search back; once more closes it.
+        s.selection = .packages
+        s.focusSearch(); s.searchTerm = "packages"
+        s.newTab(directory: sub)
+        s.goBack()
+        let backWithSearch = s.activeTabID == searched.id && s.selection == .packages && s.searchTerm == "packages"
+        s.goBack()
+        let backWithout = s.selection == .packages && !s.showSearch
+        // Opening something ends the search of that tab, and only that one.
+        s.openFolder(sub)
+        Unit.check("TB-11", empty && clean && again && copied && apart && home && kept && homeEnded && backWithSearch && backWithout && !s.showSearch && !searched.search.isShown,
+                   [empty, clean, again, copied, apart, home, kept, homeEnded, backWithSearch, backWithout])
+
+        // Each tab has its own way back from a document, and its own folder to tidy.
+        let d = fresh()
+        d.openFolder(root)
+        let one = d.activeTab!
+        d.openMarkdown(note)
+        d.newTab(directory: sub)
+        let two = d.activeTab!
+        d.openMarkdown(second)
+        d.activateTab(one.id)
+        d.closeMarkdown()
+        let toRoot = d.isBrowsingFolder && path(d.focusedBrowser.directory) == path(root) && d.selection == d.sidebarItem(for: root) && two.page == .markdown(second)
+        d.tidyFolder(root)
+        d.activateTab(two.id)
+        d.tidyFolder(sub)
+        let tidied = d.tidyTargetURL == sub && one.tidyFolder == root && one.title == L("Tidy \(root.displayName)")
+        Unit.check("TB-12", toRoot && tidied, [toRoot, tidied])
+
+        // From Home a page gets its own tab, once.
+        let h = fresh()
+        h.openFolder(root)
+        h.selection = .home
+        h.openInOwnTab(.smartClean)
+        let own = h.tabs.count == 2 && h.tabs[0].page == nil && h.selection == .smartClean
+        h.selection = .home
+        h.openInOwnTab(.smartClean)
+        let once = h.tabs.count == 2 && h.activeTabID == h.tabs[1].id
+        h.selection = .home
+        h.tidyFolder(sub)
+        h.selection = .home
+        h.tidyFolder(sub)
+        let tidyOnce = h.tabs.count == 3 && h.tabs[1].page == .smartClean
+        // The sidebar uses the selected tab, also from Home.
+        h.selection = .home
+        h.selection = .packages
+        Unit.check("TB-13", own && once && tidyOnce && h.tabs.count == 3 && h.tabs[2].page == .packages, [own, once, tidyOnce, h.tabs.count])
+
+        // Pages are restored with their tabs, a split one too. A workspace that is gone leaves the folder.
+        store.restoreTabs = true
+        let r = fresh()
+        r.openFolder(root)
+        r.setPaneLayout(.dualHorizontal)
+        r.selection = .workspace(workspace.id)
+        r.newTab(directory: sub)
+        r.tidyFolder(sub)
+        r.newTab(directory: sub)
+        r.focusSearch(); r.searchTerm = "private"
+        r.persistTabs()
+        let stored = try JSONEncoder().encode(store.persistedTabs)
+        store.persistedTabs = try JSONDecoder().decode([PersistedTab].self, from: stored)
+        let q = fresh(restoring: true)
+        let restored = q.tabs.map(\.title) == ["Thesis", L("Tidy \(sub.displayName)"), "Sub"] && q.tabs[0].paneLayout == .dualHorizontal
+        let noTerm = !String(decoding: stored, as: UTF8.self).contains("private")
+        q.activateTab(q.tabs[0].id)
+        let shown = q.selection == .workspace(workspace.id)
+        q.goUp()
+        let panes = q.paneLayout == .dualHorizontal && q.isBrowsingFolder
+        q.selection = .workspace(workspace.id)
+        q.activateTab(q.tabs[1].id)
+        store.showWorkspaces = false
+        let hidden = q.tabs[0].title != "Thesis"
+        store.showWorkspaces = true
+        store.workspaces = []
+        q.activateTab(q.tabs[0].id)
+        Unit.check("TB-14", restored && noTerm && shown && panes && hidden && q.isBrowsingFolder && q.tabs[0].page == nil,
+                   [q.tabs.map(\.title), restored, noTerm, shown, panes, hidden])
+
+        // The tabs and the results are drawn, and a search that comes back keeps its filter.
+        store.restoreTabs = false
+        store.persistedTabs = []
+        let v = fresh()
+        v.openFolder(root)
+        v.focusSearch(); v.searchTerm = "zzz-nothing"; v.search.kind = .folder
+        let view = TabbedPage { SearchHost() }.environmentObject(v).environmentObject(store).environmentObject(FolderStats())
+        let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.contentView = NSHostingView(rootView: view)
+        panel.contentView?.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(200))
+        let mine = v.activeTab!
+        v.newTab(directory: sub)
+        v.focusSearch(); v.searchTerm = "another"; v.search.kind = .tag
+        try await Task.sleep(for: .milliseconds(200))
+        v.activateTab(mine.id)
+        try await Task.sleep(for: .milliseconds(200))
+        let filters = [v.tabs[0].search.kind, v.tabs[1].search.kind]
+        v.searchTerm = "zzz-other"
+        let reset = await Unit.settle { v.search.kind == nil }
+        panel.close()
+        Unit.check("TB-15", filters == [.folder, .tag] && reset && v.tabs[1].search.kind == .tag, [filters, reset])
+    }
+
+    private struct SearchHost: View {
+        @EnvironmentObject var window: WindowState
+        var body: some View {
+            if window.showSearch { InlineSearchView(embedded: false).id(window.activeTabID) }
+        }
     }
 
     // MARK: - Columns of the list and the tree
@@ -1298,6 +1585,93 @@ import UniformTypeIdentifiers
             && SearchScope.all.title(for: "Trip") == "All files")
         try await copyFromSearch(in: root)
         try await showFromSearch(in: root)
+        try await filterField(in: folder("filter", in: root))
+    }
+
+    @MainActor static func filterField(in root: URL) async throws {
+        let sub = try folder("Résumés", in: root)
+        for name in ["resume old.txt", "Résumé.txt", "photo.png"] { try file(name, in: root) }
+        for name in ["deep resume.txt", "deep photo.png"] { try file(name, in: sub) }
+        let store = AppStore()
+        let w = await window(store, at: root), b = w.focusedBrowser
+        b.viewMode = .list
+        _ = await Unit.settle { b.items.count == 4 }
+        func listed() -> [String] { names(b.items.map(\.url)) }
+
+        // Search stays the default; the filter takes its text and gives it back.
+        let first = !w.isFiltering
+        w.focusSearch()
+        w.searchTerm = "resume"
+        w.focusFilter()
+        await b.settled()
+        let taken = w.isFiltering && !w.showSearch && w.searchTerm.isEmpty && b.filter == "resume"
+        Unit.check("FI-01", first && taken, [first, taken])
+        Unit.check("FI-02", listed() == ["resume old.txt", "Résumé.txt", "Résumés"].sorted() && b.filterCount?.shown == 3 && b.filterCount?.total == 4, listed())
+        w.focusSearch()
+        await b.settled()
+        Unit.check("FI-03", w.showSearch && w.searchTerm == "resume" && !b.isFiltering && b.items.count == 4, [w.searchTerm, "\(b.items.count)"])
+        w.closeSearch()
+
+        // Without a text, the button only changes what the field does.
+        w.switchSearchField()
+        let empty = w.isFiltering && !w.showSearch
+        w.switchSearchField()
+        Unit.check("FI-04", empty && !w.isFiltering && !w.showSearch)
+
+        // What is hidden can't stay selected.
+        let photo = b.items.first { $0.name.hasPrefix("photo") }!.url, old = b.items.first { $0.name.hasPrefix("resume") }!.url
+        b.selection = [photo, old]
+        w.focusFilter()
+        b.filter = "resume"
+        await b.settled()
+        Unit.check("FI-05", b.selection == [old], b.selection)
+
+        // Something new is shown even if the filter would hide it.
+        w.newFolder(in: root, named: "zz new")
+        let shown = await Unit.settle { names(b.selection) == ["zz new"] }
+        Unit.check("FI-06", shown && !b.isFiltering && b.items.count == 5, listed())
+
+        // A rename keeps the filter.
+        w.focusFilter()
+        b.filter = "resume"
+        await b.settled()
+        w.rename(old, to: "other.txt")
+        let gone = await Unit.settle { b.items.count == 2 }
+        Unit.check("FI-07", gone && b.filter == "resume", listed())
+
+        // Another folder is not filtered, nor the first one on the way back.
+        w.openFolder(sub)
+        let opened = !b.isFiltering && b.filter.isEmpty
+        w.focusFilter()
+        b.filter = "photo"
+        w.goBack()
+        Unit.check("FI-08", opened && !b.isFiltering && b.filter.isEmpty)
+        w.selection = .home
+        w.focusFilter()
+        Unit.check("FI-09", !w.isFiltering && !b.isFiltering)
+
+        // Columns: the one with the selection is filtered.
+        w.openFolder(root)
+        _ = await Unit.settle { b.items.count == 5 }
+        b.viewMode = .columns
+        let chain = ColumnChain()
+        b.columns = chain
+        chain.reset(to: b.directory)
+        let parent = b.items.first { $0.name == "Résumés" }!
+        chain.select(parent, atColumn: 0, in: b)
+        _ = await Unit.settle { chain.items(1, of: b).count == 2 }
+        chain.select(chain.items(1, of: b).first { $0.name.contains("photo") }!, atColumn: 1, in: b)
+        b.startFilter("resume")
+        await b.settled()
+        let deeper = names(chain.items(1, of: b).map(\.url))
+        Unit.check("FI-10", b.items.count == 5 && deeper == ["deep resume.txt"] && b.selection.isEmpty, deeper)
+        b.endFilter()
+        chain.select(parent, atColumn: 0, in: b)
+        b.startFilter("other")
+        await b.settled()
+        Unit.check("FI-11", names(b.items.map(\.url)) == ["other.txt"] && chain.folders.count == 1 && b.selection.isEmpty, chain.folders)
+        b.startFilter("")
+        b.viewMode = .list
     }
 
     /// Search covers the folder, as in the window, until a result is shown in it.

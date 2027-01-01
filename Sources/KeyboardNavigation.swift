@@ -264,7 +264,38 @@ final class ColumnChain: ObservableObject {
     @Published private var contents: [URL: [FileItem]] = [:]
 
     func items(_ column: Int, of browser: BrowserModel) -> [FileItem] {
-        column == 0 ? browser.items : contents[folders[column]] ?? []
+        guard column > 0 else { return browser.items }
+        let items = contents[folders[column]] ?? [], term = browser.filterTerm
+        guard !term.isEmpty, browser.filteredColumn == folders[column] else { return items }
+        return items.filter { $0.matches(filter: term) }
+    }
+
+    /// The folder of the column with the selection, unless that is the first column.
+    func deeperColumn(in browser: BrowserModel) -> URL? {
+        guard let column = position(in: browser, backward: true)?.column, column > 0 else { return nil }
+        return folders[column]
+    }
+
+    /// The first item of the filtered column, for the keys to start from.
+    func selectFirstFiltered(in browser: BrowserModel) {
+        let column = browser.filteredColumn.flatMap(folders.firstIndex) ?? 0
+        if let item = items(column, of: browser).first { show(item, atColumn: column, in: browser) }
+    }
+
+    /// Deselects what the filter hides, and closes the columns of a hidden folder.
+    func deselectFilteredOut(in browser: BrowserModel) {
+        let column = browser.filteredColumn.flatMap(folders.firstIndex) ?? 0
+        let shown = Set(items(column, of: browser).map(\.url))
+        if column + 1 < folders.count {
+            guard !shown.contains(folders[column + 1]) else { return }
+            close(after: column)
+            browser.columnFolder = nil
+            browser.deeperSelection = []
+            browser.selection = []
+        } else if !browser.selection.isSubset(of: shown) {
+            browser.deeperSelection.removeAll { !shown.contains($0.url) }
+            browser.selection.formIntersection(shown)
+        }
     }
 
     func reset(to folder: URL) {

@@ -103,6 +103,10 @@ struct PersistedTab: Codable, Hashable {
     var panesShowComputer: [Bool]? = nil
     /// The pane that shows the tag.
     var tagPane: Int? = nil
+    /// A page over the panes, as `SidebarItem.pageID`.
+    var page: String? = nil
+    /// The folder of the Tidy page.
+    var tidyPath: String? = nil
 }
 
 struct SavedLayout: Identifiable, Codable, Hashable {
@@ -151,6 +155,7 @@ struct PersistedState: Codable {
     var showPreviewByDefault: Bool?
     var nativeQuickPreview: Bool?
     var finderInfoWindow: Bool?
+    var finderAirDrop: Bool?
     var showItemCards: Bool?
     var showFolderInfoButton: Bool?
     var showFolderSizes: Bool?
@@ -163,6 +168,7 @@ struct PersistedState: Codable {
     var showCollections: Bool?
     var showFavorites: Bool?
     var showNetwork: Bool?
+    var showAirDrop: Bool?
     var persistedTabs: [PersistedTab]?
     var activeTabIndex: Int?
     var enabledWidgets: [String]?
@@ -248,6 +254,8 @@ final class AppStore: ObservableObject {
     @Published var nativeQuickPreview = false { didSet { save() } }
     /// Get Info opens Finder's own window instead of the one in the app.
     @Published var finderInfoWindow = false { didSet { save() } }
+    /// AirDrop opens Finder's window rather than the page of Finder Plus.
+    @Published var finderAirDrop = false { didSet { save() } }
     /// The card (background and border) drawn around each file and folder in icon view.
     @Published var showItemCards = true { didSet { save() } }
     /// The info button on folder icons in icon view.
@@ -273,6 +281,8 @@ final class AppStore: ObservableObject {
             if !showNetwork { BonjourBrowser.shared.stop() }
         }
     }
+    /// The AirDrop row under Locations. Removing the row turns this off.
+    @Published var showAirDrop = true { didSet { save() } }
     @Published var persistedTabs: [PersistedTab] = [] { didSet { save() } }
     @Published var activeTabIndex: Int? { didSet { save() } }
     @Published var enabledWidgets = HomeWidgets.defaults { didSet { save() } }
@@ -431,6 +441,7 @@ final class AppStore: ObservableObject {
         showPreviewByDefault = state.showPreviewByDefault ?? false
         nativeQuickPreview = state.nativeQuickPreview ?? false
         finderInfoWindow = state.finderInfoWindow ?? false
+        finderAirDrop = state.finderAirDrop ?? false
         showItemCards = state.showItemCards ?? true
         showFolderInfoButton = state.showFolderInfoButton ?? true
         showFolderSizes = state.showFolderSizes ?? true
@@ -443,6 +454,7 @@ final class AppStore: ObservableObject {
         showCollections = state.showCollections ?? true
         showFavorites = state.showFavorites ?? true
         showNetwork = state.showNetwork ?? true
+        showAirDrop = state.showAirDrop ?? true
         persistedTabs = state.persistedTabs ?? []
         activeTabIndex = state.activeTabIndex
         enabledWidgets = state.enabledWidgets ?? HomeWidgets.defaults
@@ -470,8 +482,8 @@ final class AppStore: ObservableObject {
         iCloudSync = state.iCloudSync ?? false
     }
 
-    /// AirDrop used to be a row under Locations; it is in the File menu now. A
-    /// removed row would otherwise stay on offer in "Show Removed Items".
+    /// AirDrop had a row with this name under Locations up to 1.4. What is left of
+    /// it doesn't count for `airDropRow`, which the switch in Settings shows.
     private func removeAirDropFromLocations() {
         sidebarGroupOrders["locations"]?.removeAll { $0 == "airdrop" }
         hiddenSidebarItems.removeAll { $0 == "locations/airdrop" }
@@ -602,6 +614,7 @@ final class AppStore: ObservableObject {
         state.showPreviewByDefault = showPreviewByDefault
         state.nativeQuickPreview = nativeQuickPreview
         state.finderInfoWindow = finderInfoWindow
+        state.finderAirDrop = finderAirDrop
         state.showItemCards = showItemCards
         state.showFolderInfoButton = showFolderInfoButton
         state.showFolderSizes = showFolderSizes
@@ -614,6 +627,7 @@ final class AppStore: ObservableObject {
         state.showCollections = showCollections
         state.showFavorites = showFavorites
         state.showNetwork = showNetwork
+        state.showAirDrop = showAirDrop
         state.persistedTabs = persistedTabs
         state.activeTabIndex = activeTabIndex
         state.enabledWidgets = enabledWidgets
@@ -835,9 +849,11 @@ final class AppStore: ObservableObject {
         return ["Downloads", "Desktop", "Pictures", "Music", "Documents"].map { home.appendingPathComponent($0) }
     }
 
+    nonisolated static let airDropRow = "airdrop-page"
+
     /// The rows under Locations in their default order. The iPhone is listed only while it is connected.
     func locationRows(phoneConnected: Bool) -> [String] {
-        ["applications"] + (iCloudDrive == nil ? [] : ["icloud"]) + userFolders.map { "user:" + $0.path }
+        (showAirDrop ? [Self.airDropRow] : []) + ["applications"] + (iCloudDrive == nil ? [] : ["icloud"]) + userFolders.map { "user:" + $0.path }
             + (phoneConnected ? ["iphone"] : []) + ["trash"] + customLocationPaths.map { "custom:" + $0 }
     }
 
@@ -968,6 +984,59 @@ final class AppStore: ObservableObject {
     func restoreHiddenSidebarItems(_ group: String) {
         if group == "tags" { keepListed(hiddenTags) }
         hiddenSidebarItems.removeAll { $0.hasPrefix(group + "/") }
+    }
+
+    /// What a page that fills a tab is called there and in the header.
+    func title(of page: SidebarItem, tidying folder: URL? = nil) -> String? {
+        switch page {
+        case .smartDownloads: return L("Tidy \((folder ?? downloadsURL).displayName)")
+        case .smartClean: return t("sidebar.freeUpSpace")
+        case .packages: return t("sidebar.installed")
+        case .aiAgents: return t("AI Agents")
+        case .spaceLens: return t("sidebar.spaceLens")
+        case .sync: return t("Synchronization")
+        case .aboutMac: return t("sidebar.aboutMac")
+        case .history: return t("History")
+        case .airDrop: return t("AirDrop")
+        case .iphone: return t("Your iPhone")
+        case .vault(let id): return collections.first { $0.id == id }.map { L10n.ui($0.name) } ?? L("Collections")
+        case .workspace(let id): return workspaces.first { $0.id == id }?.name ?? t("Workspaces")
+        case .allTags: return L("All Tags")
+        case .markdown(let url): return url.labelName
+        case .home, .computer, .folder, .location, .trash, .network, .tag: return nil
+        }
+    }
+
+    /// Its icon in the tab, as in the sidebar.
+    func symbol(of page: SidebarItem) -> String? {
+        switch page {
+        case .smartDownloads: return "wand.and.stars"
+        case .smartClean: return "sparkles"
+        case .packages: return "shippingbox"
+        case .aiAgents: return "cpu"
+        case .spaceLens: return "circle.hexagongrid"
+        case .sync: return "arrow.triangle.2.circlepath"
+        case .aboutMac: return "desktopcomputer"
+        case .history: return "clock.arrow.circlepath"
+        // macOS offers no symbol with the sign of AirDrop.
+        case .airDrop: return "dot.radiowaves.left.and.right"
+        case .iphone: return "iphone"
+        case .vault(let id): return collections.first { $0.id == id }?.symbol
+        case .workspace: return "square.stack.3d.up"
+        case .allTags: return "tag"
+        case .markdown: return "doc.text"
+        case .home, .computer, .folder, .location, .trash, .network, .tag: return nil
+        }
+    }
+
+    /// Whether the page can still be opened.
+    func hasPage(_ page: SidebarItem) -> Bool {
+        switch page {
+        case .workspace(let id): return showWorkspaces && workspaces.contains { $0.id == id }
+        case .vault(let id): return showCollections && collections.contains { $0.id == id }
+        case .iphone: return detectIPhone
+        default: return true
+        }
     }
 
     func sidebarLabel(_ group: String, _ id: String, default fallback: String) -> String {

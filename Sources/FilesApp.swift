@@ -375,18 +375,30 @@ struct DetailView: View {
 
     var body: some View {
         Group {
-            if window.showSearch && window.selection != .home {
-                PageWidthKeeper { InlineSearchView(embedded: false) }
-                    .transition(.opacity)
-            } else if window.showsPanes {
-                // Folders, the computer page and tags, so that the panes stay when the active one changes.
-                BrowserContainerView()
+            if (window.selection ?? .home) == .home {
+                PageWidthKeeper { HomeView() }
             } else {
-                PageWidthKeeper { page }
+                TabbedPage {
+                    Group {
+                        if window.showSearch {
+                            PageWidthKeeper { InlineSearchView(embedded: false) }
+                                .id(window.activeTabID)
+                                .transition(.opacity)
+                        } else if window.showsPanes {
+                            // Folders, the computer page and tags, so that the panes stay when the active one changes.
+                            BrowserContainerView()
+                        } else {
+                            PageWidthKeeper { page }
+                        }
+                    }
+                    // Below the tabs, which stay in place.
+                    .arrives(place, from: window.tabDirection)
+                    .clipped()
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .arrives(place)
+        .arrives((window.selection ?? .home) == .home)
         .background(Theme.windowBG)
         .onChange(of: store.showWorkspaces) { _, show in
             if !show, case .workspace = window.selection { window.selection = .home }
@@ -402,19 +414,17 @@ struct DetailView: View {
         }
     }
 
-    private enum Place: Equatable { case search, panes, page(SidebarItem) }
+    private enum Place: Equatable { case search(UUID?), panes, page(SidebarItem, UUID?) }
 
-    /// What fills the window. The panes bring in their own folders and tabs.
+    /// What is below the tabs. The panes bring in their own folders and tabs.
     private var place: Place {
-        if window.showSearch && window.selection != .home { return .search }
-        return window.showsPanes ? .panes : .page(window.selection ?? .home)
+        if window.showSearch { return .search(window.activeTabID) }
+        return window.showsPanes ? .panes : .page(window.selection ?? .home, window.activeTabID)
     }
 
-    /// Every page that is not a folder.
+    /// Every page that fills a tab.
     @ViewBuilder private var page: some View {
         switch window.selection ?? .home {
-        case .home:
-            HomeView()
         case .smartDownloads:
             SmartDownloadsView(targetFolder: window.tidyTargetURL ?? store.downloadsURL)
                 .id((window.tidyTargetURL ?? store.downloadsURL).path)
@@ -432,6 +442,8 @@ struct DetailView: View {
             AboutMacView()
         case .history:
             HistoryView()
+        case .airDrop:
+            AirDropView(tray: window.airDrop)
         case .allTags:
             AllTagsView()
         case .vault(let id):
@@ -446,8 +458,8 @@ struct DetailView: View {
         case .markdown(let url):
             MarkdownPageView(url: url, onBack: { window.closeMarkdown() })
                 .id(url)
-        case .folder, .location, .trash, .network, .computer, .tag:
-            EmptyView() // Shown as panes.
+        case .home, .folder, .location, .trash, .network, .computer, .tag:
+            EmptyView() // Shown without a tab, or as panes.
         }
     }
 }
@@ -811,6 +823,9 @@ struct FilesCommands: Commands {
             Divider()
             Button("Find…") { window?.focusSearch() }
                 .keyboardShortcut("f")
+            Button("Filter") { window?.focusFilter() }
+                .keyboardShortcut("k")
+                .disabled(window?.isBrowsingFolder != true)
         }
         // Added to the menus macOS makes; a menu of the same name would appear twice.
         CommandGroup(before: .sidebar) {
@@ -891,9 +906,9 @@ struct FilesCommands: Commands {
             } else {
                 Button(store?.t("browser.share") ?? "Share") {}.disabled(true)
             }
-            // With nothing selected it opens the AirDrop window, to receive files.
+            // With nothing selected it opens the AirDrop screen.
             Button("AirDrop…") {
-                AirDrop.start(window.map { FileShareTargets.toolbar(in: $0, browser: shareBrowser) } ?? [])
+                AirDrop.start(window.map { FileShareTargets.toolbar(in: $0, browser: shareBrowser) } ?? [], in: window)
             }
             Button("Protect Selection…") {
                 if let window { window.protect(window.selectedFiles) }
@@ -974,12 +989,12 @@ struct FilesCommands: Commands {
             Divider()
             Button("Go to Folder…") { window?.showGoToFolder = true }
                 .keyboardShortcut("l")
-            Button("Search") { window?.focusSearch() }
-                .keyboardShortcut("k")
             Button("Home") { window?.closeSearch(); window?.selection = .home }
                 .keyboardShortcut("h", modifiers: [.command, .shift])
             Button(ComputerInfo.displayName) { window?.closeSearch(); window?.selection = .computer }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
+            Button("AirDrop") { AirDrop.open(in: window) }
+                .keyboardShortcut("r", modifiers: [.command, .shift])
             Button(store?.t("sidebar.freeUpSpace") ?? "Free Up Space") { window?.selection = .smartClean }
                 .keyboardShortcut("k", modifiers: [.command, .option])
             if store?.showNetwork != false {

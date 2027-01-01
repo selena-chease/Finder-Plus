@@ -15,6 +15,7 @@ enum SidebarItem: Hashable {
     case sync
     case aboutMac
     case history
+    case airDrop
     case vault(UUID)
     case workspace(UUID)
     case folder(String)
@@ -25,6 +26,54 @@ enum SidebarItem: Hashable {
     case allTags
     case iphone
     case markdown(URL)
+
+    /// The name a page is saved under with its tab. Home, folders, the computer page
+    /// and tags have none: a tab keeps those in its panes, and Home is not in a tab.
+    var pageID: String? {
+        switch self {
+        case .home, .computer, .folder, .location, .trash, .network, .tag: return nil
+        case .smartDownloads: return "tidy"
+        case .smartClean: return "clean"
+        case .packages: return "packages"
+        case .aiAgents: return "agents"
+        case .spaceLens: return "spacelens"
+        case .sync: return "sync"
+        case .aboutMac: return "about"
+        case .history: return "history"
+        case .airDrop: return "airdrop"
+        case .allTags: return "tags"
+        case .iphone: return "iphone"
+        case .vault(let id): return "collection:" + id.uuidString
+        case .workspace(let id): return "workspace:" + id.uuidString
+        case .markdown(let url): return "markdown:" + url.path
+        }
+    }
+
+    init?(pageID: String) {
+        let parts = pageID.split(separator: ":", maxSplits: 1).map(String.init)
+        if parts.count == 2 {
+            switch (parts[0], UUID(uuidString: parts[1])) {
+            case ("collection", let id?): self = .vault(id)
+            case ("workspace", let id?): self = .workspace(id)
+            case ("markdown", _) where parts[1].hasPrefix("/"): self = .markdown(URL(fileURLWithPath: parts[1]))
+            default: return nil
+            }
+            return
+        }
+        let pages: [SidebarItem] = [.smartDownloads, .smartClean, .packages, .aiAgents, .spaceLens, .sync, .aboutMac, .history, .airDrop, .allTags, .iphone]
+        guard let page = pages.first(where: { $0.pageID == pageID }) else { return nil }
+        self = page
+    }
+}
+
+/// What is searched for in a tab, or on Home.
+struct PageSearch: Equatable {
+    var isShown = false
+    var term = ""
+    /// Nil until another one is chosen: the folder on screen, or everything.
+    var scope: SearchScope?
+    var includesContents = false
+    var kind: SearchResult.Kind?
 }
 
 enum PaneLayout: String, CaseIterable, Identifiable {
@@ -160,6 +209,18 @@ final class TabModel: ObservableObject, Identifiable {
     @Published var tagName: String?
     /// The pane that shows the tag, over the folder it showed last.
     var tagPane = 0
+    /// A page such as Free Up Space or a workspace. It fills the tab, over the panes.
+    @Published var page: SidebarItem?
+    /// The folder that the Tidy page is about.
+    @Published var tidyFolder: URL?
+    /// Where the back button of a Markdown page leads.
+    var beforeMarkdown: SidebarItem?
+    /// Stays with the tab while another one is on screen.
+    @Published var search = PageSearch()
+    private weak var store: AppStore?
+
+    /// The page, unless its workspace or collection is gone or its feature is turned off.
+    var shownPage: SidebarItem? { page.flatMap { store?.hasPage($0) == false ? nil : $0 } }
 
     /// The pane that commands act on.
     var focusedPane: BrowserModel {
@@ -179,9 +240,13 @@ final class TabModel: ObservableObject, Identifiable {
     /// The tag in the active pane.
     var focusedTag: String? { tagPane == min(focusedPaneIndex, paneLayout.paneCount - 1) ? tagName : nil }
     /// The tag that names the tab, which is called after its first pane.
-    var leadingTag: String? { tagPane == 0 ? tagName : nil }
+    var leadingTag: String? { tagPane == 0 && shownPage == nil && !search.isShown ? tagName : nil }
 
-    var symbol: String { leadingTag != nil ? "tag.fill" : browser.showsComputer ? ComputerInfo.symbol : "folder.fill" }
+    var symbol: String {
+        if search.isShown { return "magnifyingglass" }
+        if let page = shownPage { return store?.symbol(of: page) ?? "doc" }
+        return leadingTag != nil ? "tag.fill" : browser.showsComputer ? ComputerInfo.symbol : "folder.fill"
+    }
 
     init(directory: URL, autoLoad: Bool = true, panePaths: [String] = [], tagName: String? = nil) {
         self.tagName = tagName
@@ -205,9 +270,12 @@ final class TabModel: ObservableObject, Identifiable {
         focusedPaneIndex = min(max(persisted.focusedPaneIndex ?? 0, 0), paneLayout.paneCount - 1)
         // Earlier versions showed the tag over all panes.
         tagPane = min(max(persisted.tagPane ?? focusedPaneIndex, 0), paneLayout.paneCount - 1)
+        page = persisted.page.flatMap(SidebarItem.init(pageID:))
+        tidyFolder = persisted.tidyPath.map { URL(fileURLWithPath: $0, isDirectory: true) }
     }
 
     func attach(store: AppStore?) {
+        self.store = store
         browser.store = store
         extraPanes.forEach { $0.store = store }
     }
@@ -218,7 +286,15 @@ final class TabModel: ObservableObject, Identifiable {
         where !pane.showsComputer && (tagName == nil || index != tagPane) { pane.ensureLoaded() }
     }
 
-    var title: String { customTitle ?? leadingTag ?? browser.title }
+    var title: String {
+        if let customTitle { return customTitle }
+        if search.isShown {
+            let term = search.term.trimmingCharacters(in: .whitespacesAndNewlines)
+            return term.isEmpty ? L("Search") : L("Search “\(term)”")
+        }
+        if let page = shownPage, let title = store?.title(of: page, tidying: tidyFolder) { return title }
+        return leadingTag ?? browser.title
+    }
 
     var persisted: PersistedTab {
         PersistedTab(path: browser.directory.path, pinned: pinned, title: customTitle, color: colorName,
@@ -226,7 +302,8 @@ final class TabModel: ObservableObject, Identifiable {
                      focusedPaneIndex: focusedPaneIndex, tagName: tagName,
                      showsComputer: browser.showsComputer ? true : nil,
                      panesShowComputer: extraPanes.contains(where: \.showsComputer) ? extraPanes.map(\.showsComputer) : nil,
-                     tagPane: tagName == nil ? nil : tagPane)
+                     tagPane: tagName == nil ? nil : tagPane,
+                     page: page?.pageID, tidyPath: page == .smartDownloads ? tidyFolder?.path : nil)
     }
 }
 
@@ -340,27 +417,41 @@ struct TransferProgress: Identifiable {
 final class WindowState: ObservableObject {
     @Published var selection: SidebarItem? = .home {
         didSet {
-            if oldValue != selection {
-                if showSearch { closeSearch() }
-                else { searchScope = isBrowsingFolder ? .currentFolder : .all }
-                if !isNavigatingHistory, let next = selection {
-                    recordNavigation(next)
-                }
-                if case .tag(let name) = selection {
-                    ensureTagTab(name)
-                }
-                if selection == .computer { ensureComputerTab() }
-                else if isBrowsingFolder, let tab = activeTab, tab.showsComputer || tab.focusedTag != nil {
+            guard oldValue != selection else { return }
+            // Another page in the same tab comes from no side.
+            if !isActivatingTab { tabDirection = .elsewhere }
+            if oldValue == .home { homeSearch = PageSearch() }
+            // The tab shows something else now. One that is only brought back keeps its search.
+            if selection != .home, !isActivatingTab { closeSearch() }
+            switch selection ?? .home {
+            case .home: break
+            case .tag(let name):
+                activeTab?.page = nil
+                ensureTagTab(name)
+            case .computer:
+                activeTab?.page = nil
+                ensureComputerTab()
+            case .folder, .location, .trash, .network:
+                if let tab = activeTab, tab.page != nil || tab.showsComputer || tab.focusedTag != nil {
+                    tab.page = nil
                     if tab.focusedTag != nil { tab.tagName = nil }
                     tab.showsComputer = false
                     tab.ensureVisiblePanesLoaded()
                     persistTabs()
                 }
+            case .smartDownloads, .smartClean, .packages, .aiAgents, .spaceLens, .sync, .aboutMac, .history, .airDrop,
+                 .vault, .workspace, .allTags, .iphone, .markdown:
+                ensurePageTab()
+            }
+            if !isNavigatingHistory, let next = selection {
+                recordNavigation(next)
             }
         }
     }
-    @Published var previousSelection: SidebarItem = .home
+    private var isActivatingTab = false
     @Published private(set) var navHistory: [SidebarItem] = [.home]
+    /// The tab each step of the history was in.
+    private var navTabs: [UUID?] = [nil]
     @Published private(set) var navIndex: Int = 0
     private var isNavigatingHistory = false
     @Published var tabs: [TabModel] = []
@@ -378,7 +469,25 @@ final class WindowState: ObservableObject {
     var draggedTab: UUID?
     @Published var showSidebar = true
     @Published var showPreview = false
-    @Published var showSearch = false
+
+    /// The search on Home, which is not in a tab.
+    @Published private var homeSearch = PageSearch()
+    /// The search on screen: each tab has its own.
+    var search: PageSearch {
+        get { selection == .home ? homeSearch : activeTab?.search ?? homeSearch }
+        set {
+            guard newValue != search else { return }
+            if newValue.isShown != search.isShown { tabDirection = .elsewhere }
+            if selection != .home, let tab = activeTab {
+                objectWillChange.send()
+                tab.search = newValue
+            } else { homeSearch = newValue }
+        }
+    }
+    var showSearch: Bool {
+        get { search.isShown }
+        set { search.isShown = newValue }
+    }
     @Published var showGoToFolder = false
     @Published var showConnectServer = false
     @Published var showSaveLayout = false
@@ -408,6 +517,8 @@ final class WindowState: ObservableObject {
     /// What Space Lens measured, kept while the window is open. Made when the
     /// page is first opened, since making it starts the measuring.
     private(set) lazy var spaceLens = SpaceLensModel(start: FileManager.default.homeDirectoryForCurrentUser)
+    /// The files put on the AirDrop page, kept while the window is open.
+    let airDrop = AirDropTray()
     /// The same for the drives on the computer page.
     @Published var driveSelection: PeekState?
     /// Whether a table, and not the pane around it, had the keyboard when Peek opened.
@@ -437,16 +548,25 @@ final class WindowState: ObservableObject {
     /// The status message whose operation `undoLast` can undo; the toast
     /// offers Undo only for that message.
     @Published var undoableMessage: String?
-    @Published var searchTerm = ""
-    @Published var searchScope: SearchScope = .all
+    var searchTerm: String {
+        get { search.term }
+        set { search.term = newValue }
+    }
+    var searchScope: SearchScope {
+        get { search.scope ?? (isBrowsingFolder ? .currentFolder : .all) }
+        set { search.scope = newValue }
+    }
     @Published var searchFocusRequest = UUID()
     @Published var searchAction: SearchAction?
+    /// Gives the keyboard from the search field to the files of the active pane.
+    @Published var filesFocusRequest: FilesFocusRequest?
     /// The search field that has the keyboard; Home has one besides that of the header.
     var focusedSearchField: UUID?
     @Published var showNewWorkspace = false
     /// The workspace the user is asked about before it is deleted.
     @Published var workspaceToDelete: Workspace?
-    @Published var tidyTargetURL: URL?
+    /// The folder of the Tidy page in the active tab.
+    var tidyTargetURL: URL? { activeTab?.tidyFolder }
     @Published var pendingConflict: FileConflictPrompt?
     /// Items waiting for the user to confirm Empty Trash.
     @Published var emptyTrashItems: [URL]?
@@ -777,18 +897,51 @@ final class WindowState: ObservableObject {
         activateTab(ordered[next].id)
     }
 
+    /// Whether the search field filters the active pane rather than searching.
+    var isFiltering: Bool { isBrowsingFolder && !showSearch && focusedBrowser.isFiltering }
+
     func focusSearch() {
         if !showSearch {
-            searchScope = isBrowsingFolder ? .currentFolder : .all
+            // What was typed as a filter is searched for.
+            if isFiltering {
+                let term = focusedBrowser.filter
+                focusedBrowser.endFilter()
+                searchTerm = term
+            }
         }
         showSearch = true
         searchFocusRequest = UUID()
     }
 
+    /// Lets the search field filter the open folder, by what was being searched for if anything.
+    func focusFilter() {
+        guard isBrowsingFolder else { return }
+        if showSearch {
+            focusedBrowser.startFilter(searchTerm)
+            closeSearch()
+        } else if !isFiltering {
+            focusedBrowser.startFilter()
+        }
+        searchFocusRequest = UUID()
+    }
+
+    /// The button in the search field. Without a text it only changes what the field does.
+    func switchSearchField() {
+        if !isFiltering { focusFilter() }
+        else if focusedBrowser.filterTerm.isEmpty {
+            focusedBrowser.endFilter()
+            searchFocusRequest = UUID()
+        } else { focusSearch() }
+    }
+
+    /// Shows all files again and goes back to them.
+    func closeFilter() {
+        focusedBrowser.endFilter()
+        filesFocusRequest = FilesFocusRequest(selectsFirst: false)
+    }
+
     func closeSearch() {
-        showSearch = false
-        searchTerm = ""
-        searchScope = isBrowsingFolder ? .currentFolder : .all
+        search = PageSearch()
     }
 
     var isBrowsingFolder: Bool {
@@ -844,6 +997,7 @@ final class WindowState: ObservableObject {
             to.copyViewOptions(from: from)
         }
         configureTab(copy)
+        copy.search = source.search
         let index = source.pinned
             ? tabs.firstIndex { !$0.pinned }
             : tabs.firstIndex { $0.id == id }.map { $0 + 1 }
@@ -883,6 +1037,23 @@ final class WindowState: ObservableObject {
         persistTabs()
     }
 
+    /// Opens a page from Home, leaving the other tabs as they are.
+    func openInOwnTab(_ page: SidebarItem) {
+        if let existing = tabs.first(where: { $0.page == page }) { activeTabID = existing.id }
+        else { addTab() }
+        selection = page
+        persistTabs()
+    }
+
+    /// The page opens in the selected tab, over its panes.
+    private func ensurePageTab() {
+        if activeTab == nil { addTab() }
+        guard let tab = activeTab, tab.page != selection else { return }
+        tab.page = selection
+        tab.beforeMarkdown = nil
+        persistTabs()
+    }
+
     private func addTab(tagName: String? = nil) {
         let tab = TabModel(directory: focusedBrowser.directory, autoLoad: false, tagName: tagName)
         configureTab(tab)
@@ -900,15 +1071,22 @@ final class WindowState: ObservableObject {
 
     /// What a tab shows.
     private func page(of tab: TabModel) -> SidebarItem {
+        if let page = tab.shownPage { return page }
         if let tag = tab.focusedTag { return .tag(tag) }
         return tab.showsComputer ? .computer : sidebarItem(for: focusedBrowser.directory)
     }
 
     func activateTab(_ id: UUID) {
         guard let tab = tabs.first(where: { $0.id == id }) else { return }
-        closeSearch()
         activeTabID = id
+        if tab.shownPage == nil { tab.page = nil }
+        isActivatingTab = true
         selection = page(of: tab)
+        isActivatingTab = false
+        // The step is the same when both tabs show the same, but Back has to find this one.
+        if !isNavigatingHistory, navTabs.indices.contains(navIndex), navHistory[navIndex] == selection { navTabs[navIndex] = id }
+        // So that the arrow keys and Return reach the results again.
+        if showSearch { searchFocusRequest = UUID() }
         guard isBrowsingFolder else {
             persistTabs()
             return
@@ -1028,14 +1206,18 @@ final class WindowState: ObservableObject {
         if navIndex < navHistory.count, let folder = folderURL(for: item)?.standardizedFileURL,
            folderURL(for: navHistory[navIndex])?.standardizedFileURL == folder {
             navHistory[navIndex] = item
+            navTabs[navIndex] = activeTab?.id
             return
         }
         if navIndex < navHistory.count - 1 {
             navHistory = Array(navHistory.prefix(navIndex + 1))
+            navTabs = Array(navTabs.prefix(navIndex + 1))
         }
         navHistory.append(item)
+        navTabs.append(item == .home ? nil : activeTab?.id)
         if navHistory.count > 100 {
             navHistory.removeFirst()
+            navTabs.removeFirst()
         }
         navIndex = navHistory.count - 1
     }
@@ -1043,20 +1225,12 @@ final class WindowState: ObservableObject {
     private func resetNavigationHistory() {
         let current = selection ?? .home
         navHistory = [current]
+        navTabs = [current == .home ? nil : activeTab?.id]
         navIndex = 0
     }
 
     private func isValidHistoryTarget(_ item: SidebarItem) -> Bool {
-        switch item {
-        case .workspace(let id):
-            return store?.showWorkspaces != false && (store?.workspaces.contains { $0.id == id } ?? true)
-        case .vault(let id):
-            return store?.showCollections != false && (store?.collections.contains { $0.id == id } ?? true)
-        case .iphone:
-            return store?.detectIPhone != false
-        default:
-            return true
-        }
+        store?.hasPage(item) ?? true
     }
 
     private func previousValidHistoryIndex() -> Int? {
@@ -1094,6 +1268,7 @@ final class WindowState: ObservableObject {
 
     private func restoreHistoryItem(at idx: Int, goingBack: Bool) {
         let target = navHistory[idx]
+        let from = activeTabID
         navIndex = idx
         isNavigatingHistory = true
         defer { isNavigatingHistory = false }
@@ -1109,8 +1284,15 @@ final class WindowState: ObservableObject {
                 }
             }
             activeTab?.ensureVisiblePanesLoaded()
+        } else if target.pageID != nil, let id = navTabs[idx], tabs.contains(where: { $0.id == id }) {
+            // The page goes back to the tab it was in, not over what another one shows.
+            activeTabID = id
         }
+        // In another tab, a search over the page stays: Back was for the tab, not for the search.
+        isActivatingTab = target != .home && activeTabID != from && activeTab.map { page(of: $0) } == target
+        defer { isActivatingTab = false }
         selection = target
+        if isActivatingTab, showSearch { searchFocusRequest = UUID() }
     }
 
     /// A step that was a click on another pane or tab is taken back by going to
@@ -1123,7 +1305,7 @@ final class WindowState: ObservableObject {
             focusedPaneIndex = pane
             return true
         }
-        if let tab = tabs.first(where: { $0.id != activeTabID && $0.focusedTag == nil && !$0.showsComputer && $0.focusedPane.directory.standardizedFileURL == wanted }) {
+        if let tab = tabs.first(where: { $0.id != activeTabID && $0.shownPage == nil && $0.focusedTag == nil && !$0.showsComputer && $0.focusedPane.directory.standardizedFileURL == wanted }) {
             activeTabID = tab.id
             return true
         }
@@ -1231,22 +1413,33 @@ final class WindowState: ObservableObject {
     }
 
     func openMarkdown(_ url: URL) {
-        if case .markdown = selection {
-            // keep existing previousSelection
-        } else {
-            previousSelection = selection ?? .home
-        }
+        // From one document to the next, the way back stays the same.
+        var previous = selection ?? .home
+        if case .markdown = previous { previous = activeTab?.beforeMarkdown ?? previous }
         store?.addRecent(url)
         selection = .markdown(url)
+        if case .markdown = previous { return }
+        activeTab?.beforeMarkdown = previous
     }
 
     func closeMarkdown() {
-        selection = previousSelection
+        guard let tab = activeTab else { selection = .home; return }
+        let previous = tab.beforeMarkdown
+        tab.page = nil
+        selection = previous ?? page(of: tab)
+        tab.ensureVisiblePanesLoaded()
+        persistTabs()
     }
 
     func tidyFolder(_ url: URL) {
-        tidyTargetURL = url
+        if selection == .home {
+            if let existing = tabs.first(where: { $0.page == .smartDownloads && $0.tidyFolder == url }) { activeTabID = existing.id }
+            else { addTab() }
+        }
         selection = .smartDownloads
+        objectWillChange.send()
+        activeTab?.tidyFolder = url
+        persistTabs()
     }
 
     func protect(_ urls: [URL]) {

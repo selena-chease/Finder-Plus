@@ -466,6 +466,7 @@ struct SidebarView: View {
     /// Files held over a folder, a drive or the computer open it.
     private func springTarget(_ id: String) -> SpringTarget? {
         if id == "computer" { return SpringTarget(url: nil) { handleSelection(.computer) } }
+        if id == AppStore.airDropRow, !store.finderAirDrop { return SpringTarget(url: nil) { handleSelection(.airDrop) } }
         guard let url = locationURL(id) else { return nil }
         return SpringTarget(url: url) { handleSelection(id.hasPrefix("custom:") ? .location(url.path) : .folder(url.path)) }
     }
@@ -479,6 +480,7 @@ struct SidebarView: View {
     /// Files dropped on a location go into its folder, or to the Trash.
     private func dropAction(_ id: String) -> (([URL]) -> Void)? {
         if id == "trash" { return { window.trash(urls: $0) } }
+        if id == AppStore.airDropRow { return { AirDrop.take($0, in: window) } }
         guard !id.hasPrefix("drive:"), let url = locationURL(id) else { return nil }
         return { urls in window.drop(urls, onto: url, copy: NSEvent.modifierFlags.contains(.option)) }
     }
@@ -490,6 +492,7 @@ struct SidebarView: View {
         case "iphone": return iphone.deviceName ?? store.t("Your iPhone")
         case "applications": return URL(fileURLWithPath: "/Applications").displayName
         case "trash": return store.t("sidebar.trash")
+        case AppStore.airDropRow: return store.t("AirDrop")
         default:
             guard let colon = id.firstIndex(of: ":") else { return id }
             return URL(fileURLWithPath: String(id[id.index(after: colon)...])).displayName
@@ -504,6 +507,7 @@ struct SidebarView: View {
         case "iphone": return "iphone"
         case "applications": return "square.grid.2x2"
         case "trash": return "trash"
+        case AppStore.airDropRow: return AirDropIcon.symbol
         case "drive:/": return "internaldrive"
         default:
             if id.hasPrefix("drive:") { return "externaldrive" }
@@ -515,7 +519,7 @@ struct SidebarView: View {
         switch id {
         case "icloud": return store.iCloudDrive
         case "applications": return URL(fileURLWithPath: "/Applications")
-        case "computer", "iphone", "trash": return nil
+        case "computer", "iphone", "trash", AppStore.airDropRow: return nil
         default:
             guard let colon = id.firstIndex(of: ":") else { return nil }
             return URL(fileURLWithPath: String(id[id.index(after: colon)...]))
@@ -546,7 +550,10 @@ struct SidebarView: View {
                 if window.selection == .location(path) { window.selection = .folder(path) }
             }
         } else {
-            Button("Remove from Sidebar", role: .destructive) { store.hideSidebarItem(group, id) }
+            Button("Remove from Sidebar", role: .destructive) {
+                // It comes back with its switch in Settings › Features.
+                if id == AppStore.airDropRow { store.showAirDrop = false } else { store.hideSidebarItem(group, id) }
+            }
         }
         restoreMenu(group)
     }
@@ -569,6 +576,8 @@ struct SidebarView: View {
             }
         case "applications": nav(.folder("/Applications")) { SidebarLabel(name, symbol: icon) }
         case "trash": nav(.trash) { SidebarLabel(name, symbol: icon) }
+        case AppStore.airDropRow:
+            SidebarNavigationButton(item: .airDrop, action: { AirDrop.open(in: window) }, label: SidebarLabel(name, symbol: icon))
         default:
             if id.hasPrefix("drive:") {
                 let path = String(id.dropFirst(6))
@@ -768,28 +777,6 @@ struct SidebarView: View {
     }
 }
 
-/// macOS's own AirDrop: its window in Finder, and its sheet for sending files.
-@MainActor
-enum AirDrop {
-    /// Sends the files; without any, or if they can't be sent, opens the AirDrop window.
-    static func start(_ urls: [URL]) {
-        if !send(urls) { openWindow() }
-    }
-
-    // Finder owns the AirDrop window; this app can only open it.
-    private static func openWindow() {
-        let app = URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app/Contents/Applications/AirDrop.app")
-        NSWorkspace.shared.open(app)
-    }
-
-    private static func send(_ urls: [URL]) -> Bool {
-        let files = urls.filter(\.isFileURL)
-        guard !files.isEmpty, let service = NSSharingService(named: .sendViaAirDrop), service.canPerform(withItems: files) else { return false }
-        service.perform(withItems: files)
-        return true
-    }
-}
-
 // Consistent fixed-width icon column for all standard sidebar rows.
 // The route is the single source of truth for highlighting. These buttons
 // intentionally never use List(selection:) or row-index selection callbacks.
@@ -841,10 +828,12 @@ struct SidebarLabel: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(color)
-                .frame(width: 18, height: 18)
+            Group {
+                if symbol == AirDropIcon.symbol { AirDropIcon().frame(width: 14, height: 14) }
+                else { Image(systemName: symbol).font(.system(size: 12, weight: .medium)) }
+            }
+            .foregroundStyle(color)
+            .frame(width: 18, height: 18)
             Text(L10n.ui(title, locale))
                 .font(.system(size: 12))
                 .lineLimit(1).minimumScaleFactor(0.88).help(L10n.ui(title, locale))
@@ -856,6 +845,8 @@ struct SidebarTabRow: View {
     @ObservedObject var tab: TabModel
     @ObservedObject var browser: BrowserModel
     @EnvironmentObject var window: WindowState
+    // The names of workspaces and collections come from here.
+    @EnvironmentObject var store: AppStore
 
     init(tab: TabModel) { self.tab = tab; self.browser = tab.browser }
 

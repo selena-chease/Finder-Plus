@@ -20,6 +20,20 @@ Smoother switching:
 - The mark of the selected tab and of the selected view slides to its new place.
 - None of this makes you wait: you can click and type right away. With **Reduce motion** turned on, nothing slides or fades in when you switch.
 
+## Pages and search in tabs, 1 January 2027
+
+- Every page except **Home** now opens in a tab: Free Up Space, Space Lens, Synchronization, History, AirDrop, workspaces, collections, All Tags, Markdown files and the rest. The tab bar stays in place, and the tab shows the name and icon of the page.
+- A search is in a tab too, named after what you are looking for. Switch to another tab and back, and the search is still there, with its scope and filter.
+- A page or a search opens in the selected tab, like a folder. **Back** returns to what was there before. Cards on Home open a page in a tab of its own.
+- Tabs with a page can be pinned, colored, renamed, duplicated and reordered like any other, and they are restored the next time the app starts. Searches are not saved: such a tab opens with its folder.
+
+## AirDrop page, 1 January 2027
+
+- AirDrop has a page of its own. Drop files on it or choose them, from as many folders as you like, then click **Send…**; macOS asks for the device. Below are the files you received with AirDrop. Open it with **Go → AirDrop** (**⇧⌘R**, as in Finder), or with the AirDrop button in the header while nothing is selected.
+- **Settings → Window & Tabs → AirDrop** chooses between **Custom**, the new page, and **Built-in**, Finder's AirDrop window, which opened until now. Custom is the default.
+- With files selected, the AirDrop button still sends them right away.
+- AirDrop is in the sidebar too, under **Locations**. Click it to open AirDrop, or drop files on it to put them on the page. **Settings → Features → AirDrop** shows or hides it.
+
 ## Right-clicking an item, 1 January 2027
 
 - A right-click changes the selection as it does in Finder. In **Icons** and **Gallery**, and on the drives of the Computer page, it selects the item. Until now the item was not marked, and other files could stay selected.
@@ -32,6 +46,13 @@ Smoother switching:
 - Click an operation to see each file: where it was, where it went, and whether it is still there. **Show in Folder** takes you to it.
 - **Undo** and **Redo** work up to any operation in the list. Undoing an older one also undoes everything after it, and the button says how many steps that is. If one of them can't be undone, it stops there and says why.
 - Undone operations stay in the list, marked **Undone**, until you do something new.
+
+## Filter in the search field, 1 January 2027
+
+- The search field can filter the open folder instead of searching. **⌘K** or the button at the start of the field switches to the filter, **⌘F** or the same button back to search, and the text you typed comes along. Search stays the default.
+- The filter leaves the items with the text in their name, in the folder's own view and order. Neither capitalization nor accents matter. The status bar says how many are left.
+- **Return** or **↓** goes to the files, and **Esc** shows all of them again. Opening another folder ends the filter.
+- **⌘K** no longer opens search; that is **⌘F** now.
 
 ## Search, 1 January 2027
 
