@@ -41,7 +41,7 @@ Finder Plus keeps the familiarity of Finder and puts the tools you usually need 
 - **Collections:** photo and trip timelines, and an encrypted Private Vault
 - **Password protection:** AES-256-GCM encrypted archives
 - **Everyday extras:** workspaces, a Drop Shelf, AirDrop, Quick Actions, a Markdown editor, iPhone photo import and network drives
-- **Undo:** the last 50 file operations in each window
+- **Undo and History:** the last 50 file operations in each window, listed with their files, with undo and redo up to any of them
 
 ## Screenshots
 
@@ -123,6 +123,7 @@ open "Finder Plus.app"
 | `⌃⌘C` | Compare the folders in two panes |
 | `↩` | Rename, or batch rename several items |
 | `⌘Z`, `⇧⌘Z` | Undo, redo |
+| `⌥⌘Z` | History |
 | `⇧⌘C` | Computer page |
 | `⌥⌘K` | Smart Clean |
 | `⌥Space` | Drop Shelf |

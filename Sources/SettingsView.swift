@@ -631,6 +631,7 @@ struct SettingsView: View {
                 shortcutRow("⌘↓ / ⌘↑", store.t("Open / Enclosing Folder"))
                 shortcutRow("⌘C / ⌘X / ⌘V", store.t("Copy / Cut / Paste"))
                 shortcutRow("⌘Z / ⇧⌘Z", store.t("Undo / Redo"))
+                shortcutRow("⌥⌘Z", store.t("Show History"))
                 shortcutRow("⇧⌘D / ⌃⌘A", store.t("Duplicate / Make Alias"))
                 shortcutRow("⌃⌘N", store.t("New Folder with Selection…"))
                 shortcutRow("⌘I", store.t("Get Info"))

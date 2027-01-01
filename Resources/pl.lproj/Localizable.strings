@@ -1167,3 +1167,14 @@
 "Waiting for its folders to be available" = "Czeka, aż foldery będą dostępne";
 "Runs while Finder Plus is open. A missed sync runs at the next start, or as soon as its drive is connected." = "Działa, gdy Finder Plus jest otwarty. Pominięta synchronizacja uruchomi się przy następnym starcie lub po podłączeniu dysku.";
 "In shorter months it runs on the last day." = "W krótszych miesiącach działa ostatniego dnia.";
+"History" = "Historia";
+"Show History" = "Pokaż historię";
+"What this window did with your files, newest first. Undoing an older step also undoes everything after it." = "Co to okno zrobiło z plikami, od najnowszych. Cofnięcie starszego kroku cofa też wszystkie późniejsze.";
+"Undo %lld Steps" = "Cofnij kroki: %lld";
+"Redo %lld Steps" = "Ponów kroki: %lld";
+"Undid %lld actions" = "Cofnięte czynności: %lld";
+"Redid %lld actions" = "Ponowione czynności: %lld";
+"Undone" = "Cofnięto";
+"No longer there" = "Już go tam nie ma";
+"No operations yet" = "Brak operacji";
+"Move, copy, rename or delete something in this window, and it appears here." = "Przenieś, skopiuj, usuń coś lub zmień nazwę w tym oknie, a pojawi się tutaj.";

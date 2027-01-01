@@ -476,6 +476,15 @@ If you prefer Finder's own info window, choose **Finder** under Get Info in **Se
 
 **⌘Z** undoes and **⇧⌘Z** redoes. When you undo a copy, the copy goes to the Trash. After a new operation, the earlier redo steps are lost.
 
+**Edit → Show History** (**⌥⌘Z**), or **History** under **Tools** in the sidebar, lists the last 50 operations of the window, newest first.
+
+- Click an operation to see its files: where each was, where it went, and whether it is still there. The folder button shows the file in its folder.
+- The button of an operation undoes it together with everything after it, because later steps can depend on earlier ones. It says how many steps that is, such as **Undo 3 Steps**.
+- Undone operations are marked **Undone** and stay in the list until you do something new. Their button redoes them, along with the undone steps before them.
+- If a step can't be undone, for example because another file has taken the old name, the app stops there and says why. Nothing is overwritten.
+
+Each window has its own history, and it is gone when the window is closed or the app quits. Files dropped on a folder in the Drop Shelf are not in it; the shelf has its own **Undo**.
+
 These can't be undone:
 
 - emptying the Trash, including from Free Up Space;
@@ -861,6 +870,7 @@ The file shortcuts act on the selected items; while you are typing text, ⌘C, �
 | Move to Trash or put back | ⌘⌫ |
 | Empty Trash | ⇧⌘⌫ |
 | Undo, redo | ⌘Z, ⇧⌘Z |
+| History | ⌥⌘Z |
 | Add to Favorites | ⇧⌘L |
 | Panes, swap, switch | ⌘D, ⌘U, Tab |
 | Copy, move to the other pane | F5, F6 |

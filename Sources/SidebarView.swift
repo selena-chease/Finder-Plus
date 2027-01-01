@@ -349,7 +349,7 @@ struct SidebarView: View {
     private var networkIDs: [String] {
         visible("network", store.networkServers.map { "saved:" + $0.id.uuidString } + unlistedDiscoveredServers.map { "discovered:" + $0.id })
     }
-    private var toolIDs: [String] { visible("tools", ["clean", "spacelens", "sync", "packages", "agents", "about"]) }
+    private var toolIDs: [String] { visible("tools", ["clean", "spacelens", "sync", "history", "packages", "agents", "about"]) }
 
     // MARK: Rename and remove
 
@@ -403,6 +403,7 @@ struct SidebarView: View {
         case "packages": return store.t("sidebar.installed")
         case "spacelens": return store.t("sidebar.spaceLens")
         case "sync": return store.t("Synchronization")
+        case "history": return store.t("History")
         case "agents": return store.t("AI Agents")
         default: return store.t("sidebar.aboutMac")
         }
@@ -676,6 +677,7 @@ struct SidebarView: View {
             }
         case "spacelens": nav(.spaceLens) { SidebarLabel(label("tools", "spacelens", store.t("sidebar.spaceLens")), symbol: "circle.hexagongrid") }
         case "sync": nav(.sync) { SidebarLabel(label("tools", "sync", store.t("Synchronization")), symbol: "arrow.triangle.2.circlepath") }
+        case "history": nav(.history) { SidebarLabel(label("tools", "history", store.t("History")), symbol: "clock.arrow.circlepath") }
         case "agents": nav(.aiAgents) { SidebarLabel(label("tools", "agents", store.t("AI Agents")), symbol: "cpu") }
         default: nav(.aboutMac) { SidebarLabel(label("tools", "about", store.t("sidebar.aboutMac")), symbol: "desktopcomputer") }
         }

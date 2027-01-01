@@ -313,6 +313,14 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | WS-16 | `replays` after two moves, an undo and a redo | 1 after the undo, 2 after the redo; new actions don't count | ✓ |
 | WS-17 | `recordings` with a full history, and a step recorded while `forgetMissingUndoSteps` runs | Goes up with every step although the count stays 50; the new step is kept | ✓ |
 | WS-18 | Apply several saved layouts in a row, and open another folder while a layout is being applied | The last layout wins; the opened folder stays | ✓ |
+| WS-19 | Three moves, then `undo(steps: 2)` | The newest two are back, in the right order; one status message; `replays` is 1 | ✓ |
+| WS-20 | `redo(steps: 9)` with two undone steps | Both done again with the same titles and identities | ✓ |
+| WS-21 | `undo(steps: 3)` when the second one's old name is taken | The newest is undone, then it stops with an error; nothing overwritten, the oldest not tried | ✓ |
+| WS-22 | The same again after the name is free | All undone | ✓ |
+| WS-23 | `undo` with nothing to undo, `redo(steps: 0)` | Ignored | ✓ |
+| WS-24 | `HistoryStep.changes` of a batch rename that swaps two names | Two renames; the temporary names don't show | ✓ |
+| WS-25 | `HistoryStep.title` without a status message: replace, trash, rename, create | Says what was done; what Replace moved to the Trash isn't counted | ✓ |
+| WS-26 | `HistoryStep.changes` of an undone copy and move | The copy is in the Trash, the moved item in its old place | ✓ |
 | FC-01 | `FolderComparison.compare` by size and date: equal, 1.5 s apart, newer, older, other size, other case, nested, package, file against folder | Marks of the left side; inside subfolders only differences | ✓ |
 | FC-02 | The same, right side | Newer and older turned round; a folder only here is not looked into | ✓ |
 | FC-03 | Its summary | Counts of the top level only | ✓ |

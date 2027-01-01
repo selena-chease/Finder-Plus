@@ -1167,3 +1167,14 @@
 "Waiting for its folders to be available" = "Várakozik, amíg a mappái elérhetők nem lesznek";
 "Runs while Finder Plus is open. A missed sync runs at the next start, or as soon as its drive is connected." = "Akkor fut, amikor a Finder Plus nyitva van. A kimaradt szinkron a következő indításkor fut le, vagy amint a meghajtója csatlakozik.";
 "In shorter months it runs on the last day." = "Rövidebb hónapban az utolsó napon fut.";
+"History" = "Előzmények";
+"Show History" = "Előzmények megjelenítése";
+"What this window did with your files, newest first. Undoing an older step also undoes everything after it." = "Amit ez az ablak a fájljaival tett, a legújabbal kezdve. Egy régebbi lépés visszavonása az utána következőket is visszavonja.";
+"Undo %lld Steps" = "%lld lépés visszavonása";
+"Redo %lld Steps" = "%lld lépés újra";
+"Undid %lld actions" = "%lld művelet visszavonva";
+"Redid %lld actions" = "%lld művelet újra elvégezve";
+"Undone" = "Visszavonva";
+"No longer there" = "Már nincs ott";
+"No operations yet" = "Még nincs művelet";
+"Move, copy, rename or delete something in this window, and it appears here." = "Helyezzen át, másoljon, nevezzen át vagy töröljön valamit ebben az ablakban, és itt megjelenik.";

@@ -476,6 +476,15 @@ Ha inkább a Finder saját infóablakát használná, válassza a **Finder** leh
 
 A **⌘Z** visszavon, a **⇧⌘Z** újra végrehajt. Egy másolás visszavonásakor a másolat a Kukába kerül. Új művelet után a korábbi „újra” lépések elvesznek.
 
+A **Szerkesztés → Előzmények megjelenítése** (**⌥⌘Z**) vagy az oldalsávban az **Eszközök** alatti **Előzmények** az ablak utolsó 50 műveletét sorolja fel, a legújabbal kezdve.
+
+- Egy műveletre kattintva látszanak a fájljai: hol volt, hová került, és ott van-e még. A mappa gomb megmutatja a fájlt a mappájában.
+- Egy művelet gombja azt és minden utána következőt visszavon, mert a későbbi lépések épülhetnek a korábbiakra. A gomb kiírja, hány lépésről van szó, például **3 lépés visszavonása**.
+- A visszavont műveletek **Visszavonva** jelzéssel a listában maradnak, amíg valami újat nem csinál. A gombjuk újra végrehajtja őket, az előttük lévő visszavont lépésekkel együtt.
+- Ha egy lépés nem vonható vissza, például mert a régi nevet már másik fájl viseli, a program ott megáll, és megmondja az okát. Semmit nem ír felül.
+
+Minden ablaknak saját előzményei vannak, és az ablak bezárásakor vagy a kilépéskor elvesznek. Az Ejtőpolc egyik mappájára ejtett fájlok nincsenek köztük; a polcnak saját **Visszavonás** gombja van.
+
 Nem vonható vissza:
 
 - a Kuka ürítése, a tárhelytisztításból indítva sem;
@@ -861,6 +870,7 @@ A fájlműveletek parancsai a kijelölt elemekre hatnak; szöveg írása közben
 | Kukába vagy vissza a helyére | ⌘⌫ |
 | Kuka ürítése | ⇧⌘⌫ |
 | Visszavonás, újra | ⌘Z, ⇧⌘Z |
+| Előzmények | ⌥⌘Z |
 | Hozzáadás a kedvencekhez | ⇧⌘L |
 | Panelek, felcserélés, váltás | ⌘D, ⌘U, Tab |
 | Másolás, áthelyezés a másik panelbe | F5, F6 |

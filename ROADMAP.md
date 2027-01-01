@@ -50,7 +50,7 @@ Every item should keep the promises the app already makes:
 - [ ] **Split and join files** (S). Split a large file into parts, then join and verify them.
 - [ ] **Folder templates** (S). Save a folder structure and create it again with a new project name.
 - [ ] **Clean up folder structure** (M). Flatten nested folders, or remove empty ones, with a preview and Undo.
-- [ ] **Operation history** (M). List recent moves, copies, renames and deletions with their source, destination and Undo state.
+- [ ] **Keep the history** (M). **Gap:** the History page forgets its operations when the window closes. Keep them, and let Undo work after a restart where it is safe.
 - [ ] **Copy To and Move To** (S). Pick a recent, favourite or typed destination from the context menu. Today the menu only offers other open panes.
 - [ ] **Undo for permissions and locks** (S). **Gap:** changes made in Get Info cannot be undone, even when they apply to a whole folder.
 - [ ] **Browse inside archives** (M). Open a ZIP or TAR like a folder and extract only the files you need. **Gap:** the contents can be listed, but extracting always unpacks everything.

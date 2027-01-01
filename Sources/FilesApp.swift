@@ -425,6 +425,8 @@ struct DetailView: View {
             SyncView()
         case .aboutMac:
             AboutMacView()
+        case .history:
+            HistoryView()
         case .allTags:
             AllTagsView()
         case .vault(let id):
@@ -788,6 +790,9 @@ struct FilesCommands: Commands {
                 .keyboardShortcut("z")
             Button("Redo") { EditCommand.redo.run(window) }
                 .keyboardShortcut("z", modifiers: [.command, .shift])
+            Button("Show History") { window?.closeSearch(); window?.selection = .history }
+                .keyboardShortcut("z", modifiers: [.command, .option])
+                .disabled(window == nil)
         }
         CommandGroup(replacing: .pasteboard) {
             Button("Cut") { EditCommand.cut.run(window) }

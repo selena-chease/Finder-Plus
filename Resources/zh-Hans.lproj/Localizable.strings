@@ -1167,3 +1167,14 @@
 "Waiting for its folders to be available" = "正在等待文件夹可用";
 "Runs while Finder Plus is open. A missed sync runs at the next start, or as soon as its drive is connected." = "在 Finder Plus 打开时运行。错过的同步会在下次启动时或驱动器连接后立即运行。";
 "In shorter months it runs on the last day." = "较短的月份在最后一天运行。";
+"History" = "历史记录";
+"Show History" = "显示历史记录";
+"What this window did with your files, newest first. Undoing an older step also undoes everything after it." = "此窗口对文件执行的操作，最新的在最前。撤销较早的步骤也会撤销其后的所有步骤。";
+"Undo %lld Steps" = "撤销 %lld 个步骤";
+"Redo %lld Steps" = "重做 %lld 个步骤";
+"Undid %lld actions" = "已撤销 %lld 个操作";
+"Redid %lld actions" = "已重做 %lld 个操作";
+"Undone" = "已撤销";
+"No longer there" = "已不在原处";
+"No operations yet" = "尚无操作";
+"Move, copy, rename or delete something in this window, and it appears here." = "在此窗口中移动、拷贝、重新命名或删除项目后，会显示在这里。";

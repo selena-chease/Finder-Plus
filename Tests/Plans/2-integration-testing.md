@@ -189,6 +189,8 @@ Priority: **P0** data safety and core use, **P1** main features, **P2** secondar
 8. Do three operations (rename, New Folder, move). Undo three times, then Redo three times. → The disk matches at every step, newest first.
 9. Undo once, then do something new. → Redo does nothing; the new action isn't disturbed.
 10. **Start renaming a file, type some letters, then choose Edit → Undo.** → Only the typing is undone. A file operation being undone here is a FAIL.
+11. Do four operations, then Edit → Show History (`⌥⌘Z`). → All four, newest first. Undo from the third row. → Three are marked Undone and the disk matches. Redo from the top row. → All back.
+12. Open a rename and a move in the list. → Old and new name or folder are readable. Delete one of the files in Finder and open it again. → “No longer there”.
 
 ### US-04 Move and copy between panes (P0)
 1. View → Dual Pane. Left `Alpha`, right `Beta`.

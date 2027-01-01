@@ -1056,6 +1056,59 @@ import Foundation
         again.redoLast()
         _ = await Unit.settle { again.replays == 2 }
         Unit.check("WS-16", afterUndo == 1 && again.replays == 2 && again.undoSteps.count == 2 && !again.canRedo, [afterUndo, again.replays])
+
+        try await steps(store, in: folder("steps", in: root))
+    }
+
+    /// The History page: several steps at once, in order, and what each step says.
+    @MainActor static func steps(_ store: AppStore, in root: URL) async throws {
+        let fm = FileManager.default
+        let from = try folder("from", in: root), to = try folder("to", in: root)
+        let files = try ["a", "b", "c"].map { try file($0, in: from) }
+        func there(_ folder: URL) -> String { ((try? fm.contentsOfDirectory(atPath: folder.path)) ?? []).sorted().joined() }
+        let w = window(store, from)
+        for (index, url) in files.enumerated() {
+            w.transfer([url], to: to, copy: false, resolution: .keepBoth)
+            _ = await Unit.settle { w.doneSteps.count == index + 1 }
+        }
+        let titles = w.doneSteps.map(\.title), ids = w.doneSteps.map(\.id)
+        w.undo(steps: 2)
+        _ = await Unit.settle { w.undoneSteps.count == 2 && w.replayingStep == nil && w.statusMessage == "Undid 2 actions" }
+        Unit.check("WS-19", there(from) == "bc" && there(to) == "a" && w.doneSteps.count == 1 && w.replays == 1
+            && w.undoneSteps.map { $0.changes[0].from.lastPathComponent } == ["c", "b"] && w.undoneSteps.allSatisfy(\.isUndone)
+            && w.undoneSteps.map(\.title) == [titles[2], titles[1]], [there(from), there(to), w.statusMessage as Any])
+        w.redo(steps: 9)
+        _ = await Unit.settle { w.doneSteps.count == 3 && w.replayingStep == nil && w.statusMessage == "Redid 2 actions" }
+        Unit.check("WS-20", there(from) == "" && there(to) == "abc" && !w.canRedo && w.doneSteps.map(\.title) == titles && w.doneSteps.map(\.id) == ids
+            && titles.allSatisfy { $0 == "Moved 1 item to to" }, titles)
+
+        // Something new took the place of b: c comes back, b stops, and a is not tried.
+        try "new".write(to: files[1], atomically: true, encoding: .utf8)
+        w.undo(steps: 3)
+        _ = await Unit.settle { w.errorMessage != nil && w.replayingStep == nil }
+        Unit.check("WS-21", w.errorMessage != nil && there(from) == "bc" && there(to) == "ab" && w.doneSteps.count == 2 && w.undoneSteps.count == 1
+            && (try? String(contentsOf: files[1], encoding: .utf8)) == "new", [there(from), there(to), w.errorMessage as Any])
+        try fm.removeItem(at: files[1])
+        w.undo(steps: 2)
+        _ = await Unit.settle { w.undoneSteps.count == 3 && w.replayingStep == nil }
+        Unit.check("WS-22", there(from) == "abc" && there(to) == "" && !w.canUndo, [there(from), there(to)])
+        w.undo(steps: 1); w.redo(steps: 0)
+        Unit.check("WS-23", w.replayingStep == nil && w.undoneSteps.count == 3)
+
+        // What a step says without a status message, and where its items are.
+        func url(_ path: String) -> URL { URL(fileURLWithPath: path) }
+        func step(_ journal: [FileJournalEntry]) -> HistoryStep { HistoryStep(date: .now, journal: journal) }
+        let swap = step([FileJournalEntry(from: url("/d/x"), to: url("/d/.aside"), kind: .staged),
+                         FileJournalEntry(from: url("/d/y"), to: url("/d/x")), FileJournalEntry(from: url("/d/.aside"), to: url("/d/y"))])
+        Unit.check("WS-24", swap.changes.map { [$0.from.path, $0.to.path] } == [["/d/y", "/d/x"], ["/d/x", "/d/y"]] && swap.changes.allSatisfy(\.isRename),
+                   swap.changes)
+        let replaced = step([FileJournalEntry(from: url("/e/x"), to: url("/T/x"), kind: .trashed), FileJournalEntry(from: url("/d/x"), to: url("/e/x"), kind: .copied)])
+        let said = [replaced.title, step([FileJournalEntry(from: url("/d/x"), to: url("/T/x"), kind: .trashed)]).title,
+                    step([FileJournalEntry(from: url("/d/x"), to: url("/d/z"))]).title, step([FileJournalEntry(from: url("/d/n"), to: url("/d/n"), kind: .created)]).title]
+        Unit.check("WS-25", said == ["Copied 1 item", "Moved 1 item to Trash", "Renamed to “z”", "Created “n”"] && replaced.symbol == "doc.on.doc", said)
+        let undone = HistoryStep(date: .now, redo: [RedoEntry(entry: FileJournalEntry(from: url("/d/x"), to: url("/e/x"), kind: .copied), trashedAt: url("/T/x")),
+                                                    RedoEntry(entry: FileJournalEntry(from: url("/d/m"), to: url("/e/m")))])
+        Unit.check("WS-26", undone.changes.map { $0.place?.path } == ["/T/x", "/d/m"], undone.changes)
     }
 
     @MainActor static func panes(_ store: AppStore, in root: URL) async throws {

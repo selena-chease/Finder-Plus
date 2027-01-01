@@ -1,5 +1,12 @@
 # Changes
 
+## History, 1 January 2027
+
+- New page: **History** lists the last 50 file operations of the window, newest first, with the time and the files. Open it with **Edit → Show History**, **⌥⌘Z** or from **Tools** in the sidebar.
+- Click an operation to see each file: where it was, where it went, and whether it is still there. **Show in Folder** takes you to it.
+- **Undo** and **Redo** work up to any operation in the list. Undoing an older one also undoes everything after it, and the button says how many steps that is. If one of them can't be undone, it stops there and says why.
+- Undone operations stay in the list, marked **Undone**, until you do something new.
+
 ## Search, 1 January 2027
 
 - **Show in Folder** in the search results selects the file or folder and scrolls to it, in every view. Until now a long folder stayed at the top, and often nothing was selected.

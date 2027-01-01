@@ -14,6 +14,7 @@ enum SidebarItem: Hashable {
     case spaceLens
     case sync
     case aboutMac
+    case history
     case vault(UUID)
     case workspace(UUID)
     case folder(String)
@@ -404,9 +405,13 @@ final class WindowState: ObservableObject {
     var peekOpenedFromTable = false
     @Published var errorMessage: String?
     /// Finished operations, oldest first. `undoLast` takes the newest.
-    @Published private(set) var undoSteps: [[FileJournalEntry]] = []
+    @Published private(set) var doneSteps: [HistoryStep] = []
     /// Undone operations, the next one to redo last.
-    @Published private(set) var redoSteps: [[RedoEntry]] = []
+    @Published private(set) var undoneSteps: [HistoryStep] = []
+    /// The operation that is being undone or redone; it is in neither list meanwhile.
+    @Published private(set) var replayingStep: HistoryStep?
+    var undoSteps: [[FileJournalEntry]] { doneSteps.map(\.journal) }
+    var redoSteps: [[RedoEntry]] { undoneSteps.map(\.redo) }
     private var isReplaying = false {
         didSet { if oldValue, !isReplaying { replays += 1 } }
     }
@@ -415,8 +420,8 @@ final class WindowState: ObservableObject {
     /// Goes up with every recorded operation. The number of steps stops growing at the limit.
     @Published private(set) var recordings = 0
     private static let undoLimit = 50
-    var canUndo: Bool { !undoSteps.isEmpty }
-    var canRedo: Bool { !redoSteps.isEmpty }
+    var canUndo: Bool { !doneSteps.isEmpty }
+    var canRedo: Bool { !undoneSteps.isEmpty }
     @Published var statusMessage: String?
     /// What is being done at the moment, by operations that say so and take a while.
     @Published var workingNotes: [WorkingNote] = []
@@ -650,8 +655,12 @@ final class WindowState: ObservableObject {
         func moved(_ entry: FileJournalEntry) -> FileJournalEntry {
             FileJournalEntry(from: entry.from.moved(from: old, to: new), to: entry.to.moved(from: old, to: new), kind: entry.kind)
         }
-        undoSteps = undoSteps.map { $0.map(moved) }
-        redoSteps = redoSteps.map { $0.map { RedoEntry(entry: moved($0.entry), trashedAt: $0.trashedAt?.moved(from: old, to: new)) } }
+        for index in doneSteps.indices { doneSteps[index].journal = doneSteps[index].journal.map(moved) }
+        for index in undoneSteps.indices {
+            undoneSteps[index].redo = undoneSteps[index].redo.map {
+                RedoEntry(entry: moved($0.entry), trashedAt: $0.trashedAt?.moved(from: old, to: new))
+            }
+        }
         persistTabs()
     }
 
@@ -1587,82 +1596,140 @@ final class WindowState: ObservableObject {
     /// text that offers Undo; without one, only the menu and `⌘Z` do.
     func recordUndo(_ journal: [FileJournalEntry], message: String? = nil) {
         guard !journal.isEmpty else { return }
-        undoSteps.append(journal)
+        doneSteps.append(HistoryStep(date: .now, message: message, journal: journal))
         tagged.noteTagged(journal)
         recordings += 1
-        if undoSteps.count > Self.undoLimit { undoSteps.removeFirst(undoSteps.count - Self.undoLimit) }
+        if doneSteps.count > Self.undoLimit { doneSteps.removeFirst(doneSteps.count - Self.undoLimit) }
         // A new operation starts a new history from here.
-        redoSteps = []
+        undoneSteps = []
         undoableMessage = message
     }
 
-    func undoLast() {
+    func undoLast() { undo(steps: 1) }
+
+    func redoLast() { redo(steps: 1) }
+
+    /// Undoes the last `count` operations, newest first, and stops at the first that fails.
+    func undo(steps count: Int) {
         // Undoing two steps at once could run them in the wrong order.
-        guard !isReplaying, let journal = undoSteps.popLast() else { return }
+        guard !isReplaying, count > 0 else { return }
+        var ids = Array(doneSteps.suffix(count).map(\.id))
+        guard let first = nextStep(of: &ids, in: \.doneSteps) else { return }
         isReplaying = true
         undoableMessage = nil
+        let waiting = ids
         perform {
-            do {
-                let redo = try FileOps.undo(journal)
-                await MainActor.run {
-                    self.restoreNotes(journal)
-                    if !redo.isEmpty { self.redoSteps.append(redo) }
-                    self.isReplaying = false
-                }
-            } catch {
-                await MainActor.run {
-                    if let partial = error as? UndoBatchError {
-                        self.restoreNotes(partial.undone)
-                        self.undoSteps.append(partial.remaining)
-                        if !partial.redo.isEmpty { self.redoSteps.append(partial.redo) }
+            var step = first, waiting = waiting, finished = 1
+            while true {
+                do {
+                    let redo = try FileOps.undo(step.journal)
+                    let undone = step, left = waiting
+                    let next = await MainActor.run { () -> (HistoryStep?, [UUID]) in
+                        self.restoreNotes(undone.journal)
+                        if !redo.isEmpty { self.undoneSteps.append(HistoryStep(id: undone.id, date: undone.date, message: undone.message, redo: redo)) }
+                        return self.continueReplay(left, in: \.doneSteps)
                     }
-                    self.isReplaying = false
+                    guard let following = next.0 else { break }
+                    step = following
+                    waiting = next.1
+                    finished += 1
+                } catch {
+                    let failed = step
+                    await MainActor.run {
+                        if let partial = error as? UndoBatchError {
+                            self.restoreNotes(partial.undone)
+                            self.doneSteps.append(HistoryStep(date: failed.date, message: failed.message, journal: partial.remaining))
+                            if !partial.redo.isEmpty {
+                                self.undoneSteps.append(HistoryStep(date: failed.date, message: failed.message, redo: partial.redo))
+                            }
+                        }
+                        self.endReplay()
+                    }
+                    throw error
                 }
-                throw error
             }
-            return L("Undid last action (\(journal.itemCount) item\(L10n.s(journal.itemCount)))")
+            return finished > 1 ? L("Undid \(finished) actions")
+                : L("Undid last action (\(first.journal.itemCount) item\(L10n.s(first.journal.itemCount)))")
         }
     }
 
-    func redoLast() {
-        guard !isReplaying, let step = redoSteps.popLast() else { return }
+    /// Does the last `count` undone operations again, in their original order.
+    func redo(steps count: Int) {
+        guard !isReplaying, count > 0 else { return }
+        var ids = Array(undoneSteps.suffix(count).map(\.id))
+        guard let first = nextStep(of: &ids, in: \.undoneSteps) else { return }
         isReplaying = true
+        let waiting = ids
         perform {
-            let journal: [FileJournalEntry]
-            do {
-                journal = try FileOps.redo(step)
-                await MainActor.run {
-                    self.moveNotes(journal)
-                    self.tagged.noteTagged(journal)
-                    self.undoSteps.append(journal)
-                    self.isReplaying = false
-                }
-            } catch {
-                await MainActor.run {
-                    if let partial = error as? RedoBatchError {
-                        self.moveNotes(partial.journal)
-                        if !partial.journal.isEmpty { self.undoSteps.append(partial.journal) }
-                        self.redoSteps.append(partial.remaining)
+            var step = first, waiting = waiting, finished = 1, items = 0
+            while true {
+                do {
+                    let journal = try FileOps.redo(step.redo)
+                    items = journal.itemCount
+                    let redone = step, left = waiting
+                    let next = await MainActor.run { () -> (HistoryStep?, [UUID]) in
+                        self.moveNotes(journal)
+                        self.tagged.noteTagged(journal)
+                        self.doneSteps.append(HistoryStep(id: redone.id, date: redone.date, message: redone.message, journal: journal))
+                        return self.continueReplay(left, in: \.undoneSteps)
                     }
-                    self.isReplaying = false
+                    guard let following = next.0 else { break }
+                    step = following
+                    waiting = next.1
+                    finished += 1
+                } catch {
+                    let failed = step
+                    await MainActor.run {
+                        if let partial = error as? RedoBatchError {
+                            self.moveNotes(partial.journal)
+                            if !partial.journal.isEmpty {
+                                self.doneSteps.append(HistoryStep(date: failed.date, message: failed.message, journal: partial.journal))
+                            }
+                            self.undoneSteps.append(HistoryStep(date: failed.date, message: failed.message, redo: partial.remaining))
+                        }
+                        self.endReplay()
+                    }
+                    throw error
                 }
-                throw error
             }
-            return L("Redid last action (\(journal.itemCount) item\(L10n.s(journal.itemCount)))")
+            return finished > 1 ? L("Redid \(finished) actions") : L("Redid last action (\(items) item\(L10n.s(items)))")
         }
+    }
+
+    /// Takes the next step to undo or redo out of its list. Nil when none is left, or when
+    /// the list changed meanwhile: a new operation may need what the older steps did.
+    private func nextStep(of ids: inout [UUID], in list: ReferenceWritableKeyPath<WindowState, [HistoryStep]>) -> HistoryStep? {
+        guard let id = ids.popLast(), self[keyPath: list].last?.id == id else { return nil }
+        replayingStep = self[keyPath: list].popLast()
+        return replayingStep
+    }
+
+    private func continueReplay(_ ids: [UUID], in list: ReferenceWritableKeyPath<WindowState, [HistoryStep]>) -> (HistoryStep?, [UUID]) {
+        var ids = ids
+        let next = nextStep(of: &ids, in: list)
+        if next == nil { endReplay() }
+        return (next, ids)
+    }
+
+    private func endReplay() {
+        replayingStep = nil
+        isReplaying = false
     }
 
     /// Forgets steps that need items the Trash no longer holds.
     func forgetMissingUndoSteps() async {
-        let undo = undoSteps, redo = redoSteps, seen = recordings
-        let (keptUndo, keptRedo) = await Task.detached(priority: .userInitiated) {
-            (undo.map { $0.filter { $0.kind != .trashed || FileOps.itemExists($0.to) } },
-             redo.map { step in step.allSatisfy { $0.trashedAt.map(FileOps.itemExists) ?? true } ? step : [] })
+        let undo = doneSteps, redo = undoneSteps, seen = recordings
+        let (keptUndo, keptRedo) = await Task.detached(priority: .userInitiated) { () -> ([HistoryStep], [HistoryStep]) in
+            (undo.compactMap { step in
+                var kept = step
+                kept.journal = step.journal.filter { $0.kind != .trashed || FileOps.itemExists($0.to) }
+                return kept.journal.isEmpty ? nil : kept
+            }, redo.filter { step in step.redo.allSatisfy { $0.trashedAt.map(FileOps.itemExists) ?? true } })
         }.value
         // Leave the history alone if it moved on in the meantime.
         guard recordings == seen else { return }
-        if undoSteps.count == undo.count { undoSteps = keptUndo.filter { !$0.isEmpty } }
-        if redoSteps.count == redo.count { redoSteps = keptRedo.filter { !$0.isEmpty } }
+        if doneSteps.count == undo.count { doneSteps = keptUndo }
+        if undoneSteps.count == redo.count { undoneSteps = keptRedo }
     }
 
     func compressSelection() {
