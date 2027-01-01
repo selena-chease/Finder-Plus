@@ -695,6 +695,7 @@
 "Scope" = "Hatókör";
 "Screenshots" = "Képernyőfotók";
 "Search" = "Keresés";
+"Search “%@”" = "Keresés: „%@”";
 "Search %@" = "Keresés: %@";
 "Search any city…" = "Keressen bármely várost…";
 "Search names, folders and tags" = "Keresés nevekben, mappákban és címkékben";

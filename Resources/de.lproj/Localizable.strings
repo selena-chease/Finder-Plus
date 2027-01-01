@@ -695,6 +695,7 @@
 "Scope" = "Bereich";
 "Screenshots" = "Bildschirmfotos";
 "Search" = "Suchen";
+"Search “%@”" = "Suche „%@“";
 "Search %@" = "%@ durchsuchen";
 "Search any city…" = "Beliebige Stadt suchen …";
 "Search names, folders and tags" = "Namen, Ordner und Tags durchsuchen";

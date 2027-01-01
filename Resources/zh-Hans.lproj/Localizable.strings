@@ -695,6 +695,7 @@
 "Scope" = "范围";
 "Screenshots" = "截屏";
 "Search" = "搜索";
+"Search “%@”" = "搜索“%@”";
 "Search %@" = "搜索 %@";
 "Search any city…" = "搜索任意城市…";
 "Search names, folders and tags" = "搜索名称、文件夹和标签";

@@ -57,6 +57,7 @@ import UniformTypeIdentifiers
         try await unreadable(store, in: folder("unreadable", in: root))
         tabs(store, in: root)
         try await newPanes(store, in: root)
+        try await pageTabs(store, in: folder("pagetabs", in: root))
         try await listColumns(store, in: folder("columns", in: root))
         try await columnView(store, in: folder("columnview", in: root))
         try places(store, in: folder("places", in: root))
@@ -931,6 +932,203 @@ import UniformTypeIdentifiers
         focus.append(w.focusedPaneIndex)
         Unit.check("TB-04", focus == [1, 2, 0, 1, 2, 0, 0], focus)
         store.persistedTabs = []
+    }
+
+    // MARK: - Pages and searches in tabs
+
+    @MainActor static func pageTabs(_ store: AppStore, in root: URL) async throws {
+        let sub = try folder("Sub", in: root), note = try file("note.md", in: root), second = try file("second.md", in: root)
+        let workspace = Workspace(name: "Thesis", cover: "Purple")
+        let saved = (store.workspaces, store.restoreTabs, store.showWorkspaces)
+        store.workspaces = [workspace]
+        store.persistedTabs = []
+        defer {
+            (store.workspaces, store.restoreTabs, store.showWorkspaces) = saved
+            store.persistedTabs = []
+        }
+        func fresh(restoring: Bool = false) -> WindowState {
+            if !restoring { store.persistedTabs = [] }
+            let w = WindowState(initialDirectory: root, autoLoad: false)
+            w.attach(store: store)
+            return w
+        }
+
+        // Every page but Home names the tab it opens in, and closing it leaves the folder.
+        let w = fresh()
+        w.openFolder(root)
+        let pages: [SidebarItem] = [.smartDownloads, .smartClean, .packages, .aiAgents, .spaceLens, .sync, .aboutMac, .history, .airDrop,
+                                    .workspace(workspace.id), .allTags, .markdown(note)]
+        var wrong: [String] = []
+        for page in pages {
+            w.selection = page
+            guard let tab = w.activeTab, w.tabs.count == 1, tab.page == page, tab.title == store.title(of: page), tab.symbol == store.symbol(of: page),
+                  page.pageID.flatMap(SidebarItem.init(pageID:)) == page else { wrong.append("\(page)"); continue }
+        }
+        w.selection = .home
+        let keptAtHome = w.activeTab?.page == .markdown(note)
+        w.openFolder(root)
+        Unit.check("TB-09", wrong.isEmpty && keptAtHome && w.activeTab?.page == nil && w.activeTab?.title == root.lastPathComponent
+            && SidebarItem.home.pageID == nil && SidebarItem(pageID: "workspace:x") == nil && SidebarItem(pageID: "markdown:relative") == nil
+            && SidebarItem(pageID: "later") == nil, [wrong, keptAtHome, w.activeTab?.title as Any])
+
+        // Another tab keeps its page, and Back finds the tab a page was in.
+        let first = w.activeTab!
+        w.selection = .packages
+        w.newTab()
+        let newIsFolder = w.isBrowsingFolder && w.activeTab?.page == nil && w.tabs.count == 2
+        let other = w.activeTab!
+        w.selection = .history
+        w.activateTab(first.id)
+        let back = w.selection == .packages
+        w.goBack()
+        let history = w.activeTabID == other.id && w.selection == .history
+        w.goBack()
+        let folder = w.activeTabID == other.id && w.isBrowsingFolder && other.page == nil && first.page == .packages
+        w.closeTab(other.id)
+        let closed = w.selection == .packages
+        w.closeTab(first.id)
+        let none = w.selection == .home && w.tabs.isEmpty
+        w.selection = .sync
+        Unit.check("TB-10", newIsFolder && back && history && folder && closed && none && w.tabs.count == 1 && w.activeTab?.page == .sync,
+                   [newIsFolder, back, history, folder, closed, none, w.tabs.count])
+
+        // A search belongs to its tab.
+        let s = fresh()
+        s.openFolder(root)
+        let searched = s.activeTab!
+        s.focusSearch()
+        let empty = searched.title == L("Search") && searched.symbol == "magnifyingglass"
+        s.searchTerm = "thesis"
+        s.search.includesContents = true
+        s.searchScope = .all
+        s.newTab(directory: sub)
+        let clean = !s.showSearch && s.searchTerm.isEmpty && s.searchScope == .currentFolder && searched.title == L("Search “\("thesis")”")
+        let request = s.searchFocusRequest
+        s.activateTab(searched.id)
+        let again = s.showSearch && s.searchTerm == "thesis" && s.searchScope == .all && s.search.includesContents && s.searchFocusRequest != request
+        s.duplicateTab(searched.id)
+        let copied = s.tabs.count == 3 && s.activeTabID != searched.id && s.searchTerm == "thesis"
+        s.closeSearch()
+        let apart = s.isBrowsingFolder && s.activeTab?.title == root.lastPathComponent && searched.search.isShown
+        s.activateTab(searched.id)
+        // Home has a search of its own.
+        s.selection = .home
+        let home = !s.showSearch && s.searchTerm.isEmpty
+        s.focusSearch(); s.searchTerm = "at home"
+        s.activateTab(searched.id)
+        let kept = s.searchTerm == "thesis"
+        s.selection = .home
+        let homeEnded = !s.showSearch
+        s.activateTab(searched.id)
+        // Back to the tab brings its search back; once more closes it.
+        s.selection = .packages
+        s.focusSearch(); s.searchTerm = "packages"
+        s.newTab(directory: sub)
+        s.goBack()
+        let backWithSearch = s.activeTabID == searched.id && s.selection == .packages && s.searchTerm == "packages"
+        s.goBack()
+        let backWithout = s.selection == .packages && !s.showSearch
+        // Opening something ends the search of that tab, and only that one.
+        s.openFolder(sub)
+        Unit.check("TB-11", empty && clean && again && copied && apart && home && kept && homeEnded && backWithSearch && backWithout && !s.showSearch && !searched.search.isShown,
+                   [empty, clean, again, copied, apart, home, kept, homeEnded, backWithSearch, backWithout])
+
+        // Each tab has its own way back from a document, and its own folder to tidy.
+        let d = fresh()
+        d.openFolder(root)
+        let one = d.activeTab!
+        d.openMarkdown(note)
+        d.newTab(directory: sub)
+        let two = d.activeTab!
+        d.openMarkdown(second)
+        d.activateTab(one.id)
+        d.closeMarkdown()
+        let toRoot = d.isBrowsingFolder && path(d.focusedBrowser.directory) == path(root) && d.selection == d.sidebarItem(for: root) && two.page == .markdown(second)
+        d.tidyFolder(root)
+        d.activateTab(two.id)
+        d.tidyFolder(sub)
+        let tidied = d.tidyTargetURL == sub && one.tidyFolder == root && one.title == L("Tidy \(root.displayName)")
+        Unit.check("TB-12", toRoot && tidied, [toRoot, tidied])
+
+        // From Home a page gets its own tab, once.
+        let h = fresh()
+        h.openFolder(root)
+        h.selection = .home
+        h.openInOwnTab(.smartClean)
+        let own = h.tabs.count == 2 && h.tabs[0].page == nil && h.selection == .smartClean
+        h.selection = .home
+        h.openInOwnTab(.smartClean)
+        let once = h.tabs.count == 2 && h.activeTabID == h.tabs[1].id
+        h.selection = .home
+        h.tidyFolder(sub)
+        h.selection = .home
+        h.tidyFolder(sub)
+        let tidyOnce = h.tabs.count == 3 && h.tabs[1].page == .smartClean
+        // The sidebar uses the selected tab, also from Home.
+        h.selection = .home
+        h.selection = .packages
+        Unit.check("TB-13", own && once && tidyOnce && h.tabs.count == 3 && h.tabs[2].page == .packages, [own, once, tidyOnce, h.tabs.count])
+
+        // Pages are restored with their tabs, a split one too. A workspace that is gone leaves the folder.
+        store.restoreTabs = true
+        let r = fresh()
+        r.openFolder(root)
+        r.setPaneLayout(.dualHorizontal)
+        r.selection = .workspace(workspace.id)
+        r.newTab(directory: sub)
+        r.tidyFolder(sub)
+        r.newTab(directory: sub)
+        r.focusSearch(); r.searchTerm = "private"
+        r.persistTabs()
+        let stored = try JSONEncoder().encode(store.persistedTabs)
+        store.persistedTabs = try JSONDecoder().decode([PersistedTab].self, from: stored)
+        let q = fresh(restoring: true)
+        let restored = q.tabs.map(\.title) == ["Thesis", L("Tidy \(sub.displayName)"), "Sub"] && q.tabs[0].paneLayout == .dualHorizontal
+        let noTerm = !String(decoding: stored, as: UTF8.self).contains("private")
+        q.activateTab(q.tabs[0].id)
+        let shown = q.selection == .workspace(workspace.id)
+        q.goUp()
+        let panes = q.paneLayout == .dualHorizontal && q.isBrowsingFolder
+        q.selection = .workspace(workspace.id)
+        q.activateTab(q.tabs[1].id)
+        store.showWorkspaces = false
+        let hidden = q.tabs[0].title != "Thesis"
+        store.showWorkspaces = true
+        store.workspaces = []
+        q.activateTab(q.tabs[0].id)
+        Unit.check("TB-14", restored && noTerm && shown && panes && hidden && q.isBrowsingFolder && q.tabs[0].page == nil,
+                   [q.tabs.map(\.title), restored, noTerm, shown, panes, hidden])
+
+        // The tabs and the results are drawn, and a search that comes back keeps its filter.
+        store.restoreTabs = false
+        store.persistedTabs = []
+        let v = fresh()
+        v.openFolder(root)
+        v.focusSearch(); v.searchTerm = "zzz-nothing"; v.search.kind = .folder
+        let view = TabbedPage { SearchHost() }.environmentObject(v).environmentObject(store).environmentObject(FolderStats())
+        let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.contentView = NSHostingView(rootView: view)
+        panel.contentView?.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(200))
+        let mine = v.activeTab!
+        v.newTab(directory: sub)
+        v.focusSearch(); v.searchTerm = "another"; v.search.kind = .tag
+        try await Task.sleep(for: .milliseconds(200))
+        v.activateTab(mine.id)
+        try await Task.sleep(for: .milliseconds(200))
+        let filters = [v.tabs[0].search.kind, v.tabs[1].search.kind]
+        v.searchTerm = "zzz-other"
+        let reset = await Unit.settle { v.search.kind == nil }
+        panel.close()
+        Unit.check("TB-15", filters == [.folder, .tag] && reset && v.tabs[1].search.kind == .tag, [filters, reset])
+    }
+
+    private struct SearchHost: View {
+        @EnvironmentObject var window: WindowState
+        var body: some View {
+            if window.showSearch { InlineSearchView(embedded: false).id(window.activeTabID) }
+        }
     }
 
     // MARK: - Columns of the list and the tree

@@ -1,5 +1,12 @@
 # Changes
 
+## Pages and search in tabs, 1 January 2027
+
+- Every page except **Home** now opens in a tab: Free Up Space, Space Lens, Synchronization, History, AirDrop, workspaces, collections, All Tags, Markdown files and the rest. The tab bar stays in place, and the tab shows the name and icon of the page.
+- A search is in a tab too, named after what you are looking for. Switch to another tab and back, and the search is still there, with its scope and filter.
+- A page or a search opens in the selected tab, like a folder. **Back** returns to what was there before. Cards on Home open a page in a tab of its own.
+- Tabs with a page can be pinned, colored, renamed, duplicated and reordered like any other, and they are restored the next time the app starts. Searches are not saved: such a tab opens with its folder.
+
 ## AirDrop page, 1 January 2027
 
 - AirDrop has a page of its own. Drop files on it or choose them, from as many folders as you like, then click **Send…**; macOS asks for the device. Below are the files you received with AirDrop. Open it with **Go → AirDrop** (**⇧⌘R**, as in Finder), or with the AirDrop button in the header while nothing is selected.

@@ -146,7 +146,7 @@ struct MacStatusWidget: View {
 
     var body: some View {
         WidgetCard("Mac Status", symbol: "laptopcomputer", translucent: translucent, onTap: editingWidgets ? nil : {
-            window.selection = .aboutMac
+            window.openInOwnTab(.aboutMac)
         }) {
             if let status {
                 HStack(spacing: 12) {
@@ -211,7 +211,7 @@ struct TagsWidget: View {
     var body: some View {
         let tags = catalog.tags.filter { !store.isSidebarHidden("tags", $0.name) }
         WidgetCard("Tags", symbol: "tag", translucent: translucent, onTap: editingWidgets ? nil : {
-            window.selection = .allTags
+            window.openInOwnTab(.allTags)
         }) {
             if tags.isEmpty {
                 Text("No tags yet")
@@ -328,7 +328,7 @@ struct AgentUsageWidget: View {
 
     var body: some View {
         WidgetCard("AI Usage", symbol: "chart.bar.fill", translucent: translucent, onTap: editingWidgets ? nil : {
-            window.selection = .aiAgents
+            window.openInOwnTab(.aiAgents)
         }) {
             if let buckets = usage.buckets {
                 let total = usage.claude + usage.codex
@@ -690,7 +690,7 @@ struct LocalServersWidget: View {
 
     var body: some View {
         WidgetCard("Local Servers", symbol: "dot.radiowaves.left.and.right", translucent: translucent, onTap: editingWidgets ? nil : {
-            window.selection = .aiAgents
+            window.openInOwnTab(.aiAgents)
         }) {
             if let servers {
                 if servers.isEmpty {

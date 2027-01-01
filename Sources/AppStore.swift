@@ -103,6 +103,10 @@ struct PersistedTab: Codable, Hashable {
     var panesShowComputer: [Bool]? = nil
     /// The pane that shows the tag.
     var tagPane: Int? = nil
+    /// A page over the panes, as `SidebarItem.pageID`.
+    var page: String? = nil
+    /// The folder of the Tidy page.
+    var tidyPath: String? = nil
 }
 
 struct SavedLayout: Identifiable, Codable, Hashable {
@@ -973,6 +977,59 @@ final class AppStore: ObservableObject {
     func restoreHiddenSidebarItems(_ group: String) {
         if group == "tags" { keepListed(hiddenTags) }
         hiddenSidebarItems.removeAll { $0.hasPrefix(group + "/") }
+    }
+
+    /// What a page that fills a tab is called there and in the header.
+    func title(of page: SidebarItem, tidying folder: URL? = nil) -> String? {
+        switch page {
+        case .smartDownloads: return L("Tidy \((folder ?? downloadsURL).displayName)")
+        case .smartClean: return t("sidebar.freeUpSpace")
+        case .packages: return t("sidebar.installed")
+        case .aiAgents: return t("AI Agents")
+        case .spaceLens: return t("sidebar.spaceLens")
+        case .sync: return t("Synchronization")
+        case .aboutMac: return t("sidebar.aboutMac")
+        case .history: return t("History")
+        case .airDrop: return t("AirDrop")
+        case .iphone: return t("Your iPhone")
+        case .vault(let id): return collections.first { $0.id == id }.map { L10n.ui($0.name) } ?? L("Collections")
+        case .workspace(let id): return workspaces.first { $0.id == id }?.name ?? t("Workspaces")
+        case .allTags: return L("All Tags")
+        case .markdown(let url): return url.labelName
+        case .home, .computer, .folder, .location, .trash, .network, .tag: return nil
+        }
+    }
+
+    /// Its icon in the tab, as in the sidebar.
+    func symbol(of page: SidebarItem) -> String? {
+        switch page {
+        case .smartDownloads: return "wand.and.stars"
+        case .smartClean: return "sparkles"
+        case .packages: return "shippingbox"
+        case .aiAgents: return "cpu"
+        case .spaceLens: return "circle.hexagongrid"
+        case .sync: return "arrow.triangle.2.circlepath"
+        case .aboutMac: return "desktopcomputer"
+        case .history: return "clock.arrow.circlepath"
+        // macOS offers no symbol with the sign of AirDrop.
+        case .airDrop: return "dot.radiowaves.left.and.right"
+        case .iphone: return "iphone"
+        case .vault(let id): return collections.first { $0.id == id }?.symbol
+        case .workspace: return "square.stack.3d.up"
+        case .allTags: return "tag"
+        case .markdown: return "doc.text"
+        case .home, .computer, .folder, .location, .trash, .network, .tag: return nil
+        }
+    }
+
+    /// Whether the page can still be opened.
+    func hasPage(_ page: SidebarItem) -> Bool {
+        switch page {
+        case .workspace(let id): return showWorkspaces && workspaces.contains { $0.id == id }
+        case .vault(let id): return showCollections && collections.contains { $0.id == id }
+        case .iphone: return detectIPhone
+        default: return true
+        }
     }
 
     func sidebarLabel(_ group: String, _ id: String, default fallback: String) -> String {

@@ -13,10 +13,6 @@ struct BrowserContainerView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if store.tabBarPosition != "side" {
-                BrowserTabBar()
-            }
-            Divider().overlay(Theme.stroke)
             if window.paneLayout != .single {
                 DualPaneActionBar(browser: window.showsTag ? window.tagged : window.focusedBrowser,
                                   otherBrowser: window.otherShowsTag ? window.tagged : window.otherBrowser)
@@ -220,27 +216,13 @@ struct AppHeaderBar: View {
         switch window.selection {
         case .home: return store.t("Home")
         case .computer: return store.sidebarLabel("drives", "computer", default: ComputerInfo.displayName)
-        case .smartDownloads: return L("Tidy \((window.tidyTargetURL ?? store.downloadsURL).displayName)")
-        case .smartClean: return store.t("sidebar.freeUpSpace")
-        case .packages: return store.t("sidebar.installed")
-        case .aiAgents: return store.t("AI Agents")
-        case .spaceLens: return store.t("sidebar.spaceLens")
-        case .sync: return store.t("Synchronization")
-        case .aboutMac: return store.t("sidebar.aboutMac")
-        case .history: return store.t("History")
-        case .airDrop: return store.t("AirDrop")
-        case .iphone: return store.t("Your iPhone")
         case .trash: return store.t("sidebar.trash")
-        case .vault(let id): return store.collections.first { $0.id == id }.map { L10n.ui($0.name) } ?? L("Collections")
-        case .workspace(let id):
-            return store.workspaces.first(where: { $0.id == id })?.name ?? store.t("Workspaces")
-        case .allTags: return L("All Tags")
         case .tag(let name):
             return name
-        case .markdown(let url):
-            return url.labelName
         case .folder, .location, .network, .none:
             return browser.title
+        case .some(let page):
+            return store.title(of: page, tidying: window.tidyTargetURL) ?? browser.title
         }
     }
 
@@ -895,6 +877,20 @@ struct HeaderButton: View {
     }
 }
 
+/// The tabs above what the active one shows, the same for every page but Home.
+struct TabbedPage<Content: View>: View {
+    @EnvironmentObject var store: AppStore
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if store.tabBarPosition != "side" { BrowserTabBar() }
+            Divider().overlay(Theme.stroke)
+            content.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
 struct BrowserTabBar: View {
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
@@ -1103,6 +1099,8 @@ struct TabChip: View {
     @ObservedObject var tab: TabModel
     @ObservedObject var browser: BrowserModel
     @EnvironmentObject var window: WindowState
+    // The names of workspaces and collections come from here.
+    @EnvironmentObject var store: AppStore
     @State private var hovering = false
 
     init(tab: TabModel) {
@@ -1285,6 +1283,8 @@ private struct FinderTab: View {
     let showsSeparator: Bool
     let legacy: Bool
     @EnvironmentObject var window: WindowState
+    // The names of workspaces and collections come from here.
+    @EnvironmentObject var store: AppStore
     @State private var hovering = false
 
     init(tab: TabModel, showsSeparator: Bool, legacy: Bool = false) {

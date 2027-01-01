@@ -26,7 +26,7 @@ Finder Plus keeps the familiarity of Finder and puts the tools you usually need 
 
 ## Features
 
-- **Tabs and panes:** pin, color and restore tabs, and split any window into two, three or four panes
+- **Tabs and panes:** folders, tools, workspaces and searches all open in tabs; pin, color and restore them, and split any window into two, three or four panes
 - **Drag and drop:** hold files over a folder, drive or tab until it opens, then drop them there or deeper inside
 - **Compare folders:** see what is missing, newer or different between two panes, then copy only that
 - **Five views:** icons, list, gallery, columns and a tree whose folders expand in place, with columns you choose and sort by in list and tree

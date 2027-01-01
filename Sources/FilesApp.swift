@@ -379,14 +379,21 @@ struct DetailView: View {
 
     var body: some View {
         Group {
-            if window.showSearch && window.selection != .home {
-                PageWidthKeeper { InlineSearchView(embedded: false) }
-                    .transition(.opacity)
-            } else if window.showsPanes {
-                // Folders, the computer page and tags, so that the panes stay when the active one changes.
-                BrowserContainerView()
+            if (window.selection ?? .home) == .home {
+                PageWidthKeeper { HomeView() }
             } else {
-                PageWidthKeeper { page }
+                TabbedPage {
+                    if window.showSearch {
+                        PageWidthKeeper { InlineSearchView(embedded: false) }
+                            .id(window.activeTabID)
+                            .transition(.opacity)
+                    } else if window.showsPanes {
+                        // Folders, the computer page and tags, so that the panes stay when the active one changes.
+                        BrowserContainerView()
+                    } else {
+                        PageWidthKeeper { page }
+                    }
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -405,11 +412,9 @@ struct DetailView: View {
         }
     }
 
-    /// Every page that is not a folder.
+    /// Every page that fills a tab.
     @ViewBuilder private var page: some View {
         switch window.selection ?? .home {
-        case .home:
-            HomeView()
         case .smartDownloads:
             SmartDownloadsView(targetFolder: window.tidyTargetURL ?? store.downloadsURL)
                 .id((window.tidyTargetURL ?? store.downloadsURL).path)
@@ -443,8 +448,8 @@ struct DetailView: View {
         case .markdown(let url):
             MarkdownPageView(url: url, onBack: { window.closeMarkdown() })
                 .id(url)
-        case .folder, .location, .trash, .network, .computer, .tag:
-            EmptyView() // Shown as panes.
+        case .home, .folder, .location, .trash, .network, .computer, .tag:
+            EmptyView() // Shown without a tab, or as panes.
         }
     }
 }

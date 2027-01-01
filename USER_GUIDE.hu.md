@@ -115,6 +115,10 @@ Minden lap saját mappával, nézettel és panelelrendezéssel rendelkezik. Új 
 
 Amire az oldalsávon kattint, az mindig a kiválasztott lapon és panelen nyílik meg, akkor is, ha egy másik lap már ugyanazt mutatja.
 
+A **Kezdőlap** kivételével minden oldal lapon jelenik meg: a mappák, a számítógép oldala és a címkék mellett a Tárhelytisztítás, a Tárhelylencse, a munkaterületek, a gyűjtemények, a Markdown-fájlok és a többi eszköz is. Egy eszköz vagy munkaterület az egész lapot kitölti; a **Vissza** az ott lévő mappához vagy felosztott panelekhez visz vissza. A Kezdőlap kártyái saját lapon nyitják meg az oldalukat, vagy arra a lapra visznek, amelyik már mutatja.
+
+A [keresés találatai](#keresés-és-gyorskeresők) is a kiválasztott lapon jelennek meg, és a lap a keresésről kapja a nevét. Minden lap megőrzi a saját keresését, amíg egy másikon dolgozik. A Kezdőlapon indított keresés a Kezdőlapon marad. A program az oldalakat a lapokkal együtt visszaállítja, a kereséseket viszont nem menti: az ilyen lap a mappájával nyílik meg.
+
 Fájlt vagy mappát másik lapra is húzhat: tartsa egy pillanatig a lap füle fölött, és amikor a lap megnyílik, engedje el a mappában vagy annak egyik almappáján. Ha magán a fülön engedi el, semmi nem kerül át.
 
 A lapok az ablak tetején vagy az oldalsávban lehetnek. A felső lapoknak három stílusuk van: **Liquid Glass**, a teljes szélességű **Finder** és a macOS Sequoia lapjaihoz hasonló **Klasszikus**. Mindkettőt a **Beállítások → Ablak és lapok → Lapok** részben választhatja ki.

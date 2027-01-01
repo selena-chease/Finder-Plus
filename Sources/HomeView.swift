@@ -695,7 +695,7 @@ struct HomeView: View {
 
     private var diskWidget: some View {
         WidgetCard("Disk Space", symbol: "internaldrive", translucent: hasWallpaper, onTap: editingWidgets ? nil : {
-            window.selection = .smartClean
+            window.openInOwnTab(.smartClean)
         }) {
             if diskTotal > 0 {
                 let usedFraction = 1 - Double(diskFree) / Double(diskTotal)
@@ -978,7 +978,7 @@ struct HomeView: View {
 
     private var syncWidget: some View {
         WidgetCard("Synchronization", symbol: "arrow.triangle.2.circlepath", translucent: hasWallpaper, onTap: editingWidgets ? nil : {
-            window.selection = .sync
+            window.openInOwnTab(.sync)
         }) {
             SyncWidgetContent(editing: editingWidgets)
         }
@@ -1144,7 +1144,7 @@ private struct HomeTagsSection: View {
         let shown = catalog.tags.map(\.name).filter { !store.isSidebarHidden("tags", $0) }
         let names = store.sidebarOrder("tags", ids: shown)
         HomeSection(id: "tags", title: "Tags", count: names.count, hasWallpaper: hasWallpaper) {
-            Button { window.selection = .allTags } label: {
+            Button { window.openInOwnTab(.allTags) } label: {
                 Label("All Tags", systemImage: "tag").font(.system(size: 11, weight: .medium))
                     .foregroundStyle(hasWallpaper ? .white : Theme.accentText)
             }.buttonStyle(.plain)
@@ -1278,7 +1278,7 @@ private struct HomeWorkspacesSection: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 205), spacing: 10)], spacing: 10) {
                     ForEach(store.sidebarOrder("workspaces", ids: store.workspaces.map { $0.id.uuidString }), id: \.self) { id in
                         if let workspace = store.workspaces.first(where: { $0.id.uuidString == id }) {
-                            Button { window.selection = .workspace(workspace.id) } label: {
+                            Button { window.openInOwnTab(.workspace(workspace.id)) } label: {
                                 HStack(spacing: 12) {
                                     FolderIcon(color: WorkspaceCover.color(workspace.cover), width: 48)
                                     VStack(alignment: .leading, spacing: 4) {

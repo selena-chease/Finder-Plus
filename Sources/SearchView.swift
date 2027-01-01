@@ -642,10 +642,14 @@ struct InlineSearchView: View {
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
     @StateObject private var model = SearchModel()
-    @State private var includeContents = false
-    @State private var kindFilter: SearchResult.Kind?
     @State private var selectedID: String?
     @State private var scrollID: String?
+
+    private var includeContents: Bool { window.search.includesContents }
+    private var kindFilter: SearchResult.Kind? {
+        get { window.search.kind }
+        nonmutating set { window.search.kind = newValue }
+    }
 
     private struct Request: Hashable {
         let term: String
@@ -682,7 +686,7 @@ struct InlineSearchView: View {
                 }
                 .labelsHidden()
                 .frame(width: 155)
-                Chip(label: "File contents", active: includeContents) { includeContents.toggle() }
+                Chip(label: "File contents", active: includeContents) { window.search.includesContents.toggle() }
                 Button { window.closeSearch() } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 11, weight: .semibold))
@@ -736,7 +740,6 @@ struct InlineSearchView: View {
             model.prepareForSearch(pending: !trimmed.isEmpty || (current.scope != .all && current.scope != .currentFolder))
             selectedID = nil
             scrollID = nil
-            kindFilter = nil
             // Typing quickly no longer creates dozens of overlapping queries.
             do { try await Task.sleep(nanoseconds: 240_000_000) } catch { return }
             guard !Task.isCancelled else { return }
@@ -745,6 +748,8 @@ struct InlineSearchView: View {
                          workspaces: store.workspaces, bookmarks: store.folderBookmarks,
                          tags: FinderTagCatalog.shared.tags.map(\.name), scope: current.scope, currentFolder: folderURL, volumes: store.volumes)
         }
+        // Not when the search is brought back with its tab.
+        .onChange(of: request) { _, _ in kindFilter = nil }
         .onDisappear { model.stop() }
         .onChange(of: shown.map(\.id)) { _, ids in
             if let selectedID, ids.contains(selectedID) { return }

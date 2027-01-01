@@ -115,6 +115,10 @@ Each tab has its own folder, view and pane layout. Open a tab with **⌘T** or t
 
 Whatever you click in the sidebar opens in the selected tab and pane, even if another tab already shows the same thing.
 
+Every page except **Home** is in a tab: folders, the Computer page and tags, and also Free Up Space, Space Lens, workspaces, collections, Markdown files and the other tools. A tool or a workspace fills the whole tab; **Back** returns to the folder or the split panes that were there. Cards on Home open their page in a tab of its own, or go to the tab that already shows it.
+
+[Search results](#search-and-quick-filters) are in the selected tab as well, and the tab is named after the search. Each tab keeps its own search while you work in another one. A search started on Home stays on Home. Pages are restored together with their tabs, but searches are not saved: such a tab opens with its folder.
+
 You can also drag a file or folder to another tab: hold it over the tab for a moment, and when the tab opens, drop it in the folder or on one of its subfolders. If you let go on the tab itself, nothing is moved.
 
 Tabs can be at the top of the window or in the sidebar. Those at the top have three styles: **Liquid Glass**, full-width **Finder** tabs, and **Legacy** tabs as in macOS Sequoia. Choose both under **Settings → Window & Tabs → Tabs**.

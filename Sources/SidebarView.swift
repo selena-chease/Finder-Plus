@@ -833,6 +833,8 @@ struct SidebarTabRow: View {
     @ObservedObject var tab: TabModel
     @ObservedObject var browser: BrowserModel
     @EnvironmentObject var window: WindowState
+    // The names of workspaces and collections come from here.
+    @EnvironmentObject var store: AppStore
 
     init(tab: TabModel) { self.tab = tab; self.browser = tab.browser }
 

@@ -474,6 +474,13 @@ No case here sends anything to the Trash.
 | TB-06 | The computer page in one of two panes: focus, commands, copy to it, Swap Panes, open a drive, Up, Back, one pane again, restore, a saved layout | Only that pane is at the page; nothing acts on the folder behind it; it is kept by swapping, restoring and saved layouts | ✓ |
 | TB-07 | New Tab with each choice of New tabs show; Open in New Tab; a layout chosen with no tab open | The active pane's folder with its view; the computer page; the folder asked for; a folder | ✓ |
 | TB-08 | A new window with each kind of New windows show: Home, the computer page, a folder, a missing folder; beside restored tabs, twice; with the last folder opened on launch | Opens there with nothing to go Back to; Home when missing; restored tabs stay and one tab is added once; the last folder in the first window only | ✓ |
+| TB-09 | Open every page but Home, then Home and the folder; read unknown and damaged saved names | One tab with the title and icon of the page; it stays while Home is shown; the folder comes back; unknown names are ignored | ✓ |
+| TB-10 | Pages in two tabs: New Tab, switch, Back twice, close both, then open a page with no tab left | New Tab shows the folder; each tab keeps its page; Back goes to the tab the page was in; Home after the last one; a new tab for the page | ✓ |
+| TB-11 | A search in a tab: switch away and back, duplicate, close, Home with a search of its own, open a folder; Back from another tab | The tab is named after the search and keeps its term, scope and filters; other tabs and Home are not affected; opening something ends it; Back brings it back | ✓ |
+| TB-12 | Markdown files and Tidy in two tabs | Each goes back to its own folder; each tidies its own folder | ✓ |
+| TB-13 | Open a page and Tidy from Home twice, then a page from the sidebar | A tab of its own, once; the sidebar uses the selected tab | ✓ |
+| TB-14 | Restore tabs with a workspace over two panes, Tidy and a search; turn workspaces off; delete the workspace | Pages and panes come back; the search term is not saved; without the workspace the tab shows its folder | ✓ |
+| TB-15 | Two drawn search tabs with different result filters; switch between them, then type | Each keeps its filter; a new term clears only that one | ✓ |
 | TS-01 | Files held over a tab, over it only briefly, and from one tab to the next | Opens after the delay; passing over opens nothing; the last tab counts | ✓ |
 | TS-02 | A file and a tab dragged over the real tab bar, in its three styles | The file opens the tab and stays where it is; the tab goes behind the one it is dropped on | ✓ |
 | TS-03 | Other text dropped on a tab after a tab was dragged | No tab moves | ✓ |

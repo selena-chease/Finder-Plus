@@ -695,6 +695,7 @@
 "Scope" = "検索範囲";
 "Screenshots" = "スクリーンショット";
 "Search" = "検索";
+"Search “%@”" = "“%@”を検索";
 "Search %@" = "%@を検索";
 "Search any city…" = "都市を検索…";
 "Search names, folders and tags" = "名前、フォルダ、タグを検索";
