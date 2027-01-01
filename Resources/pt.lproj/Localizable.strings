@@ -1076,7 +1076,7 @@
 "Eject" = "Ejetar";
 "Ejected “%@”" = "“%@” ejetado";
 "Open in New Tab" = "Abrir em Nova Aba";
-"PANES" = "PAINÉIS";
+"NEW WINDOWS, TABS & PANES" = "NOVAS JANELAS, NOVOS SEPARADORES E PAINÉIS";
 "New panes show" = "Os novos painéis mostram";
 "What the added panes open with when you split a tab" = "O que abrem os painéis adicionados ao dividir um separador";
 "Duplicate of the active pane" = "Duplicado do painel ativo";

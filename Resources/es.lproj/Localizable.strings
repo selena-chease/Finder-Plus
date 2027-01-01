@@ -1076,7 +1076,7 @@
 "Eject" = "Expulsar";
 "Ejected “%@”" = "“%@” expulsado";
 "Open in New Tab" = "Abrir en una pestaña nueva";
-"PANES" = "PANELES";
+"NEW WINDOWS, TABS & PANES" = "VENTANAS, PESTAÑAS Y PANELES NUEVOS";
 "New panes show" = "Los paneles nuevos muestran";
 "What the added panes open with when you split a tab" = "Qué abren los paneles añadidos al dividir una pestaña";
 "Duplicate of the active pane" = "Duplicado del panel activo";

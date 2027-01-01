@@ -1076,7 +1076,7 @@
 "Eject" = "Kiadás";
 "Ejected “%@”" = "„%@” kiadva";
 "Open in New Tab" = "Megnyitás új lapon";
-"PANES" = "PANELEK";
+"NEW WINDOWS, TABS & PANES" = "ÚJ ABLAKOK, LAPOK ÉS PANELEK";
 "New panes show" = "Az új panelek tartalma";
 "What the added panes open with when you split a tab" = "Mit nyissanak meg a lap felosztásakor hozzáadott panelek";
 "Duplicate of the active pane" = "Az aktív panel másolata";

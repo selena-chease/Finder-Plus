@@ -1,5 +1,9 @@
 # Changes
 
+## New windows, tabs and panes in Settings, 1 January 2027
+
+- **New windows show**, **New tabs show** and **New panes show** are now below each other in a section of their own, **Settings → Window & Tabs → New windows, tabs & panes**. Until now they were in three different sections.
+
 ## Selecting, dragging and the title bar, 1 January 2027
 
 - Files dragged across the sidebar only mark the row they are over. Until now a row they had passed could stay marked, open its folder later, and open it again whenever the sidebar was shown.

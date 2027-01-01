@@ -1076,7 +1076,7 @@
 "Eject" = "Espelli";
 "Ejected “%@”" = "“%@” espulso";
 "Open in New Tab" = "Apri in un nuovo pannello";
-"PANES" = "RIQUADRI";
+"NEW WINDOWS, TABS & PANES" = "NUOVE FINESTRE, NUOVI PANNELLI E RIQUADRI";
 "New panes show" = "I nuovi riquadri mostrano";
 "What the added panes open with when you split a tab" = "Cosa aprono i riquadri aggiunti quando dividi un pannello";
 "Duplicate of the active pane" = "Duplicato del riquadro attivo";

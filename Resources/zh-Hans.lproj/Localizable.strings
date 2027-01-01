@@ -1076,7 +1076,7 @@
 "Eject" = "推出";
 "Ejected “%@”" = "已推出“%@”";
 "Open in New Tab" = "在新标签页中打开";
-"PANES" = "窗格";
+"NEW WINDOWS, TABS & PANES" = "新窗口、标签页和窗格";
 "New panes show" = "新窗格显示";
 "What the added panes open with when you split a tab" = "拆分标签页时新增窗格打开的内容";
 "Duplicate of the active pane" = "当前窗格的副本";

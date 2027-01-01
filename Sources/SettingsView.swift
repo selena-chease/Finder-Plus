@@ -485,22 +485,6 @@ struct SettingsView: View {
             SettingsCard(title: "STARTUP & BEHAVIOR") {
                 settingsToggle(store.t("settings.openLastFolder"), subtitle: store.t("settings.openLastFolderSub"), isOn: $store.openLastFolderOnLaunch)
                 Divider().overlay(Theme.hairline)
-                settingsRow("New windows show", subtitle: newWindowSubtitle) {
-                    HStack(spacing: 8) {
-                        if store.newWindowLocation == .folder {
-                            settingsButton(store.t("Choose…")) { chooseNewWindowFolder() }
-                        }
-                        Picker("", selection: newWindowLocation) {
-                            ForEach(NewWindowLocation.allCases, id: \.self) { Text(newWindowLabel($0)).tag($0) }
-                        }
-                        .labelsHidden()
-                        .pickerStyle(.menu)
-                        .tint(nil)
-                        .fixedSize()
-                        .accessibilityLabel(L10n.ui("New windows show"))
-                    }
-                }
-                Divider().overlay(Theme.hairline)
                 settingsToggle(store.t("settings.restoreTabs"), subtitle: store.t("settings.restoreTabsSub"), isOn: $store.restoreTabs)
                 Divider().overlay(Theme.hairline)
                 settingsToggle(store.t("settings.showInspectorDefault"), subtitle: store.t("settings.showInspectorDefaultSub"), isOn: $store.showPreviewByDefault)
@@ -538,6 +522,46 @@ struct SettingsView: View {
                 }
             }
 
+            SettingsCard(title: "NEW WINDOWS, TABS & PANES") {
+                settingsRow("New windows show", subtitle: newWindowSubtitle) {
+                    HStack(spacing: 8) {
+                        if store.newWindowLocation == .folder {
+                            settingsButton(store.t("Choose…")) { chooseNewWindowFolder() }
+                        }
+                        Picker("", selection: newWindowLocation) {
+                            ForEach(NewWindowLocation.allCases, id: \.self) { Text(newWindowLabel($0)).tag($0) }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .tint(nil)
+                        .fixedSize()
+                        .accessibilityLabel(L10n.ui("New windows show"))
+                    }
+                }
+                Divider().overlay(Theme.hairline)
+                settingsRow("New tabs show", subtitle: "What a tab opened with ⌘T or the + button starts with") {
+                    Picker("", selection: $store.newTabLocation) {
+                        ForEach(NewTabLocation.allCases, id: \.self) { Text(L10n.ui($0.label)).tag($0) }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .tint(nil)
+                    .fixedSize()
+                    .accessibilityLabel(L10n.ui("New tabs show"))
+                }
+                Divider().overlay(Theme.hairline)
+                settingsRow("New panes show", subtitle: "What the added panes open with when you split a tab") {
+                    Picker("", selection: $store.newPaneLocation) {
+                        ForEach(NewPaneLocation.allCases, id: \.self) { Text(L10n.ui($0.label)).tag($0) }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .tint(nil)
+                    .fixedSize()
+                    .accessibilityLabel(L10n.ui("New panes show"))
+                }
+            }
+
             SettingsCard(title: store.t("settings.inSidebar").uppercased()) {
                 settingsToggle("Drop Shelf in sidebar", subtitle: L("Show an area at the top of the sidebar that holds files you drop on it"), isOn: $store.showSidebarShelf)
             }
@@ -567,32 +591,6 @@ struct SettingsView: View {
                     .accessibilityLabel(L("Tab style"))
                     // Tabs in the sidebar have a look of their own.
                     .disabled(store.tabBarPosition == "side")
-                }
-
-                Divider().overlay(Theme.hairline)
-
-                settingsRow("New tabs show", subtitle: "What a tab opened with ⌘T or the + button starts with") {
-                    Picker("", selection: $store.newTabLocation) {
-                        ForEach(NewTabLocation.allCases, id: \.self) { Text(L10n.ui($0.label)).tag($0) }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .tint(nil)
-                    .fixedSize()
-                    .accessibilityLabel(L10n.ui("New tabs show"))
-                }
-            }
-
-            SettingsCard(title: "PANES") {
-                settingsRow("New panes show", subtitle: "What the added panes open with when you split a tab") {
-                    Picker("", selection: $store.newPaneLocation) {
-                        ForEach(NewPaneLocation.allCases, id: \.self) { Text(L10n.ui($0.label)).tag($0) }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .tint(nil)
-                    .fixedSize()
-                    .accessibilityLabel(L10n.ui("New panes show"))
                 }
             }
         }

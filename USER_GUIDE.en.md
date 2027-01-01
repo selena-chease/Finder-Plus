@@ -124,7 +124,7 @@ You can also drag a file or folder to another tab: hold it over the tab for a mo
 
 Tabs can be at the top of the window or in the sidebar. Those at the top have three styles: **Liquid Glass**, full-width **Finder** tabs, and **Legacy** tabs as in macOS Sequoia. Choose both under **Settings → Window & Tabs → Tabs**.
 
-By default, a new tab is a copy of the active pane: the same folder in the same view. Under **Settings → Window & Tabs → Tabs** you can choose to have it open with the [Computer page](#the-computer-page) instead.
+By default, a new tab is a copy of the active pane: the same folder in the same view. Under **Settings → Window & Tabs → New windows, tabs & panes** you can choose to have it open with the [Computer page](#the-computer-page) instead.
 
 ### Views
 
@@ -187,7 +187,7 @@ iCloud Drive also works as in Finder: it shows the folders of apps such as Pages
 
 **⌘D** splits the window into two panes. The Pane layout menu also has stacked, three-pane and four-pane layouts. **Tab** moves to the next pane, and **⌘U** swaps the panes. **F5** copies the selected items to the folder of the next pane, and **F6** moves them there. You can also drag items from one pane to another. Each tab has its own arrangement. Save a layout you use often with **Save Current Layout…** in that menu or under **View → Layout**; this also remembers the folders of the panes.
 
-Choose what the added panes show under **Settings → Window & Tabs → Panes**:
+Choose what the added panes show under **Settings → Window & Tabs → New windows, tabs & panes**:
 
 - **Duplicate of the active pane:** the same folder in the same view.
 - **Computer drives page:** the list of drives; a drive you open appears in the same pane. While a pane shows this page, **F5** and **F6** can't copy there.

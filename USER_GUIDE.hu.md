@@ -124,7 +124,7 @@ Fájlt vagy mappát másik lapra is húzhat: tartsa egy pillanatig a lap füle f
 
 A lapok az ablak tetején vagy az oldalsávban lehetnek. A felső lapoknak három stílusuk van: **Liquid Glass**, a teljes szélességű **Finder** és a macOS Sequoia lapjaihoz hasonló **Klasszikus**. Mindkettőt a **Beállítások → Ablak és lapok → Lapok** részben választhatja ki.
 
-Az új lap alapesetben az aktív panel másolata: ugyanaz a mappa, ugyanazzal a nézettel. A **Beállítások → Ablak és lapok → Lapok** részben azt is választhatja, hogy a [számítógép oldalával](#a-számítógép-oldala) nyíljon meg.
+Az új lap alapesetben az aktív panel másolata: ugyanaz a mappa, ugyanazzal a nézettel. A **Beállítások → Ablak és lapok → Új ablakok, lapok és panelek** részben azt is választhatja, hogy a [számítógép oldalával](#a-számítógép-oldala) nyíljon meg.
 
 ### Nézetek
 
@@ -187,7 +187,7 @@ Az iCloud Drive is úgy működik, mint a Finderben: megjeleníti az olyan progr
 
 A **⌘D** két panelre osztja az ablakot; a Panelelrendezés menüben egymás alatti, három- és négypaneles elrendezés is van. A **Tab** a következő panelre lép, a **⌘U** felcseréli őket. Az **F5** a kijelölt elemeket a következő panel mappájába másolja, az **F6** áthelyezi. Az elemeket húzással is átviheti egyik panelből a másikba. Minden lapnak saját elrendezése van. A gyakran használt elrendezést a **Jelenlegi elrendezés mentése…** paranccsal elmentheti, ebben a menüben vagy a **Nézet → Elrendezés** alatt; ez a panelek mappáit is megjegyzi.
 
-Hogy a felosztáskor megjelenő új panelek mit mutassanak, a **Beállítások → Ablak és lapok → Panelek** részben választhatja ki:
+Hogy a felosztáskor megjelenő új panelek mit mutassanak, a **Beállítások → Ablak és lapok → Új ablakok, lapok és panelek** részben választhatja ki:
 
 - **Az aktív panel másolata:** ugyanaz a mappa, ugyanazzal a nézettel.
 - **A számítógép meghajtóinak oldala:** a meghajtók listája; a megnyitott meghajtó ugyanabban a panelben jelenik meg. Amíg egy panel ezt mutatja, az **F5** és az **F6** nem tud oda másolni.

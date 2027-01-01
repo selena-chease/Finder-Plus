@@ -1076,7 +1076,7 @@
 "Eject" = "Auswerfen";
 "Ejected “%@”" = "„%@“ ausgeworfen";
 "Open in New Tab" = "In neuem Tab öffnen";
-"PANES" = "BEREICHE";
+"NEW WINDOWS, TABS & PANES" = "NEUE FENSTER, TABS & BEREICHE";
 "New panes show" = "Neue Bereiche zeigen";
 "What the added panes open with when you split a tab" = "Was die beim Teilen eines Tabs hinzugefügten Bereiche öffnen";
 "Duplicate of the active pane" = "Kopie des aktiven Bereichs";
