@@ -1202,3 +1202,7 @@
 "Custom" = "自定义";
 "Built-in" = "内置";
 "Show AirDrop in the sidebar" = "在边栏中显示隔空投送";
+"Drop Area" = "拖放区";
+"Collect files here, then drag them where you need them. The Drop Shelf holds the same files." = "在此收集文件，然后将其拖到需要的位置。暂存架中是同一批文件。";
+"Held Files" = "暂存的文件";
+"Copy All" = "全部拷贝";

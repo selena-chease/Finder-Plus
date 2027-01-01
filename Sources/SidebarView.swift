@@ -190,7 +190,7 @@ struct SidebarView: View {
                     let order = toolIDs
                     ForEach(order, id: \.self) { id in
                         toolRow(id)
-                            .modifier(reorderRow(group: "tools", id: id, order: order))
+                            .modifier(toolDrop(id, order: order))
                             .contextMenu { rowMenu("tools", id, name: toolName(id)) }
                     }
                 } header: {
@@ -349,7 +349,7 @@ struct SidebarView: View {
     private var networkIDs: [String] {
         visible("network", store.networkServers.map { "saved:" + $0.id.uuidString } + unlistedDiscoveredServers.map { "discovered:" + $0.id })
     }
-    private var toolIDs: [String] { visible("tools", ["clean", "spacelens", "sync", "history", "packages", "agents", "about"]) }
+    private var toolIDs: [String] { visible("tools", ["clean", "spacelens", "sync", "history", "droparea", "packages", "agents", "about"]) }
 
     // MARK: Rename and remove
 
@@ -404,6 +404,7 @@ struct SidebarView: View {
         case "spacelens": return store.t("sidebar.spaceLens")
         case "sync": return store.t("Synchronization")
         case "history": return store.t("History")
+        case "droparea": return store.t("Drop Area")
         case "agents": return store.t("AI Agents")
         default: return store.t("sidebar.aboutMac")
         }
@@ -476,6 +477,13 @@ struct SidebarView: View {
     private func tagDrop(_ name: String, order: [String]) -> SidebarReorderRow {
         reorderRow(group: "tags", id: name, order: order, files: { window.addTag(name, to: $0) },
                    opens: SpringTarget(url: nil) { handleSelection(.tag(name)) })
+    }
+
+    /// Files dropped on Drop Area are held there; held over it, they open the page.
+    private func toolDrop(_ id: String, order: [String]) -> SidebarReorderRow {
+        guard id == "droparea" else { return reorderRow(group: "tools", id: id, order: order) }
+        return reorderRow(group: "tools", id: id, order: order, files: { ShelfController.shared.hold($0) },
+                          opens: SpringTarget(url: nil) { handleSelection(.dropArea) })
     }
 
     /// Files dropped on a location go into its folder, or to the Trash.
@@ -687,6 +695,14 @@ struct SidebarView: View {
         case "spacelens": nav(.spaceLens) { SidebarLabel(label("tools", "spacelens", store.t("sidebar.spaceLens")), symbol: "circle.hexagongrid") }
         case "sync": nav(.sync) { SidebarLabel(label("tools", "sync", store.t("Synchronization")), symbol: "arrow.triangle.2.circlepath") }
         case "history": nav(.history) { SidebarLabel(label("tools", "history", store.t("History")), symbol: "clock.arrow.circlepath") }
+        case "droparea":
+            nav(.dropArea) {
+                HStack {
+                    SidebarLabel(label("tools", "droparea", store.t("Drop Area")), symbol: DropAreaView.symbol)
+                    Spacer(minLength: 0)
+                    DropAreaCount()
+                }
+            }
         case "agents": nav(.aiAgents) { SidebarLabel(label("tools", "agents", store.t("AI Agents")), symbol: "cpu") }
         default: nav(.aboutMac) { SidebarLabel(label("tools", "about", store.t("sidebar.aboutMac")), symbol: "desktopcomputer") }
         }

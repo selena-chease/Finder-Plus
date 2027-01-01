@@ -763,6 +763,8 @@ Az Ejtőpolc fájlok ideiglenes gyűjtőhelye, amelyet a **⌥Szóköz** bármel
 
 Az oldalsáv Ejtőpolcán egy fájlra kattintva a program a vágólapra másolja a fájlt; a fájlok melletti területre kattintva az összeset.
 
+Az oldalsávban az **Eszközök** alatti **Ejtőterület** ugyanezeket a fájlokat külön oldalon, egy lapon mutatja. Fájlokat az oldalon bárhová ejthet, a **Kiválasztás…** gombbal is hozzáadhat, vagy az oldalsáv sorára is ráejtheti őket; a sor kiírja, hány fájl van félretéve. Egy fájlt a listából húzva használhat fel, dupla kattintással megnyithatja, **Az összes másolása** pedig mindet a vágólapra másolja. Az **Eltávolítás** és a **Törlés** csak a listáról veszi le a fájlokat, maguk a fájlok megmaradnak. Az időközben áthelyezett vagy törölt fájlnál a **Már nincs ott** felirat látszik.
+
 ## Előnézet és megosztás
 
 A **Szóköz** a Bepillantást, a **⌘Y** a macOS Gyorsnézetét nyitja meg. A ← és → mindkettőben az előző és a következő fájlra lép, ahogy a ↑ és ↓ is; Ikonok nézetben ezek egy sort lépnek. A kijelölés is követi. Oszlopok nézetben ugyanannak az oszlopnak a fájljai között lép. Ha a Gyorsnézet közben másik fájlt jelöl ki az ablakban, azt mutatja. A beállításokban választhatja, hogy a Szóköz is a Gyorsnézetet nyissa meg.

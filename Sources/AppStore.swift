@@ -1005,6 +1005,7 @@ final class AppStore: ObservableObject {
         case .aboutMac: return t("sidebar.aboutMac")
         case .history: return t("History")
         case .airDrop: return t("AirDrop")
+        case .dropArea: return t("Drop Area")
         case .iphone: return t("Your iPhone")
         case .vault(let id): return collections.first { $0.id == id }.map { L10n.ui($0.name) } ?? L("Collections")
         case .workspace(let id): return workspaces.first { $0.id == id }?.name ?? t("Workspaces")
@@ -1027,6 +1028,7 @@ final class AppStore: ObservableObject {
         case .history: return "clock.arrow.circlepath"
         // macOS offers no symbol with the sign of AirDrop.
         case .airDrop: return "dot.radiowaves.left.and.right"
+        case .dropArea: return DropAreaView.symbol
         case .iphone: return "iphone"
         case .vault(let id): return collections.first { $0.id == id }?.symbol
         case .workspace: return "square.stack.3d.up"

@@ -222,7 +222,7 @@ struct AirDropView: View {
             }
             LazyVStack(spacing: 0) {
                 ForEach(tray.files, id: \.self) { url in
-                    AirDropRow(url: url, detail: (url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath) {
+                    TrayFileRow(url: url, detail: (url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath) {
                         FileOSPillButton(title: "Remove", symbol: "xmark", iconOnly: true) { tray.remove(url) }
                     }
                 }
@@ -242,7 +242,7 @@ struct AirDropView: View {
             } else {
                 LazyVStack(spacing: 0) {
                     ForEach(arrivals) { item in
-                        AirDropRow(url: item.url, detail: item.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: L10n.locale))) {
+                        TrayFileRow(url: item.url, detail: item.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: L10n.locale))) {
                             FileOSPillButton(title: "Show in Folder", symbol: "folder", iconOnly: true) {
                                 window.showInFolder(item.url, isFolder: false)
                             }
@@ -292,14 +292,18 @@ struct AirDropView: View {
     }
 }
 
-private struct AirDropRow<Trailing: View>: View {
+/// A file on the AirDrop page or in the Drop Area.
+struct TrayFileRow<Trailing: View>: View {
     let url: URL
     let detail: String
+    /// For a file that is gone; its buttons stay as they are.
+    var dimmed = false
     @ViewBuilder let trailing: Trailing
 
     var body: some View {
         HStack(spacing: 12) {
             AsyncFileIcon(url: url, size: 28).frame(width: 28, height: 28).accessibilityHidden(true)
+                .opacity(dimmed ? 0.55 : 1)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: url.labelName)
                     .font(.system(size: 12.5, weight: .medium))
@@ -310,6 +314,7 @@ private struct AirDropRow<Trailing: View>: View {
             }
             .lineLimit(1)
             .truncationMode(.middle)
+            .opacity(dimmed ? 0.55 : 1)
             Spacer(minLength: 8)
             trailing
         }

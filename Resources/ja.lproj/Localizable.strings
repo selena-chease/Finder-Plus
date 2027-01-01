@@ -1202,3 +1202,7 @@
 "Custom" = "カスタム";
 "Built-in" = "内蔵";
 "Show AirDrop in the sidebar" = "AirDropをサイドバーに表示します";
+"Drop Area" = "ドロップエリア";
+"Collect files here, then drag them where you need them. The Drop Shelf holds the same files." = "ここにファイルを集めて、必要な場所へドラッグします。ドロップシェルフにも同じファイルが表示されます。";
+"Held Files" = "保持中のファイル";
+"Copy All" = "すべてをコピー";

@@ -763,6 +763,8 @@ The Drop Shelf is a temporary place for files. **⌥Space** opens it at the top 
 
 On the Drop Shelf in the sidebar, click a file to copy it to the clipboard, or click the area next to the files to copy all of them.
 
+**Drop Area** under **Tools** in the sidebar shows the same files on a page of its own, in a tab. Drop files anywhere on the page, choose them with **Choose…**, or drop them on the row in the sidebar, which shows how many files are held. Drag a file from the list to use it, double-click it to open it, or click **Copy All** to copy all of them to the clipboard. **Remove** and **Clear** only take files off the list; the files themselves stay. A file that was moved or deleted in the meantime is marked **No longer there**.
+
 ## Previews and sharing
 
 **Space** opens Peek, and **⌘Y** opens the Quick Look of macOS. In both, ← and → move to the previous and the next file, and so do ↑ and ↓; in Icons these move by a row. The selection follows. In Columns you move through the files of the same column. If you select another file in the window while Quick Look is open, it shows that one. In Settings you can choose to have Space open Quick Look as well.

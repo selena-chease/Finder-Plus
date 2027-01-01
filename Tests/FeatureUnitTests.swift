@@ -974,7 +974,7 @@ import UniformTypeIdentifiers
         // Every page but Home names the tab it opens in, and closing it leaves the folder.
         let w = fresh()
         w.openFolder(root)
-        let pages: [SidebarItem] = [.smartDownloads, .smartClean, .packages, .aiAgents, .spaceLens, .sync, .aboutMac, .history, .airDrop,
+        let pages: [SidebarItem] = [.smartDownloads, .smartClean, .packages, .aiAgents, .spaceLens, .sync, .aboutMac, .history, .airDrop, .dropArea,
                                     .workspace(workspace.id), .allTags, .markdown(note)]
         var wrong: [String] = []
         for page in pages {

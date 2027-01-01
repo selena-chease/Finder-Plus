@@ -1202,3 +1202,7 @@
 "Custom" = "Eigene";
 "Built-in" = "Integriert";
 "Show AirDrop in the sidebar" = "AirDrop in der Seitenleiste anzeigen";
+"Drop Area" = "Ablagebereich";
+"Collect files here, then drag them where you need them. The Drop Shelf holds the same files." = "Sammle hier Dateien und ziehe sie dann dorthin, wo du sie brauchst. Im Ablagefach liegen dieselben Dateien.";
+"Held Files" = "Abgelegte Dateien";
+"Copy All" = "Alle kopieren";

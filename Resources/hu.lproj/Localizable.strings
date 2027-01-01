@@ -1202,3 +1202,7 @@
 "Custom" = "Egyéni";
 "Built-in" = "Beépített";
 "Show AirDrop in the sidebar" = "Az AirDrop megjelenítése az oldalsávon";
+"Drop Area" = "Ejtőterület";
+"Collect files here, then drag them where you need them. The Drop Shelf holds the same files." = "Gyűjtse itt a fájlokat, majd húzza őket oda, ahol szüksége van rájuk. Az Ejtőpolc ugyanezeket a fájlokat tartja.";
+"Held Files" = "Félretett fájlok";
+"Copy All" = "Az összes másolása";
