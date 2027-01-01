@@ -1076,7 +1076,7 @@
 "Eject" = "Kiadás";
 "Ejected “%@”" = "„%@” kiadva";
 "Open in New Tab" = "Megnyitás új lapon";
-"PANES" = "PANELEK";
+"NEW WINDOWS, TABS & PANES" = "ÚJ ABLAKOK, LAPOK ÉS PANELEK";
 "New panes show" = "Az új panelek tartalma";
 "What the added panes open with when you split a tab" = "Mit nyissanak meg a lap felosztásakor hozzáadott panelek";
 "Duplicate of the active pane" = "Az aktív panel másolata";
@@ -1240,3 +1240,7 @@
 "Conflicts have to be resolved first, in an editor or Terminal:" = "Előbb fel kell oldani az ütközéseket egy szerkesztőben vagy a Terminalban:";
 "Your commits and those on the server change the same lines. Nothing was changed here. Merge them in an editor or Terminal:" = "Az Ön commitjai és a szerveren lévők ugyanazokat a sorokat módosítják. Itt semmi sem változott. Egyesítse őket egy szerkesztőben vagy a Terminalban:";
 "Git reported a problem:" = "A Git hibát jelzett:";
+"Drop Area" = "Ejtőterület";
+"Collect files here, then drag them where you need them. The Drop Shelf holds the same files." = "Gyűjtse itt a fájlokat, majd húzza őket oda, ahol szüksége van rájuk. Az Ejtőpolc ugyanezeket a fájlokat tartja.";
+"Held Files" = "Félretett fájlok";
+"Copy All" = "Az összes másolása";

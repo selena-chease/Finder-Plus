@@ -137,7 +137,7 @@ You can also drag a file or folder to another tab: hold it over the tab for a mo
 
 Tabs can be at the top of the window or in the sidebar. Those at the top have three styles: **Liquid Glass**, full-width **Finder** tabs, and **Legacy** tabs as in macOS Sequoia. Choose both under **Settings → Window & Tabs → Tabs**.
 
-By default, a new tab is a copy of the active pane: the same folder in the same view. Under **Settings → Window & Tabs → Tabs** you can choose to have it open with the [Computer page](#the-computer-page) instead.
+By default, a new tab is a copy of the active pane: the same folder in the same view. Under **Settings → Window & Tabs → New windows, tabs & panes** you can choose to have it open with the [Computer page](#the-computer-page) instead.
 
 ### Views
 
@@ -200,7 +200,7 @@ iCloud Drive also works as in Finder: it shows the folders of apps such as Pages
 
 **⌘D** splits the window into two panes. The Pane layout menu also has stacked, three-pane and four-pane layouts. **Tab** moves to the next pane, and **⌘U** swaps the panes. **F5** copies the selected items to the folder of the next pane, and **F6** moves them there. You can also drag items from one pane to another. Each tab has its own arrangement. Save a layout you use often with **Save Current Layout…** in that menu or under **View → Layout**; this also remembers the folders of the panes.
 
-Choose what the added panes show under **Settings → Window & Tabs → Panes**:
+Choose what the added panes show under **Settings → Window & Tabs → New windows, tabs & panes**:
 
 - **Duplicate of the active pane:** the same folder in the same view.
 - **Computer drives page:** the list of drives; a drive you open appears in the same pane. While a pane shows this page, **F5** and **F6** can't copy there.
@@ -775,6 +775,8 @@ Connect the phone with a USB cable and unlock it. The app reads the contents of 
 The Drop Shelf is a temporary place for files. **⌥Space** opens it at the top of the screen from any application. On a Mac with a notch it comes out of the notch, and with **Settings → Features → Open Drop Shelf at the notch** on, moving the mouse or dragging files there opens it too; it then closes when the mouse leaves it. It only remembers the files you drop on it, without moving them, and you can drag them on to anywhere. If you drop a file on one of the shelf's pinned folders, the app does move it, or copies it if you hold **⌥**; you can undo this from the shelf.
 
 On the Drop Shelf in the sidebar, click a file to copy it to the clipboard, or click the area next to the files to copy all of them.
+
+**Drop Area** under **Tools** in the sidebar shows the same files on a page of its own, in a tab. Drop files anywhere on the page, choose them with **Choose…**, or drop them on the row in the sidebar, which shows how many files are held. Drag a file from the list to use it, double-click it to open it, or click **Copy All** to copy all of them to the clipboard. **Remove** and **Clear** only take files off the list; the files themselves stay. A file that was moved or deleted in the meantime is marked **No longer there**.
 
 ## Previews and sharing
 

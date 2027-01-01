@@ -27,6 +27,16 @@ Smoother switching:
 - The mark of the selected tab and of the selected view slides to its new place.
 - None of this makes you wait: you can click and type right away. With **Reduce motion** turned on, nothing slides or fades in when you switch.
 
+## Drop Area page, 1 January 2027
+
+- New page: **Drop Area**, under **Tools** in the sidebar. It opens in a tab and shows the files held on the **Drop Shelf** in a list with room for many. Drop files anywhere on the page or choose them, then drag them where you need them, or copy them all at once.
+- Files dropped on **Drop Area** in the sidebar are held too. The row shows how many there are.
+- A held file that was moved or deleted in the meantime is dimmed and marked **No longer there**.
+
+## New windows, tabs and panes in Settings, 1 January 2027
+
+- **New windows show**, **New tabs show** and **New panes show** are now below each other in a section of their own, **Settings → Window & Tabs → New windows, tabs & panes**. Until now they were in three different sections.
+
 ## Selecting, dragging and the title bar, 1 January 2027
 
 - Files dragged across the sidebar only mark the row they are over. Until now a row they had passed could stay marked, open its folder later, and open it again whenever the sidebar was shown.

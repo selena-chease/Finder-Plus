@@ -453,6 +453,8 @@ struct DetailView: View {
             HistoryView()
         case .airDrop:
             AirDropView(tray: window.airDrop)
+        case .dropArea:
+            DropAreaView()
         case .allTags:
             AllTagsView()
         case .vault(let id):

@@ -1076,7 +1076,7 @@
 "Eject" = "推出";
 "Ejected “%@”" = "已推出“%@”";
 "Open in New Tab" = "在新标签页中打开";
-"PANES" = "窗格";
+"NEW WINDOWS, TABS & PANES" = "新窗口、标签页和窗格";
 "New panes show" = "新窗格显示";
 "What the added panes open with when you split a tab" = "拆分标签页时新增窗格打开的内容";
 "Duplicate of the active pane" = "当前窗格的副本";
@@ -1240,3 +1240,7 @@
 "Conflicts have to be resolved first, in an editor or Terminal:" = "需要先在编辑器或“终端”中解决冲突：";
 "Your commits and those on the server change the same lines. Nothing was changed here. Merge them in an editor or Terminal:" = "你的提交与服务器上的提交更改了相同的行。此处未做任何更改。请在编辑器或“终端”中合并：";
 "Git reported a problem:" = "Git 报告了一个问题：";
+"Drop Area" = "拖放区";
+"Collect files here, then drag them where you need them. The Drop Shelf holds the same files." = "在此收集文件，然后将其拖到需要的位置。暂存架中是同一批文件。";
+"Held Files" = "暂存的文件";
+"Copy All" = "全部拷贝";

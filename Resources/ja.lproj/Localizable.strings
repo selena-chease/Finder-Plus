@@ -1076,7 +1076,7 @@
 "Eject" = "取り出す";
 "Ejected “%@”" = "“%@”を取り出しました";
 "Open in New Tab" = "新規タブで開く";
-"PANES" = "ペイン";
+"NEW WINDOWS, TABS & PANES" = "新しいウインドウ、タブ、ペイン";
 "New panes show" = "新しいペインの表示内容";
 "What the added panes open with when you split a tab" = "タブを分割したときに追加されるペインで開く場所";
 "Duplicate of the active pane" = "アクティブなペインの複製";
@@ -1240,3 +1240,7 @@
 "Conflicts have to be resolved first, in an editor or Terminal:" = "先にエディタまたはターミナルで競合を解決する必要があります:";
 "Your commits and those on the server change the same lines. Nothing was changed here. Merge them in an editor or Terminal:" = "自分のコミットとサーバのコミットが同じ行を変更しています。ここでは何も変更されていません。エディタまたはターミナルでマージしてください:";
 "Git reported a problem:" = "Gitが問題を報告しました:";
+"Drop Area" = "ドロップエリア";
+"Collect files here, then drag them where you need them. The Drop Shelf holds the same files." = "ここにファイルを集めて、必要な場所へドラッグします。ドロップシェルフにも同じファイルが表示されます。";
+"Held Files" = "保持中のファイル";
+"Copy All" = "すべてをコピー";

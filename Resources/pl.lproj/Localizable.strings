@@ -1076,7 +1076,7 @@
 "Eject" = "Wysuń";
 "Ejected “%@”" = "Wysunięto „%@”";
 "Open in New Tab" = "Otwórz w nowej karcie";
-"PANES" = "PANELE";
+"NEW WINDOWS, TABS & PANES" = "NOWE OKNA, KARTY I PANELE";
 "New panes show" = "Nowe panele pokazują";
 "What the added panes open with when you split a tab" = "Co otwierają panele dodane przy podziale karty";
 "Duplicate of the active pane" = "Kopia aktywnego panelu";
@@ -1240,3 +1240,7 @@
 "Conflicts have to be resolved first, in an editor or Terminal:" = "Najpierw trzeba rozwiązać konflikty w edytorze lub Terminalu:";
 "Your commits and those on the server change the same lines. Nothing was changed here. Merge them in an editor or Terminal:" = "Twoje commity i te na serwerze zmieniają te same wiersze. Tutaj nic nie zmieniono. Połącz je w edytorze lub Terminalu:";
 "Git reported a problem:" = "Git zgłosił problem:";
+"Drop Area" = "Obszar upuszczania";
+"Collect files here, then drag them where you need them. The Drop Shelf holds the same files." = "Zbieraj tu pliki, a potem przeciągaj je tam, gdzie są potrzebne. Podręczna półka zawiera te same pliki.";
+"Held Files" = "Odłożone pliki";
+"Copy All" = "Kopiuj wszystko";

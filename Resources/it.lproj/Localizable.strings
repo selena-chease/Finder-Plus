@@ -1076,7 +1076,7 @@
 "Eject" = "Espelli";
 "Ejected “%@”" = "“%@” espulso";
 "Open in New Tab" = "Apri in un nuovo pannello";
-"PANES" = "RIQUADRI";
+"NEW WINDOWS, TABS & PANES" = "NUOVE FINESTRE, NUOVI PANNELLI E RIQUADRI";
 "New panes show" = "I nuovi riquadri mostrano";
 "What the added panes open with when you split a tab" = "Cosa aprono i riquadri aggiunti quando dividi un pannello";
 "Duplicate of the active pane" = "Duplicato del riquadro attivo";
@@ -1240,3 +1240,7 @@
 "Conflicts have to be resolved first, in an editor or Terminal:" = "Prima bisogna risolvere i conflitti, in un editor o in Terminale:";
 "Your commits and those on the server change the same lines. Nothing was changed here. Merge them in an editor or Terminal:" = "I tuoi commit e quelli sul server modificano le stesse righe. Qui non è cambiato nulla. Uniscili in un editor o in Terminale:";
 "Git reported a problem:" = "Git ha segnalato un problema:";
+"Drop Area" = "Area di rilascio";
+"Collect files here, then drag them where you need them. The Drop Shelf holds the same files." = "Raccogli qui i file, poi trascinali dove ti servono. Il Ripiano file contiene gli stessi file.";
+"Held Files" = "File raccolti";
+"Copy All" = "Copia tutto";
