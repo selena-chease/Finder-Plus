@@ -79,7 +79,7 @@ Az oldalsáv csoportjai: Kezdőlap, Helyek, Meghajtók, Munkaterületek, Gyűjte
 - A **Kedvencek** közé ejtett fájl vagy mappa mindig új kedvenc lesz ott, ahol a vonal látszik. Az eredeti a helyén marad, és nem kerül a mutató alatti mappába.
 - A szélességét a szélének húzásával állíthatja be, a program megjegyzi. A szélére duplán kattintva visszaáll az eredeti szélesség.
 - A leválasztható meghajtók sora végén kiadás gomb van.
-- Az AirDrop a fejlécben a **Megosztás** gomb mellett és a **Fájl** menüben van: a kijelölt fájlokat elküldi, kijelölés nélkül a Finder AirDrop-ablakát nyitja meg.
+- Az AirDrop a fejlécben a **Megosztás** gomb mellett és a **Fájl** menüben van: a kijelölt fájlokat elküldi, kijelölés nélkül az [AirDrop-oldalt](#airdrop) nyitja meg, vagy a Finder AirDrop-ablakát, ha a Beállításokban azt választotta.
 - A Meghajtók csoport első sora a Mac neve: ez a [számítógép oldalát](#a-számítógép-oldala) nyitja meg.
 - Az iPhone csak akkor látszik a Helyek között, ha csatlakoztatva van.
 - Jobb kattintással átnevezheti vagy eltávolíthatja őket. Az átnevezés csak az oldalsáv feliratát érinti, a mappát nem.
@@ -756,6 +756,17 @@ A `.md` fájlok beépített szerkesztőben nyílnak meg, Előnézet, Szerkeszté
 
 A **Megosztás** a macOS saját megosztási menüje, és a teljes kijelölést egyben adja át. A fejlécben, a **Fájl** menüben, a Bepillantásban és a helyi menükben található, és nem érhető el, ha nincs kijelölt vagy előnézetben megnyitott fájl. A mellette lévő **AirDrop** gomb ugyanezeket a fájlokat közvetlenül AirDroppal küldi el.
 
+### AirDrop
+
+Az **Ugrás → AirDrop** (**⇧⌘R**) az AirDrop-oldalt nyitja meg. Ugyanezt teszi a fejléc AirDrop gombja, ha nincs kijelölt elem.
+
+- **Küldés:** húzzon fájlokat és mappákat az oldalra, vagy kattintson a **Kiválasztás…** gombra. Ezek a **Küldésre kész** listába kerülnek, és más mappákból is tehet hozzájuk. A **Küldés…** a macOS ablakát nyitja meg, ahol az eszközt választhatja ki. Az elküldött fájlok lekerülnek a listáról; ha megszakítja a küldést, ott maradnak. Maguk a fájlok a helyükön maradnak.
+- A **Fogadott fájlok** a Letöltések mappa utolsó 20, AirDroppal érkezett elemét mutatja, a legújabbal kezdve. Dupla kattintással megnyithatja, vagy megjelenítheti a mappájában.
+- Az **AirDrop-beállítások** a Rendszerbeállításokat nyitja meg, ahol megadhatja, ki küldhet fájlokat erre a Macre.
+- **A Finder AirDrop-ablaka** gomb a Finder ablakát nyitja meg, amely a közeli eszközöket mutatja. Ezt a listát a macOS más alkalmazásnak nem adja át, ezért az oldal nem tudja megjeleníteni.
+
+Ha inkább a Finder ablakát használná, a **Beállítások → Ablak és lapok** lapon az AirDropnál válassza a **Beépített** lehetőséget. A gomb és a menü ezután azt nyitja meg.
+
 ## Fejlesztői eszközök
 
 ### Terminal, szerkesztő és szkriptek
@@ -812,6 +823,7 @@ A beállítások (**⌘,**) hét lapon vannak: Általános, Megjelenés, Ablak �
 | Információs panel megjelenítése alapértelmezetten | Ablak és lapok |  |
 | Gyors előnézet | Ablak és lapok | A Szóköz a Bepillantást vagy a macOS Gyorsnézetét nyissa meg |
 | Infó megjelenítése | Ablak és lapok | A Finder Plus vagy a Finder ablakában |
+| AirDrop | Ablak és lapok | Az Egyéni a Finder Plus AirDrop-oldala, a Beépített a Finder AirDrop-ablaka |
 | Ejtőpolc az oldalsávon | Ablak és lapok |  |
 | Az új ablakok tartalma | Ablak és lapok | A Kezdőlap, a számítógép meghajtóinak oldala, az Íróasztal, a Dokumentumok, a Letöltések vagy egy választott mappa. Indításkor az utolsó mappa az első, ha annak megnyitását választotta; a visszaállított lapok az oldal mellett maradnak |
 | Az új lapok tartalma | Ablak és lapok | Az aktív panel másolata vagy a számítógép meghajtóinak oldala |
@@ -864,6 +876,7 @@ A fájlműveletek parancsai a kijelölt elemekre hatnak; szöveg írása közben
 | Ugrás mappára | ⌘L |
 | Vissza, előre, szülőmappa | ⌘\[ , ⌘\] , ⌘↑ |
 | Kezdőlap, a számítógép oldala | ⇧⌘H, ⇧⌘C |
+| AirDrop | ⇧⌘R |
 | Új ablak, új lap | ⌘N, ⌘T |
 | Új mappa, új mappa a kijelöltekkel | ⇧⌘N, ⌃⌘N |
 | Új munkaterület, váltás munkaterületre | ⌥⌘N, ⌃1–⌃9 |

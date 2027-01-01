@@ -399,6 +399,8 @@ The app shows the test home's Trash. The setup script put `qa-returning.txt` the
 2. In List, click Date Modified twice, then right-click the header and add a column. → Latest first, then oldest first; the column stays after a relaunch.
 3. Select a file and click AirDrop. → macOS's AirDrop window lists that file. Cancel it.
 4. Open Applications. → No app that Finder leaves out; `⇧⌘.` shows them.
+5. Go → AirDrop (`⇧⌘R`). → The AirDrop page. Drop files from two folders on it, remove one. → The list follows; nothing moves on the disk. Don't send.
+6. Settings → Window & Tabs → AirDrop → Built-in, then Go → AirDrop. → Finder's AirDrop window. Set it back to Custom.
 
 ## 5. Execution order
 

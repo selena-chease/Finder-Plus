@@ -151,6 +151,7 @@ struct PersistedState: Codable {
     var showPreviewByDefault: Bool?
     var nativeQuickPreview: Bool?
     var finderInfoWindow: Bool?
+    var finderAirDrop: Bool?
     var showItemCards: Bool?
     var showFolderInfoButton: Bool?
     var showFolderSizes: Bool?
@@ -248,6 +249,8 @@ final class AppStore: ObservableObject {
     @Published var nativeQuickPreview = false { didSet { save() } }
     /// Get Info opens Finder's own window instead of the one in the app.
     @Published var finderInfoWindow = false { didSet { save() } }
+    /// AirDrop opens Finder's window rather than the page of Finder Plus.
+    @Published var finderAirDrop = false { didSet { save() } }
     /// The card (background and border) drawn around each file and folder in icon view.
     @Published var showItemCards = true { didSet { save() } }
     /// The info button on folder icons in icon view.
@@ -431,6 +434,7 @@ final class AppStore: ObservableObject {
         showPreviewByDefault = state.showPreviewByDefault ?? false
         nativeQuickPreview = state.nativeQuickPreview ?? false
         finderInfoWindow = state.finderInfoWindow ?? false
+        finderAirDrop = state.finderAirDrop ?? false
         showItemCards = state.showItemCards ?? true
         showFolderInfoButton = state.showFolderInfoButton ?? true
         showFolderSizes = state.showFolderSizes ?? true
@@ -602,6 +606,7 @@ final class AppStore: ObservableObject {
         state.showPreviewByDefault = showPreviewByDefault
         state.nativeQuickPreview = nativeQuickPreview
         state.finderInfoWindow = finderInfoWindow
+        state.finderAirDrop = finderAirDrop
         state.showItemCards = showItemCards
         state.showFolderInfoButton = showFolderInfoButton
         state.showFolderSizes = showFolderSizes

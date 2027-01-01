@@ -79,7 +79,7 @@ The sidebar groups are Home, Locations, Drives, Workspaces, Collections, Favorit
 - A file or folder dropped anywhere in **Favorites** always becomes a new favorite where the line shows. The original stays where it is and does not go into the folder under the pointer.
 - Drag the edge of the sidebar to set its width, which the app remembers. Double-click the edge to return to the original width.
 - Drives that can be ejected have an eject button at the end of their row.
-- AirDrop is next to the **Share** button in the header and in the **File** menu. It sends the selected files; with nothing selected, it opens Finder's AirDrop window.
+- AirDrop is next to the **Share** button in the header and in the **File** menu. It sends the selected files; with nothing selected, it opens the [AirDrop page](#airdrop), or Finder's AirDrop window if you chose that in Settings.
 - The first row of the Drives group is the name of your Mac. It opens the [Computer page](#the-computer-page).
 - Your iPhone appears under Locations only while it is connected.
 - Right-click a row to rename or remove it. Renaming changes only the label in the sidebar, not the folder.
@@ -756,6 +756,17 @@ Only the first 512 KB of a text file is shown. The app displays pictures, PDFs, 
 
 **Share** is the standard macOS share menu and passes on the whole selection together. It is in the header, the **File** menu, Peek and the context menus, and it is not available when nothing is selected or open in a preview. The **AirDrop** button next to it sends the same files directly with AirDrop.
 
+### AirDrop
+
+**Go → AirDrop** (**⇧⌘R**) opens the AirDrop page. So does the AirDrop button in the header while nothing is selected.
+
+- **To send:** drop files and folders on the page, or click **Choose…**. They are listed under **Ready to Send**, and you can add more from other folders. **Send…** opens the macOS window where you pick the device. Once they are sent, they leave the list; if you cancel, they stay. The files themselves stay where they are.
+- **Received** shows the last 20 items in Downloads that came with AirDrop, the latest first. Double-click one to open it, or show it in its folder.
+- **AirDrop Settings** opens System Settings, where you choose who can send files to this Mac.
+- **Finder's AirDrop** opens the AirDrop window of Finder, which shows the devices nearby. macOS doesn't give other apps that list, so the page can't show it.
+
+If you prefer Finder's window, choose **Built-in** under AirDrop in **Settings → Window & Tabs**. The button and the menu then open that one.
+
 ## Developer tools
 
 ### Terminal, editor and scripts
@@ -812,6 +823,7 @@ Settings (**⌘,**) has seven pages: General, Appearance, Window & Tabs, Feature
 | Show Inspector by default | Window & Tabs |  |
 | Quick Preview | Window & Tabs | Whether Space opens Peek or the Quick Look of macOS |
 | Get Info | Window & Tabs | In the window of Finder Plus or of Finder |
+| AirDrop | Window & Tabs | Custom is the AirDrop page of Finder Plus, Built-in the AirDrop window of Finder |
 | Drop Shelf in sidebar | Window & Tabs |  |
 | New windows show | Window & Tabs | Home, the Computer drives page, Desktop, Documents, Downloads or a folder you choose. At launch, the last folder comes first if you chose to open it; restored tabs stay beside the page |
 | New tabs show | Window & Tabs | A duplicate of the active pane or the Computer drives page |
@@ -864,6 +876,7 @@ The file shortcuts act on the selected items; while you are typing text, ⌘C, �
 | Go to Folder | ⌘L |
 | Back, forward, enclosing folder | ⌘\[ , ⌘\] , ⌘↑ |
 | Home, Computer page | ⇧⌘H, ⇧⌘C |
+| AirDrop | ⇧⌘R |
 | New window, new tab | ⌘N, ⌘T |
 | New folder, new folder with selection | ⇧⌘N, ⌃⌘N |
 | New workspace, switch workspace | ⌥⌘N, ⌃1–⌃9 |

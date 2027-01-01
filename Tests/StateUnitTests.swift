@@ -689,6 +689,7 @@ import Foundation
         state.showPreviewByDefault = true
         state.nativeQuickPreview = true
         state.finderInfoWindow = true
+        state.finderAirDrop = true
         state.showItemCards = false
         state.showFolderInfoButton = false
         state.showFolderSizes = false
@@ -774,7 +775,7 @@ import Foundation
 
         try Data(#"{"folderBookmarks":[],"workspaces":[],"webBookmarks":[],"networkServers":[],"pinnedFolders":[],"recentPaths":[],"folderNotes":{}}"#.utf8).write(to: url)
         let old = AppStore()
-        Unit.check("AS-14", old.appearance == "dark" && old.iconDensity == "medium" && old.restoreTabs && old.showItemCards && old.showFolderInfoButton && old.showFolderSizes && old.detectIPhone && !old.openShelfAtNotch && !old.finderInfoWindow
+        Unit.check("AS-14", old.appearance == "dark" && old.iconDensity == "medium" && old.restoreTabs && old.showItemCards && old.showFolderInfoButton && old.showFolderSizes && old.detectIPhone && !old.openShelfAtNotch && !old.finderInfoWindow && !old.finderAirDrop
             && old.showSidebarShelf && old.showWorkspaces && old.showCollections && old.showFavorites && old.showNetwork
             && old.tabBarPosition == "top" && old.language == "system" && old.themeAccent == Theme.defaultAccent
             && old.enabledWidgets == HomeWidgets.defaults && old.collections.isEmpty

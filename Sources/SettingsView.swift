@@ -525,6 +525,17 @@ struct SettingsView: View {
                     .fixedSize()
                     .accessibilityLabel(L("Get Info"))
                 }
+                Divider().overlay(Theme.hairline)
+                settingsRow("AirDrop", subtitle: "Custom is the AirDrop page of Finder Plus. Built-in is Finder’s own AirDrop window.") {
+                    Picker("", selection: $store.finderAirDrop) {
+                        Text(L("Custom")).tag(false)
+                        Text(L("Built-in")).tag(true)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                    .accessibilityLabel("AirDrop")
+                }
             }
 
             SettingsCard(title: store.t("settings.inSidebar").uppercased()) {
@@ -619,6 +630,7 @@ struct SettingsView: View {
                 shortcutRow("⌘L", store.t("settings.sc.goToFolder"))
                 shortcutRow("Space / ⌘Y", store.t("settings.sc.peek"))
                 shortcutRow("⇧⌘H", store.t("settings.sc.goHome"))
+                shortcutRow("⇧⌘R", store.t("AirDrop"))
                 shortcutRow("⌃1–⌃9", store.t("settings.sc.switchWorkspace"))
                 shortcutRow("⌘T / ⌘W", store.t("settings.sc.newCloseTab"))
                 shortcutRow("⌃Tab / ⌃⇧Tab", store.t("settings.sc.nextPrevTab"))

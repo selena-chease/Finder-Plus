@@ -427,6 +427,8 @@ struct DetailView: View {
             AboutMacView()
         case .history:
             HistoryView()
+        case .airDrop:
+            AirDropView(tray: window.airDrop)
         case .allTags:
             AllTagsView()
         case .vault(let id):
@@ -886,9 +888,9 @@ struct FilesCommands: Commands {
             } else {
                 Button(store?.t("browser.share") ?? "Share") {}.disabled(true)
             }
-            // With nothing selected it opens the AirDrop window, to receive files.
+            // With nothing selected it opens the AirDrop screen.
             Button("AirDrop…") {
-                AirDrop.start(window.map { FileShareTargets.toolbar(in: $0, browser: shareBrowser) } ?? [])
+                AirDrop.start(window.map { FileShareTargets.toolbar(in: $0, browser: shareBrowser) } ?? [], in: window)
             }
             Button("Protect Selection…") {
                 if let window { window.protect(window.selectedFiles) }
@@ -975,6 +977,8 @@ struct FilesCommands: Commands {
                 .keyboardShortcut("h", modifiers: [.command, .shift])
             Button(ComputerInfo.displayName) { window?.closeSearch(); window?.selection = .computer }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
+            Button("AirDrop") { AirDrop.open(in: window) }
+                .keyboardShortcut("r", modifiers: [.command, .shift])
             Button(store?.t("sidebar.freeUpSpace") ?? "Free Up Space") { window?.selection = .smartClean }
                 .keyboardShortcut("k", modifiers: [.command, .option])
             if store?.showNetwork != false {

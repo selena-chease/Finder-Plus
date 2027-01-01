@@ -15,6 +15,7 @@ enum SidebarItem: Hashable {
     case sync
     case aboutMac
     case history
+    case airDrop
     case vault(UUID)
     case workspace(UUID)
     case folder(String)
@@ -399,6 +400,8 @@ final class WindowState: ObservableObject {
     /// What Space Lens measured, kept while the window is open. Made when the
     /// page is first opened, since making it starts the measuring.
     private(set) lazy var spaceLens = SpaceLensModel(start: FileManager.default.homeDirectoryForCurrentUser)
+    /// The files put on the AirDrop page, kept while the window is open.
+    let airDrop = AirDropTray()
     /// The same for the drives on the computer page.
     @Published var driveSelection: PeekState?
     /// Whether a table, and not the pane around it, had the keyboard when Peek opened.

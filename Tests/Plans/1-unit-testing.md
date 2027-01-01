@@ -440,6 +440,14 @@ No case here sends anything to the Trash.
 | PG-12 | The computer page without and with a drive selected, while searching, and after leaving it: Open, Get Info, Quick Look, Favorites, Terminal, sharing | They act on the selected drive, and never on the folder behind the page | ✓ |
 | PG-13 | The computer page in a tab: switch away and back, New Tab, open a folder, Back, restore, and from a tag page | The tab keeps the page and its title until a folder is opened in it; New Tab copies it; the page takes the place of the tag in the same tab | ✓ |
 | PG-14 | Get Info set to Finder Plus, then to Finder: one item, the folder on screen, 11 items, and when Finder refuses | The app's own sheet; Finder's window; the sheet for more than 10 items and when Finder refuses | ✓ |
+| AD-01 | AirDrop with nothing selected: Custom while searching, Built-in, and without a window | The page, with search closed; Finder's window; Finder's window | ✓ |
+| AD-02 | AirDrop with a file, and when AirDrop can't take it | macOS's sheet, no page; the page | ✓ |
+| AD-03 | Add a link, files twice and a file already listed to the page | The link is refused; each file once | ✓ |
+| AD-04 | Send when AirDrop is off, then when it is on | A note; the whole list is handed over and stays until it is sent | ✓ |
+| AD-05 | Cancel in the sheet; a failure | No note; a note. The files stay in both cases | ✓ |
+| AD-06 | Two files are sent while a third was added | Only the third is left; nothing changes on the disk | ✓ |
+| AD-07 | Send when a file is gone | Nothing is sent, the file leaves the list; the next Send works | ✓ |
+| AD-08 | Received files among downloads from a browser, plain files and a received folder | Only those from AirDrop, at most the limit; none for a missing folder | ✓ |
 | PG-15 | Click a favorite, a tag and the computer page that another tab already shows, with one and two panes and from Home | It opens in the selected tab and pane; the other tab stays as it was | ✓ |
 | SH-01 | Press the default button of the New Folder sheet | The folder is made; no crash | ✓ |
 | SH-02 | The same for New Folder with Selection | Both files are inside | ✓ |

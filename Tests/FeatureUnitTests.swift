@@ -47,6 +47,7 @@ import UniformTypeIdentifiers
         L10n.setActive(language: "en")
         try await fileActions(store, in: folder("actions", in: root))
         try await pages(store, in: folder("pages", in: root))
+        try await airDrop(store, in: folder("airdrop", in: root))
         try await hiddenSelection(store, in: folder("hidden", in: root))
         try await sheets(store, in: folder("sheets", in: root))
         try await renaming(store, in: folder("renaming", in: root))
@@ -616,6 +617,84 @@ import UniformTypeIdentifiers
     }
 
     /// The File menu works on every page, so its commands must not reach a selection nobody can see.
+    /// Nothing is sent: both ways out to macOS are replaced.
+    @MainActor static func airDrop(_ store: AppStore, in root: URL) async throws {
+        let realDeliver = AirDrop.deliver, realFinder = AirDrop.openFinderWindow, chosen = store.finderAirDrop
+        defer { AirDrop.deliver = realDeliver; AirDrop.openFinderWindow = realFinder; store.finderAirDrop = chosen }
+        var sent: [[URL]] = [], finder = 0, accepts = true
+        AirDrop.deliver = { urls, _ in
+            guard !urls.isEmpty, accepts else { return false }
+            sent.append(urls)
+            return true
+        }
+        AirDrop.openFinderWindow = { finder += 1 }
+        let a = try file("a.txt", in: root), b = try file("b.txt", in: root)
+        let w = await window(store, at: root)
+
+        store.finderAirDrop = false
+        w.showSearch = true
+        AirDrop.start([], in: w)
+        let page = w.selection == .airDrop && !w.showSearch && finder == 0
+        w.openFolder(root)
+        store.finderAirDrop = true
+        AirDrop.start([], in: w)
+        let builtIn = w.selection != .airDrop && finder == 1
+        store.finderAirDrop = false
+        AirDrop.start([], in: nil)
+        Unit.check("AD-01", page && builtIn && finder == 2, [page, builtIn, finder == 2])
+        AirDrop.start([a], in: w)
+        let direct = sent == [[a]] && w.selection != .airDrop
+        accepts = false
+        AirDrop.start([a], in: w)
+        Unit.check("AD-02", direct && w.selection == .airDrop, direct)
+
+        let tray = w.airDrop
+        let link = URL(string: "https://example.com")!
+        let refusedLink = !tray.add([link])
+        tray.add([b, a, a]); tray.add([a])
+        Unit.check("AD-03", refusedLink && names(tray.files) == ["a.txt", "b.txt"], tray.files)
+        tray.send()
+        let unavailable = tray.note == .unavailable && tray.files.count == 2
+        accepts = true; sent = []
+        tray.send()
+        let asked = sent.map(names) == [["a.txt", "b.txt"]] && tray.note == nil && tray.files.count == 2
+        Unit.check("AD-04", unavailable && asked, [unavailable, asked])
+        tray.failed(CocoaError(.userCancelled))
+        let cancelled = tray.note == nil && tray.files.count == 2
+        tray.failed(CocoaError(.fileReadNoPermission))
+        let failed = tray.note?.isError == true && tray.files.count == 2
+        Unit.check("AD-05", cancelled && failed, [cancelled, failed])
+        // One more was added while the two were on their way.
+        let c = try file("c.txt", in: root)
+        tray.add([c])
+        tray.finished([a as NSURL, b as NSURL])
+        Unit.check("AD-06", names(tray.files) == ["c.txt"] && tray.note == .sent && exists("a.txt", in: root), tray.files)
+        tray.add([a])
+        try fm.removeItem(at: c)
+        sent = []
+        tray.send()
+        let held = sent.isEmpty && tray.note == .missing && names(tray.files) == ["a.txt"]
+        tray.send()
+        Unit.check("AD-07", held && sent.map(names) == [["a.txt"]], held)
+        tray.clear()
+
+        func arrive(_ url: URL, from agent: String) throws {
+            var url = url, values = URLResourceValues()
+            values.quarantineProperties = [kLSQuarantineAgentNameKey as String: agent]
+            try url.setResourceValues(values)
+        }
+        let downloads = try folder("downloads", in: root)
+        try arrive(file("photo.heic", in: downloads), from: AirDropArrival.agent)
+        try arrive(file("web.zip", in: downloads), from: "Safari")
+        _ = try file("plain.txt", in: downloads)
+        let received = try folder("trip", in: downloads)
+        try arrive(file("inside.txt", in: received), from: AirDropArrival.agent)
+        try arrive(received, from: AirDropArrival.agent)
+        let found = AirDropArrival.recent(in: downloads)
+        Unit.check("AD-08", names(found.map(\.url)) == ["photo.heic", "trip"] && found.first { $0.isFolder }?.url.lastPathComponent == "trip"
+            && AirDropArrival.recent(in: downloads, limit: 1).count == 1 && AirDropArrival.recent(in: root.appendingPathComponent("none")).isEmpty, found)
+    }
+
     @MainActor static func hiddenSelection(_ store: AppStore, in root: URL) async throws {
         let plain = try file("plain.txt", in: root), other = try folder("other", in: root), w = await window(store, at: root)
         // A file that isn't there: a command that reaches it fails, and nothing real can land in the Trash.

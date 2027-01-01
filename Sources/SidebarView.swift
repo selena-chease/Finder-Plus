@@ -769,28 +769,6 @@ struct SidebarView: View {
     }
 }
 
-/// macOS's own AirDrop: its window in Finder, and its sheet for sending files.
-@MainActor
-enum AirDrop {
-    /// Sends the files; without any, or if they can't be sent, opens the AirDrop window.
-    static func start(_ urls: [URL]) {
-        if !send(urls) { openWindow() }
-    }
-
-    // Finder owns the AirDrop window; this app can only open it.
-    private static func openWindow() {
-        let app = URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app/Contents/Applications/AirDrop.app")
-        NSWorkspace.shared.open(app)
-    }
-
-    private static func send(_ urls: [URL]) -> Bool {
-        let files = urls.filter(\.isFileURL)
-        guard !files.isEmpty, let service = NSSharingService(named: .sendViaAirDrop), service.canPerform(withItems: files) else { return false }
-        service.perform(withItems: files)
-        return true
-    }
-}
-
 // Consistent fixed-width icon column for all standard sidebar rows.
 // The route is the single source of truth for highlighting. These buttons
 // intentionally never use List(selection:) or row-index selection callbacks.

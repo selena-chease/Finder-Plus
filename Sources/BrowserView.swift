@@ -228,6 +228,7 @@ struct AppHeaderBar: View {
         case .sync: return store.t("Synchronization")
         case .aboutMac: return store.t("sidebar.aboutMac")
         case .history: return store.t("History")
+        case .airDrop: return store.t("AirDrop")
         case .iphone: return store.t("Your iPhone")
         case .trash: return store.t("sidebar.trash")
         case .vault(let id): return store.collections.first { $0.id == id }.map { L10n.ui($0.name) } ?? L("Collections")

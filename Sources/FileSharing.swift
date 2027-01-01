@@ -90,8 +90,9 @@ struct FileShareToolbarButton: View {
     }
 }
 
-/// Beside Share, as in Finder. Sends the files, or with none opens the AirDrop window.
+/// Beside Share, as in Finder. Sends the files, or with none opens the AirDrop screen.
 struct AirDropToolbarButton: View {
+    @EnvironmentObject private var window: WindowState
     /// Already prepared by `FileShareTargets`: the toolbar redraws often.
     let urls: [URL]
     @State private var hovering = false
@@ -99,7 +100,7 @@ struct AirDropToolbarButton: View {
 
     var body: some View {
         let title = L10n.ui("AirDrop", locale)
-        Button { AirDrop.start(urls) } label: {
+        Button { AirDrop.start(urls, in: window) } label: {
             AirDropIcon()
                 .frame(width: 15, height: 15)
                 .foregroundStyle(Theme.secondary)
@@ -116,7 +117,7 @@ struct AirDropToolbarButton: View {
 
 /// The AirDrop sign, which macOS doesn't offer as a symbol: a dot within three
 /// rings that are open at the bottom.
-private struct AirDropIcon: Shape {
+struct AirDropIcon: Shape {
     func path(in rect: CGRect) -> Path {
         let side = min(rect.width, rect.height)
         let center = CGPoint(x: rect.midX, y: rect.midY)
