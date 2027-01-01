@@ -2902,6 +2902,7 @@ struct ItemContextMenu: View {
     var browser: BrowserModel? = nil
     @EnvironmentObject var window: WindowState
     @EnvironmentObject var store: AppStore
+    @Environment(\.openWindow) private var openWindow
 
     private var shareURLs: [URL] {
         if urls.count == 1, let clicked = urls.first, let browser {
@@ -2941,9 +2942,17 @@ struct ItemContextMenu: View {
         let inTrash = urls.allSatisfy { window.isTrash($0.deletingLastPathComponent()) }
         Button(L10n.ui(store.runScriptsOnOpen && !scripts.isEmpty && scripts.count == urls.count ? "Run in Terminal" : "Open", store.locale)) { window.open(urls, in: browser) }
         if !urls.isEmpty, urls.allSatisfy(isFolder) {
-            Button("Open in New Tab") { urls.forEach(window.openInNewTab) }
-            Button(store.t("Open in New Panel")) { urls.forEach(window.openInNewPanel) }
-                .disabled(!window.canAddPanels(urls.count))
+            Menu(store.t("Open in")) {
+                Button("New Window") {
+                    for url in urls {
+                        store.foldersForNewWindows.append(url)
+                        openWindow(id: "main")
+                    }
+                }
+                Button("New Tab") { urls.forEach(window.openInNewTab) }
+                Button(store.t("New Panel")) { urls.forEach(window.openInNewPanel) }
+                    .disabled(!window.canAddPanels(urls.count))
+            }
         }
         if canOpenWith {
             Menu("Open With") { OpenWithMenuItems(urls: urls) }

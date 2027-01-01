@@ -2917,36 +2917,55 @@ import UniformTypeIdentifiers
         let w = await window(store, at: root)
         let moved = ["Flat Copy (Files Only)", "Paste into Folder", "Make Alias", "New Folder with Selection…", "Tidy This Folder…", "Password Protect…"]
         let removed = ["Share", "Share…", store.t("browser.share"), "Open in Terminal", "Open in Editor"]
-        func check(_ urls: [URL]) -> (top: [String], advanced: [String]) {
+        func check(_ urls: [URL]) -> (top: [String], advanced: [String], places: [String]) {
             let menu = itemMenu(urls, w, store)
-            return (titles(menu), titles(submenu("Advanced Operations", of: menu)))
+            return (titles(menu), titles(submenu("Advanced Operations", of: menu)), titles(submenu("Open in", of: menu)))
         }
         let one = check([a]), two = check([a, b]), single = check([text]), mixed = check([a, text])
-        Unit.check("CM-01", Array(one.top.prefix(3)) == ["Open", "Open in New Tab", "Open in New Panel"] && two.top.contains("Open in New Tab")
-            && !single.top.contains("Open in New Tab") && !mixed.top.contains("Open in New Panel"), [one.top, single.top])
+        Unit.check("CM-01", Array(one.top.prefix(2)) == ["Open", "Open in"] && one.places == ["New Window", "New Tab", "New Panel"] && two.places == one.places
+            && !single.top.contains("Open in") && !mixed.top.contains("Open in"), [one.top, one.places, single.top])
         Unit.check("CM-02", [one, two, single, mixed].allSatisfy { Set($0.top).isDisjoint(with: moved + removed) }, [one.top, two.top])
         Unit.check("CM-03", one.advanced == moved && two.advanced == [moved[0], moved[2], moved[3], moved[5]]
             && single.advanced == [moved[2], moved[3], moved[5]] && mixed.advanced == two.advanced, [one.advanced, two.advanced, single.advanced, mixed.advanced])
 
         func choose(_ name: String, _ urls: [URL]) {
-            let menu = itemMenu(urls, w, store)
+            guard let menu = submenu("Open in", of: itemMenu(urls, w, store)) else { return }
             if let index = menu.items.firstIndex(where: { $0.title == name }) { menu.performActionForItem(at: index) }
         }
         func shown() -> [String] { (0..<w.paneLayout.paneCount).map { path(w.browser(at: $0).directory) } }
         let place = store.newPaneLocation
         store.newPaneLocation = .drives
         w.setPaneLayout(.single)
-        choose("Open in New Panel", [a])
+        choose("New Panel", [a])
         let first = shown() == [path(root), path(a)] && w.focusedPaneIndex == 1 && !w.browser(at: 1).showsComputer
-        choose("Open in New Panel", [b, a])
+        choose("New Panel", [b, a])
         let full = shown() == [path(root), path(a), path(b), path(a)] && w.paneLayout == .four && w.focusedPaneIndex == 3
-        let item = itemMenu([b], w, store).items.first { $0.title == "Open in New Panel" }
+        let item = submenu("Open in", of: itemMenu([b], w, store))?.items.first { $0.title == "New Panel" }
         w.openInNewPanel(b)
         Unit.check("CM-04", first && full && item?.isEnabled == false && shown().count == 4 && shown()[3] == path(a), [first, full, shown()])
         store.newPaneLocation = place
         let tabs = w.tabs.count
-        choose("Open in New Tab", [a])
+        choose("New Tab", [a])
         Unit.check("CM-05", w.tabs.count == tabs + 1 && path(w.focusedBrowser.directory) == path(a) && w.paneLayout == .single)
+
+        // Each new window takes one of the folders; the one after them opens as usual.
+        // There is no scene here, so the windows are made by hand.
+        let restores = store.restoreTabs, location = store.newWindowLocation
+        store.restoreTabs = false
+        store.newWindowLocation = .home
+        choose("New Window", [b, a])
+        let asked = store.foldersForNewWindows.map(path) == [path(b), path(a)]
+        let opened = (0..<3).map { _ in
+            let next = WindowState(initialDirectory: root, autoLoad: false)
+            next.attach(store: store)
+            return next
+        }
+        let there = await Unit.settle { opened[0].isBrowsingFolder && opened[1].isBrowsingFolder }
+            && opened.prefix(2).map { path($0.focusedBrowser.directory) } == [path(b), path(a)]
+            && opened.prefix(2).allSatisfy { $0.tabs.count == 1 && !$0.canGoBack }
+        Unit.check("CM-06", asked && there && opened[2].selection == .home && store.foldersForNewWindows.isEmpty, [asked, there])
+        store.restoreTabs = restores
+        store.newWindowLocation = location
     }
 
     // MARK: Shell, Git, disk

@@ -437,9 +437,9 @@ PDFs have no target size: the app compresses only the embedded pictures, so the 
 
 Right-click one or more files, then choose **Open With**. The default application comes first, followed by those that can open all of the selected files; choose any other with **Other…**. Your choice applies only this once, and the default application does not change. The command is not shown for folders, for protected items or in the Trash.
 
-### Opening a folder in a new tab or pane
+### Opening a folder in a new window, tab or pane
 
-Right-click the folder, then choose **Open in New Tab** or **Open in New Panel**. The new pane is added next to the existing ones; a tab can hold up to four panes.
+Right-click the folder, then choose **Open in → New Window**, **New Tab** or **New Panel**. If tabs are restored, the new window shows the folder in a tab beside them. The new pane is added next to the existing ones; a tab can hold up to four panes.
 
 ### Quick Actions
 

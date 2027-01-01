@@ -437,9 +437,9 @@ A **Tömörítés** ZIP-et készít, amely a macOS metaadatait is megőrzi; töb
 
 Jobb kattintás egy vagy több fájlra, majd **Megnyitás ezzel**. Elöl az alapértelmezett alkalmazás áll, utána azok, amelyek az összes kijelölt fájlt meg tudják nyitni; az **Egyéb…** paranccsal bármelyik másikat kiválaszthatja. A választás csak erre az egy megnyitásra szól, az alapértelmezett alkalmazás nem változik. Mappáknál, védett elemeknél és a Kukában a parancs nem jelenik meg.
 
-### Mappa megnyitása új lapon vagy panelen
+### Mappa megnyitása új ablakban, lapon vagy panelen
 
-Jobb kattintás a mappára, majd **Megnyitás új lapon** vagy **Megnyitás új panelen**. Az új panel a meglévők mellé kerül; négy panelnél több nem fér el egy lapon.
+Jobb kattintás a mappára, majd **Megnyitás itt → Új ablak**, **Új lap** vagy **Új panel**. Ha a lapok visszaállítása be van kapcsolva, az új ablak a mappát ezek mellett, külön lapon mutatja. Az új panel a meglévők mellé kerül; négy panelnél több nem fér el egy lapon.
 
 ### Gyorsműveletek
 

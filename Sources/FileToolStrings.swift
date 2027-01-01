@@ -16,7 +16,8 @@ enum FileToolStrings {
     private static let table: [String: [String]] = [
         "Quick Actions": ["Gyorsműveletek", "Schnellaktionen", "Acciones rápidas", "Actions rapides", "Azioni rapide", "Ações rápidas", "Szybkie czynności", "クイックアクション", "快速操作"],
         "No Quick Actions": ["Nincs gyorsművelet", "Keine Schnellaktionen", "Sin acciones rápidas", "Aucune action rapide", "Nessuna azione rapida", "Sem ações rápidas", "Brak szybkich czynności", "クイックアクションなし", "无快速操作"],
-        "Open in New Panel": ["Megnyitás új panelen", "In neuem Bereich öffnen", "Abrir en un panel nuevo", "Ouvrir dans un nouveau volet", "Apri in un nuovo riquadro", "Abrir em novo painel", "Otwórz w nowym panelu", "新規ペインで開く", "在新窗格中打开"],
+        "Open in": ["Megnyitás itt", "Öffnen in", "Abrir en", "Ouvrir dans", "Apri in", "Abrir em", "Otwórz w", "開く場所", "打开于"],
+        "New Panel": ["Új panel", "Neuer Bereich", "Panel nuevo", "Nouveau volet", "Nuovo riquadro", "Novo painel", "Nowy panel", "新規ペイン", "新建窗格"],
         "Advanced Operations": ["Speciális műveletek", "Erweiterte Aktionen", "Operaciones avanzadas", "Opérations avancées", "Operazioni avanzate", "Operações avançadas", "Operacje zaawansowane", "高度な操作", "高级操作"],
         "Rotate Left": ["Forgatás balra", "Nach links drehen", "Girar a la izquierda", "Faire pivoter à gauche", "Ruota a sinistra", "Rodar para a esquerda", "Obróć w lewo", "左に回転", "向左旋转"],
         "Create PDF": ["PDF létrehozása", "PDF erstellen", "Crear PDF", "Créer un PDF", "Crea PDF", "Criar PDF", "Utwórz PDF", "PDFを作成", "创建 PDF"],

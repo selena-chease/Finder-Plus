@@ -624,9 +624,11 @@ final class WindowState: ObservableObject {
         fallbackBrowser.store = store
         tagged.store = store
         if !restored {
-            let lastFolder = store.openLastFolderOnLaunch && !store.hasOpenedWindow
+            let asked = store.foldersForNewWindows.isEmpty ? nil : store.foldersForNewWindows.removeFirst()
+            let lastFolder = asked == nil && store.openLastFolderOnLaunch && !store.hasOpenedWindow
             store.hasOpenedWindow = true
-            showFirstPage(lastFolder: lastFolder, besideTabs: restoreTabs(showing: lastFolder))
+            showFirstPage(asked, lastFolder: lastFolder, besideTabs: restoreTabs(showing: lastFolder))
+            if let asked { store.addRecent(asked) }
         }
         driveMoves = store.driveMoves.sink { [weak self] in self?.followDrive(from: $0.from, to: $0.to) }
         // A day-old copy made for the clipboard is no longer needed.
@@ -680,11 +682,11 @@ final class WindowState: ObservableObject {
         return true
     }
 
-    /// Opens the last folder at launch, or what the settings say a new window shows.
+    /// Opens the folder asked for, the last folder at launch, or what the settings say a new window shows.
     /// A folder that is gone, or on a drive that is not connected, leaves the window at Home.
-    private func showFirstPage(lastFolder: Bool, besideTabs: Bool) {
+    private func showFirstPage(_ asked: URL?, lastFolder: Bool, besideTabs: Bool) {
         guard let store, selection == .home else { return }
-        let folder = lastFolder ? store.lastFolder.map { URL(fileURLWithPath: $0) } : store.newWindowURL
+        let folder = asked ?? (lastFolder ? store.lastFolder.map { URL(fileURLWithPath: $0) } : store.newWindowURL)
         guard let folder else {
             if !lastFolder, store.newWindowLocation == .drives { begin(at: nil, besideTabs: besideTabs) }
             return

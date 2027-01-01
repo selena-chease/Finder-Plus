@@ -540,11 +540,12 @@ No case here sends anything to the Trash.
 | QK-10 | Rotate Left and Create PDF with a TIFF of three pages | Every page turned; three pages | ✓ |
 | QK-11 | Create PDF with a password-protected PDF | Refused with a reason; no PDF | ✓ |
 | QK-12 | Two workflows with similar names, one turned off | Only the one with exactly that name is hidden | ✓ |
-| CM-01 | Context menu of a folder, two folders, a file, a folder and a file | Open in New Tab and Open in New Panel after Open, for folders only | ✓ |
+| CM-01 | Context menu of a folder, two folders, a file, a folder and a file | Open in after Open, with New Window, New Tab and New Panel, for folders only | ✓ |
 | CM-02 | The same menus: Share, Open in Terminal and in Editor, and what moved to Advanced Operations | Not in the main menu | ✓ |
 | CM-03 | Advanced Operations of the same items | Paste into Folder and Tidy only for one folder; Flat Copy only with a folder | ✓ |
-| CM-04 | Open in New Panel with one, two and four panes, with new panes set to the computer page | The folder in an added, focused pane; the others stay; off with four | ✓ |
-| CM-05 | Open in New Tab | A new tab at the folder with one pane | ✓ |
+| CM-04 | Open in > New Panel with one, two and four panes, with new panes set to the computer page | The folder in an added, focused pane; the others stay; off with four | ✓ |
+| CM-05 | Open in > New Tab | A new tab at the folder with one pane | ✓ |
+| CM-06 | Open in > New Window for two folders, then another new window | Each folder in a window of its own with nothing to go Back to; the other window opens as usual | ✓ |
 | TV-01 | Arrow keys and End on a tag page, in each of its five views | The selection moves as in a folder view | ✓ |
 | TV-02 | Space on a tag page | Peek opens the selected item and can step through the others | ✓ |
 | TV-03 | Space with Quick Look chosen in Settings, Space again, then the menu command | Opens, closes, opens | ✓ |

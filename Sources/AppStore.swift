@@ -241,6 +241,8 @@ final class AppStore: ObservableObject {
     @Published var newWindowFolder: String? { didSet { save() } }
     /// Set by the first window, the only one that opens the last folder.
     var hasOpenedWindow = false
+    /// Folders chosen with Open in > New Window. Each window that opens takes the first one.
+    var foldersForNewWindows: [URL] = []
     @Published var showPreviewByDefault = false { didSet { save() } }
     /// Space bar preview: macOS Quick Look when true, the built-in Peek otherwise.
     @Published var nativeQuickPreview = false { didSet { save() } }

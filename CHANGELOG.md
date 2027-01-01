@@ -1,5 +1,9 @@
 # Changes
 
+## Open in, 1 January 2027
+
+- The context menu of a folder has a new submenu, **Open in**, with **New Window**, **New Tab** and **New Panel**. It replaces **Open in New Tab** and **Open in New Panel**. **New Window** opens the folder in a window of its own.
+
 ## Arrow keys in Peek and Quick Look, 31 December 2026
 
 - **↑** and **↓** work in Peek and Quick Look too. They go to the previous and the next file, and in **Icons** a row up or down. In a text or PDF you clicked in Peek they still scroll.
