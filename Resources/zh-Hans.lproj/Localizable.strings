@@ -1201,3 +1201,4 @@
 "Custom is the AirDrop page of Finder Plus. Built-in is Finder’s own AirDrop window." = "“自定义”是 Finder Plus 的隔空投送页面，“内置”是访达自带的隔空投送窗口。";
 "Custom" = "自定义";
 "Built-in" = "内置";
+"Show AirDrop in the sidebar" = "在边栏中显示隔空投送";

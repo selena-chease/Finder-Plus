@@ -255,7 +255,8 @@ Source: `Sources/AppStore.swift`, `WindowState.swift`, `BrowserModel.swift`, `Ke
 | AS-13 | Encode a `PersistedState` with **every** field set to a non-default value, load through `AppStore`, flush, decode | All fields equal. Guards against a setting missing from `init` or `save` | ✓ |
 | AS-14 | Decode a store with only the required keys | Loads with documented defaults | ✓ |
 | AS-15 | `resetToDefaults()` on the AS-13 store | Favorites, tags, network, workspaces, collections, notes, syncs and open tabs kept; every other field equals a first start | ✓ |
-| AS-17 | `locationRows` with and without a phone | Applications, (iCloud Drive), Downloads, Desktop, Pictures, Music, Documents, iPhone if connected, Trash, added folders | ✓ |
+| AS-17 | `locationRows` with and without a phone | AirDrop, Applications, (iCloud Drive), Downloads, Desktop, Pictures, Music, Documents, iPhone if connected, Trash, added folders | ✓ |
+| AS-37 | Hide AirDrop in the sidebar, then show it | Gone; back in its own place | ✓ |
 | AS-18 | `quickPreview` on the same file three times, then on another twice, with Quick Look chosen | Opens, closes, opens, switches, closes | ✓ |
 | AS-20 | `nearestEnd` for a sidebar row dropped over a group below, above, its own, and with no rows | End, start, `nil`, `nil` | ✓ |
 | AS-21 | `reorderSidebar` while some saved rows are away | They keep their place in the saved order | ✓ |
@@ -447,6 +448,7 @@ No case here sends anything to the Trash.
 | AD-05 | Cancel in the sheet; a failure | No note; a note. The files stay in both cases | ✓ |
 | AD-06 | Two files are sent while a third was added | Only the third is left; nothing changes on the disk | ✓ |
 | AD-07 | Send when a file is gone | Nothing is sent, the file leaves the list; the next Send works | ✓ |
+| AD-09 | Files dropped on AirDrop in the sidebar, with Custom and with Built-in | They wait on the page; macOS's sheet | ✓ |
 | AD-08 | Received files among downloads from a browser, plain files and a received folder | Only those from AirDrop, at most the limit; none for a missing folder | ✓ |
 | PG-15 | Click a favorite, a tag and the computer page that another tab already shows, with one and two panes and from Home | It opens in the selected tab and pane; the other tab stays as it was | ✓ |
 | SH-01 | Press the default button of the New Folder sheet | The folder is made; no crash | ✓ |

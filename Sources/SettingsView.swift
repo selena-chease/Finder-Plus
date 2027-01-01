@@ -610,6 +610,8 @@ struct SettingsView: View {
                 settingsToggle(store.t("Network"), subtitle: "Show Network in the sidebar and menus", isOn: $store.showNetwork)
                 Divider().overlay(Theme.hairline)
                 settingsToggle("iPhone", subtitle: L("Look for a connected iPhone and show it in the sidebar"), isOn: $store.detectIPhone)
+                Divider().overlay(Theme.hairline)
+                settingsToggle("AirDrop", subtitle: L("Show AirDrop in the sidebar"), isOn: $store.showAirDrop)
             }
 
             Text(L("Hiding a feature removes it from the sidebar and menus without deleting your saved items. Turn it back on anytime."))

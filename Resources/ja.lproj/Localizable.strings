@@ -1201,3 +1201,4 @@
 "Custom is the AirDrop page of Finder Plus. Built-in is Finder’s own AirDrop window." = "「カスタム」はFinder PlusのAirDropページ、「内蔵」はFinderのAirDropウインドウです。";
 "Custom" = "カスタム";
 "Built-in" = "内蔵";
+"Show AirDrop in the sidebar" = "AirDropをサイドバーに表示します";

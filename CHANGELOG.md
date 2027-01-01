@@ -12,6 +12,7 @@
 - AirDrop has a page of its own. Drop files on it or choose them, from as many folders as you like, then click **Send…**; macOS asks for the device. Below are the files you received with AirDrop. Open it with **Go → AirDrop** (**⇧⌘R**, as in Finder), or with the AirDrop button in the header while nothing is selected.
 - **Settings → Window & Tabs → AirDrop** chooses between **Custom**, the new page, and **Built-in**, Finder's AirDrop window, which opened until now. Custom is the default.
 - With files selected, the AirDrop button still sends them right away.
+- AirDrop is in the sidebar too, under **Locations**. Click it to open AirDrop, or drop files on it to put them on the page. **Settings → Features → AirDrop** shows or hides it.
 
 ## Right-clicking an item, 1 January 2027
 

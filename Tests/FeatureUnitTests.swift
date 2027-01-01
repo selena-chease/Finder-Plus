@@ -678,6 +678,16 @@ import UniformTypeIdentifiers
         tray.send()
         Unit.check("AD-07", held && sent.map(names) == [["a.txt"]], held)
         tray.clear()
+        // Files dropped on the row in the sidebar.
+        sent = []
+        w.openFolder(root)
+        AirDrop.take([b], in: w)
+        let collected = w.selection == .airDrop && names(tray.files) == ["b.txt"] && sent.isEmpty
+        tray.clear(); w.openFolder(root)
+        store.finderAirDrop = true
+        AirDrop.take([b], in: w)
+        store.finderAirDrop = false
+        Unit.check("AD-09", collected && sent == [[b]] && tray.files.isEmpty && w.selection != .airDrop, [collected, sent == [[b]]])
 
         func arrive(_ url: URL, from agent: String) throws {
             var url = url, values = URLResourceValues()

@@ -80,6 +80,7 @@ The sidebar groups are Home, Locations, Drives, Workspaces, Collections, Favorit
 - Drag the edge of the sidebar to set its width, which the app remembers. Double-click the edge to return to the original width.
 - Drives that can be ejected have an eject button at the end of their row.
 - AirDrop is next to the **Share** button in the header and in the **File** menu. It sends the selected files; with nothing selected, it opens the [AirDrop page](#airdrop), or Finder's AirDrop window if you chose that in Settings.
+- **AirDrop** under **Locations** opens the same. Files dropped on it wait on the AirDrop page until you send them; with Finder's window chosen, the macOS window for sending opens at once. Hide the row in **Settings → Features**, or with **Remove from Sidebar** in its context menu.
 - The first row of the Drives group is the name of your Mac. It opens the [Computer page](#the-computer-page).
 - Your iPhone appears under Locations only while it is connected.
 - Right-click a row to rename or remove it. Renaming changes only the label in the sidebar, not the folder.
@@ -776,7 +777,7 @@ Only the first 512 KB of a text file is shown. The app displays pictures, PDFs, 
 
 ### AirDrop
 
-**Go → AirDrop** (**⇧⌘R**) opens the AirDrop page. So does the AirDrop button in the header while nothing is selected.
+**Go → AirDrop** (**⇧⌘R**) opens the AirDrop page. So do **AirDrop** in the sidebar, and the AirDrop button in the header while nothing is selected.
 
 - **To send:** drop files and folders on the page, or click **Choose…**. They are listed under **Ready to Send**, and you can add more from other folders. **Send…** opens the macOS window where you pick the device. Once they are sent, they leave the list; if you cancel, they stay. The files themselves stay where they are.
 - **Received** shows the last 20 items in Downloads that came with AirDrop, the latest first. Double-click one to open it, or show it in its folder.
@@ -849,6 +850,7 @@ Settings (**⌘,**) has seven pages: General, Appearance, Window & Tabs, Feature
 | Tab bar position and Tab style | Window & Tabs | At the top or in the sidebar; tabs at the top have a Liquid Glass, Finder or Legacy (macOS Sequoia) style |
 | Workspaces, Collections, Favorites, Network | Features | When off, they disappear from the sidebar and the menus; saved items are kept |
 | iPhone | Features | Looks for a connected iPhone and shows it in the sidebar |
+| AirDrop | Features | Shows AirDrop in the sidebar. When off, it is still in the header and the menus |
 | Open Drop Shelf at the notch | Features | On a Mac with a notch: moving the mouse or dragging files to the notch opens the shelf. Off by default |
 
 ### Sync between your Macs

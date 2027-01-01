@@ -80,6 +80,7 @@ Az oldalsáv csoportjai: Kezdőlap, Helyek, Meghajtók, Munkaterületek, Gyűjte
 - A szélességét a szélének húzásával állíthatja be, a program megjegyzi. A szélére duplán kattintva visszaáll az eredeti szélesség.
 - A leválasztható meghajtók sora végén kiadás gomb van.
 - Az AirDrop a fejlécben a **Megosztás** gomb mellett és a **Fájl** menüben van: a kijelölt fájlokat elküldi, kijelölés nélkül az [AirDrop-oldalt](#airdrop) nyitja meg, vagy a Finder AirDrop-ablakát, ha a Beállításokban azt választotta.
+- A **Helyek** alatti **AirDrop** ugyanezt nyitja meg. A ráejtett fájlok az AirDrop-oldalon várnak, amíg el nem küldi őket; ha a Finder ablakát választotta, rögtön a macOS küldőablaka nyílik meg. A sor a **Beállítások → Funkciók** lapon vagy a helyi menüjének **Eltávolítás az oldalsávról** parancsával rejthető el.
 - A Meghajtók csoport első sora a Mac neve: ez a [számítógép oldalát](#a-számítógép-oldala) nyitja meg.
 - Az iPhone csak akkor látszik a Helyek között, ha csatlakoztatva van.
 - Jobb kattintással átnevezheti vagy eltávolíthatja őket. Az átnevezés csak az oldalsáv feliratát érinti, a mappát nem.
@@ -776,7 +777,7 @@ A **Megosztás** a macOS saját megosztási menüje, és a teljes kijelölést e
 
 ### AirDrop
 
-Az **Ugrás → AirDrop** (**⇧⌘R**) az AirDrop-oldalt nyitja meg. Ugyanezt teszi a fejléc AirDrop gombja, ha nincs kijelölt elem.
+Az **Ugrás → AirDrop** (**⇧⌘R**) az AirDrop-oldalt nyitja meg. Ugyanezt teszi az oldalsáv **AirDrop** sora, valamint a fejléc AirDrop gombja, ha nincs kijelölt elem.
 
 - **Küldés:** húzzon fájlokat és mappákat az oldalra, vagy kattintson a **Kiválasztás…** gombra. Ezek a **Küldésre kész** listába kerülnek, és más mappákból is tehet hozzájuk. A **Küldés…** a macOS ablakát nyitja meg, ahol az eszközt választhatja ki. Az elküldött fájlok lekerülnek a listáról; ha megszakítja a küldést, ott maradnak. Maguk a fájlok a helyükön maradnak.
 - A **Fogadott fájlok** a Letöltések mappa utolsó 20, AirDroppal érkezett elemét mutatja, a legújabbal kezdve. Dupla kattintással megnyithatja, vagy megjelenítheti a mappájában.
@@ -848,6 +849,7 @@ A beállítások (**⌘,**) hét lapon vannak: Általános, Megjelenés, Ablak �
 | Az új panelek tartalma | Ablak és lapok | Mit mutassanak a lap felosztásakor hozzáadott panelek |
 | Munkaterületek, Gyűjtemények, Kedvencek, Hálózat | Funkciók | Kikapcsolva eltűnnek az oldalsávról és a menükből; a mentett elemek megmaradnak |
 | iPhone | Funkciók | Csatlakoztatott iPhone keresése és megjelenítése az oldalsávon |
+| AirDrop | Funkciók | Az AirDrop megjelenítése az oldalsávon. Kikapcsolva a fejlécben és a menükben továbbra is ott van |
 | Ejtőpolc megnyitása a notchnál | Funkciók | Notchos Macen az egér vagy a húzott fájlok notchhoz mozgatása megnyitja a polcot. Alapból kikapcsolva |
 | Lapsáv helye és stílusa | Ablak és lapok | Felül vagy az oldalsávban; a felső lapok Liquid Glass, Finder vagy Klasszikus (macOS Sequoia) stílusúak |
 

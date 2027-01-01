@@ -118,6 +118,9 @@ struct AirDropToolbarButton: View {
 /// The AirDrop sign, which macOS doesn't offer as a symbol: a dot within three
 /// rings that are open at the bottom.
 struct AirDropIcon: Shape {
+    /// Stands for this sign where a row of the sidebar names a symbol.
+    static let symbol = "finderplus.airdrop"
+
     func path(in rect: CGRect) -> Path {
         let side = min(rect.width, rect.height)
         let center = CGPoint(x: rect.midX, y: rect.midY)

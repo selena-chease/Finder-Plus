@@ -168,6 +168,7 @@ struct PersistedState: Codable {
     var showCollections: Bool?
     var showFavorites: Bool?
     var showNetwork: Bool?
+    var showAirDrop: Bool?
     var persistedTabs: [PersistedTab]?
     var activeTabIndex: Int?
     var enabledWidgets: [String]?
@@ -280,6 +281,8 @@ final class AppStore: ObservableObject {
             if !showNetwork { BonjourBrowser.shared.stop() }
         }
     }
+    /// The AirDrop row under Locations. Removing the row turns this off.
+    @Published var showAirDrop = true { didSet { save() } }
     @Published var persistedTabs: [PersistedTab] = [] { didSet { save() } }
     @Published var activeTabIndex: Int? { didSet { save() } }
     @Published var enabledWidgets = HomeWidgets.defaults { didSet { save() } }
@@ -451,6 +454,7 @@ final class AppStore: ObservableObject {
         showCollections = state.showCollections ?? true
         showFavorites = state.showFavorites ?? true
         showNetwork = state.showNetwork ?? true
+        showAirDrop = state.showAirDrop ?? true
         persistedTabs = state.persistedTabs ?? []
         activeTabIndex = state.activeTabIndex
         enabledWidgets = state.enabledWidgets ?? HomeWidgets.defaults
@@ -478,8 +482,8 @@ final class AppStore: ObservableObject {
         iCloudSync = state.iCloudSync ?? false
     }
 
-    /// AirDrop used to be a row under Locations; it is in the File menu now. A
-    /// removed row would otherwise stay on offer in "Show Removed Items".
+    /// AirDrop had a row with this name under Locations up to 1.4. What is left of
+    /// it doesn't count for `airDropRow`, which the switch in Settings shows.
     private func removeAirDropFromLocations() {
         sidebarGroupOrders["locations"]?.removeAll { $0 == "airdrop" }
         hiddenSidebarItems.removeAll { $0 == "locations/airdrop" }
@@ -623,6 +627,7 @@ final class AppStore: ObservableObject {
         state.showCollections = showCollections
         state.showFavorites = showFavorites
         state.showNetwork = showNetwork
+        state.showAirDrop = showAirDrop
         state.persistedTabs = persistedTabs
         state.activeTabIndex = activeTabIndex
         state.enabledWidgets = enabledWidgets
@@ -844,9 +849,11 @@ final class AppStore: ObservableObject {
         return ["Downloads", "Desktop", "Pictures", "Music", "Documents"].map { home.appendingPathComponent($0) }
     }
 
+    nonisolated static let airDropRow = "airdrop-page"
+
     /// The rows under Locations in their default order. The iPhone is listed only while it is connected.
     func locationRows(phoneConnected: Bool) -> [String] {
-        ["applications"] + (iCloudDrive == nil ? [] : ["icloud"]) + userFolders.map { "user:" + $0.path }
+        (showAirDrop ? [Self.airDropRow] : []) + ["applications"] + (iCloudDrive == nil ? [] : ["icloud"]) + userFolders.map { "user:" + $0.path }
             + (phoneConnected ? ["iphone"] : []) + ["trash"] + customLocationPaths.map { "custom:" + $0 }
     }
 

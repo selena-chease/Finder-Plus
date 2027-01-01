@@ -702,6 +702,7 @@ import Foundation
         state.showCollections = false
         state.showFavorites = false
         state.showNetwork = false
+        state.showAirDrop = false
         state.persistedTabs = [PersistedTab(path: "/t", pinned: true, title: "T", color: "Red", paneLayout: "single", panePaths: ["/t"], focusedPaneIndex: 0)]
         state.activeTabIndex = 0
         state.enabledWidgets = ["todo"]
@@ -776,7 +777,7 @@ import Foundation
         try Data(#"{"folderBookmarks":[],"workspaces":[],"webBookmarks":[],"networkServers":[],"pinnedFolders":[],"recentPaths":[],"folderNotes":{}}"#.utf8).write(to: url)
         let old = AppStore()
         Unit.check("AS-14", old.appearance == "dark" && old.iconDensity == "medium" && old.restoreTabs && old.showItemCards && old.showFolderInfoButton && old.showFolderSizes && old.detectIPhone && !old.openShelfAtNotch && !old.finderInfoWindow && !old.finderAirDrop
-            && old.showSidebarShelf && old.showWorkspaces && old.showCollections && old.showFavorites && old.showNetwork
+            && old.showSidebarShelf && old.showWorkspaces && old.showCollections && old.showFavorites && old.showNetwork && old.showAirDrop
             && old.tabBarPosition == "top" && old.language == "system" && old.themeAccent == Theme.defaultAccent
             && old.enabledWidgets == HomeWidgets.defaults && old.collections.isEmpty
             && !fm.enumeratorNames(support).contains { $0.hasPrefix("store.corrupt-") })
@@ -788,8 +789,15 @@ import Foundation
         try JSONEncoder().encode(before).write(to: url)
         let split = AppStore()
         let rows = split.locationRows(phoneConnected: true).filter { $0 != "icloud" }.map { ($0 as NSString).lastPathComponent }
-        Unit.check("AS-17", rows == ["applications", "Downloads", "Desktop", "Pictures", "Music", "Documents", "iphone", "trash", "custom"]
+        Unit.check("AS-17", rows == [AppStore.airDropRow, "applications", "Downloads", "Desktop", "Pictures", "Music", "Documents", "iphone", "trash", "custom"]
             && !split.locationRows(phoneConnected: false).contains("iphone"), rows)
+        // Hidden and shown again, the AirDrop row keeps its place among the others.
+        split.sidebarGroupOrders["locations"] = ["applications", AppStore.airDropRow, "trash"]
+        split.showAirDrop = false
+        let without = split.sidebarOrder("locations", ids: split.locationRows(phoneConnected: false))
+        split.showAirDrop = true
+        let with = split.sidebarOrder("locations", ids: split.locationRows(phoneConnected: false))
+        Unit.check("AS-37", !without.contains(AppStore.airDropRow) && Array(with.prefix(2)) == ["applications", AppStore.airDropRow], [without, with])
 
         // A row let go past its group goes to the nearer end of it.
         typealias Order = SidebarOrdering

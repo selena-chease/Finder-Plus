@@ -401,6 +401,7 @@ The app shows the test home's Trash. The setup script put `qa-returning.txt` the
 4. Open Applications. → No app that Finder leaves out; `⇧⌘.` shows them.
 5. Go → AirDrop (`⇧⌘R`). → The AirDrop page. Drop files from two folders on it, remove one. → The list follows; nothing moves on the disk. Don't send.
 6. Settings → Window & Tabs → AirDrop → Built-in, then Go → AirDrop. → Finder's AirDrop window. Set it back to Custom.
+7. Settings → Features → AirDrop off, then on. → The row leaves Locations and comes back in its place. Right-click it → Remove from Sidebar. → The switch is off.
 
 ## 5. Execution order
 

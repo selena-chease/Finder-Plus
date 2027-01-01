@@ -17,6 +17,12 @@ enum AirDrop {
         window.selection = .airDrop
     }
 
+    /// Files dropped on AirDrop in the sidebar: they wait on the page, or are sent at once without it.
+    static func take(_ urls: [URL], in window: WindowState) {
+        guard window.store?.finderAirDrop == false else { return start(urls, in: window) }
+        if window.airDrop.add(urls) { open(in: window) }
+    }
+
     // Finder owns this window; this app can only open it. Replaced in tests.
     static var openFinderWindow: () -> Void = {
         NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app/Contents/Applications/AirDrop.app"))
