@@ -8,13 +8,13 @@ STAGE="$(mktemp -d)"
 name() { echo "FinderPlusTests-$1-$$"; }
 cleanup() {
     rm -rf "$STAGE"
-    for suite in Operations State Tools Feature; do
+    for suite in Operations State Tools Feature Phone; do
         defaults delete "$(name "$suite")" >/dev/null 2>&1
         rm -f "$HOME/Library/Preferences/$(name "$suite").plist"
     done
 }
 trap cleanup EXIT
-[[ $# -gt 0 ]] || set -- Operations State Tools Feature
+[[ $# -gt 0 ]] || set -- Operations State Tools Feature Phone
 sources=()
 for source in "$ROOT"/Sources/*.swift; do
     [[ "$(basename "$source")" == "FilesApp.swift" ]] || sources+=("$source")

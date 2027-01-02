@@ -39,6 +39,9 @@ swiftc \
     -framework CoreServices \
     -framework ImageCaptureCore \
     -framework CryptoKit \
+    -framework Network \
+    -framework SystemConfiguration \
+    -framework CoreImage \
     "${SCRIPT_DIR}"/Sources/*.swift \
     -o "${MACOS_DIR}/${APP_NAME}"
 
@@ -53,6 +56,9 @@ cp "${SCRIPT_DIR}/Resources/Info.plist" "${CONTENTS_DIR}/Info.plist"
 for LPROJ in "${SCRIPT_DIR}"/Resources/*.lproj; do
     [ -d "${LPROJ}" ] && cp -R "${LPROJ}" "${RESOURCES_DIR}/"
 done
+
+# 3c. Copy the web app that iPhone Access shows
+cp -R "${SCRIPT_DIR}/Resources/Web" "${RESOURCES_DIR}/Web"
 
 # 4. Strip extended attributes and ad-hoc sign in clean staging dir (avoids external-drive xattr issues)
 xattr -cr "${STAGE_APP}"

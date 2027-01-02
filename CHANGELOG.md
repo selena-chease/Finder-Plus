@@ -1,5 +1,13 @@
 # Changes
 
+## iPhone Access, 2 January 2027
+
+- Browse the files of your Mac on your iPhone, in Safari or as an app on its Home Screen. Turn it on in **Settings → iPhone Access**, which also leads you through the setup. It is off by default and needs the master password.
+- Pictures, movies, music, PDFs and text open on the iPhone. Of Word, Excel, Pages and similar documents you see the first page. **Share…** saves a file to the iPhone or gives it to another app.
+- **Open on Mac** opens a document on the Mac, and **Show in Finder Plus on Mac** shows it in a new tab.
+- It only reads: nothing can be changed, moved or deleted from the iPhone. Hidden files and the Library are not shown.
+- The iPhone and the Mac talk to each other directly and encrypted, in the same network. An iPhone is locked after 30 minutes without use, and **Lock All** locks every iPhone at once.
+
 ## Git menu, 1 January 2027
 
 - The new **Git** menu in the menu bar works with the repository of the open folder: **Commit…**, **Push** and **Pull**. Its first line shows the repository and the branch; outside a repository the commands are dimmed.

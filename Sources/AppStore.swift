@@ -193,6 +193,7 @@ struct PersistedState: Codable {
     var weatherCity: WeatherCity?
     var syncAutomations: [SyncAutomation]?
     var iCloudSync: Bool?
+    var phoneAccess: Bool?
 }
 
 @MainActor
@@ -322,6 +323,8 @@ final class AppStore: ObservableObject {
         }
     }
 
+    /// An iPhone in the same network can browse the files, after the master password. Off until asked for.
+    @Published var phoneAccess = false { didSet { save() } }
     /// Shares favorites, workspaces, layouts, the appearance and the Home page through iCloud Drive.
     @Published var iCloudSync = false {
         didSet {
@@ -480,6 +483,7 @@ final class AppStore: ObservableObject {
         weatherCity = state.weatherCity ?? WeatherCity.presets[0]
         syncAutomations = state.syncAutomations ?? []
         iCloudSync = state.iCloudSync ?? false
+        phoneAccess = state.phoneAccess ?? false
     }
 
     /// AirDrop had a row with this name under Locations up to 1.4. What is left of
@@ -652,6 +656,7 @@ final class AppStore: ObservableObject {
         state.weatherCity = weatherCity
         state.syncAutomations = syncAutomations
         state.iCloudSync = iCloudSync
+        state.phoneAccess = phoneAccess
         return state
     }
 

@@ -41,6 +41,7 @@ Finder Plus keeps the familiarity of Finder and puts the tools you usually need 
 - **Sync between your Macs:** share favorites, tag settings, workspaces, layouts, the appearance and Home through your own iCloud Drive
 - **Collections:** photo and trip timelines, and an encrypted Private Vault
 - **Password protection:** AES-256-GCM encrypted archives
+- **iPhone Access:** browse and view the files of your Mac on your iPhone, read-only and behind your master password, or open them on the Mac
 - **Git:** commit with a ready-made message, push and pull from the menu bar
 - **Everyday extras:** workspaces, a Drop Shelf, AirDrop, Quick Actions, a Markdown editor, iPhone photo import and network drives
 - **Undo and History:** the last 50 file operations in each window, listed with their files, with undo and redo up to any of them

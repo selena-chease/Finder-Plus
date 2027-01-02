@@ -728,6 +728,7 @@ import Foundation
         state.appIcon = AppIconVariant.glassFolder.rawValue
         state.weatherCity = WeatherCity.presets[3]
         state.iCloudSync = true
+        state.phoneAccess = true
         state.syncAutomations = [SyncAutomation(name: "s", source: "/a", target: "/b", lastResult: SyncResult(date: Date(timeIntervalSince1970: 1), copied: 2, error: "e"))]
         return state
     }

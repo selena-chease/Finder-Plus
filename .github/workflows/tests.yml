@@ -29,6 +29,7 @@ jobs:
           - unit State
           - unit Tools
           - unit Feature
+          - unit Phone
     steps:
       - uses: actions/checkout@v7
         with:

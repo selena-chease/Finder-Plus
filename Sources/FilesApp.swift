@@ -79,6 +79,7 @@ struct RootView: View {
     /// Follows `window.showSidebar` with the animation.
     @State private var sidebarShown = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(spacing: 0) {
@@ -135,6 +136,7 @@ struct RootView: View {
         }
         .ignoresSafeArea(.container, edges: .top)
         .background(SidebarShortcut { window.showSidebar.toggle() })
+        .background(PhoneWindowLink(window: window))
         .environmentObject(window)
         // For the whole window: the menus must work even when nothing in it has
         // the keyboard, such as on Home, after a dialog or on a tool's page.
@@ -149,8 +151,10 @@ struct RootView: View {
             window.attach(store: store)
             ShelfController.shared.attach(store: store)
             SyncRunner.shared.startSchedule(store: store)
+            PhoneAccess.shared.attach(store: store, window: window) { openWindow(id: "main") }
             Task.detached(priority: .utility) { Unfinished.sweep() }
         }
+        .onDisappear { PhoneAccess.shared.detach(window: window) }
         .onChange(of: store.language) { window.languageChanged() }
         .onChange(of: window.folderOnScreen, initial: true) { window.lookForRepository() }
         .onOpenURL { url in if ProtectedArchive.isProtected(url) { window.unlock([url]) } }

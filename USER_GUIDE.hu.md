@@ -66,6 +66,7 @@ A fájlkezelés, a keresés, a képkonvertálás és a titkosítás teljes egés
 - A Mac gépek közötti [szinkronizálás](#szinkronizálás-a-mac-gépek-között) alapesetben ki van kapcsolva. Bekapcsolva a program egyetlen fájlt ír az Ön iCloud Drive-jába, ezt a macOS tölti fel.
 - A Markdown-dokumentumok távoli képeit letiltja, amíg egyenként be nem tölti őket.
 - A [Git menü](#git) **Push** és **Pull** parancsa a tároló szerveréhez kapcsolódik, de csak akkor, ha Ön kiadja.
+- Az [iPhone-hozzáférés](#iphone-hozzáférés) alapesetben ki van kapcsolva. Bekapcsolva az iPhone közvetlenül, a saját hálózatán belül kapcsolódik a Machez; semmi nem megy át az interneten, és a program csak a magánhálózati című eszközöknek válaszol.
 
 ## A felület
 
@@ -766,6 +767,34 @@ Csatlakoztassa a telefont USB-kábellel, és oldja fel. A program csak akkor olv
 - **Képernyőfotók:** minden PNG, valamint az, aminek a nevében szerepel a „screenshot” szó.
 - **HEIC konvertálása JPG-be:** bekapcsolva a HEIC-fotók JPG-ként kerülnek a célmappába, a készítés dátumával és a GPS-adatokkal együtt. A telefonon az eredeti HEIC marad. Ha egy kép nem konvertálható, HEIC formátumban érkezik meg, és az állapotsor jelzi. Alapból ki van kapcsolva, és a program megjegyzi a választást.
 
+### iPhone-hozzáférés
+
+A Mac fájljait az iPhone-ján is megnézheti, kábel nélkül, és az App Store-ból sem kell semmit telepítenie. Mesterjelszó kell hozzá (Beállítások → Védelem).
+
+**Beállítás, iPhone-onként egyszer:**
+
+1. A Macen kapcsolja be a **Beállítások → iPhone-hozzáférés → A Mac böngészése iPhone-ról** kapcsolót. Ha a macOS megkérdezi, hogy a Finder Plus fogadhat-e bejövő kapcsolatokat, engedélyezze.
+2. Kattintson a **Tanúsítvány küldése…** gombra, és küldje át a tanúsítványt az iPhone-ra AirDroppal. Ebből ismeri fel az iPhone a Macet, így a jelszó és a fájlok titkosítva utaznak.
+3. Az iPhone-on telepítse itt: Beállítások → Általános → VPN- és eszközfelügyelet, majd kapcsolja be itt: Beállítások → Általános → Infó → Trust-tanúsítványok beállításai.
+4. Olvassa be a lapon látható kódot az iPhone Kamerájával. A Safariban koppintson a Megosztás, majd a **Főképernyőhöz adás** lehetőségre. Ezután úgy nyílik meg, mint egy alkalmazás.
+
+**Az iPhone-on** adja meg a mesterjelszót. Az oldalsáv kedvenceit, helyeit és meghajtóit látja, ugyanabban a sorrendben.
+
+- A mappák **⋯** gombja a Lista és az Ikonok nézet között vált, rendezi a mappát, és megjeleníti a Macen. A felső mező név szerint szűri a mappát.
+- A képek (a HEIC is), videók, zenék, PDF-ek és szövegek az iPhone-on nyílnak meg. A képet két ujjal vagy dupla koppintással nagyíthatja, és húzással léphet a következőre. A Word-, Excel-, Pages- és hasonló dokumentumoknak az első oldala látszik, a szövegfájloknak az első 512 KB-ja.
+- A **Megosztás…** az iPhone-ra menti vagy egy másik alkalmazásnak adja át a fájlt, 200 MB-ig.
+- A **Megnyitás a Macen** a Macen, a szokásos alkalmazásában nyitja meg a dokumentumot. Alkalmazás, szkript, archívum, lemezkép és webes hivatkozás nem nyitható meg az iPhone-ról; ezekhez a **Megjelenítés a Macen** használható, amely új lapon mutatja meg az elemet a Finder Plusban.
+
+**Mi védett, és hogyan?**
+
+- Csak olvas. Az iPhone-ról semmi nem módosítható, helyezhető át, nevezhető át vagy törölhető.
+- A rejtett fájlok, a Könyvtár és a Finder Plus adatai nem látszanak. A jelszóval védett elemek zárolva maradnak.
+- Az iPhone 30 perc tétlenség után zárolódik, 12 óra után pedig mindenképpen. Az iPhone-on a lakat azonnal zárol, a beállításokban az **Összes zárolása** minden iPhone-t zárol. A mesterjelszó megváltoztatása ugyanezt teszi.
+- Öt hibás jelszó után várni kell a következő próbálkozásig, minden alkalommal tovább.
+- A tanúsítvány csak ehhez a Machez tartozik, és csak helyi hálózati címekre érvényes. A kulcsa soha nem hagyja el a Macet. Ha már nem használja az iPhone-hozzáférést, törölje a tanúsítványt az iPhone-on: Beállítások → Általános → VPN- és eszközfelügyelet.
+
+A Macnek ébren kell lennie, futó Finder Plusszal, az iPhone-nal azonos hálózatban. A vendéghálózatokon és egyes munkahelyi hálózatokon az eszközök nem érik el egymást.
+
 ### Hálózati szerverek
 
 A **⇧⌘K** SMB-, AFP- vagy NFS-szerverhez csatlakozik, például `smb://szerver.local/megosztás` címmel. Az `smb://` előtag nélkül írt címet a program SMB-megosztásnak veszi. A **Közeli szerverek felderítése** a helyi hálózaton hirdetett SMB-szervereket keresi meg. A jelszót a macOS Kulcskarika tárolja, ha ezt kéri. Nevet és jelszót a címbe ne írjon: a program az ilyen címet elutasítja. Ha egy korábbi verzió mentett ilyet, a program törli belőle a jelszót, de a régi mentésekben még benne lehet, ezért érdemes a szerveren megváltoztatni. Egy mentett szerver eltávolítása a jelszavát is törli a Kulcskarikáról. A szervert a sorában lévő **⏏** gombbal választhatja le. A funkció béta állapotú, és a **Beállítások → Funkciók** lapon elrejthető.
@@ -850,7 +879,7 @@ A gép típusát, chipjét, memóriáját, macOS-verzióját, működési idejé
 
 ## Beállítások és adatkezelés
 
-A beállítások (**⌘,**) hét lapon vannak: Általános, Megjelenés, Ablak és lapok, Funkciók, Védelem, Billentyűparancsok, Támogatás.
+A beállítások (**⌘,**) nyolc lapon vannak: Általános, Megjelenés, Ablak és lapok, Funkciók, Védelem, iPhone-hozzáférés, Billentyűparancsok, Támogatás.
 
 | Beállítás | Hol? | Megjegyzés |
 | --- | --- | --- |
@@ -882,6 +911,7 @@ A beállítások (**⌘,**) hét lapon vannak: Általános, Megjelenés, Ablak �
 | iPhone | Funkciók | Csatlakoztatott iPhone keresése és megjelenítése az oldalsávon |
 | AirDrop | Funkciók | Az AirDrop megjelenítése az oldalsávon. Kikapcsolva a fejlécben és a menükben továbbra is ott van |
 | Ejtőpolc megnyitása a notchnál | Funkciók | Notchos Macen az egér vagy a húzott fájlok notchhoz mozgatása megnyitja a polcot. Alapból kikapcsolva |
+| A Mac böngészése iPhone-ról | iPhone-hozzáférés | Alapesetben ki van kapcsolva; lásd [iPhone-hozzáférés](#iphone-hozzáférés) |
 | Lapsáv helye és stílusa | Ablak és lapok | Felül vagy az oldalsávban; a felső lapok Liquid Glass, Finder vagy Klasszikus (macOS Sequoia) stílusúak |
 
 ### Szinkronizálás a Mac gépek között
@@ -891,7 +921,7 @@ A **Beállítások → Általános → Szinkronizálás az iCloud Drive-on át**
 | Közös | Gépenként külön marad |
 | --- | --- |
 | Kedvencek és sorrendjük, a címkék beállításai (színek, elrejtett címkék, sorrend, a programban létrehozott és törölt címkék), munkaterületek a jegyzeteikkel és weboldalaikkal, mentett elrendezések, kitűzött mappák | Nyitott lapok, előzmények, gyűjtemények, védett elemek és jelszavak, a fájlokon lévő címkék |
-| A Megjelenés lap minden beállítása | Hálózati szerverek, mappaszinkronok, választott alkalmazások, nyelv, ablakbeállítások |
+| A Megjelenés lap minden beállítása | Hálózati szerverek, mappaszinkronok, választott alkalmazások, nyelv, ablakbeállítások, iPhone-hozzáférés |
 | A Kezdőlap: widgetek, gyorsjegyzet, visszaszámláló, órák, időjárás városa, beépített háttér | Saját háttérkép |
 
 - **Bekapcsolás a második gépen:** ha az iCloudban már vannak beállítások, a program előbb rákérdez. A megjelenést és a Kezdőlapot onnan veszi át, a kedvencek, a címkék, a munkaterületek és az elrendezések mindkét gépről megmaradnak. Ha egy címkének mindkét helyen van színe, az iCloudban lévő marad. Két eltérő gyorsjegyzetet összefűz.
@@ -914,6 +944,7 @@ Minden a `~/Library/Application Support/Finder Plus` mappában van.
 | Protection/master-key.json | A titkosított mesterkulcs, azaz a helyreállítási rekord |
 | Protection/collections.fpvault | A Privát széf |
 | Collections/ | A többi rekordgyűjtemény |
+| iPhone Access/authority.json | A tanúsítvány, amelyről az iPhone-ok felismerik ezt a Macet, és a kulcsa. Ne adja ki senkinek. Ha törli, minden iPhone-t újra be kell állítani |
 
 Ha a store.json megsérül, a program félreteszi `store.corrupt-…` néven, és alapbeállításokkal indul. Biztonsági mentéshez a teljes mappát érdemes elmenteni. Egy korai verzió `Files/store.json` fájlban lévő beállításait a program magától átveszi.
 
@@ -971,6 +1002,8 @@ A legtöbb meglepő eredmény mögött hiányzó engedély, a Spotlight indexe v
 | A Kuka nem jelenik meg a tárhelytisztításban | A program nem olvashatja a Kukát, vagy a Kuka üres | Adjon Teljes lemezhozzáférést, majd indítsa újra a programot |
 | A szinkron után a törölt fájl megmaradt a célban | A szinkron sosem töröl a célból | Törölje kézzel |
 | A szkript megnyitáskor lefutott | Ez a megnyitás alapértelmezett működése | Kapcsolja ki a Szkriptek futtatása megnyitáskor beállítást, vagy használja a Szkript szerkesztése parancsot |
+| Az iPhone nem éri el a Macet | A Mac alszik, nem fut a Finder Plus, vagy más hálózaton vannak | Ébressze fel a Macet, és ellenőrizze mindkettő Wi-Fi-hálózatát. Ha a név nem működik, használja a számokból álló címet: **Beállítások → iPhone-hozzáférés** |
+| A Safari szerint a kapcsolat nem privát | A tanúsítvány nincs telepítve az iPhone-on, vagy nincs bekapcsolva | Végezze el az [iPhone-hozzáférés](#iphone-hozzáférés) 2. és 3. lépését |
 | A RAR nem csomagolható ki | A formátum nem támogatott | Használjon külön kicsomagolót |
 
 **Elveszhet fájl a tárhelytisztítás miatt?** A Kuka kategórián kívül minden visszahozható, amíg a Kukát ki nem üríti. Mielőtt ürítené, nézze át a Telepítők kategóriát, mert az előre ki van jelölve.
@@ -992,6 +1025,6 @@ Ez a szakasz fejlesztőknek szól. Az összes tesztet a `./Scripts/test_all.sh` 
 | `./Scripts/test_file_tools.sh` | Csoportos átnevezés, képek konvertálása és fájlméret |
 | `./Scripts/test_file_operations.sh` | Vágólap, egyesítés, visszavonás és újra, Kuka, archívumok, zárolás és jogosultságok |
 | `./Scripts/test_browsing.sh` | Rendezés, fájltípusok, mappák listázása és frissítése, mappaméretek, helyek neve, ikonméretek, Markdown-blokkok, emlékek és a fordítások fájljai |
-| `./Scripts/test_unit.sh` | Fájlműveletek, mentett beállítások és ablakállapot, vizsgálatok és formázás, ablakműveletek és keresés |
+| `./Scripts/test_unit.sh` | Fájlműveletek, mentett beállítások és ablakállapot, vizsgálatok és formázás, ablakműveletek és keresés, iPhone-hozzáférés |
 
-A `test_unit.sh` egyetlen csoportot is futtathat: írja utána az `Operations`, `State`, `Tools` vagy `Feature` nevet. A `KNOWN` szóval kezdődő sor ismert, még nyitott hibát jelez.
+A `test_unit.sh` egyetlen csoportot is futtathat: írja utána az `Operations`, `State`, `Tools`, `Feature` vagy `Phone` nevet. A `KNOWN` szóval kezdődő sor ismert, még nyitott hibát jelez.

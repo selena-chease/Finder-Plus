@@ -7,6 +7,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case windowTabs
     case features
     case protection
+    case phone
     case shortcuts
     case support
 
@@ -19,6 +20,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .windowTabs: return "macwindow"
         case .features: return "square.grid.2x2.fill"
         case .protection: return "lock.shield.fill"
+        case .phone: return "iphone"
         case .shortcuts: return "keyboard.fill"
         case .support: return "heart.fill"
         }
@@ -31,6 +33,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .windowTabs: return Theme.blue
         case .features: return Theme.teal
         case .protection: return Theme.green
+        case .phone: return Theme.blue
         case .shortcuts: return Theme.orange
         case .support: return Theme.red
         }
@@ -44,6 +47,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .windowTabs: return store.t("settings.windowTabs")
         case .features: return L("Features")
         case .protection: return L("Protection")
+        case .phone: return L("iPhone Access")
         case .shortcuts: return store.t("settings.shortcuts")
         case .support: return store.t("Support")
         }
@@ -160,6 +164,8 @@ struct SettingsView: View {
                     featuresPane
                 case .protection:
                     ProtectionSettingsTab()
+                case .phone:
+                    PhoneAccessSettingsTab { selectedSection = .protection }
                 case .shortcuts:
                     shortcutsPane
                 case .support:

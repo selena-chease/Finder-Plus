@@ -66,6 +66,7 @@ File management, search, image conversion and encryption run entirely on your Ma
 - [Sync between your Macs](#sync-between-your-macs) is off by default. When it is on, the app writes a single file to your iCloud Drive, which macOS uploads.
 - Remote images in Markdown documents are blocked until you load them one by one.
 - **Push** and **Pull** in the [Git menu](#git) connect to the server of the repository, only when you choose them.
+- [iPhone Access](#iphone-access) is off by default. When it is on, your iPhone connects to the Mac directly in your own network; nothing goes through the internet, and the app answers only to devices with a private network address.
 
 ## The interface
 
@@ -766,6 +767,34 @@ Connect the phone with a USB cable and unlock it. The app reads the contents of 
 - **Screenshots:** every PNG, plus anything with “screenshot” in its name.
 - **Convert HEIC to JPG:** when on, HEIC photos are saved in the destination as JPG, with the date taken and the GPS data. The original HEIC stays on the phone. If a picture can't be converted, it arrives as HEIC and the status line says so. It is off by default, and the app remembers your choice.
 
+### iPhone Access
+
+See the files of your Mac on your iPhone, without a cable and without installing anything from the App Store. It needs a master password (Settings → Protection).
+
+**To set it up, once for each iPhone:**
+
+1. On the Mac, turn on **Settings → iPhone Access → Browse this Mac from an iPhone**. If macOS asks whether Finder Plus may accept incoming connections, allow it.
+2. Click **Send Certificate…** and send the certificate to the iPhone with AirDrop. It lets the iPhone recognize your Mac, so that the password and the files travel encrypted.
+3. On the iPhone, install it under Settings → General → VPN & Device Management, then turn it on under Settings → General → About → Certificate Trust Settings.
+4. Scan the code on the page with the Camera of the iPhone. In Safari, tap Share, then **Add to Home Screen**. From then on, it opens like an app.
+
+**On the iPhone,** enter the master password. You see the favorites, locations and drives of the sidebar, in the same order.
+
+- **⋯** in a folder switches between List and Icons, sorts the folder, and shows it on the Mac. The field at the top filters the folder by name.
+- Pictures (HEIC too), movies, music, PDFs and text open on the iPhone. Enlarge a picture with two fingers or a double tap, and swipe to the next one. Of Word, Excel, Pages and similar documents you see the first page, and of a text file the first 512 KB.
+- **Share…** saves a file to the iPhone or gives it to another app, up to 200 MB.
+- **Open on Mac** opens a document on the Mac in its usual app. Apps, scripts, archives, disk images and web links can't be opened from the iPhone; for these there is **Show in Finder Plus on Mac**, which shows the item in a new tab.
+
+**What is protected, and how:**
+
+- It only reads. Nothing can be changed, moved, renamed or deleted from the iPhone.
+- Hidden files, the Library and the data of Finder Plus are not shown. Items protected with a password stay locked.
+- An iPhone is locked after 30 minutes without use, and after 12 hours in any case. The padlock on the iPhone locks it at once, and **Lock All** in Settings locks every iPhone. Changing the master password does the same.
+- After five wrong passwords you have to wait before the next try, longer each time.
+- The certificate belongs to this Mac only, and it is valid only for addresses in local networks. Its key never leaves the Mac. If you stop using iPhone Access, remove the certificate on the iPhone under Settings → General → VPN & Device Management.
+
+The Mac has to be awake, with Finder Plus running, in the same network as the iPhone. Networks for guests, and some at work, don't let devices reach each other.
+
 ### Network servers
 
 **⇧⌘K** connects to an SMB, AFP or NFS server, with an address such as `smb://server.local/share`. An address without `smb://` in front is taken as an SMB share. **Discover Nearby Servers** looks for SMB servers advertised on the local network. The password is stored in the macOS Keychain if you ask for it. Don't put a name and password in the address: the app rejects such addresses. If an earlier version saved one, the app removes the password from it, but older backups can still contain it, so it is best to change that password on the server. Removing a saved server also removes its password from the Keychain. Disconnect a server with the **⏏** button in its row. The feature is in beta and can be hidden in **Settings → Features**.
@@ -850,7 +879,7 @@ Shows the model, chip, memory, macOS version, uptime, battery health, disk, disp
 
 ## Settings and data
 
-Settings (**⌘,**) has seven pages: General, Appearance, Window & Tabs, Features, Protection, Shortcuts and Support.
+Settings (**⌘,**) has eight pages: General, Appearance, Window & Tabs, Features, Protection, iPhone Access, Shortcuts and Support.
 
 | Setting | Where? | Note |
 | --- | --- | --- |
@@ -883,6 +912,7 @@ Settings (**⌘,**) has seven pages: General, Appearance, Window & Tabs, Feature
 | iPhone | Features | Looks for a connected iPhone and shows it in the sidebar |
 | AirDrop | Features | Shows AirDrop in the sidebar. When off, it is still in the header and the menus |
 | Open Drop Shelf at the notch | Features | On a Mac with a notch: moving the mouse or dragging files to the notch opens the shelf. Off by default |
+| Browse this Mac from an iPhone | iPhone Access | Off by default; see [iPhone Access](#iphone-access) |
 
 ### Sync between your Macs
 
@@ -891,7 +921,7 @@ The switch **Settings → General → Sync through iCloud Drive** keeps your Mac
 | Shared | Kept separately on each Mac |
 | --- | --- |
 | Favorites and their order, tag settings (colors, hidden tags, order, tags created or deleted in the app), workspaces with their notes and webpages, saved layouts, pinned folders | Open tabs, recent items, collections, protected items and passwords, the tags on your files |
-| Every setting on the Appearance page | Network servers, folder syncs, chosen applications, language, window settings |
+| Every setting on the Appearance page | Network servers, folder syncs, chosen applications, language, window settings, iPhone Access |
 | Home: widgets, Quick Note, countdown, clocks, weather city, built-in backdrop | Your own backdrop picture |
 
 - **Turning it on on the second Mac:** if there are already settings in iCloud, the app asks first. The appearance and Home are taken from there, and the favorites, tags, workspaces and layouts of both Macs are kept. If a tag has a color in both places, the one in iCloud stays. Two different Quick Notes are joined together.
@@ -914,6 +944,7 @@ Everything is in the folder `~/Library/Application Support/Finder Plus`.
 | Protection/master-key.json | The encrypted master key, that is, the recovery record |
 | Protection/collections.fpvault | The Private Vault |
 | Collections/ | The other record collections |
+| iPhone Access/authority.json | The certificate that iPhones recognize this Mac by, and its key. Don't give it to anyone. If you delete it, every iPhone has to be set up again |
 
 If store.json is damaged, the app sets it aside as `store.corrupt-…` and starts with the default settings. For a backup, it is best to save the whole folder. Settings from an early version, in `Files/store.json`, are taken over automatically.
 
@@ -971,6 +1002,8 @@ Most surprising results are caused by a missing permission, the Spotlight index 
 | The Trash does not appear in Free Up Space | The app can't read the Trash, or the Trash is empty | Grant Full Disk Access, then restart the app |
 | After a sync, a deleted file is still in the target | A sync never deletes from the target | Delete it manually |
 | A script ran when it was opened | This is what opening a script does by default | Turn off Run scripts when opened, or use Edit Script |
+| The iPhone can't reach the Mac | The Mac is asleep, Finder Plus isn't running, or they are in different networks | Wake the Mac and check the Wi-Fi of both. If the name doesn't work, use the address with numbers under **Settings → iPhone Access** |
+| Safari says the connection is not private | The certificate isn't installed on the iPhone, or isn't turned on | Do steps 2 and 3 of [iPhone Access](#iphone-access) |
 | A RAR file can't be extracted | The format is not supported | Use a separate extraction tool |
 
 **Can I lose files because of Free Up Space?** Everything except the Trash category can be brought back until you empty the Trash. Before you empty it, check the Installers category, because it is selected in advance.
@@ -992,6 +1025,6 @@ This section is for developers. Run everything with `./Scripts/test_all.sh`, or 
 | `./Scripts/test_file_tools.sh` | Batch rename, image conversion and file size |
 | `./Scripts/test_file_operations.sh` | Clipboard, merging, undo and redo, Trash, archives, locks and permissions |
 | `./Scripts/test_browsing.sh` | Sorting, file kinds, folder listings and refreshes, folder sizes, location names, icon sizes, Markdown blocks, memories and the translation files |
-| `./Scripts/test_unit.sh` | File operations, saved settings and window state, scanners and formatting, window actions and search |
+| `./Scripts/test_unit.sh` | File operations, saved settings and window state, scanners and formatting, window actions and search, iPhone Access |
 
-`test_unit.sh` can also run a single suite: add `Operations`, `State`, `Tools` or `Feature`. A line starting with `KNOWN` is a confirmed bug that is still open.
+`test_unit.sh` can also run a single suite: add `Operations`, `State`, `Tools`, `Feature` or `Phone`. A line starting with `KNOWN` is a confirmed bug that is still open.
