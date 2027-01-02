@@ -730,6 +730,7 @@ import Foundation
         state.weatherCity = WeatherCity.presets[3]
         state.iCloudSync = true
         state.phoneAccess = true
+        state.phoneShares = [PhoneShare(path: "/Volumes/USB", volume: "A"), PhoneShare(path: "/Users/a")]
         state.syncAutomations = [SyncAutomation(name: "s", source: "/a", target: "/b", lastResult: SyncResult(date: Date(timeIntervalSince1970: 1), copied: 2, error: "e"))]
         return state
     }
@@ -858,7 +859,7 @@ import Foundation
         AppStore().flushState()
         let first = try fields(JSONDecoder().decode(PersistedState.self, from: Data(contentsOf: url)))
         let keep: Set = ["folderBookmarks", "tagSeedPaths", "tagColors", "deletedTags", "createdTags", "networkServers", "workspaces", "collections",
-                         "homeNote", "syncAutomations", "phoneCopies",
+                         "homeNote", "syncAutomations", "phoneShares", "phoneCopies",
                          "fullDiskAccessDeclined", "persistedTabs", "activeTabIndex"]
         let wrong = all.filter { reset[$0] != (keep.contains($0) ? saved[$0] : first[$0]) }.sorted()
         Unit.check("AS-15", wrong.isEmpty, wrong)

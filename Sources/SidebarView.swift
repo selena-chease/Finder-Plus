@@ -348,7 +348,7 @@ struct SidebarView: View {
     private var networkIDs: [String] {
         visible("network", store.networkServers.map { "saved:" + $0.id.uuidString } + unlistedDiscoveredServers.map { "discovered:" + $0.id })
     }
-    private var toolIDs: [String] { visible("tools", ["clean", "spacelens", "sync", "history", "droparea", "packages", "agents", "about"]) }
+    private var toolIDs: [String] { visible("tools", ["clean", "spacelens", "sync", "history", "droparea", "sharing", "packages", "agents", "about"]) }
 
     // MARK: Rename and remove
 
@@ -404,6 +404,7 @@ struct SidebarView: View {
         case "sync": return store.t("Synchronization")
         case "history": return store.t("History")
         case "droparea": return store.t("Drop Area")
+        case "sharing": return L("Sharing")
         case "agents": return store.t("AI Agents")
         default: return store.t("sidebar.aboutMac")
         }
@@ -702,6 +703,7 @@ struct SidebarView: View {
                     DropAreaCount()
                 }
             }
+        case "sharing": nav(.sharing) { SidebarLabel(label("tools", "sharing", L("Sharing")), symbol: PhoneSharingView.symbol) }
         case "agents": nav(.aiAgents) { SidebarLabel(label("tools", "agents", store.t("AI Agents")), symbol: "cpu") }
         default: nav(.aboutMac) { SidebarLabel(label("tools", "about", store.t("sidebar.aboutMac")), symbol: "desktopcomputer") }
         }

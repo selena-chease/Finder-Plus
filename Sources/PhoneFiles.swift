@@ -14,8 +14,8 @@ struct PhonePlace: Codable, Equatable {
     var symbol: String
 }
 
-/// The folders the phone can reach: those of the sidebar, with all that is in
-/// them. Hidden files and folders, such as the Library and `.ssh`, are left
+/// The folders the phone can reach, which `PhoneSharing` names, with all that is
+/// in them. Hidden files and folders, such as the Library and `.ssh`, are left
 /// out, as the app itself leaves them out unless asked.
 struct PhoneScope {
     private let roots: [String]
@@ -40,7 +40,7 @@ struct PhoneScope {
     private func item(at path: String, followingAlias: Bool) -> URL? {
         guard path.hasPrefix("/"), !path.contains("\0"), let real = Self.real(path),
               !denied.contains(where: { Self.isInside(real.lowercased(), $0) }),
-              roots.contains(where: { Self.isInside(real, $0) && Self.isVisible(real, below: $0) }) else { return nil }
+              roots.contains(where: { Self.isInside(real, $0) && Self.isOnDrive(real, of: $0) && Self.isVisible(real, below: $0) }) else { return nil }
         let url = URL(fileURLWithPath: real)
         guard (try? url.resourceValues(forKeys: [.isAliasFileKey, .isRegularFileKey])).map({ $0.isAliasFile == true && $0.isRegularFile == true }) == true
         else { return url }
@@ -50,6 +50,11 @@ struct PhoneScope {
 
     private static func isInside(_ path: String, _ folder: String) -> Bool {
         path == folder || path.hasPrefix(folder.hasSuffix("/") ? folder : folder + "/")
+    }
+
+    /// The startup disk leads to the other drives as well, and once more to all of its own files. Those are not part of it.
+    private static func isOnDrive(_ path: String, of root: String) -> Bool {
+        root != "/" || !["/volumes", "/system/volumes"].contains { isInside(path.lowercased(), $0) }
     }
 
     /// Whether nothing on the way from the folder to the item is hidden.

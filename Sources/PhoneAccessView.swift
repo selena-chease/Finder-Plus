@@ -45,6 +45,17 @@ struct PhoneAccessSettingsTab: View {
                     }
                 }
             }
+            PanelCard(padding: 14) {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Shared drives and folders").font(.system(size: 13, weight: .medium))
+                        Text(store.phoneShares == nil ? "Everything in the sidebar" : "Only what you chose")
+                            .font(.caption).foregroundStyle(Theme.secondary)
+                    }
+                    Spacer()
+                    Button("Choose…") { access.showSharing() }
+                }
+            }
             if access.status == .on { setUp }
             Text("The iPhone has to be in the same network as the Mac, and Finder Plus has to be running. A phone is locked after 30 minutes without use. The Library and other hidden files are not shown.")
                 .font(.caption).foregroundStyle(Theme.tertiary)

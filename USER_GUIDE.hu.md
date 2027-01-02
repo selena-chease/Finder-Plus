@@ -778,7 +778,7 @@ A Mac fájljait az iPhone-ján is megnézheti, kábel nélkül, és az App Store
 3. Az iPhone-on telepítse itt: Beállítások → Általános → VPN- és eszközfelügyelet, majd kapcsolja be itt: Beállítások → Általános → Infó → Trust-tanúsítványok beállításai.
 4. Olvassa be a lapon látható kódot az iPhone Kamerájával. A Safariban koppintson a Megosztás, majd a **Főképernyőhöz adás** lehetőségre. Ezután úgy nyílik meg, mint egy alkalmazás, azzal az ikonnal, amely a Finder Plusé akkor a Macen. Ha később másikat szeretne, távolítsa el a Főképernyőről, és adja hozzá újra.
 
-**Az iPhone-on** adja meg a mesterjelszót. Az oldalsáv kedvenceit, helyeit és meghajtóit látja, ugyanabban a sorrendben.
+**Az iPhone-on** adja meg a mesterjelszót. Az oldalsáv kedvenceit, helyeit és meghajtóit látja, ugyanabban a sorrendben, vagy csak azokat, amelyeket [megosztásra kiválasztott](#megosztás).
 
 - A felülete a Fájlok appéhoz hasonlít, a Mac mappa- és fájlikonjaival. Az első oldalon egy címre koppintva az alatta lévő rész összecsukható.
 - A mappák **⋯** gombja a Lista és az Ikonok nézet között vált, rendezi a mappát, és megjeleníti a Macen. A felső mező név szerint szűri a mappát.
@@ -801,6 +801,17 @@ A Mac fájljait az iPhone-ján is megnézheti, kábel nélkül, és az App Store
 - A tanúsítvány csak ehhez a Machez tartozik, és csak helyi hálózati címekre érvényes. A kulcsa soha nem hagyja el a Macet. Ha már nem használja az iPhone-hozzáférést, törölje a tanúsítványt az iPhone-on: Beállítások → Általános → VPN- és eszközfelügyelet.
 
 A Macnek ébren kell lennie, futó Finder Plusszal, az iPhone-nal azonos hálózatban. A vendéghálózatokon és egyes munkahelyi hálózatokon az eszközök nem érik el egymást.
+
+#### Megosztás
+
+Az oldalsávban az **Eszközök** alatti **Megosztás** határozza meg, mely meghajtókat és mappákat láthatja az iPhone. Ugyanezt az oldalt nyitja meg a **Beállítások → iPhone-hozzáférés → Kiválasztás…** gomb is. A változások azonnal érvényesek, az éppen feloldott iPhone-on is.
+
+- Kezdetben az oldalsávon lévő minden elem meg van osztva, a később csatlakoztatott meghajtók is. Az indítólemez egésze nincs.
+- Amint átállít egy kapcsolót, csak az lesz megosztva, ami be van kapcsolva. A később csatlakoztatott meghajtók ekkor nem látszanak, amíg be nem kapcsolja őket. **Az oldalsáv teljes megosztása** visszaállítja a kezdeti állapotot.
+- A megosztott mappával minden meg van osztva, ami benne van. Egy megosztott mappán belüli mappánál az **Ennek része: „…”** felirat látszik, és a kapcsolója nem állítható át. Ha például csak a Dokumentumokat szeretné megosztani, kapcsolja ki a saját mappáját, és kapcsolja be a Dokumentumokat.
+- A **Mappa hozzáadása…** olyan mappát oszt meg, amely nincs az oldalsávon. Mappákat az oldalra is ejthet. Ezek a **További mappák** alatt jelennek meg, ahol az **✕** szünteti meg a megosztásukat.
+- A megosztott meghajtó akkor is a listán marad **Nincs csatlakoztatva** felirattal, amikor nincs a gépben. Az alkalmazás magát a meghajtót ismeri fel, így egy másik, azonos nevű meghajtó nem lesz helyette megosztva. Szervereknél és annál a néhány meghajtónál, amelynek nincs azonosítója, ez nem működik; ezeket a nevük alapján ismeri fel.
+- A rejtett fájlok, a Könyvtár és a Finder Plus adatai soha nem látszanak, akkor sem, ha a teljes indítólemezt megosztja.
 
 ### Hálózati szerverek
 
@@ -895,7 +906,7 @@ A beállítások (**⌘,**) nyolc lapon vannak: Általános, Megjelenés, Ablak 
 | Szkriptek futtatása megnyitáskor | Általános | Alapesetben be van kapcsolva; kikapcsolva a szkript a szerkesztőben nyílik meg |
 | Letöltések mappa | Általános | A rendrakásra és a widgetre hat, a tárhelytisztításra nem |
 | Szinkronizálás az iCloud Drive-on át | Általános | Alapesetben ki van kapcsolva; lásd [Szinkronizálás a Mac gépek között](#szinkronizálás-a-mac-gépek-között) |
-| Alaphelyzetbe állítás | Általános | A szinkronizálást is kikapcsolja. A kedvencek, címkék, hálózati szerverek, munkaterületek, gyűjtemények, jegyzetek és szinkronok megmaradnak |
+| Alaphelyzetbe állítás | Általános | A szinkronizálást is kikapcsolja. A kedvencek, címkék, hálózati szerverek, munkaterületek, gyűjtemények, jegyzetek, szinkronok és a [Megosztás](#megosztás) alatti választása megmaradnak |
 | Téma és kiemelőszín | Megjelenés | Sötét, világos vagy a rendszert követő téma; a rendszer színe (alapértelmezés), kész vagy egyéni szín |
 | Mappaikonok | Megjelenés | Liquid Glass (alapértelmezés) vagy Hagyományos Finder |
 | Alkalmazásikon | Megjelenés | Hét változat: Finder Plus, Üvegmappa, Éjfél, Naplemente, Smaragd, Fájlok, világos és Fájlok, sötét |
@@ -919,6 +930,7 @@ A beállítások (**⌘,**) nyolc lapon vannak: Általános, Megjelenés, Ablak 
 | AirDrop | Funkciók | Az AirDrop megjelenítése az oldalsávon. Kikapcsolva a fejlécben és a menükben továbbra is ott van |
 | Ejtőpolc megnyitása a notchnál | Funkciók | Notchos Macen az egér vagy a húzott fájlok notchhoz mozgatása megnyitja a polcot. Alapból kikapcsolva |
 | A Mac böngészése iPhone-ról | iPhone-hozzáférés | Alapesetben ki van kapcsolva; lásd [iPhone-hozzáférés](#iphone-hozzáférés) |
+| Megosztott meghajtók és mappák | iPhone-hozzáférés | A [Megosztás](#megosztás) oldalt nyitja meg |
 | Lapsáv helye és stílusa | Ablak és lapok | Felül vagy az oldalsávban; a felső lapok Liquid Glass, Finder vagy Klasszikus (macOS Sequoia) stílusúak |
 
 ### Szinkronizálás a Mac gépek között

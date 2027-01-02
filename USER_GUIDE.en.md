@@ -778,7 +778,7 @@ See the files of your Mac on your iPhone, without a cable and without installing
 3. On the iPhone, install it under Settings → General → VPN & Device Management, then turn it on under Settings → General → About → Certificate Trust Settings.
 4. Scan the code on the page with the Camera of the iPhone. In Safari, tap Share, then **Add to Home Screen**. From then on, it opens like an app, with the icon that Finder Plus has on the Mac at that time. To change it later, remove the app from the Home Screen and add it again.
 
-**On the iPhone,** enter the master password. You see the favorites, locations and drives of the sidebar, in the same order.
+**On the iPhone,** enter the master password. You see the favorites, locations and drives of the sidebar, in the same order, or only those you [chose to share](#sharing).
 
 - It looks much like the Files app, with the folder and file icons of your Mac. Tap a title on the first page to fold up its section.
 - **⋯** in a folder switches between List and Icons, sorts the folder, and shows it on the Mac. The field at the top filters the folder by name.
@@ -801,6 +801,17 @@ See the files of your Mac on your iPhone, without a cable and without installing
 - The certificate belongs to this Mac only, and it is valid only for addresses in local networks. Its key never leaves the Mac. If you stop using iPhone Access, remove the certificate on the iPhone under Settings → General → VPN & Device Management.
 
 The Mac has to be awake, with Finder Plus running, in the same network as the iPhone. Networks for guests, and some at work, don't let devices reach each other.
+
+#### Sharing
+
+**Sharing** under **Tools** in the sidebar sets which drives and folders the iPhone can see. **Settings → iPhone Access → Choose…** opens the same page. Changes apply at once, also on an iPhone that is unlocked at the moment.
+
+- At first, everything in the sidebar is shared, also drives you connect later. The startup disk as a whole is not.
+- As soon as you change a switch, only what is turned on is shared. Drives you connect later then stay private until you turn them on. **Share Everything in Sidebar** returns to the first state.
+- A shared folder is shared with everything in it. A folder that is in a shared one shows **Included in “…”**, and its switch can't be changed. To share only Documents, for example, turn off your home folder and turn on Documents.
+- **Add Folder…** shares a folder that isn't in the sidebar. You can also drop folders on the page. They are listed under **Other Folders**, where **✕** stops sharing them.
+- A shared drive stays on the list as **Not connected** while it is away. The app recognizes the drive itself, so another drive with the same name isn't shared in its place. This doesn't work for servers and for the few drives that have no identifier; these are recognized by their name.
+- Hidden files, the Library and the data of Finder Plus are never shown, even if you share the whole startup disk.
 
 ### Network servers
 
@@ -895,7 +906,7 @@ Settings (**⌘,**) has eight pages: General, Appearance, Window & Tabs, Feature
 | Run scripts when opened | General | On by default; when off, scripts open in the editor |
 | Downloads folder | General | Affects tidying and the widget, but not Free Up Space |
 | Sync through iCloud Drive | General | Off by default; see [Sync between your Macs](#sync-between-your-macs) |
-| Reset to defaults | General | Also turns sync off. Favorites, tags, network servers, workspaces, collections, notes and syncs are kept |
+| Reset to defaults | General | Also turns sync off. Favorites, tags, network servers, workspaces, collections, notes, syncs and what you chose under [Sharing](#sharing) are kept |
 | Theme and accent color | Appearance | A dark or light theme, or one that follows the system; the system color (default), a preset or a custom color |
 | Folder icons | Appearance | Liquid Glass (default) or Traditional Finder |
 | App icon | Appearance | Seven versions: Finder Plus, Glass Folder, Midnight, Sunset, Emerald, Files Light and Files Dark |
@@ -920,6 +931,7 @@ Settings (**⌘,**) has eight pages: General, Appearance, Window & Tabs, Feature
 | AirDrop | Features | Shows AirDrop in the sidebar. When off, it is still in the header and the menus |
 | Open Drop Shelf at the notch | Features | On a Mac with a notch: moving the mouse or dragging files to the notch opens the shelf. Off by default |
 | Browse this Mac from an iPhone | iPhone Access | Off by default; see [iPhone Access](#iphone-access) |
+| Shared drives and folders | iPhone Access | Opens the [Sharing](#sharing) page |
 
 ### Sync between your Macs
 

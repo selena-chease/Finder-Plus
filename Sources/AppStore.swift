@@ -195,6 +195,7 @@ struct PersistedState: Codable {
     var syncAutomations: [SyncAutomation]?
     var iCloudSync: Bool?
     var phoneAccess: Bool?
+    var phoneShares: [PhoneShare]?
 }
 
 @MainActor
@@ -328,6 +329,10 @@ final class AppStore: ObservableObject {
 
     /// An iPhone in the same network can browse the files, after the master password. Off until asked for.
     @Published var phoneAccess = false { didSet { save() } }
+    /// What was chosen on the Sharing page. Nil until then: everything in the sidebar.
+    @Published var phoneShares: [PhoneShare]? { didSet { save() } }
+    /// The page Settings shows when it opens.
+    @Published var requestedSettings: SettingsSection?
     /// Shares favorites, workspaces, layouts, the appearance and the Home page through iCloud Drive.
     @Published var iCloudSync = false {
         didSet {
@@ -344,6 +349,8 @@ final class AppStore: ObservableObject {
     @Published private(set) var cachedVolumes: [URL] = []
     /// Those of them that are drives of this Mac, and not a server's.
     private(set) var localVolumes: Set<String> = []
+    /// What tells a drive from another one at the same path, where macOS knows it.
+    @Published private(set) var volumeIDs: [String: String] = [:]
     /// The paths of the drives that can be ejected.
     @Published private(set) var ejectableVolumes: Set<String> = []
     /// Goes up whenever the drives were looked up, also when they are still the same.
@@ -492,6 +499,7 @@ final class AppStore: ObservableObject {
         syncAutomations = state.syncAutomations ?? []
         iCloudSync = state.iCloudSync ?? false
         phoneAccess = state.phoneAccess ?? false
+        phoneShares = state.phoneShares
     }
 
     /// AirDrop had a row with this name under Locations up to 1.4. What is left of
@@ -520,6 +528,8 @@ final class AppStore: ObservableObject {
         // Written or set up by hand, and gone for good otherwise.
         state.homeNote = current.homeNote
         state.syncAutomations = current.syncAutomations
+        // Without it, turning iPhone Access on again would share more than before.
+        state.phoneShares = current.phoneShares
         // Records rather than settings.
         state.phoneCopies = current.phoneCopies
         state.fullDiskAccessDeclined = current.fullDiskAccessDeclined
@@ -569,7 +579,11 @@ final class AppStore: ObservableObject {
             let folders = Self.standardFolders.filter { FileManager.default.fileExists(atPath: $0.path) }
             let ejectable = Set(vols.filter { (try? $0.resourceValues(forKeys: URLResourceValues.ejectKeys))?.canEject == true }.map(\.path))
             let local = Set(vols.filter { (try? $0.resourceValues(forKeys: [.volumeIsLocalKey]))?.volumeIsLocal != false }.map(\.path))
+            let ids = Dictionary(vols.compactMap { url in (try? url.resourceValues(forKeys: [.volumeUUIDStringKey]))?.volumeUUIDString.map { (url.path, $0) } },
+                                 uniquingKeysWith: { first, _ in first })
             await MainActor.run {
+                // First, so that no drive is listed with the identifier of another one.
+                if self.volumeIDs != ids { self.volumeIDs = ids }
                 self.cachedVolumes = vols
                 if self.localVolumes != local { self.localVolumes = local }
                 if self.ejectableVolumes != ejectable { self.ejectableVolumes = ejectable }
@@ -666,6 +680,7 @@ final class AppStore: ObservableObject {
         state.syncAutomations = syncAutomations
         state.iCloudSync = iCloudSync
         state.phoneAccess = phoneAccess
+        state.phoneShares = phoneShares
         return state
     }
 
@@ -768,6 +783,13 @@ final class AppStore: ObservableObject {
             return paths.map { moved($0) ?? $0 }
         }
         if let paths = rebase(customLocationPaths) { customLocationPaths = paths }
+        if let shares = phoneShares, shares.contains(where: { moved($0.path) != nil }) {
+            phoneShares = shares.map { share in
+                guard let path = moved(share.path) else { return share }
+                // A renamed drive isn't listed under its new name yet.
+                return PhoneShare(path: path, volume: PhoneShare.drive(of: path).flatMap { volumeIDs[$0] ?? share.volume })
+            }
+        }
         // The row of an added location keeps its place, name and icon.
         func movedRow(_ id: String) -> String? {
             id.hasPrefix("custom:") ? moved(String(id.dropFirst(7))).map { "custom:" + $0 } : nil
@@ -1020,6 +1042,7 @@ final class AppStore: ObservableObject {
         case .history: return t("History")
         case .airDrop: return t("AirDrop")
         case .dropArea: return t("Drop Area")
+        case .sharing: return L("Sharing")
         case .iphone: return t("Your iPhone")
         case .vault(let id): return collections.first { $0.id == id }.map { L10n.ui($0.name) } ?? L("Collections")
         case .workspace(let id): return workspaces.first { $0.id == id }?.name ?? t("Workspaces")
@@ -1043,6 +1066,7 @@ final class AppStore: ObservableObject {
         // macOS offers no symbol with the sign of AirDrop.
         case .airDrop: return "dot.radiowaves.left.and.right"
         case .dropArea: return DropAreaView.symbol
+        case .sharing: return PhoneSharingView.symbol
         case .iphone: return "iphone"
         case .vault(let id): return collections.first { $0.id == id }?.symbol
         case .workspace: return "square.stack.3d.up"

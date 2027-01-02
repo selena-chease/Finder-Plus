@@ -459,6 +459,8 @@ struct DetailView: View {
             AirDropView(tray: window.airDrop)
         case .dropArea:
             DropAreaView()
+        case .sharing:
+            PhoneSharingView()
         case .allTags:
             AllTagsView()
         case .vault(let id):

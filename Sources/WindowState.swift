@@ -17,6 +17,7 @@ enum SidebarItem: Hashable {
     case history
     case airDrop
     case dropArea
+    case sharing
     case vault(UUID)
     case workspace(UUID)
     case folder(String)
@@ -43,6 +44,7 @@ enum SidebarItem: Hashable {
         case .history: return "history"
         case .airDrop: return "airdrop"
         case .dropArea: return "droparea"
+        case .sharing: return "sharing"
         case .allTags: return "tags"
         case .iphone: return "iphone"
         case .vault(let id): return "collection:" + id.uuidString
@@ -62,7 +64,7 @@ enum SidebarItem: Hashable {
             }
             return
         }
-        let pages: [SidebarItem] = [.smartDownloads, .smartClean, .packages, .aiAgents, .spaceLens, .sync, .aboutMac, .history, .airDrop, .dropArea, .allTags, .iphone]
+        let pages: [SidebarItem] = [.smartDownloads, .smartClean, .packages, .aiAgents, .spaceLens, .sync, .aboutMac, .history, .airDrop, .dropArea, .sharing, .allTags, .iphone]
         guard let page = pages.first(where: { $0.pageID == pageID }) else { return nil }
         self = page
     }
@@ -447,7 +449,7 @@ final class WindowState: ObservableObject {
                     tab.ensureVisiblePanesLoaded()
                     persistTabs()
                 }
-            case .smartDownloads, .smartClean, .packages, .aiAgents, .spaceLens, .sync, .aboutMac, .history, .airDrop, .dropArea,
+            case .smartDownloads, .smartClean, .packages, .aiAgents, .spaceLens, .sync, .aboutMac, .history, .airDrop, .dropArea, .sharing,
                  .vault, .workspace, .allTags, .iphone, .markdown:
                 ensurePageTab()
             }

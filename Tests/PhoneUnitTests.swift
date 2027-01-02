@@ -28,6 +28,7 @@ import UniformTypeIdentifiers
         try await router(in: root.appendingPathComponent("router"))
         try await server(in: root.appendingPathComponent("server"))
         try settings(in: root.appendingPathComponent("settings"))
+        try sharing(in: root.appendingPathComponent("sharing"))
         try webApp()
         try fm.removeItem(at: root)
         Unit.finish()
@@ -452,6 +453,86 @@ import UniformTypeIdentifiers
             && !home.sections.flatMap(\.places).contains { $0.path == removed.path }, home)
         Unit.check("PH-71 not the whole disk, nor the app's own files", scope.item(at: "/etc/hosts") == nil && scope.item(at: "/usr/bin") == nil
             && scope.item(at: folder.appendingPathComponent("store.json").path) == nil)
+    }
+
+    // MARK: Sharing
+
+    @MainActor static func sharing(in folder: URL) throws {
+        // Another drive gets the path of one with the same name, and a shared one may get another path.
+        let usb = PhoneShare(path: "/Volumes/USB", volume: "A"), photos = PhoneShare(path: "/Volumes/USB/Photos/2026", volume: "A")
+        let server = PhoneShare(path: "/Volumes/Server")
+        Unit.check("PH-90 its own drive", usb.located(among: ["/Volumes/USB": "A"]) == "/Volumes/USB" && photos.located(among: ["/Volumes/USB": "A"]) == photos.path
+            && server.located(among: ["/Volumes/Server": nil]) == server.path && PhoneShare(path: "/Users/a").located(among: [:]) == "/Users/a")
+        Unit.check("PH-91 not another drive of that name", usb.located(among: ["/Volumes/USB": "B"]) == nil && photos.located(among: ["/Volumes/USB": "B"]) == nil
+            && usb.located(among: ["/Volumes/USB": nil]) == nil && server.located(among: ["/Volumes/Server": "B"]) == nil && usb.located(among: [:]) == nil
+            && server.located(among: [:]) == nil && usb.located(among: ["/Volumes/USB 2": "B"]) == nil)
+        Unit.check("PH-92 the same drive elsewhere", usb.located(among: ["/Volumes/USB": "B", "/Volumes/USB 1": "A"]) == "/Volumes/USB 1"
+            && photos.located(among: ["/Volumes/USB": "B", "/Volumes/USB 1": "A"]) == "/Volumes/USB 1/Photos/2026")
+
+        // The startup disk, without the drives and the second way to its own files.
+        let disk = PhoneScope(roots: [URL(fileURLWithPath: "/")], denied: [])
+        let refused = ["/Volumes", "/System/Volumes", "/System/Volumes/Data", "/System/Volumes/Data/Users", "/system/volumes/data/Users", "/private/etc/hosts", "/etc/hosts", "/usr/bin"]
+        Unit.check("PH-93 the startup disk", disk.item(at: "/") != nil && disk.item(at: "/Applications") != nil && disk.item(at: "/Users") != nil
+            && refused.allSatisfy { disk.item(at: $0) == nil }, refused.filter { disk.item(at: $0) != nil })
+
+        let home = fm.homeDirectoryForCurrentUser
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        let documents = try file("Documents/a.txt", in: home).deletingLastPathComponent(), inside = try file("Documents/Work/b.txt", in: home).deletingLastPathComponent()
+        // The folder of the tests is in the test home, which is shared as a whole.
+        let beside = home.deletingLastPathComponent().appendingPathComponent("sharing-" + UUID().uuidString)
+        defer { try? fm.removeItem(at: beside) }
+        let outside = try file("Outside/c.txt", in: beside).deletingLastPathComponent(), extra = try file("Extra/d.txt", in: beside).deletingLastPathComponent()
+        let loose = try file("loose.txt", in: home)
+        let support = folder.appendingPathComponent("support")
+        try fm.createDirectory(at: support, withIntermediateDirectories: true)
+        let store = AppStore(support: support, cloudDrive: folder, home: home.path)
+        store.customLocationPaths = [outside.path]
+        store.folderBookmarks = [FolderBookmark(name: "Docs", path: documents.path)]
+        func sees(_ url: URL) -> Bool { PhoneAccess.scope(of: store).item(at: url.path) != nil }
+        func row(_ path: String) -> PhoneSharing.Row? { PhoneSharing.sections(of: store).flatMap(\.rows).first { $0.path == path } }
+        func first() -> [PhonePlace] { PhoneAccess.home(of: store).within(PhoneAccess.scope(of: store)).sections.flatMap(\.places) }
+
+        Unit.check("PH-94 everything in the sidebar at first", store.phoneShares == nil && sees(loose) && sees(outside) && !sees(extra)
+            && row(home.path)?.share != nil && row(outside.path)?.share != nil && row("/").map { $0.share == nil } ?? true)
+        let within = PhoneSharing.look(at: PhoneSharing.sections(of: store).flatMap(\.rows), own: support).within
+        Unit.check("PH-94 what is in a shared folder", within[documents.path] == row(home.path)?.name && within[home.path] == nil && within[outside.path] == nil, within)
+
+        PhoneSharing.set(home.path, shared: false, in: store)
+        Unit.check("PH-95 off, with what is in it", !sees(home) && !sees(loose) && !sees(documents) && !sees(inside) && sees(outside)
+            && !first().contains { $0.path == home.path || $0.path == documents.path }, first())
+        PhoneSharing.set(documents.path, shared: true, in: store)
+        Unit.check("PH-96 only a folder of it", sees(documents) && sees(inside) && !sees(home) && !sees(loose) && first().contains { $0.path == documents.path }
+            && !first().contains { $0.path == home.path }, first())
+        let later = try file("Later/e.txt", in: beside).deletingLastPathComponent()
+        store.customLocationPaths.append(later.path)
+        Unit.check("PH-97 what comes later stays private", !sees(later) && row(later.path) != nil && row(later.path)?.share == nil)
+
+        PhoneSharing.set(extra.path, shared: true, in: store)
+        Unit.check("PH-98 a folder that isn't in the sidebar", sees(extra) && first().contains { $0.path == extra.path }
+            && PhoneSharing.sections(of: store).last?.kind == .other && PhoneSharing.sections(of: store).last?.rows.map(\.path) == [extra.path])
+        let renamed = beside.appendingPathComponent("Renamed")
+        try fm.moveItem(at: extra, to: renamed)
+        store.moveNote(from: extra.path, to: renamed.path)
+        Unit.check("PH-98 follows a new name", sees(renamed) && !sees(extra))
+        store.phoneShares?.append(usb)
+        Unit.check("PH-99 a drive that isn't connected", row(usb.path)?.isConnected == false && !first().contains { $0.path == usb.path }
+            && PhoneSharing.sections(of: store).first { $0.kind == .drives }?.rows.last?.path == usb.path)
+        let chosenBefore = store.phoneShares
+        if let away = row(usb.path) { PhoneSharing.set(away, shared: false, in: store) }
+        Unit.check("PH-99 off while it isn't connected", store.phoneShares == chosenBefore?.dropLast() && row(usb.path) == nil)
+        store.phoneShares = chosenBefore
+
+        let chosen = store.phoneShares
+        store.flushState()
+        let again = AppStore(support: support, cloudDrive: folder, home: home.path)
+        let isKept = again.phoneShares == chosen
+        again.resetToDefaults()
+        Unit.check("PH-100 kept, also when the settings are reset", isKept && chosen?.count == 4 && again.phoneShares == chosen, chosen as Any)
+        for share in again.phoneShares ?? [] { PhoneSharing.remove(share, in: again) }
+        Unit.check("PH-101 nothing at all", again.phoneShares == [] && PhoneAccess.scope(of: again).item(at: home.path) == nil
+            && PhoneAccess.home(of: again).within(PhoneAccess.scope(of: again)).sections.isEmpty)
+        PhoneSharing.set(support.path, shared: true, in: again)
+        Unit.check("PH-102 never the app's own files", PhoneAccess.scope(of: again).item(at: support.path) == nil)
     }
 
     @MainActor static func webApp() throws {

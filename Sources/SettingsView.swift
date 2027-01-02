@@ -79,6 +79,11 @@ struct SettingsView: View {
         .background(Theme.windowBG)
         .background(HiddenWindowTitle())
         .tint(Theme.accent)
+        .onChange(of: store.requestedSettings, initial: true) { _, requested in
+            guard let requested else { return }
+            selectedSection = requested
+            store.requestedSettings = nil
+        }
     }
 
     private var settingsSidebar: some View {

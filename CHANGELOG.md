@@ -8,6 +8,7 @@
 - **Copy** puts a picture or text on the clipboard of the iPhone, **Copy to iPhone Files** saves a file on the iPhone, and **Share…** gives it to another app.
 - **Open on Mac** opens a document on the Mac, **Open on Mac with…** does so in the app you choose, and **Show in Finder Plus on Mac** shows it in a new tab.
 - On the Home Screen it has the icon you chose for Finder Plus on the Mac.
+- **Tools → Sharing** sets which drives and folders the iPhone can see. Until you change something there, everything in the sidebar is shared, other than the startup disk as a whole.
 - It only reads: nothing can be changed, moved or deleted from the iPhone. Hidden files and the Library are not shown.
 - The iPhone and the Mac talk to each other directly and encrypted, in the same network. An iPhone is locked after 30 minutes without use, and **Lock All** locks every iPhone at once.
 

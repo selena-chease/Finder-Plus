@@ -224,7 +224,7 @@ async function showHome() {
   const main = el('main', {});
   page.className = 'home';
   page.replaceChildren(el('header', {}, el('span', { class: 'gap' }), el('h1', {}, look.mac), roundButton('padlock', T('lock'), lockNow)), el('h1', { class: 'large' }, look.mac), main);
-  const fill = home => main.replaceChildren(...home.sections.map(section => {
+  const fill = home => main.replaceChildren(...(home.sections.length ? [] : [el('div', { class: 'message' }, el('p', {}, T('nothingShared')))]), ...home.sections.map(section => {
     const box = el('details', { open: !folded().includes(section.title) },
       el('summary', {}, el('h2', {}, section.title), icon('forward')),
       el('ul', { class: 'rows' }, ...section.places.map(place => el('li', {}, el('button', { type: 'button', onclick: () => openPlace(place) },

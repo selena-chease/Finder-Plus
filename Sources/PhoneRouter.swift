@@ -145,6 +145,11 @@ final class PhoneRouter: @unchecked Sendable {
     struct Home: Codable, Equatable {
         struct Section: Codable, Equatable { let title: String; let places: [PhonePlace] }
         let sections: [Section]
+
+        /// Without what the phone may not open.
+        func within(_ scope: PhoneScope) -> Home {
+            Home(sections: sections.map { .init(title: $0.title, places: $0.places.filter { scope.item(at: $0.path) != nil }) }.filter { !$0.places.isEmpty })
+        }
     }
 
     private struct Unlock: Codable { let password: String }

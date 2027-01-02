@@ -30,6 +30,8 @@ final class PhoneAccess: ObservableObject {
     private var windows: [WeakWindow] = []
     private struct WeakWindow { weak var window: WindowState?; weak var screen: NSWindow? }
     private var openWindow: (() -> Void)?
+    /// The next window shows the Sharing page.
+    private var opensSharing = false
 
     private var watching: Set<AnyCancellable> = []
     private var server: PhoneServer?
@@ -48,6 +50,10 @@ final class PhoneAccess: ObservableObject {
         windows.removeAll { $0.window == nil }
         if !windows.contains(where: { $0.window === window }) { windows.append(WeakWindow(window: window)) }
         self.openWindow = openWindow
+        if opensSharing {
+            opensSharing = false
+            window.selection = .sharing
+        }
         guard self.store == nil else { return }
         self.store = store
         gate.changed = { [weak self] in Task { @MainActor in self?.countPhones() } }
@@ -84,6 +90,18 @@ final class PhoneAccess: ObservableObject {
         }
         let order = NSApp.orderedWindows
         return open.min { (order.firstIndex(of: $0.screen) ?? .max) < (order.firstIndex(of: $1.screen) ?? .max) }
+    }
+
+    /// Shows the page where the shared folders are chosen.
+    func showSharing() {
+        if let (window, screen) = frontWindow {
+            window.openInOwnTab(.sharing)
+            if screen.isMiniaturized { screen.deminiaturize(nil) }
+            screen.makeKeyAndOrderFront(nil)
+        } else if let openWindow {
+            opensSharing = true
+            openWindow()
+        }
     }
 
     private func apply(isOn: Bool, hasPassword: Bool) {
@@ -190,33 +208,55 @@ final class PhoneAccess: ObservableObject {
             reveal: { await self.reveal($0) })
     }
 
-    private func home() -> PhoneRouter.Home {
-        store.map(Self.home) ?? PhoneRouter.Home(sections: [])
+    private func home() async -> PhoneRouter.Home {
+        guard let store else { return PhoneRouter.Home(sections: []) }
+        let home = Self.home(of: store)
+        guard store.phoneShares != nil else { return home }
+        let scope = await scope()
+        return await Task.detached { home.within(scope) }.value
     }
 
-    /// The rows of the sidebar that are folders or files, under their own names and in their own order.
-    static func home(of store: AppStore) -> PhoneRouter.Home {
-        func rows(_ group: String, _ places: [(id: String, name: String, path: String, symbol: String)]) -> [PhonePlace] {
-            let shown = places.filter { !store.isSidebarHidden(group, $0.id) }
-            return store.sidebarOrder(group, ids: shown.map(\.id)).compactMap { id in
-                shown.first { $0.id == id }.map {
-                    PhonePlace(name: group == "favorites" ? $0.name : store.sidebarLabel(group, id, default: $0.name), path: $0.path, symbol: $0.symbol)
-                }
-            }
+    /// A row of the sidebar that is a folder, a drive or a file.
+    struct Place { let id: String; let name: String; let path: String; let symbol: String }
+
+    /// The rows of the sidebar that are folders or files, under their own names. Also those removed from it.
+    static func places(of store: AppStore) -> (favorites: [Place], locations: [Place], drives: [Place]) {
+        func place(_ group: String, _ id: String, _ name: String, _ path: String, _ symbol: String) -> Place {
+            Place(id: id, name: group == "favorites" ? name : store.sidebarLabel(group, id, default: name), path: path, symbol: symbol)
         }
         let homeFolder = FileManager.default.homeDirectoryForCurrentUser
-        let favorites = store.showFavorites ? rows("favorites", store.folderBookmarks.map {
-            ("bookmark:" + $0.id.uuidString, $0.displayName, $0.path, symbol(URL(fileURLWithPath: $0.path)))
-        }) : []
-        var locations = [("home", homeFolder.displayName, homeFolder.path, "house")]
-        if let cloud = store.iCloudDrive { locations.append(("icloud", store.t("sidebar.iCloudDrive"), cloud.path, "cloud")) }
-        locations += store.userFolders.map { ("user:" + $0.path, $0.displayName, $0.path, symbol($0)) }
-        locations += store.customLocationPaths.map { ("custom:" + $0, URL(fileURLWithPath: $0).displayName, $0, "folder") }
-        let drives = store.volumes.filter { $0.path != "/" }.map { ("drive:" + $0.path, $0.displayName, $0.path, "drive") }
+        let favorites = store.folderBookmarks.map {
+            place("favorites", "bookmark:" + $0.id.uuidString, $0.displayName, $0.path, symbol(URL(fileURLWithPath: $0.path)))
+        }
+        var locations = [place("locations", "home", homeFolder.displayName, homeFolder.path, "house")]
+        if let cloud = store.iCloudDrive { locations.append(place("locations", "icloud", store.t("sidebar.iCloudDrive"), cloud.path, "cloud")) }
+        locations += store.userFolders.map { place("locations", "user:" + $0.path, $0.displayName, $0.path, symbol($0)) }
+        locations += store.customLocationPaths.map { place("locations", "custom:" + $0, URL(fileURLWithPath: $0).displayName, $0, "folder") }
+        let drives = store.volumes.map { place("drives", "drive:" + $0.path, $0.displayName, $0.path, "drive") }
+        return (favorites, locations, drives)
+    }
+
+    /// The first page of the phone: the sidebar in its own order, then what else was shared.
+    static func home(of store: AppStore) -> PhoneRouter.Home {
+        func rows(_ group: String, _ places: [Place]) -> [PhonePlace] {
+            let shown = places.filter { !store.isSidebarHidden(group, $0.id) }
+            return store.sidebarOrder(group, ids: shown.map(\.id)).compactMap { id in
+                shown.first { $0.id == id }.map { PhonePlace(name: $0.name, path: $0.path, symbol: $0.symbol) }
+            }
+        }
+        let places = places(of: store), shared = store.phoneShares == nil ? [] : PhoneSharing.paths(of: store)
+        let favorites = store.showFavorites ? rows("favorites", places.favorites) : []
+        let locations = rows("locations", places.locations)
+        let drives = rows("drives", places.drives.filter { $0.path != "/" || shared.contains("/") })
+        let listed = Set((favorites + locations + drives).map(\.path)), all = places.drives + places.locations + places.favorites
+        let others = shared.filter { !listed.contains($0) }.map { path in
+            let known = all.first { $0.path == path }, url = URL(fileURLWithPath: path)
+            return PhonePlace(name: known?.name ?? url.displayName, path: path, symbol: known?.symbol ?? symbol(url))
+        }
         return PhoneRouter.Home(sections: [
             .init(title: store.t("Favorites"), places: favorites),
-            .init(title: store.t("sidebar.locations"), places: rows("locations", locations)),
-            .init(title: L("Drives"), places: rows("drives", drives)),
+            .init(title: store.t("sidebar.locations"), places: locations + others.filter { $0.symbol != "drive" }),
+            .init(title: L("Drives"), places: drives + others.filter { $0.symbol == "drive" }),
         ].filter { !$0.places.isEmpty })
     }
 
@@ -232,18 +272,16 @@ final class PhoneAccess: ObservableObject {
         }
     }
 
-    private func scope() -> PhoneScope {
-        store.map(Self.scope) ?? PhoneScope(roots: [], denied: [])
+    private func scope() async -> PhoneScope {
+        guard let store else { return PhoneScope(roots: [], denied: []) }
+        let roots = PhoneSharing.roots(of: store), own = store.supportDir
+        // A server that doesn't answer must not hold up the app.
+        return await Task.detached { PhoneScope(roots: roots, denied: [own]) }.value
     }
 
-    /// What the sidebar leads to. The startup disk as a whole isn't included, and neither are the app's own files.
+    /// What is shared, without the app's own files.
     static func scope(of store: AppStore) -> PhoneScope {
-        var roots = [FileManager.default.homeDirectoryForCurrentUser] + store.userFolders
-        // The folders of apps in iCloud Drive are beside its own.
-        if let cloud = store.iCloudDrive { roots += [cloud, cloud.deletingLastPathComponent()] }
-        roots += store.volumes.filter { $0.path != "/" }
-        roots += (store.customLocationPaths + store.folderBookmarks.map(\.path)).filter { $0 != "/" }.map { URL(fileURLWithPath: $0) }
-        return PhoneScope(roots: roots, denied: [store.supportDir])
+        PhoneScope(roots: PhoneSharing.roots(of: store), denied: [store.supportDir])
     }
 
     private func texts() -> Data {
@@ -372,6 +410,7 @@ enum PhoneTexts {
             "retry": L("Try Again"),
             "filter": L("Filter this folder"),
             "empty": L("This folder is empty"),
+            "nothingShared": L("Nothing is shared. Choose drives and folders on the Mac, in Finder Plus under Tools → Sharing."),
             "noMatch": L("No matching items"),
             "view": L("View"),
             "list": L("List"),
