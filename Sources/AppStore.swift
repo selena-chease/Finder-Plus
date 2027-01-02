@@ -138,6 +138,7 @@ struct PersistedState: Codable {
     var darkBackground: String?
     var lightBackground: String?
     var themeAccent: UInt32?
+    var systemAccent: Bool?
     var folderIconStyle: String?
     var customLocationPaths: [String]?
     var sidebarGroupOrders: [String: [String]]?
@@ -219,7 +220,9 @@ final class AppStore: ObservableObject {
     @Published var lightBackground = LightWindowBackground.finder {
         didSet { WindowBackgroundPalette.shared.light = lightBackground; save() }
     }
-    @Published var themeAccent: UInt32 = Theme.defaultAccent { didSet { Theme.setAccent(themeAccent); save() } }
+    /// The accent color follows macOS, and `themeAccent` waits until it is turned off.
+    @Published var systemAccent = true { didSet { applyAccent(); save() } }
+    @Published var themeAccent: UInt32 = Theme.defaultAccent { didSet { applyAccent(); save() } }
     @Published var folderIconStyle = FolderIconStyle.glass {
         didSet { FolderIconSettings.shared.style = folderIconStyle; save() }
     }
@@ -385,13 +388,16 @@ final class AppStore: ObservableObject {
         }
         if let decoded { apply(decoded) }
         L10n.setActive(language: language)
-        Theme.setAccent(themeAccent)
+        applyAccent()
         isLoading = false
         syncTags()
         if networkServers.contains(where: \.needsCredentialCleanup) { save(immediately: true) }
         applyAppIcon()
         refreshSystemLocations()
         cloud.set(on: iCloudSync, atLaunch: true)
+        NotificationCenter.default.addObserver(forName: NSColor.systemColorsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.applyAccent() }
+        }
         let nc = NSWorkspace.shared.notificationCenter
         nc.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.refreshSystemLocations() }
@@ -426,6 +432,8 @@ final class AppStore: ObservableObject {
         appearance = state.appearance ?? "dark"
         darkBackground = state.darkBackground.flatMap(DarkWindowBackground.init) ?? .finder
         lightBackground = state.lightBackground.flatMap(LightWindowBackground.init) ?? .finder
+        // Settings saved before the system color could be chosen keep the color they have.
+        systemAccent = state.systemAccent ?? (state.themeAccent == nil)
         themeAccent = (state.themeAccent ?? Theme.defaultAccent) & 0xFFFFFF
         folderIconStyle = state.folderIconStyle.flatMap(FolderIconStyle.init) ?? .glass
         customLocationPaths = state.customLocationPaths ?? []
@@ -601,6 +609,7 @@ final class AppStore: ObservableObject {
         state.darkBackground = darkBackground.rawValue
         state.lightBackground = lightBackground.rawValue
         state.themeAccent = themeAccent
+        state.systemAccent = systemAccent
         state.folderIconStyle = folderIconStyle.rawValue
         state.customLocationPaths = customLocationPaths
         state.sidebarGroupOrders = sidebarGroupOrders
@@ -1150,6 +1159,8 @@ final class AppStore: ObservableObject {
         default: return NSAppearance(named: .darkAqua)
         }
     }
+
+    func applyAccent() { Theme.setAccent(systemAccent ? Theme.systemAccent : themeAccent) }
 
     /// Set on the app rather than with `preferredColorScheme`: going back to nil
     /// there leaves open windows in their old look until they are redrawn.

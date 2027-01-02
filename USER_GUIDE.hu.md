@@ -889,7 +889,7 @@ A beállítások (**⌘,**) nyolc lapon vannak: Általános, Megjelenés, Ablak 
 | Letöltések mappa | Általános | A rendrakásra és a widgetre hat, a tárhelytisztításra nem |
 | Szinkronizálás az iCloud Drive-on át | Általános | Alapesetben ki van kapcsolva; lásd [Szinkronizálás a Mac gépek között](#szinkronizálás-a-mac-gépek-között) |
 | Alaphelyzetbe állítás | Általános | A szinkronizálást is kikapcsolja. A kedvencek, címkék, hálózati szerverek, munkaterületek, gyűjtemények, jegyzetek és szinkronok megmaradnak |
-| Téma és kiemelőszín | Megjelenés | Sötét, világos vagy a rendszert követő téma; kész vagy egyéni szín |
+| Téma és kiemelőszín | Megjelenés | Sötét, világos vagy a rendszert követő téma; a rendszer színe (alapértelmezés), kész vagy egyéni szín |
 | Mappaikonok | Megjelenés | Liquid Glass (alapértelmezés) vagy Hagyományos Finder |
 | Alkalmazásikon | Megjelenés | Hét változat: Finder Plus, Üvegmappa, Éjfél, Naplemente, Smaragd, Fájlok, világos és Fájlok, sötét |
 | Ablakháttér | Megjelenés | Alapértelmezett, sötét vagy világos, a sötét és a világos témához külön |

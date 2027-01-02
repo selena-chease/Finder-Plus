@@ -143,7 +143,7 @@ enum CloudFields {
 
     static let settings: [Setting] = [
         setting("look.appearance", \.appearance), choice("look.darkBackground", \.darkBackground), choice("look.lightBackground", \.lightBackground),
-        setting("look.accent", \.themeAccent), choice("look.folderIcons", \.folderIconStyle), setting("look.iconSize", \.iconDensity),
+        setting("look.accent", \.themeAccent), setting("look.systemAccent", \.systemAccent), choice("look.folderIcons", \.folderIconStyle), setting("look.iconSize", \.iconDensity),
         Setting(key: "look.iconSpacing", read: { store, _ in encode(store.iconSpacing) }, write: { store, _, text in
             if let step = decode(Int.self, text), AppStore.iconSpacings.indices.contains(step), step != store.iconSpacing { store.iconSpacing = step }
         }),

@@ -304,6 +304,8 @@ enum Theme {
     static func motion(_ animation: Animation, reduce: Bool = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) -> Animation? {
         reduce ? nil : animation
     }
+    /// The accent color chosen in System Settings.
+    static var systemAccent: UInt32 { Color(nsColor: .controlAccentColor).hex }
     static func setAccent(_ hex: UInt32) { AccentPalette.shared.hex = hex & 0xFFFFFF }
     static let green = Color(hex: 0x30D158)
     static let yellow = Color(hex: 0xFFD60A)

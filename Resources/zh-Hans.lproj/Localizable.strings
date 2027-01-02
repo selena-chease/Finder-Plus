@@ -52,6 +52,7 @@
 "File Previews" = "文件预览";
 "Filled" = "填充";
 "Find…" = "查找…";
+"Follows the accent color of macOS" = "跟随 macOS 的强调色";
 "How files look in icon view: filled previews, or drawn as in Finder" = "图标视图中文件的外观：填充预览，或与“访达”相同";
 "Larger icons" = "放大图标";
 "Less space between icons" = "缩小图标间距";
@@ -185,6 +186,7 @@
 "Smaller icons" = "缩小图标";
 "Some items could not be deleted. They may be locked or in use:" = "部分项目无法删除，可能已锁定或正在使用：";
 "Space between icons" = "图标间距";
+"System color" = "系统颜色";
 "The Trash is already empty" = "废纸篓已是空的";
 "The folder is empty." = "文件夹为空。";
 "The folder “%@” was in no longer exists." = "“%@”原来所在的文件夹已不存在。";

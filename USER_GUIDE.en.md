@@ -889,7 +889,7 @@ Settings (**⌘,**) has eight pages: General, Appearance, Window & Tabs, Feature
 | Downloads folder | General | Affects tidying and the widget, but not Free Up Space |
 | Sync through iCloud Drive | General | Off by default; see [Sync between your Macs](#sync-between-your-macs) |
 | Reset to defaults | General | Also turns sync off. Favorites, tags, network servers, workspaces, collections, notes and syncs are kept |
-| Theme and accent color | Appearance | A dark or light theme, or one that follows the system; a preset or custom color |
+| Theme and accent color | Appearance | A dark or light theme, or one that follows the system; the system color (default), a preset or a custom color |
 | Folder icons | Appearance | Liquid Glass (default) or Traditional Finder |
 | App icon | Appearance | Seven versions: Finder Plus, Glass Folder, Midnight, Sunset, Emerald, Files Light and Files Dark |
 | Window background | Appearance | Default, dark or light, separately for the dark and the light theme |

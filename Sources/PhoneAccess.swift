@@ -246,7 +246,7 @@ final class PhoneAccess: ObservableObject {
 
     private func texts() -> Data {
         let language = (AppLanguage(rawValue: store?.language ?? "system") ?? .system).localeIdentifier
-        let accent = String(format: "#%06X", store?.themeAccent ?? Theme.defaultAccent)
+        let accent = String(format: "#%06X", AccentPalette.shared.hex)
         let values: [String: Any] = ["language": language, "accent": accent, "mac": ComputerInfo.displayName, "texts": PhoneTexts.all]
         return (try? JSONSerialization.data(withJSONObject: values, options: .sortedKeys)) ?? Data("{}".utf8)
     }

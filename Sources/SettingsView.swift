@@ -325,23 +325,27 @@ struct SettingsView: View {
 
                 Divider().overlay(Theme.hairline)
 
-                settingsRow("Accent color", subtitle: "Highlights active tabs, folders, and buttons") {
+                settingsRow(L("Accent color"), subtitle: store.systemAccent ? L("Follows the accent color of macOS") : L("Highlights active tabs, folders, and buttons")) {
                     HStack(spacing: 8) {
+                        Button { store.systemAccent = true } label: {
+                            Circle().fill(Color(nsColor: .controlAccentColor)).frame(width: 20, height: 20)
+                                .overlay(Image(systemName: "gearshape.fill").font(.system(size: 10)).foregroundStyle(Color(hex: Contrast.text(onFill: Theme.systemAccent))))
+                                .overlay(Circle().strokeBorder(store.systemAccent ? Theme.text : .clear, lineWidth: 2))
+                        }
+                        .buttonStyle(.plain)
+                        .help(L("System color"))
+                        .accessibilityLabel(L("System color"))
+                        .accessibilityAddTraits(store.systemAccent ? .isSelected : [])
                         ForEach([Theme.defaultAccent, 0x0A84FF, 0x30A46C, 0xE5484D, 0xF5A524, 0xD946A8] as [UInt32], id: \.self) { hex in
-                            Button { store.themeAccent = hex } label: {
+                            Button { chooseAccent(hex) } label: {
                                 Circle().fill(Color(hex: hex)).frame(width: 20, height: 20)
-                                    .overlay(Circle().strokeBorder(store.themeAccent == hex ? Theme.text : .clear, lineWidth: 2))
+                                    .overlay(Circle().strokeBorder(!store.systemAccent && store.themeAccent == hex ? Theme.text : .clear, lineWidth: 2))
                             }
                             .buttonStyle(.plain)
                         }
                         ColorPicker("", selection: Binding(
-                            get: { Color(hex: store.themeAccent) },
-                            set: { color in
-                                guard let rgb = NSColor(color).usingColorSpace(.sRGB) else { return }
-                                store.themeAccent = UInt32((rgb.redComponent * 255).rounded()) << 16
-                                    | UInt32((rgb.greenComponent * 255).rounded()) << 8
-                                    | UInt32((rgb.blueComponent * 255).rounded())
-                            }
+                            get: { Color(hex: store.systemAccent ? Theme.systemAccent : store.themeAccent) },
+                            set: { chooseAccent($0.hex) }
                         ), supportsOpacity: false)
                         .labelsHidden()
                     }
@@ -404,6 +408,11 @@ struct SettingsView: View {
                     .environmentObject(store)
             }
         }
+    }
+
+    private func chooseAccent(_ hex: UInt32) {
+        store.themeAccent = hex
+        store.systemAccent = false
     }
 
     private var darkBackgroundPicker: some View {

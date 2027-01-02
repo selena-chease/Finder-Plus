@@ -52,6 +52,7 @@
 "File Previews" = "Fájlelőnézetek";
 "Filled" = "Kitöltött";
 "Find…" = "Keresés…";
+"Follows the accent color of macOS" = "A macOS kiemelőszínét követi";
 "How files look in icon view: filled previews, or drawn as in Finder" = "A fájlok megjelenése ikonnézetben: kitöltött előnézet vagy a Finderben megszokott";
 "Larger icons" = "Nagyobb ikonok";
 "Less space between icons" = "Kisebb távolság az ikonok között";
@@ -185,6 +186,7 @@
 "Smaller icons" = "Kisebb ikonok";
 "Some items could not be deleted. They may be locked or in use:" = "Néhány elemet nem sikerült törölni. Lehet, hogy zároltak vagy használatban vannak:";
 "Space between icons" = "Ikonok közötti távolság";
+"System color" = "Rendszerszín";
 "The Trash is already empty" = "A Kuka már üres";
 "The folder is empty." = "A mappa üres.";
 "The folder “%@” was in no longer exists." = "A mappa, amelyben a(z) „%@” volt, már nem létezik.";

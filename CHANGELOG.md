@@ -35,6 +35,10 @@ Smoother switching:
 - The mark of the selected tab and of the selected view slides to its new place.
 - None of this makes you wait: you can click and type right away. With **Reduce motion** turned on, nothing slides or fades in when you switch.
 
+## System color, 2 January 2027
+
+- **Settings → Appearance → Accent color** starts with the system color, which follows the accent color chosen in **System Settings**. It is the default for new installations and after a reset. A color you already use stays.
+
 ## Drop Area page, 1 January 2027
 
 - New page: **Drop Area**, under **Tools** in the sidebar. It opens in a tab and shows the files held on the **Drop Shelf** in a list with room for many. Drop files anywhere on the page or choose them, then drag them where you need them, or copy them all at once.
