@@ -423,21 +423,24 @@ private struct FolderHierarchyMenuItems: View {
     return counts
 }
 
-/// The first tags as a row of dots, as in Finder. The inspector has all of them.
+/// The first tags as a row of dots, as in Finder, and a menu with all of them.
+/// `TagDotsRow` draws the row.
 struct TagDotsMenuItem: View {
     let urls: [URL]
     let browser: BrowserModel?
     @EnvironmentObject var store: AppStore
     @EnvironmentObject var window: WindowState
     @ObservedObject private var tagCatalog = FinderTagCatalog.shared
-    /// As many as Finder has in its menu.
-    static let limit = 7
+    /// As many as fit without making the menu wider.
+    static let limit = 10
+    static let dotSize: CGFloat = 20
 
     var body: some View {
         let counts = tagCounts(of: urls, in: browser ?? window.focusedBrowser)
-        let tags = store.tagsInOrder(tagCatalog.tags).filter { !store.isSidebarHidden("tags", $0.name) }.prefix(Self.limit)
+        let every = store.tagsInOrder(tagCatalog.tags)
+        let tags = every.filter { !store.isSidebarHidden("tags", $0.name) }.prefix(Self.limit)
         if !tags.isEmpty {
-            ControlGroup {
+            Menu("Tags") {
                 ForEach(tags) { tag in
                     let assigned = counts[tag.name] ?? 0, all = assigned == urls.count
                     Toggle(isOn: Binding(get: { all }, set: { _ in window.setTag(tag, enabled: !all, on: urls) })) {
@@ -445,20 +448,23 @@ struct TagDotsMenuItem: View {
                             Image(nsImage: Self.dot(FinderTag.color(for: tag.name).map { NSColor($0) }, mark: all ? "checkmark" : assigned > 0 ? "minus" : nil))
                         }
                     }
-                    .help(tag.name)
+                    // macOS 27 hides the pictures in menus that don't ask for them.
+                    .labelStyle(.titleAndIcon)
                 }
             }
-            .controlGroupStyle(.palette)
+        }
+        if !every.isEmpty {
+            Menu("All Tags") { FinderTagMenuItems(urls: urls, browser: browser, showsHidden: true) }
         }
     }
 
     /// A tag without a colour is a ring. The mark says that all of the items have the tag, or only some.
     static func dot(_ color: NSColor?, mark: String?) -> NSImage {
-        let image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
-            let circle = NSBezierPath(ovalIn: rect.insetBy(dx: 1.5, dy: 1.5))
+        let image = NSImage(size: NSSize(width: dotSize, height: dotSize), flipped: false) { rect in
+            let circle = NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1))
             if let color { color.setFill(); circle.fill() }
             else { NSColor.secondaryLabelColor.setStroke(); circle.stroke() }
-            let style = NSImage.SymbolConfiguration(pointSize: 8, weight: .bold)
+            let style = NSImage.SymbolConfiguration(pointSize: 10, weight: .bold)
                 .applying(.init(paletteColors: [color == nil ? .labelColor : .white]))
             if let mark, let symbol = NSImage(systemSymbolName: mark, accessibilityDescription: nil)?.withSymbolConfiguration(style) {
                 symbol.draw(in: NSRect(x: rect.midX - symbol.size.width / 2, y: rect.midY - symbol.size.height / 2,
@@ -486,6 +492,8 @@ extension WindowState {
 struct FinderTagMenuItems: View {
     let urls: [URL]
     var browser: BrowserModel?
+    /// Lists all of the tags at once, without "Show All".
+    var showsHidden = false
     @EnvironmentObject var store: AppStore
     @EnvironmentObject var window: WindowState
     @ObservedObject private var tagCatalog = FinderTagCatalog.shared
@@ -493,7 +501,7 @@ struct FinderTagMenuItems: View {
     var body: some View {
         let counts = tagCounts(of: urls, in: browser ?? window.focusedBrowser)
         let all = store.tagsInOrder(tagCatalog.tags)
-        let shown = all.filter { !store.isSidebarHidden("tags", $0.name) }
+        let shown = all.filter { showsHidden || !store.isSidebarHidden("tags", $0.name) }
         toggles(shown, counts)
         if all.isEmpty {
             Text("No Finder tags found")

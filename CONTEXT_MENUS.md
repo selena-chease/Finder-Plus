@@ -104,7 +104,11 @@ The three context menus as they are built now. Edit the lists: move, rename, add
 - ---
 - Share… *(the macOS share menu)*
 - ---
-- Tags: a row of colored dots *(the first seven tags; a tag without a color is a ring)*
+- Tags: a row of colored dots *(the first ten tags, with the name of the one under the pointer; a tag without a color is a ring)*
+- All Tags
+  - *every tag by name, also those hidden from the sidebar*
+  - ---
+  - Remove All Tags *(if the items have any)*
 - Customize Folder… *(emoji or symbol on the folder; macOS 26 or later)*
 - ---
 - Open in Terminal
@@ -163,7 +167,8 @@ The three context menus as they are built now. Edit the lists: move, rename, add
 - ---
 - Share… *(the macOS share menu)*
 - ---
-- Tags: a row of colored dots *(the first seven tags)*
+- Tags: a row of colored dots *(the first ten tags)*
+- All Tags *(as for folders)*
 - ---
 - Advanced Operations
   - Edit Script / Run in Terminal *(scripts only; whichever Open doesn't do)*

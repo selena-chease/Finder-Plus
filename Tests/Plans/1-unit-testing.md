@@ -593,7 +593,10 @@ No case here sends anything to the Trash.
 | CM-07 | Context menu of a folder's empty space | New Folder and New File, Paste, Show Info, the four submenus, Terminal and Editor, Finder, with a line between the groups | ✓ |
 | CM-08 | A choice in each of View, Sorting, Grouping and Panels there | Applied and ticked; grouping changes to icons | ✓ |
 | CM-09 | Context menu of a folder, and of two | The commands in their order and groups, with the row of tags; Rename 2 Items for two | ✓ |
-| CM-10 | A tag in the row that one of two folders has: choose it twice | Added to both, then removed from both; ticked only when all have it; at most seven tags | ✓ |
+| CM-10 | A tag in the row that one of two folders has: choose it twice | Added to both, then removed from both; ticked only when all have it; at most ten tags | ✓ |
+| CM-16 | The row of dots that is drawn in the menu | The name of the tag under the pointer, and “Tags” elsewhere; choosing a dot adds the tag to all items | ✓ |
+| CM-17 | All Tags, with a tag hidden from the sidebar | Lists the hidden tag with its state; the row leaves it out | ✓ |
+| CM-18 | The items of the open menu are made again | The row takes its place again | ✓ |
 | CM-11 | Paste on a folder, and on two | Copied into the folder; dimmed for two | ✓ |
 | CM-12 | Customize Folder with an emoji, a symbol and neither; text with and without emoji | Stored as Finder does and read back; removed; only the last emoji is taken | ✓ |
 | CM-13 | File › Selected Folders for one folder, two, a folder and a file, nothing | Tidy for one, Set Operations for two; not there with a file | ✓ |
