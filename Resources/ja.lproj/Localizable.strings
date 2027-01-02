@@ -52,6 +52,7 @@
 "File Previews" = "ファイルのプレビュー";
 "Filled" = "全面表示";
 "Find…" = "検索…";
+"Follows the accent color of macOS" = "macOSのアクセントカラーに合わせます";
 "How files look in icon view: filled previews, or drawn as in Finder" = "アイコン表示でのファイルの見た目：全面プレビューまたはFinderと同じ表示";
 "Larger icons" = "アイコンを大きく";
 "Less space between icons" = "アイコンの間隔を狭く";
@@ -185,6 +186,7 @@
 "Smaller icons" = "アイコンを小さく";
 "Some items could not be deleted. They may be locked or in use:" = "一部の項目を削除できませんでした。ロックされているか使用中の可能性があります：";
 "Space between icons" = "アイコンの間隔";
+"System color" = "システムカラー";
 "The Trash is already empty" = "ゴミ箱はすでに空です";
 "The folder is empty." = "フォルダは空です。";
 "The folder “%@” was in no longer exists." = "“%@”があったフォルダはもう存在しません。";

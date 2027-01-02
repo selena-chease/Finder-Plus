@@ -672,6 +672,7 @@ import Foundation
         state.lightBackground = LightWindowBackground.lightBeige.rawValue
         state.lightBackground = LightWindowBackground.lightBeige.rawValue
         state.themeAccent = 0x123456
+        state.systemAccent = true
         state.folderIconStyle = FolderIconStyle.finder.rawValue
         state.customLocationPaths = ["/custom"]
         state.sidebarGroupOrders = ["tools": ["b", "a"]]
@@ -781,6 +782,15 @@ import Foundation
             && old.tabBarPosition == "top" && old.language == "system" && old.themeAccent == Theme.defaultAccent
             && old.enabledWidgets == HomeWidgets.defaults && old.collections.isEmpty
             && !fm.enumeratorNames(support).contains { $0.hasPrefix("store.corrupt-") })
+
+        Unit.check("AS-14 the accent color follows macOS", old.systemAccent && AccentPalette.shared.hex == Theme.systemAccent)
+        var colored = PersistedState()
+        colored.themeAccent = 0x123456
+        try JSONEncoder().encode(colored).write(to: url)
+        let chosen = AppStore()
+        Unit.check("AS-14 a color chosen earlier stays", !chosen.systemAccent && AccentPalette.shared.hex == 0x123456)
+        chosen.systemAccent = true
+        Unit.check("AS-14 back to the system color", AccentPalette.shared.hex == Theme.systemAccent && chosen.themeAccent == 0x123456)
 
         try appIcon()
 

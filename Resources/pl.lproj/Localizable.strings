@@ -52,6 +52,7 @@
 "File Previews" = "Podglądy plików";
 "Filled" = "Wypełnione";
 "Find…" = "Znajdź…";
+"Follows the accent color of macOS" = "Używa koloru wyróżnienia systemu macOS";
 "How files look in icon view: filled previews, or drawn as in Finder" = "Wygląd plików w widoku ikon: wypełnione podglądy lub takie jak w Finderze";
 "Larger icons" = "Większe ikony";
 "Less space between icons" = "Mniejszy odstęp między ikonami";
@@ -185,6 +186,7 @@
 "Smaller icons" = "Mniejsze ikony";
 "Some items could not be deleted. They may be locked or in use:" = "Nie udało się usunąć niektórych elementów. Mogą być zablokowane lub używane:";
 "Space between icons" = "Odstęp między ikonami";
+"System color" = "Kolor systemowy";
 "The Trash is already empty" = "Kosz jest już pusty";
 "The folder is empty." = "Folder jest pusty.";
 "The folder “%@” was in no longer exists." = "Folder, w którym był element „%@”, już nie istnieje.";
