@@ -502,7 +502,7 @@ The context menus of files, folders and the empty space contain **Add to**: a ph
 
 ### Folders
 
-The context menu of a folder has a row of colored dots for the first seven tags of the **All Tags** page; a click adds or removes one. **Customize Folder…** puts an emoji or a symbol on the folder, which Finder shows too (macOS 26 or later). **Paste** puts the files of the clipboard into the folder.
+The context menu of a folder has a row of colored dots for the first ten tags of the **All Tags** page; a click adds or removes one. The name of the tag under the pointer is shown below the dots, and the **All Tags** submenu has the rest. **Customize Folder…** puts an emoji or a symbol on the folder, which Finder shows too (macOS 26 or later). **Paste** puts the files of the clipboard into the folder.
 
 **File → Selected Folders** contains Flat Copy, Set Operations and tidying the folder. **New Folder with Selection…** and **Protect Selection…** are in the **File** menu as well.
 
@@ -679,7 +679,7 @@ A scheduled sync overwrites older copies in the target without asking, as one st
 Finder Plus uses the tags of macOS, so a tag you add in Finder also appears here, and the other way round. The color is an exception: Finder Plus stores it separately, and it does not change in Finder.
 
 - Create a new tag from the **Tags** header in the sidebar or on the **All Tags** page, even without selecting a file. It appears in Finder once you add it to a file or folder.
-- Add or remove tags with the row of dots in the context menu or in the inspector. With several files selected, a checkmark means that all of them have the tag, and a dash means that only some do. A tag without a color is a ring. The row has the first seven tags of the **All Tags** page that are not hidden from the sidebar; the inspector has all of them.
+- Add or remove tags with the row of dots in the context menu or in the inspector. With several files selected, a checkmark means that all of them have the tag, and a dash means that only some do. A tag without a color is a ring. The row has the first ten tags of the **All Tags** page that are not hidden from the sidebar, and shows the name of the one under the pointer. The **All Tags** submenu below it and the inspector have all of them.
 - Click a tag in the sidebar to list every file that has it. The tag opens in the selected tab, and **Back** returns to the previous folder; a tag chosen on Home gets its own tab. The app uses the Spotlight index to find the files. The colored circles of all their tags are shown next to the items, except in List and Columns.
 - On a tag page you can work with files as you do in a folder. **⌘**, **⇧** or a dragged rectangle selects several items, and clicking empty space clears the selection. Dragging, copying, cutting, renaming, the context menu and the keys (arrow keys, Home, End, **Space**, **⌘A**, **⌘Y**, **⌘↓**) also work the same way. The context menu has two more commands at the end: **Show in Folder** and one that removes the tag. You can paste only into a folder listed there, because the page itself is not a folder.
 - A tag page has the same five views as a folder, chosen in the bar at the top or with **⌘1**–**⌘5**; tag pages remember theirs together. In Tree, a tagged file inside an open tagged folder is shown in that folder only. List shows each item on a card with its folder, size and date; **Show** opens that folder. The bar also sorts and groups the items. In Gallery, the bar under the preview shows where the file is.

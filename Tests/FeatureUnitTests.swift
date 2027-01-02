@@ -3665,20 +3665,20 @@ import UniformTypeIdentifiers
         await w.focusedBrowser.reload()
         store.sidebarGroupOrders["tags"] = ["CM tag"]
         let catalogued = await Unit.settle { FinderTagCatalog.shared.tags.contains { $0.name == "CM tag" } }
-        func layout(_ menu: NSMenu) -> [String] { menu.items.map { $0.isSeparatorItem ? "-" : $0.submenu?.presentationStyle == .palette ? "tags" : $0.title == "Rename…" ? "Rename" : $0.title } }
+        func layout(_ menu: NSMenu) -> [String] { menu.items.map { $0.isSeparatorItem ? "-" : $0.submenu.map(TagDotsRow.isRow) == true ? "tags" : $0.title == "Rename…" ? "Rename" : $0.title } }
         let customize = FolderBadge.isSupported ? ["Customize Folder…"] : []
         let whole = layout(itemMenu([a], w, store))
         let expected = ["Open", "Open in", "-", "Copy", "Cut", "Rename", "Duplicate", "Make Alias", "Compress", "Paste", "Move to Trash", "-", "Peek", "Quick Look", "Show Info", "Copy Path", "-",
-                        store.t("browser.share"), "-", "tags"] + customize + ["-", "Open in Terminal", "Open in Editor", "-", "Quick Actions", "Add to", "-", "Open in Finder"]
+                        store.t("browser.share"), "-", "tags", "All Tags"] + customize + ["-", "Open in Terminal", "Open in Editor", "-", "Quick Actions", "Add to", "-", "Open in Finder"]
         Unit.check("CM-09", catalogued && whole.map { $0.hasPrefix("Share") ? store.t("browser.share") : $0 } == expected
             && layout(itemMenu([a, b], w, store)) == whole.map { $0 == "Rename" ? "Rename 2 Items…" : $0 }, whole)
         let plain = itemMenu([text], w, store), ofFile = layout(plain)
         Unit.check("CM-02", ofFile.map { $0.hasPrefix("Share") ? store.t("browser.share") : $0 }
             == ["Open", "Open With", "-", "Copy", "Cut", "Rename", "Duplicate", "Make Alias", "Compress", "Move to Trash", "-", "Peek", "Quick Look", "Show Info", "Copy Path", "-",
-                store.t("browser.share"), "-", "tags", "-", "Advanced Operations", "Convert", "-", "Quick Actions", "Add to", "-", "Open in Finder"]
+                store.t("browser.share"), "-", "tags", "All Tags", "-", "Advanced Operations", "Convert", "-", "Quick Actions", "Add to", "-", "Open in Finder"]
             && submenu("Convert", of: plain)?.items.map(\.isEnabled) == [false, false], ofFile)
         func dots(_ urls: [URL]) -> NSMenu? {
-            let menu = itemMenu(urls, w, store).items.first { $0.submenu?.presentationStyle == .palette }?.submenu
+            let menu = itemMenu(urls, w, store).items.first { $0.submenu.map(TagDotsRow.isRow) == true }?.submenu
             menu?.update()
             return menu
         }
@@ -3689,6 +3689,51 @@ import UniformTypeIdentifiers
         if let menu = dots([a, b]), let index = menu.items.firstIndex(where: { $0.title == "CM tag" }) { menu.performActionForItem(at: index) }
         let taken = await Unit.settle { FinderTag.names(on: a).isEmpty && FinderTag.names(on: b).isEmpty }
         Unit.check("CM-10", before && given && taken && (dots([a])?.items.count ?? 0) <= TagDotsMenuItem.limit, [before, given, taken])
+
+        // The row that takes the place of the submenu, and the menu with all of the tags.
+        do {
+            let opened = itemMenu([a, b], w, store)
+            TagDotsRow.replaceTags(in: opened)
+            let row = opened.items.compactMap { $0.view as? TagDotsRow }.first
+            let first = row?.index(at: NSPoint(x: 24, y: 17)), rest = row?.shownName
+            let elements = row?.accessibilityChildren()?.compactMap { $0 as? NSAccessibilityElement } ?? []
+            Unit.check("CM-16 row", first == 0 && rest == "Tags" && elements.first?.accessibilityLabel() == "CM tag"
+                && !opened.items.contains { $0.submenu.map(TagDotsRow.isRow) == true }, [first as Any, rest as Any, elements.count])
+            func hover(_ x: CGFloat) -> String? {
+                guard let event = NSEvent.mouseEvent(with: .mouseMoved, location: row?.convert(NSPoint(x: x, y: 17), to: nil) ?? .zero, modifierFlags: [],
+                                                     timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 0, pressure: 0) else { return nil }
+                row?.mouseMoved(with: event)
+                return row?.shownName
+            }
+            let names = [hover(24), hover(5)]
+            Unit.check("CM-16 name", names == ["CM tag", "Tags"], names)
+            // SwiftUI makes the items again when the right-click changes the selection.
+            TagDotsRow.install()
+            let changing = itemMenu([a, b], w, store)
+            func rows() -> Int { changing.items.filter { $0.view is TagDotsRow && $0.submenu == nil }.count }
+            NotificationCenter.default.post(name: NSMenu.didBeginTrackingNotification, object: changing)
+            let atFirst = rows()
+            for item in itemMenu([a, b], w, store).items where item.submenu.map(TagDotsRow.isRow) == true {
+                let again = NSMenuItem(), tags = item.submenu
+                item.submenu = nil
+                again.submenu = tags
+                changing.addItem(again)
+            }
+            let later = rows()
+            NotificationCenter.default.post(name: NSMenu.didEndTrackingNotification, object: changing)
+            Unit.check("CM-18", atFirst == 1 && later == 2, [atFirst, later])
+            row?.choose(0)
+            let dotted = await Unit.settle { FinderTag.names(on: a) == ["CM tag"] && FinderTag.names(on: b) == ["CM tag"] }
+            Unit.check("CM-16 chosen", dotted, [FinderTag.names(on: a), FinderTag.names(on: b)])
+            store.hideSidebarItem("tags", "CM tag")
+            let full = itemMenu([a, b], w, store), every = submenu("All Tags", of: full)
+            every?.update()
+            let listedAll = every?.items.first { $0.title == "CM tag" }?.state == .on && every?.items.contains { $0.title == "Show All" } == false
+            Unit.check("CM-17", listedAll && dot([a, b]) == nil, every?.items.map(\.title) as Any)
+            store.showSidebarItem("tags", "CM tag")
+        }
+        for url in [a, b] { try FinderTag.removeAll(on: url) }
+        await w.focusedBrowser.reload()
         store.sidebarGroupOrders["tags"] = nil
         func paste(_ urls: [URL]) -> (NSMenu, Int)? {
             let menu = itemMenu(urls, w, store)

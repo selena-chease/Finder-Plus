@@ -40,6 +40,12 @@ Smoother switching:
 - The mark of the selected tab and of the selected view slides to its new place.
 - None of this makes you wait: you can click and type right away. With **Reduce motion** turned on, nothing slides or fades in when you switch.
 
+## Tags in the context menu, 2 January 2027
+
+- The dots are larger and closer together, so the row has the first ten tags instead of seven.
+- The name of the tag under the pointer is shown below the dots.
+- New submenu: **All Tags** lists every tag by name, also those hidden from the sidebar, and can remove all tags of the selected items.
+
 ## System color, 2 January 2027
 
 - **Settings → Appearance → Accent color** starts with the system color, which follows the accent color chosen in **System Settings**. It is the default for new installations and after a reset. A color you already use stays.

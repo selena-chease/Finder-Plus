@@ -13,6 +13,7 @@ struct FilesApp: App {
         // The app has tabs of its own. Those of macOS would add “Show Tab Bar” and
         // “Show All Tabs” to the View menu, which know nothing of them.
         NSWindow.allowsAutomaticWindowTabbing = false
+        TagDotsRow.install()
     }
 
     var body: some Scene {
