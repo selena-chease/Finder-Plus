@@ -21,10 +21,14 @@ struct PhoneScope {
     private let roots: [String]
     private let denied: [String]
 
+    /// Asks the disk for nothing yet.
     init(roots: [URL], denied: [URL]) {
-        self.roots = roots.compactMap { Self.real($0.path) }
-        self.denied = denied.map { (Self.real($0.path) ?? $0.path).lowercased() }
+        self.roots = roots.map(\.path)
+        self.denied = denied.map(\.path)
     }
+
+    /// Whether this is one of the folders itself, going by its name alone.
+    func names(_ path: String) -> Bool { roots.contains(path) && !denied.contains { Self.isInside(path.lowercased(), $0.lowercased()) } }
 
     /// The path without links and "..", or nil if nothing is there.
     private static func real(_ path: String) -> String? {
@@ -39,13 +43,24 @@ struct PhoneScope {
 
     private func item(at path: String, followingAlias: Bool) -> URL? {
         guard path.hasPrefix("/"), !path.contains("\0"), let real = Self.real(path),
-              !denied.contains(where: { Self.isInside(real.lowercased(), $0) }),
-              roots.contains(where: { Self.isInside(real, $0) && Self.isOnDrive(real, of: $0) && Self.isVisible(real, below: $0) }) else { return nil }
+              !denied.contains(where: { Self.isInside(real.lowercased(), (Self.real($0) ?? $0).lowercased()) }),
+              isShared(real, as: path) else { return nil }
         let url = URL(fileURLWithPath: real)
         guard (try? url.resourceValues(forKeys: [.isAliasFileKey, .isRegularFileKey])).map({ $0.isAliasFile == true && $0.isRegularFile == true }) == true
         else { return url }
         guard followingAlias, let target = try? URL(resolvingAliasFileAt: url, options: [.withoutUI, .withoutMounting]) else { return nil }
         return item(at: target.path, followingAlias: false)
+    }
+
+    /// The folders that seem to lead to the item come first. The others are on
+    /// other drives, maybe one that sleeps or a server that doesn't answer, and
+    /// are only asked if an item is reached through a link.
+    private func isShared(_ real: String, as path: String) -> Bool {
+        let near = roots.filter { Self.isInside(path, $0) || Self.isInside(real, $0) }
+        return (near + roots.filter { !near.contains($0) }).contains { root in
+            guard let root = Self.real(root) else { return false }
+            return Self.isInside(real, root) && Self.isOnDrive(real, of: root) && Self.isVisible(real, below: root)
+        }
     }
 
     private static func isInside(_ path: String, _ folder: String) -> Bool {

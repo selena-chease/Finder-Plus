@@ -146,9 +146,22 @@ final class PhoneRouter: @unchecked Sendable {
         struct Section: Codable, Equatable { let title: String; let places: [PhonePlace] }
         let sections: [Section]
 
-        /// Without what the phone may not open.
-        func within(_ scope: PhoneScope) -> Home {
-            Home(sections: sections.map { .init(title: $0.title, places: $0.places.filter { scope.item(at: $0.path) != nil }) }.filter { !$0.places.isEmpty })
+        /// Without what the phone may not open. A drive or server that doesn't
+        /// answer in time is only listed if it is shared itself.
+        func within(_ scope: PhoneScope, waiting limit: TimeInterval = 1) -> Home {
+            let paths = Set(sections.flatMap { $0.places.map(\.path) }), lock = NSLock(), all = DispatchGroup()
+            var answers: [String: Bool] = [:]
+            for path in paths {
+                DispatchQueue.global(qos: .userInitiated).async(group: all) {
+                    let isSeen = scope.item(at: path) != nil
+                    lock.withLock { answers[path] = isSeen }
+                }
+            }
+            _ = all.wait(timeout: .now() + limit)
+            let known = lock.withLock { answers }
+            return Home(sections: sections.map { section in
+                .init(title: section.title, places: section.places.filter { known[$0.path] ?? scope.names($0.path) })
+            }.filter { !$0.places.isEmpty })
         }
     }
 
@@ -182,10 +195,15 @@ final class PhoneRouter: @unchecked Sendable {
         headers["Content-Security-Policy"] = request.path.hasPrefix("/api/")
             // A file opened by its address is shown without being able to do anything.
             ? "sandbox; default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'"
-            : "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self'; connect-src 'self'; frame-src 'self'; "
-                + "manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+            : Self.policy(script: "'none'", style: "'none'")
         response.headers.merge(headers) { own, _ in own }
         return response
+    }
+
+    /// What a page of the web app may load and run.
+    static func policy(script: String, style: String) -> String {
+        "default-src 'none'; script-src \(script); style-src \(style); img-src 'self' blob:; media-src 'self'; connect-src 'self'; frame-src 'self'; "
+            + "manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     }
 
     private func answer(_ request: HTTPRequest) async -> HTTPResponse {
@@ -193,7 +211,7 @@ final class PhoneRouter: @unchecked Sendable {
         guard let host = request.headers["host"]?.lowercased(), hosts.contains(host) else { return HTTPResponse(status: 421) }
         switch request.method {
         case "GET", "HEAD":
-            return request.path.hasPrefix("/api/") ? await read(request) : await asset(request.path)
+            return request.path.hasPrefix("/api/") ? await read(request) : await asset(request)
         case "POST":
             // Sent by the web app itself, and not by a page of another website.
             guard request.headers["origin"]?.lowercased() == "https://" + host else { return HTTPResponse(status: 403) }
@@ -204,11 +222,35 @@ final class PhoneRouter: @unchecked Sendable {
         }
     }
 
-    private func asset(_ path: String) async -> HTTPResponse {
-        let name = path == "/" ? "index.html" : String(path.dropFirst())
-        if name == "strings.json" { return HTTPResponse(status: 200, headers: ["Content-Type": "application/json"], body: .data(await app.texts())) }
-        guard let (data, type) = await app.asset(name) else { return HTTPResponse(status: 404) }
-        return HTTPResponse(status: 200, headers: ["Content-Type": type, "Cache-Control": "no-cache"], body: .data(data))
+    private func asset(_ request: HTTPRequest) async -> HTTPResponse {
+        var headers = ["Cache-Control": "no-cache"], body: Data
+        switch request.path {
+        case "/":
+            guard let (page, type) = await page() else { return HTTPResponse(status: 404) }
+            headers["Content-Type"] = type
+            headers["Content-Security-Policy"] = page.policy
+            body = page.data
+        case "/sw.js":
+            guard let (data, type) = await app.asset("sw.js"), let page = await page()?.page else { return HTTPResponse(status: 404) }
+            headers["Content-Type"] = type
+            // A new version of the web app replaces the one kept on the phone.
+            body = Data(String(decoding: data, as: UTF8.self).replacingOccurrences(of: "{{version}}", with: page.version).utf8)
+        case "/manifest.webmanifest", "/app-icon-192.png", "/app-icon-512.png":
+            guard let (data, type) = await app.asset(String(request.path.dropFirst())) else { return HTTPResponse(status: 404) }
+            return HTTPResponse(status: 200, headers: headers.merging(["Content-Type": type]) { own, _ in own }, body: .data(data))
+        default: return HTTPResponse(status: 404)
+        }
+        if request.accepts("gzip"), let small = Gzip.compressed(body) {
+            headers["Content-Encoding"] = "gzip"
+            body = small
+        }
+        return HTTPResponse(status: 200, headers: headers, body: .data(body))
+    }
+
+    private func page() async -> (page: PhonePage, type: String)? {
+        guard let (html, type) = await app.asset("index.html"), let (style, _) = await app.asset("style.css"), let (script, _) = await app.asset("app.js")
+        else { return nil }
+        return (PhonePage(html: html, style: style, script: script, look: await app.texts()), type)
     }
 
     private func act(_ request: HTTPRequest) async -> HTTPResponse {

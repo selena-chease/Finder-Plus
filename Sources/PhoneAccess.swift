@@ -35,6 +35,8 @@ final class PhoneAccess: ObservableObject {
 
     private var watching: Set<AnyCancellable> = []
     private var server: PhoneServer?
+    /// Keeps macOS from slowing down the app in the background, which is where it is when a phone asks.
+    private var activity: NSObjectProtocol?
     private let gate = PhoneGate(keys: .standard)
     private let network = NWPathMonitor()
     /// The names and addresses the running server answers to.
@@ -143,6 +145,8 @@ final class PhoneAccess: ObservableObject {
             let router = PhoneRouter(gate: gate, hosts: Set(hosts.map { "\($0):\(port)" }), app: app)
             let server = try PhoneServer(port: port, identity: identity) { await router.respond(to: $0) }
             self.server = server
+            // The Mac itself may still go to sleep.
+            activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "iPhone Access")
             server.start { [weak self] result in
                 Task { @MainActor in
                     guard let self, self.run == run else { return }
@@ -168,6 +172,8 @@ final class PhoneAccess: ObservableObject {
         run = UUID()
         server?.stop()
         server = nil
+        activity.map(ProcessInfo.processInfo.endActivity)
+        activity = nil
         address = nil
         numericAddress = nil
     }
@@ -309,12 +315,7 @@ final class PhoneAccess: ObservableObject {
 
     /// Only the files listed above are ever read.
     nonisolated static func asset(_ name: String, in folder: URL) -> (Data, String)? {
-        guard let type = types[name], var data = try? Data(contentsOf: folder.appendingPathComponent(name)) else { return nil }
-        if name == "sw.js" {
-            // A new version of the web app replaces the one kept on the phone.
-            let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"
-            data = Data(String(decoding: data, as: UTF8.self).replacingOccurrences(of: "{{version}}", with: version).utf8)
-        }
+        guard let type = types[name], let data = try? Data(contentsOf: folder.appendingPathComponent(name)) else { return nil }
         return (data, type)
     }
 

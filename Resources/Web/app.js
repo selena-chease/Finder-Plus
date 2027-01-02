@@ -9,7 +9,8 @@ const sheet = document.getElementById('sheet');
 const toast = document.getElementById('toast');
 const shareLimit = 200 * 1000 * 1000;
 
-let look = { language: 'en', accent: '#0A84FF', mac: 'Mac', texts: {} };
+/** The texts, the language and the color, which the Mac puts into the page. */
+const look = JSON.parse(document.getElementById('look').textContent);
 const T = name => look.texts[name] || name;
 
 // MARK: Building blocks
@@ -113,6 +114,7 @@ async function ask(url, options) {
     const answer = await response.json().catch(() => ({}));
     throw new Error(answer.error || T('cannotShow'));
   }
+  localStorage.setItem('used', Date.now());
   return response;
 }
 
@@ -128,6 +130,10 @@ async function onMac(path, reveal, app) {
 // MARK: Lock
 
 let isLocked = false;
+/** The Mac locks a phone that wasn't used for this long. */
+const idleLimit = 30 * 60 * 1000;
+const isSurelyLocked = () => !(Date.now() - Number(localStorage.getItem('used')) < idleLimit);
+
 /** Lists already seen, for going back at once. Forgotten when the phone is locked. */
 let known = new Map();
 let offsets = new Map();
@@ -135,6 +141,7 @@ let offsets = new Map();
 function showLock() {
   if (isLocked) return;
   isLocked = true;
+  localStorage.removeItem('used');
   page.className = '';
   known = new Map();
   offsets = new Map();
@@ -159,8 +166,7 @@ function showLock() {
         show(history.state);
       } catch (error) {
         field.value = '';
-        hint.textContent = error.message;
-        hint.className = 'problem';
+        showProblem(error.message);
         button.disabled = false;
         field.focus();
       }
@@ -169,6 +175,14 @@ function showLock() {
   page.replaceChildren(el('div', { class: 'lock' },
     el('img', { src: '/app-icon-192.png', alt: '' }), el('h1', {}, look.mac), hint, form,
     isApp ? null : el('p', { class: 'note' }, T('install'))));
+}
+
+/** In place of the hint above the password. */
+function showProblem(text) {
+  const hint = page.querySelector('.lock [role=alert]');
+  if (!hint) return;
+  hint.textContent = text;
+  hint.className = 'problem';
 }
 
 async function lockNow() {
@@ -190,7 +204,8 @@ function go(state) {
 
 const placeKey = state => state && state.view === 'folder' ? state.path : '';
 
-function show(state) {
+/** Ends when the page is filled. */
+async function show(state) {
   closeSheet();
   if (isLocked) return;
   state = state || { view: 'home' };
@@ -200,15 +215,14 @@ function show(state) {
       page.dataset.place = state.folder;
       showFolder({ path: state.folder, name: '' });
     }
-    showFile(state.entry);
-    return;
+    return showFile(state.entry);
   }
   const wasFile = !viewer.hidden;
   leaveViewer();
   const key = placeKey(state);
   if (wasFile && page.dataset.place === key) return;
   page.dataset.place = key;
-  if (state.view === 'folder') showFolder(state); else showHome();
+  return state.view === 'folder' ? showFolder(state) : showHome();
 }
 
 function failed(error, retry) {
@@ -772,12 +786,24 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('scroll', () => page.classList.toggle('scrolled', scrollY > (page.classList.contains('home') ? 40 : 4)), { passive: true });
 addEventListener('scrollend', () => { if (!isLocked && viewer.hidden) offsets.set(placeKey(history.state), scrollY); });
 
-(async () => {
-  history.scrollRestoration = 'manual';
-  try { look = await (await fetch('/strings.json')).json(); } catch { /* English names of the texts are better than nothing. */ }
-  document.documentElement.lang = look.language;
-  document.documentElement.style.setProperty('--accent', look.accent);
+history.scrollRestoration = 'manual';
+document.documentElement.lang = look.language;
+document.documentElement.style.setProperty('--accent', look.accent);
+if (!history.state) history.replaceState({ view: 'home' }, '');
+
+/** The password page doesn't wait for the Mac, which only confirms that it's needed. */
+async function start() {
+  if (!isSurelyLocked()) return show(history.state);
+  showLock();
+  try {
+    await ask('/api/session');
+    if (!isLocked) return;
+    isLocked = false;
+    return show(history.state);
+  } catch (error) { if (error instanceof Unreachable) showProblem(error.message); }
+}
+
+// Keeping the web app on the phone must not hold up the first page.
+start().finally(() => {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
-  if (!history.state) history.replaceState({ view: 'home' }, '');
-  show(history.state);
-})();
+});

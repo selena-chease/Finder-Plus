@@ -1,7 +1,7 @@
 // Keeps the web app itself on the phone, so that it opens at once and can say
 // so when the Mac can't be reached. Files and lists of files are never kept.
 const CACHE = 'finder-plus-{{version}}';
-const SHELL = ['/', '/app.js', '/style.css', '/manifest.webmanifest', '/strings.json', '/app-icon-192.png', '/app-icon-512.png'];
+const SHELL = ['/', '/manifest.webmanifest', '/app-icon-192.png', '/app-icon-512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));

@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import PDFKit
 import Security
 import UniformTypeIdentifiers
@@ -298,9 +299,11 @@ import UniformTypeIdentifiers
         closed.append(await post("/api/open", #"{"path":"\#(home.path)","reveal":true}"#).status)
         Unit.check("PH-50 nothing without the password", closed.allSatisfy { $0 == 401 } && opened.items.isEmpty, closed)
 
-        let shell = await get("/"), script = await get("/app.js"), escape = await get("/../Info.plist")
-        Unit.check("PH-50 the web app itself", shell.status == 200 && script.status == 200 && escape.status == 404
-            && shell.headers["Content-Security-Policy"]?.contains("script-src 'self'") == true)
+        let shell = await get("/"), script = await get("/app.js"), escape = await get("/../Info.plist"), rules = shell.headers["Content-Security-Policy"] ?? ""
+        Unit.check("PH-50 the web app itself", shell.status == 200 && script.status == 404 && escape.status == 404
+            && rules.contains("script-src 'sha256-") && !rules.contains("unsafe"), rules)
+        let worker = String(decoding: data(await get("/sw.js")), as: UTF8.self)
+        Unit.check("PH-105 the version of the copy on the phone", worker.contains("finder-plus-") && !worker.contains("{{") && !worker.contains("app.js"))
         let otherHost = await get("/", host: "evil.example"), otherOrigin = await post("/api/unlock", #"{"password":"right"}"#, origin: "https://evil.example")
         let noOrigin = await post("/api/unlock", #"{"password":"right"}"#, origin: nil), form = await post("/api/unlock", #"{"password":"right"}"#, type: "text/plain")
         Unit.check("PH-51 no other websites", [otherHost.status, otherOrigin.status, noOrigin.status, form.status] == [421, 403, 403, 415] && gate.count == 0)
@@ -404,6 +407,9 @@ import UniformTypeIdentifiers
 
         let (page, first) = try await send("/")
         Unit.check("PH-60 over HTTPS", first.statusCode == 200 && String(decoding: page, as: UTF8.self).contains("Finder Plus"))
+        let (_, plain) = try await send("/", headers: ["Accept-Encoding": "identity"])
+        Unit.check("PH-103 compressed on the way", first.value(forHTTPHeaderField: "Content-Encoding") == "gzip" && plain.value(forHTTPHeaderField: "Content-Encoding") == nil
+            && String(decoding: page, as: UTF8.self).hasSuffix("</html>\n"), first.allHeaderFields)
         let stranger = URLSession(configuration: .ephemeral)
         let refused = await { do { _ = try await stranger.data(from: URL(string: base)!); return false } catch { return true } }()
         Unit.check("PH-60 not without the certificate", refused)
@@ -497,6 +503,12 @@ import UniformTypeIdentifiers
         let within = PhoneSharing.look(at: PhoneSharing.sections(of: store).flatMap(\.rows), own: support).within
         Unit.check("PH-94 what is in a shared folder", within[documents.path] == row(home.path)?.name && within[home.path] == nil && within[outside.path] == nil, within)
 
+        // Without waiting for the disk, as with a server that doesn't answer.
+        let scope = PhoneScope(roots: [home, support], denied: [support])
+        let quick = PhoneRouter.Home(sections: [.init(title: "", places: [home, support, outside].map { PhonePlace(name: "", path: $0.path, symbol: "") })])
+        Unit.check("PH-106 a place that doesn't answer", scope.names(home.path) && !scope.names(loose.path) && !scope.names(support.path) && !scope.names(outside.path)
+            && quick.within(scope, waiting: 5).sections.first?.places.map(\.path) == [home.path])
+
         PhoneSharing.set(home.path, shared: false, in: store)
         Unit.check("PH-95 off, with what is in it", !sees(home) && !sees(loose) && !sees(documents) && !sees(inside) && sees(outside)
             && !first().contains { $0.path == home.path || $0.path == documents.path }, first())
@@ -548,8 +560,23 @@ import UniformTypeIdentifiers
         Unit.check("PH-72 the texts of the web app", used == texts, "missing \(used.subtracting(texts)), unused \(texts.subtracting(used))")
         Unit.check("PH-73 names are never HTML", !["innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("].contains(where: code.contains))
         let files = ["index.html", "app.js", "sw.js", "style.css", "manifest.webmanifest"]
-        Unit.check("PH-74 its files", files.allSatisfy { PhoneAccess.asset($0, in: web) != nil } && PhoneAccess.asset("../Info.plist", in: web) == nil
-            && String(decoding: PhoneAccess.asset("sw.js", in: web)?.0 ?? Data(), as: UTF8.self).contains("{{") == false)
+        Unit.check("PH-74 its files", files.allSatisfy { PhoneAccess.asset($0, in: web) != nil } && PhoneAccess.asset("../Info.plist", in: web) == nil)
+
+        func file(_ name: String) -> Data { PhoneAccess.asset(name, in: web)?.0 ?? Data() }
+        func made(_ mac: String) throws -> PhonePage {
+            PhonePage(html: file("index.html"), style: file("style.css"), script: file("app.js"), look: try JSONSerialization.data(withJSONObject: ["mac": mac]))
+        }
+        /// What is between the start of an element and its end, as Safari reads it.
+        func inside(_ start: String, _ end: String, of page: String) -> String {
+            page.components(separatedBy: start).dropFirst().first?.components(separatedBy: end).first ?? ""
+        }
+        let odd = "</script><b>{{script}}", page = try made(odd), html = String(decoding: page.data, as: UTF8.self)
+        let look = try JSONSerialization.jsonObject(with: Data(inside("id=\"look\">", "</script", of: html).utf8)) as? [String: String]
+        Unit.check("PH-104 the page has all it needs", inside("<script>", "</script", of: html) == code && inside("<style>", "</style", of: html) == String(decoding: file("style.css"), as: UTF8.self)
+            && !html.contains(" src=") && !html.contains("rel=\"stylesheet\"") && look == ["mac": odd], look as Any)
+        let hash = Data(SHA256.hash(data: Data(code.utf8))).base64EncodedString()
+        Unit.check("PH-104 only its own code runs", page.policy.contains("script-src 'sha256-\(hash)'") && !page.policy.contains("unsafe"), page.policy)
+        Unit.check("PH-105 a change replaces the one kept on the phone", try made("A").version == made("A").version && made("A").version != made("B").version)
         Unit.check("PH-75 the code for the camera", PhoneAccessSettingsTab.code(for: URL(string: "https://mac.local:48737")!) != nil)
 
         // The corners and the edges continue the picture, without the margin, shadow or rim of a Mac icon.

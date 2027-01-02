@@ -44,6 +44,11 @@ struct HTTPRequest: Equatable {
         return request
     }
 
+    /// Whether the answer may be compressed this way.
+    func accepts(_ encoding: String) -> Bool {
+        (headers["accept-encoding"] ?? "").lowercased().split(separator: ",").contains { $0.trimmingCharacters(in: .whitespaces) == encoding }
+    }
+
     func cookie(_ name: String) -> String? {
         for pair in (headers["cookie"] ?? "").split(separator: ";") {
             let sides = pair.split(separator: "=", maxSplits: 1)
