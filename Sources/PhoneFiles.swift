@@ -65,7 +65,7 @@ struct PhoneScope {
 
 enum PhoneFiles {
     /// How the phone shows a file.
-    enum Viewer: String, Codable { case folder, image, animation, video, audio, pdf, text, picture, locked, none }
+    enum Viewer: String, Codable { case folder, image, animation, video, audio, pdf, page, text, picture, locked, none }
 
     struct Entry: Codable {
         let name: String
@@ -119,17 +119,20 @@ enum PhoneFiles {
     static func viewer(for url: URL, isPackage: Bool) -> Viewer {
         if ProtectedArchive.isProtected(url) { return .locked }
         let ext = url.pathExtension.lowercased()
-        guard let type = type(of: url) else { return .none }
+        if PhoneDocument.canRead(url) { return .page }
+        // Source code and settings of a kind macOS doesn't know. What turns out not to be text isn't shown.
+        guard let type = type(of: url), type != .data, !type.identifier.hasPrefix("dyn.") else { return isPackage ? .none : .text }
         if isPackage { return mayOpen(url, isPackage: true) ? .picture : .none }
         if type.conforms(to: .pdf) { return .pdf }
         if type.conforms(to: .gif) { return .animation }
         if type.conforms(to: .image) { return .image }
         // Those Safari plays. Others show a picture, and open on the Mac.
-        if ["mp4", "m4v", "mov"].contains(ext) { return .video }
-        if ["mp3", "m4a", "aac", "wav", "aif", "aiff", "caf", "flac"].contains(ext) { return .audio }
-        if type.conforms(to: .rtf) || type.conforms(to: .rtfd) { return .picture }
+        if ["mp4", "m4v", "mov", "webm", "3gp"].contains(ext) { return .video }
+        if ["mp3", "m4a", "m4b", "m4r", "aac", "wav", "aif", "aiff", "caf", "flac", "ogg", "oga", "opus"].contains(ext) { return .audio }
+        // macOS takes TypeScript for a kind of video, whose files start with this byte.
+        if ext == "ts" { return (try? FileHandle(forReadingFrom: url).read(upToCount: 1))?.first == 0x47 ? .picture : .text }
         if type.conforms(to: .text) || type.conforms(to: .propertyList) || type.conforms(to: .json)
-            || ["md", "markdown", "log", "yaml", "yml", "toml", "ini", "conf", "env", "srt"].contains(ext) { return .text }
+            || ["log", "yaml", "yml", "toml", "ini", "conf", "env", "srt", "eml"].contains(ext) { return .text }
         return [.movie, .spreadsheet, .presentation, .compositeContent, .epub, .font, .threeDContent].contains(where: type.conforms) ? .picture : .none
     }
 
@@ -149,31 +152,45 @@ enum PhoneFiles {
         let never: [UTType] = [.executable, .script, .application, .bundle, .archive, .diskImage, .internetLocation, .aliasFile, .symbolicLink, .html, .propertyList]
         guard !never.contains(where: type.conforms) else { return false }
         let documents: [UTType] = [.image, .audiovisualContent, .pdf, .text, .spreadsheet, .presentation, .compositeContent, .epub, .json]
-        return documents.contains(where: type.conforms) || ["md", "markdown", "pages", "numbers", "key"].contains(ext)
+        return documents.contains(where: type.conforms) || ["md", "markdown", "pages", "numbers", "key", "doc", "odt", "ods"].contains(ext)
     }
 
     // MARK: Pictures
 
     /// A small picture for a list, or a large one of a document. Nil if macOS can't draw it.
-    static func thumbnail(_ url: URL, size: Int) async -> Data? {
+    static func thumbnail(_ url: URL, size: Int, asPNG: Bool = false) async -> Data? {
         let request = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: size, height: size), scale: 1, representationTypes: .thumbnail)
         guard let picture = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request) else { return nil }
-        return encoded(picture.cgImage)
+        return encoded(picture.cgImage, asPNG: asPNG)
+    }
+
+    /// The icon macOS has for an item, with its own color, symbol or picture.
+    static func icon(_ url: URL, size: Int) -> Data? {
+        let icon = NSWorkspace.shared.icon(forFile: url.path)
+        var area = CGRect(x: 0, y: 0, width: size, height: size)
+        guard let picture = icon.cgImage(forProposedRect: &area, context: nil, hints: nil),
+              let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.interpolationQuality = .high
+        context.draw(picture, in: CGRect(x: 0, y: 0, width: size, height: size))
+        return context.makeImage().flatMap { encoded($0, asPNG: true) }
     }
 
     /// The picture itself, turned the right way up and no larger than needed: an
     /// iPhone can't show HEIC from every camera, RAW or Photoshop files by itself.
-    static func image(_ url: URL, size: Int) -> Data? {
+    static func image(_ url: URL, size: Int, asPNG: Bool = false) -> Data? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
                 kCGImageSourceThumbnailMaxPixelSize: size,
               ] as CFDictionary) else { return nil }
-        return encoded(image)
+        return encoded(image, asPNG: asPNG)
     }
 
-    static func encoded(_ image: CGImage) -> Data? {
+    /// As a JPEG, which is small. A PNG keeps what is transparent, and is what the clipboard of the iPhone takes.
+    static func encoded(_ image: CGImage, asPNG: Bool = false) -> Data? {
+        if asPNG { return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) }
         var image = image
         if ![.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo) {
             // JPEG has no transparency, and would turn it black.
@@ -205,7 +222,7 @@ enum PhoneFiles {
         guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { return nil }
         let size = Int64(info.st_size)
         var headers = ["Content-Type": contentType(of: url), "Accept-Ranges": "bytes",
-                       "Content-Disposition": "inline; filename*=UTF-8''" + (url.lastPathComponent.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "file")]
+                       "Content-Disposition": (request.query["save"] == "1" ? "attachment" : "inline") + "; filename*=UTF-8''" + (url.lastPathComponent.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "file")]
         switch request.part(of: size) {
         case .all: return HTTPResponse(status: 200, headers: headers, body: .file(handle, 0..<size))
         case .impossible: return HTTPResponse(status: 416, headers: ["Content-Range": "bytes */\(size)"])

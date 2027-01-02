@@ -1279,6 +1279,11 @@
 "This folder is empty" = "Ez a mappa üres";
 "No matching items" = "Nincs egyező elem";
 "Open on Mac" = "Megnyitás a Macen";
+"Open on Mac with…" = "Megnyitás a Macen ezzel…";
+"No app on the Mac can open this file." = "A Macen egyetlen alkalmazás sem tudja megnyitni ezt a fájlt.";
+"Copy to iPhone Files" = "Másolás az iPhone Fájlok appjába";
+"Copied" = "Másolva";
+"This file can’t be copied." = "Ez a fájl nem másolható.";
 "Show in Finder Plus on Mac" = "Megjelenítés a Macen";
 "Opened on the Mac" = "Megnyitva a Macen";
 "Shown on the Mac" = "Megjelenítve a Macen";

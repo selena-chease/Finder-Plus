@@ -113,6 +113,13 @@ final class PhoneGate: @unchecked Sendable {
     private static func hash(_ token: String) -> Data { Data(SHA256.hash(data: Data(token.utf8))) }
 }
 
+/// An app of the Mac that can open a document.
+struct PhoneApp: Codable, Equatable {
+    /// Where the app is.
+    let id: String
+    let name: String
+}
+
 /// Answers the requests of the phone. There are two kinds: the web app itself,
 /// which anyone on the network may load and which shows nothing but the name of
 /// the Mac, and `/api`, which needs the master password. Nothing here writes,
@@ -127,8 +134,12 @@ final class PhoneRouter: @unchecked Sendable {
         var texts: @Sendable () async -> Data
         /// A file of the web app and its type.
         var asset: @Sendable (String) async -> (Data, String)?
-        /// Opens a document on the Mac, or shows an item in Finder Plus. False if it couldn't.
-        var open: @Sendable (_ item: URL, _ reveal: Bool) async -> Bool
+        /// The apps of the Mac that may open a document from the phone, its usual one first.
+        var apps: @Sendable (URL) async -> [PhoneApp]
+        /// Opens a document on the Mac, in its usual app or the given one. False if it couldn't.
+        var open: @Sendable (_ item: URL, _ app: PhoneApp?) async -> Bool
+        /// Shows an item in Finder Plus.
+        var reveal: @Sendable (URL) async -> Bool
     }
 
     struct Home: Codable, Equatable {
@@ -137,7 +148,7 @@ final class PhoneRouter: @unchecked Sendable {
     }
 
     private struct Unlock: Codable { let password: String }
-    private struct Open: Codable { let path: String; let reveal: Bool }
+    private struct Open: Codable { let path: String; let reveal: Bool; let app: String? }
     private struct Problem: Codable { let error: String; var wait: Int? }
 
     static let cookie = "__Host-finderplus"
@@ -147,6 +158,7 @@ final class PhoneRouter: @unchecked Sendable {
     private let hosts: Set<String>
     private let app: App
     private let pdf = PhonePDF()
+    private let pages = PhonePages()
 
     init(gate: PhoneGate, hosts: Set<String>, app: App) {
         self.gate = gate
@@ -165,7 +177,7 @@ final class PhoneRouter: @unchecked Sendable {
         headers["Content-Security-Policy"] = request.path.hasPrefix("/api/")
             // A file opened by its address is shown without being able to do anything.
             ? "sandbox; default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'"
-            : "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self'; connect-src 'self'; "
+            : "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self'; connect-src 'self'; frame-src 'self'; "
                 + "manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
         response.headers.merge(headers) { own, _ in own }
         return response
@@ -210,18 +222,23 @@ final class PhoneRouter: @unchecked Sendable {
         case "/api/lock":
             gate.lock(token)
             pdf.forget()
+            pages.forget()
             return HTTPResponse(status: 204, headers: ["Set-Cookie": "\(Self.cookie)=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0"])
         case "/api/open":
             guard gate.isOpen(token) else { return locked }
             guard let sent = try? JSONDecoder().decode(Open.self, from: request.body) else { return HTTPResponse(status: 400) }
             guard let item = await item(sent.path) else { return missing }
-            if !sent.reveal {
-                let isPackage = (try? item.resourceValues(forKeys: [.isPackageKey]))?.isPackage == true
-                guard PhoneFiles.mayOpen(item, isPackage: isPackage) else {
-                    return Self.json(Problem(error: L("Only documents can be opened from the iPhone.")), status: 403)
-                }
+            let isDone: Bool
+            if sent.reveal {
+                isDone = await app.reveal(item)
+            } else {
+                guard await mayOpen(item) else { return Self.json(Problem(error: L("Only documents can be opened from the iPhone.")), status: 403) }
+                // Only an app that was offered for this document.
+                let chosen = sent.app == nil ? nil : await app.apps(item).first { $0.id == sent.app }
+                guard sent.app == nil || chosen != nil else { return missing }
+                isDone = await app.open(item, chosen)
             }
-            return await app.open(item, sent.reveal) ? HTTPResponse(status: 204) : Self.json(Problem(error: L("The Mac couldn’t open this item.")), status: 422)
+            return isDone ? HTTPResponse(status: 204) : Self.json(Problem(error: L("The Mac couldn’t open this item.")), status: 422)
         default:
             return HTTPResponse(status: 404)
         }
@@ -247,10 +264,10 @@ final class PhoneRouter: @unchecked Sendable {
         case "/api/thumb":
             return Self.picture(await PhoneFiles.thumbnail(item, size: number("size", 32...2400, 120)))
         case "/api/image":
-            let size = number("size", 200...4000, 2400)
-            if let picture = await Self.offThread({ PhoneFiles.image(item, size: size) }) { return Self.picture(picture) }
+            let size = number("size", 200...4000, 2400), asPNG = request.query["png"] == "1", type = asPNG ? "image/png" : "image/jpeg"
+            if let picture = await Self.offThread({ PhoneFiles.image(item, size: size, asPNG: asPNG) }) { return Self.picture(picture, type) }
             // SVG, and what else only Quick Look can draw.
-            return Self.picture(await PhoneFiles.thumbnail(item, size: min(size, 2400)))
+            return Self.picture(await PhoneFiles.thumbnail(item, size: min(size, 2400), asPNG: asPNG), type)
         case "/api/text":
             guard let text = await Self.offThread({ FilePreviewPayload.boundedText(item) }) else { return cannotShow }
             return HTTPResponse(status: 200, headers: ["Content-Type": "text/plain; charset=utf-8"], body: .data(Data(text.utf8)))
@@ -259,11 +276,34 @@ final class PhoneRouter: @unchecked Sendable {
             return Self.json(outline)
         case "/api/page":
             return Self.picture(await pdf.page(number("page", 0...100_000, 0), of: item, width: number("width", 200...2400, 1200)))
+        case "/api/parts":
+            guard let outline = await pages.outline(item) else { return cannotShow }
+            return Self.json(outline)
+        case "/api/document":
+            guard let page = await pages.page(number("part", 0...10_000, 0), of: item, width: number("width", 200...4000, 390)) else { return cannotShow }
+            // For a frame of the web app: no scripts, nothing from elsewhere, and no access to the web app around it.
+            return HTTPResponse(status: 200, headers: [
+                "Content-Type": "text/html; charset=utf-8", "X-Frame-Options": "SAMEORIGIN",
+                "Content-Security-Policy": "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+            ], body: .data(page))
+        case "/api/apps":
+            guard await mayOpen(item) else { return Self.json([PhoneApp]()) }
+            return Self.json(await app.apps(item))
+        case "/api/appicon":
+            guard await mayOpen(item), let chosen = await app.apps(item).first(where: { $0.id == request.query["app"] }) else { return missing }
+            return Self.picture(await Self.offThread { PhoneFiles.icon(URL(fileURLWithPath: chosen.id), size: 96) }, "image/png")
+        case "/api/icon":
+            let size = number("size", 32...512, 128)
+            return Self.picture(await Self.offThread { PhoneFiles.icon(item, size: size) }, "image/png")
         case "/api/file":
             return await Self.offThread { PhoneFiles.content(item, for: request) } ?? missing
         default:
             return HTTPResponse(status: 404)
         }
+    }
+
+    private func mayOpen(_ item: URL) async -> Bool {
+        await Self.offThread { PhoneFiles.mayOpen(item, isPackage: (try? item.resourceValues(forKeys: [.isPackageKey]))?.isPackage == true) }
     }
 
     private func item(_ path: String) async -> URL? {
@@ -281,9 +321,9 @@ final class PhoneRouter: @unchecked Sendable {
         return HTTPResponse(status: status, headers: ["Content-Type": "application/json"], body: .data(data))
     }
 
-    private static func picture(_ data: Data?) -> HTTPResponse {
+    private static func picture(_ data: Data?, _ type: String = "image/jpeg") -> HTTPResponse {
         guard let data else { return HTTPResponse(status: 404) }
-        return HTTPResponse(status: 200, headers: ["Content-Type": "image/jpeg"], body: .data(data))
+        return HTTPResponse(status: 200, headers: ["Content-Type": type], body: .data(data))
     }
 
     /// Waiting for a slow drive must not hold up the app's other background work.

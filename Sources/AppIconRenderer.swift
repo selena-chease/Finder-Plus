@@ -30,7 +30,9 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
         AppIconVariant(rawValue: raw) ?? .finderPlus
     }
 
-    func image(size px: Int = 512) -> NSImage {
+    /// `edgeToEdge` fills the whole square, without the margin, the shadow and the
+    /// rim of a Mac icon: iOS cuts the corners of an icon itself.
+    func image(size px: Int = 512, edgeToEdge: Bool = false) -> NSImage {
         guard let rep = NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px,
             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
@@ -40,12 +42,17 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
         }
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        if edgeToEdge, let context = NSGraphicsContext.current?.cgContext {
+            context.scaleBy(x: 1024 / 824, y: 1024 / 824)
+            context.translateBy(x: -100 * CGFloat(px) / 1024, y: -100 * CGFloat(px) / 1024)
+        }
         switch self {
         case .glassFolder:
-            drawGlassFolder(px: px)
+            drawGlassFolder(px: px, edgeToEdge: edgeToEdge)
         case .finderPlus:
             drawFinderVariant(
                 px: px,
+                edgeToEdge: edgeToEdge,
                 leftTop: NSColor(srgbRed: 0.275, green: 0.720, blue: 1.000, alpha: 1),
                 leftBottom: NSColor(srgbRed: 0.075, green: 0.455, blue: 0.960, alpha: 1),
                 rightTop: NSColor(srgbRed: 0.965, green: 0.985, blue: 1.000, alpha: 1),
@@ -55,6 +62,7 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
         case .finderDark:
             drawFinderVariant(
                 px: px,
+                edgeToEdge: edgeToEdge,
                 // The colors of Finder's own dark icon: a dark left half with blue
                 // features, a blue right half with black ones.
                 leftTop: NSColor(srgbRed: 0.130, green: 0.130, blue: 0.130, alpha: 1),
@@ -69,6 +77,7 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
         case .midnightFinder:
             drawFinderVariant(
                 px: px,
+                edgeToEdge: edgeToEdge,
                 leftTop: NSColor(srgbRed: 0.16, green: 0.21, blue: 0.36, alpha: 1),
                 leftBottom: NSColor(srgbRed: 0.08, green: 0.11, blue: 0.21, alpha: 1),
                 rightTop: NSColor(srgbRed: 0.11, green: 0.14, blue: 0.22, alpha: 1),
@@ -78,6 +87,7 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
         case .sunsetFinder:
             drawFinderVariant(
                 px: px,
+                edgeToEdge: edgeToEdge,
                 leftTop: NSColor(srgbRed: 1.00, green: 0.47, blue: 0.38, alpha: 1),
                 leftBottom: NSColor(srgbRed: 0.91, green: 0.24, blue: 0.48, alpha: 1),
                 rightTop: NSColor(srgbRed: 1.00, green: 0.96, blue: 0.94, alpha: 1),
@@ -87,6 +97,7 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
         case .emeraldFinder:
             drawFinderVariant(
                 px: px,
+                edgeToEdge: edgeToEdge,
                 leftTop: NSColor(srgbRed: 0.20, green: 0.83, blue: 0.60, alpha: 1),
                 leftBottom: NSColor(srgbRed: 0.02, green: 0.59, blue: 0.41, alpha: 1),
                 rightTop: NSColor(srgbRed: 0.93, green: 0.99, blue: 0.96, alpha: 1),
@@ -96,6 +107,7 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
         case .filesLight:
             drawFilesFolder(
                 px: px,
+                edgeToEdge: edgeToEdge,
                 backgroundTop: .white,
                 backgroundBottom: .white,
                 rim: NSColor.black.withAlphaComponent(0.13),
@@ -104,6 +116,7 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
         case .filesDark:
             drawFilesFolder(
                 px: px,
+                edgeToEdge: edgeToEdge,
                 backgroundTop: NSColor(srgbRed: 0.20, green: 0.20, blue: 0.21, alpha: 1),
                 backgroundBottom: NSColor(srgbRed: 0.07, green: 0.07, blue: 0.08, alpha: 1),
                 rim: NSColor.white.withAlphaComponent(0.16),
@@ -118,6 +131,7 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
 
     private func drawFinderVariant(
         px: Int,
+        edgeToEdge: Bool,
         leftTop: NSColor,
         leftBottom: NSColor,
         rightTop: NSColor,
@@ -135,7 +149,7 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
         }
 
         let iconRect = rc(100, 100, 824, 824)
-        let squircle = NSBezierPath(roundedRect: iconRect, xRadius: 188 * s, yRadius: 188 * s)
+        let squircle = outline(s, edgeToEdge: edgeToEdge)
 
         ctx.saveGState()
         let shadow = NSShadow()
@@ -205,17 +219,25 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
 
         NSGraphicsContext.restoreGraphicsState()
 
+        guard !edgeToEdge else { return }
         NSColor.white.withAlphaComponent(rimAlpha).setStroke()
         squircle.lineWidth = max(1, 4 * s)
         squircle.stroke()
     }
 
-    private func drawGlassFolder(px: Int) {
+    /// The shape of the icon, in a picture `s` times 1024 pixels wide.
+    private func outline(_ s: CGFloat, edgeToEdge: Bool) -> NSBezierPath {
+        // A little over the edge, so that no pixel at the border is half empty.
+        if edgeToEdge { return NSBezierPath(rect: NSRect(x: 96 * s, y: 96 * s, width: 832 * s, height: 832 * s)) }
+        return NSBezierPath(roundedRect: NSRect(x: 100 * s, y: 100 * s, width: 824 * s, height: 824 * s), xRadius: 188 * s, yRadius: 188 * s)
+    }
+
+    private func drawGlassFolder(px: Int, edgeToEdge: Bool) {
         let s = CGFloat(px) / 1024.0
         func r(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> NSRect {
             NSRect(x: x * s, y: y * s, width: w * s, height: h * s)
         }
-        let bg = NSBezierPath(roundedRect: r(100, 100, 824, 824), xRadius: 188 * s, yRadius: 188 * s)
+        let bg = outline(s, edgeToEdge: edgeToEdge)
         NSGradient(colors: [
             NSColor(srgbRed: 0.424, green: 0.361, blue: 0.906, alpha: 1),
             NSColor(srgbRed: 0.282, green: 0.204, blue: 0.831, alpha: 1),
@@ -227,9 +249,11 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
             .draw(in: r(100, 660, 824, 264), angle: -90)
         NSGraphicsContext.restoreGraphicsState()
 
-        NSColor.white.withAlphaComponent(0.24).setStroke()
-        bg.lineWidth = max(1, 3 * s)
-        bg.stroke()
+        if !edgeToEdge {
+            NSColor.white.withAlphaComponent(0.24).setStroke()
+            bg.lineWidth = max(1, 3 * s)
+            bg.stroke()
+        }
 
         NSColor(srgbRed: 0.86, green: 0.84, blue: 1.0, alpha: 0.92).setFill()
         NSBezierPath(roundedRect: r(235, 550, 230, 145), xRadius: 38 * s, yRadius: 38 * s).fill()
@@ -255,6 +279,7 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
     /// A blue folder with a sheet of paper showing, in the style of Apple's Files app.
     private func drawFilesFolder(
         px: Int,
+        edgeToEdge: Bool,
         backgroundTop: NSColor,
         backgroundBottom: NSColor,
         rim: NSColor,
@@ -267,8 +292,7 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
             NSRect(x: x * s, y: y * s, width: w * s, height: h * s)
         }
 
-        let iconRect = rc(100, 100, 824, 824)
-        let squircle = NSBezierPath(roundedRect: iconRect, xRadius: 188 * s, yRadius: 188 * s)
+        let squircle = outline(s, edgeToEdge: edgeToEdge)
 
         ctx.saveGState()
         let shadow = NSShadow()
@@ -281,9 +305,11 @@ enum AppIconVariant: String, CaseIterable, Identifiable {
         ctx.restoreGState()
 
         NSGradient(colors: [backgroundTop, backgroundBottom])!.draw(in: squircle, angle: -90)
-        rim.setStroke()
-        squircle.lineWidth = max(1, 4 * s)
-        squircle.stroke()
+        if !edgeToEdge {
+            rim.setStroke()
+            squircle.lineWidth = max(1, 4 * s)
+            squircle.stroke()
+        }
 
         // Back of the folder, with its tab on the left
         let back = NSBezierPath()

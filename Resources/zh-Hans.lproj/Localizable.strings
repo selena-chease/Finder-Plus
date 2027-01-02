@@ -1279,6 +1279,11 @@
 "This folder is empty" = "此文件夹为空";
 "No matching items" = "没有匹配的项目";
 "Open on Mac" = "在 Mac 上打开";
+"Open on Mac with…" = "在 Mac 上选择打开方式…";
+"No app on the Mac can open this file." = "Mac 上没有可以打开此文件的 App。";
+"Copy to iPhone Files" = "拷贝到 iPhone 的“文件”";
+"Copied" = "已拷贝";
+"This file can’t be copied." = "无法拷贝此文件。";
 "Show in Finder Plus on Mac" = "在 Mac 上显示";
 "Opened on the Mac" = "已在 Mac 上打开";
 "Shown on the Mac" = "已在 Mac 上显示";

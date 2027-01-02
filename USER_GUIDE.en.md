@@ -776,14 +776,21 @@ See the files of your Mac on your iPhone, without a cable and without installing
 1. On the Mac, turn on **Settings → iPhone Access → Browse this Mac from an iPhone**. If macOS asks whether Finder Plus may accept incoming connections, allow it.
 2. Click **Send Certificate…** and send the certificate to the iPhone with AirDrop. It lets the iPhone recognize your Mac, so that the password and the files travel encrypted.
 3. On the iPhone, install it under Settings → General → VPN & Device Management, then turn it on under Settings → General → About → Certificate Trust Settings.
-4. Scan the code on the page with the Camera of the iPhone. In Safari, tap Share, then **Add to Home Screen**. From then on, it opens like an app.
+4. Scan the code on the page with the Camera of the iPhone. In Safari, tap Share, then **Add to Home Screen**. From then on, it opens like an app, with the icon that Finder Plus has on the Mac at that time. To change it later, remove the app from the Home Screen and add it again.
 
 **On the iPhone,** enter the master password. You see the favorites, locations and drives of the sidebar, in the same order.
 
+- It looks much like the Files app, with the folder and file icons of your Mac. Tap a title on the first page to fold up its section.
 - **⋯** in a folder switches between List and Icons, sorts the folder, and shows it on the Mac. The field at the top filters the folder by name.
-- Pictures (HEIC too), movies, music, PDFs and text open on the iPhone. Enlarge a picture with two fingers or a double tap, and swipe to the next one. Of Word, Excel, Pages and similar documents you see the first page, and of a text file the first 512 KB.
-- **Share…** saves a file to the iPhone or gives it to another app, up to 200 MB.
-- **Open on Mac** opens a document on the Mac in its usual app. Apps, scripts, archives, disk images and web links can't be opened from the iPhone; for these there is **Show in Finder Plus on Mac**, which shows the item in a new tab.
+- Hold a file or folder to see what you can do with it without opening it: copy it, save it, or open or show it on the Mac.
+- Pictures (HEIC too), movies, music, PDFs and text open on the iPhone. Enlarge a picture with two fingers or a double tap, and swipe to the next one.
+- Documents open too: Word (as one column that fits the screen), Excel with all its sheets, PowerPoint, RTF, OpenDocument text, CSV tables and formatted Markdown. Links in them don't work on the iPhone. Of ZIP, TAR and 7z archives you see the list of what is inside.
+- Of Pages, Numbers, Keynote and e-book files, and of movies the iPhone can't play, you see a picture. Of a text or source code file you see the first 512 KB.
+- The bar below an open file has only icons: the arrows lead to the previous and the next file, the others are described here. The same actions are in words under **⋯**, except for Share.
+- **Share…** (the square with an arrow) gives a file to another app, up to 200 MB. With a long file, the ring around the button shows how much has arrived; tap again when the button is filled.
+- **Copy** (under **⋯**, or when you hold the file) puts a picture or the text of a text, source code, CSV or Markdown file on the clipboard of the iPhone, to paste it in another app. iOS doesn't let web apps copy other files this way; use **Share…** or **Copy to iPhone Files** for these. Large pictures are copied at up to 3000 pixels, and text files up to 512 KB.
+- **Copy to iPhone Files** (the folder with an arrow) saves a copy on the iPhone. In Safari, confirm the download; it goes to the Downloads folder of the Files app and can have any size. In the app on the Home Screen, the share menu opens: choose **Save to Files** there, for files up to 200 MB.
+- **Open on Mac** (the screen with an arrow) opens a document on the Mac in its usual app. **⋯ → Open on Mac with…** lists the other apps of the Mac that can open it; terminals are left out, as they could run the file. Apps, scripts, archives, disk images and web links can't be opened from the iPhone; for these there is **Show in Finder Plus on Mac** (the screen with a folder), which shows the item in a new tab.
 
 **What is protected, and how:**
 

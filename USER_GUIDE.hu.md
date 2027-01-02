@@ -776,14 +776,21 @@ A Mac fájljait az iPhone-ján is megnézheti, kábel nélkül, és az App Store
 1. A Macen kapcsolja be a **Beállítások → iPhone-hozzáférés → A Mac böngészése iPhone-ról** kapcsolót. Ha a macOS megkérdezi, hogy a Finder Plus fogadhat-e bejövő kapcsolatokat, engedélyezze.
 2. Kattintson a **Tanúsítvány küldése…** gombra, és küldje át a tanúsítványt az iPhone-ra AirDroppal. Ebből ismeri fel az iPhone a Macet, így a jelszó és a fájlok titkosítva utaznak.
 3. Az iPhone-on telepítse itt: Beállítások → Általános → VPN- és eszközfelügyelet, majd kapcsolja be itt: Beállítások → Általános → Infó → Trust-tanúsítványok beállításai.
-4. Olvassa be a lapon látható kódot az iPhone Kamerájával. A Safariban koppintson a Megosztás, majd a **Főképernyőhöz adás** lehetőségre. Ezután úgy nyílik meg, mint egy alkalmazás.
+4. Olvassa be a lapon látható kódot az iPhone Kamerájával. A Safariban koppintson a Megosztás, majd a **Főképernyőhöz adás** lehetőségre. Ezután úgy nyílik meg, mint egy alkalmazás, azzal az ikonnal, amely a Finder Plusé akkor a Macen. Ha később másikat szeretne, távolítsa el a Főképernyőről, és adja hozzá újra.
 
 **Az iPhone-on** adja meg a mesterjelszót. Az oldalsáv kedvenceit, helyeit és meghajtóit látja, ugyanabban a sorrendben.
 
+- A felülete a Fájlok appéhoz hasonlít, a Mac mappa- és fájlikonjaival. Az első oldalon egy címre koppintva az alatta lévő rész összecsukható.
 - A mappák **⋯** gombja a Lista és az Ikonok nézet között vált, rendezi a mappát, és megjeleníti a Macen. A felső mező név szerint szűri a mappát.
-- A képek (a HEIC is), videók, zenék, PDF-ek és szövegek az iPhone-on nyílnak meg. A képet két ujjal vagy dupla koppintással nagyíthatja, és húzással léphet a következőre. A Word-, Excel-, Pages- és hasonló dokumentumoknak az első oldala látszik, a szövegfájloknak az első 512 KB-ja.
-- A **Megosztás…** az iPhone-ra menti vagy egy másik alkalmazásnak adja át a fájlt, 200 MB-ig.
-- A **Megnyitás a Macen** a Macen, a szokásos alkalmazásában nyitja meg a dokumentumot. Alkalmazás, szkript, archívum, lemezkép és webes hivatkozás nem nyitható meg az iPhone-ról; ezekhez a **Megjelenítés a Macen** használható, amely új lapon mutatja meg az elemet a Finder Plusban.
+- Ha egy fájlon vagy mappán nyomva tartja az ujját, megnyitás nélkül is látja, mit tehet vele: másolhatja, mentheti, vagy megnyithatja, illetve megjelenítheti a Macen.
+- A képek (a HEIC is), videók, zenék, PDF-ek és szövegek az iPhone-on nyílnak meg. A képet két ujjal vagy dupla koppintással nagyíthatja, és húzással léphet a következőre.
+- A dokumentumok is megnyílnak: a Word (a képernyőhöz igazodó egyetlen hasábban), az Excel az összes munkalapjával, a PowerPoint, az RTF, az OpenDocument-szöveg, a CSV-táblázat és a formázott Markdown. A bennük lévő hivatkozások az iPhone-on nem működnek. A ZIP-, TAR- és 7z-archívumoknak a tartalomjegyzéke látszik.
+- A Pages-, Numbers-, Keynote- és e-könyvfájlokról, valamint az iPhone-on nem lejátszható videókról egy kép látszik. A szöveg- és forráskódfájloknak az első 512 KB-ja jelenik meg.
+- A megnyitott fájl alatti sávban csak ikonok vannak: a nyilak az előző és a következő fájlra visznek, a többit az alábbiak írják le. Ugyanezek a műveletek a Megosztás kivételével a **⋯** alatt szöveggel is megtalálhatók.
+- A **Megosztás…** (négyzet nyíllal) egy másik alkalmazásnak adja át a fájlt, 200 MB-ig. Hosszú fájlnál a gomb körüli gyűrű mutatja, mennyi érkezett meg; ha a gomb kitöltött lesz, koppintson rá újra.
+- A **Másolás** (a **⋯** alatt, vagy a fájlt nyomva tartva) a képet, illetve a szöveg-, forráskód-, CSV- vagy Markdown-fájl szövegét az iPhone vágólapjára teszi, hogy egy másik alkalmazásba beilleszthesse. Más fájlt az iOS nem enged így másolni a webes alkalmazásoknak; ezekhez a **Megosztás…** vagy a **Másolás az iPhone Fájlok appjába** használható. A nagy képeket legfeljebb 3000 képpontos méretben, a szövegfájlokat 512 KB-ig másolja.
+- A **Másolás az iPhone Fájlok appjába** (mappa nyíllal) másolatot ment az iPhone-ra. A Safariban hagyja jóvá a letöltést; a fájl a Fájlok app Letöltések mappájába kerül, és bármekkora lehet. A Főképernyőre tett appban a megosztási menü nyílik meg: ott válassza a **Mentés a Fájlokba** lehetőséget, 200 MB-ig.
+- A **Megnyitás a Macen** (képernyő nyíllal) a Macen, a szokásos alkalmazásában nyitja meg a dokumentumot. A **⋯ → Megnyitás a Macen ezzel…** a Mac többi alkalmazását sorolja fel, amely meg tudja nyitni; a terminálok kimaradnak, mert lefuttathatnák a fájlt. Alkalmazás, szkript, archívum, lemezkép és webes hivatkozás nem nyitható meg az iPhone-ról; ezekhez a **Megjelenítés a Macen** (képernyő mappával) használható, amely új lapon mutatja meg az elemet a Finder Plusban.
 
 **Mi védett, és hogyan?**
 

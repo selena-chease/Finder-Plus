@@ -23,6 +23,7 @@ import UniformTypeIdentifiers
         requests()
         try scope(in: root.appendingPathComponent("scope"))
         try opening(in: root.appendingPathComponent("opening"))
+        try documents(in: root.appendingPathComponent("documents"))
         try gate(in: root.appendingPathComponent("gate"))
         try await router(in: root.appendingPathComponent("router"))
         try await server(in: root.appendingPathComponent("server"))
@@ -128,7 +129,7 @@ import UniformTypeIdentifiers
 
     static func opening(in folder: URL) throws {
         func allowed(_ name: String) -> Bool { (try? file(name, in: folder)).map { PhoneFiles.mayOpen($0, isPackage: false) } ?? false }
-        let documents = ["a.txt", "a.md", "a.pdf", "a.jpg", "a.heic", "a.mov", "a.mp3", "a.csv", "a.docx", "a.xlsx", "a.pptx", "a.rtf", "a.json"]
+        let documents = ["a.txt", "a.md", "a.pdf", "a.jpg", "a.heic", "a.mov", "a.mp3", "a.csv", "a.docx", "a.xlsx", "a.pptx", "a.rtf", "a.json", "a.doc", "a.odt"]
         Unit.check("PH-30 documents", documents.allSatisfy(allowed), documents.filter { !allowed($0) })
         let others = ["a.command", "a.sh", "a.zsh", "a.tool", "a.terminal", "a.py", "a.rb", "a.pl", "a.js", "a.scpt", "a.applescript", "a.workflow", "a.jar",
                       "a.zip", "a.tar", "a.tgz", "a.dmg", "a.iso", "a.pkg", "a.webloc", "a.inetloc", "a.fileloc", "a.html", "a.mobileconfig", "a.plist",
@@ -139,9 +140,52 @@ import UniformTypeIdentifiers
         Unit.check("PH-31 no apps", !PhoneFiles.mayOpen(app, isPackage: true))
 
         func viewer(_ name: String) -> PhoneFiles.Viewer? { (try? file(name, in: folder)).map { PhoneFiles.viewer(for: $0, isPackage: false) } }
-        let shown: [(String, PhoneFiles.Viewer)] = [("v.png", .image), ("v.gif", .animation), ("v.svg", .image), ("v.mp4", .video), ("v.mkv", .picture), ("v.m4a", .audio),
-            ("v.pdf", .pdf), ("v.swift", .text), ("v.html", .text), ("v.log", .text), ("v.docx", .picture), ("v.rtf", .picture), ("v.finderlock", .locked), ("v.zip", .none)]
+        let shown: [(String, PhoneFiles.Viewer)] = [("v.png", .image), ("v.gif", .animation), ("v.svg", .image), ("v.mp4", .video), ("v.mkv", .picture), ("v.webm", .video), ("v.m4a", .audio), ("v.opus", .audio),
+            ("v.pdf", .pdf), ("v.swift", .text), ("v.html", .text), ("v.log", .text), ("v.docx", .page), ("v.xls", .page), ("v.pptx", .page),
+            ("v.rtf", .page), ("v.odt", .page), ("v.csv", .page), ("v.md", .page), ("v.zip", .page), ("v.tar.gz", .page), ("v.pages", .picture), ("v.epub", .picture),
+            ("v.rs", .text), ("v.ts", .text), ("v.vue", .text), ("Makefile", .text), ("v.eml", .text), ("v.finderlock", .locked), ("v.dmg", .none)]
         Unit.check("PH-32 how files are shown", shown.allSatisfy { viewer($0.0) == $0.1 }, shown.filter { viewer($0.0) != $0.1 }.map { "\($0.0) \(String(describing: viewer($0.0)))" })
+    }
+
+    // MARK: Documents
+
+    static func documents(in folder: URL) throws {
+        Unit.check("PH-80 CSV", PhoneDocument.rows(of: "a,b\n1,\"x, \"\"y\"\"\nz\"\n\n,2") == [["a", "b"], ["1", "x, \"y\"\nz"], ["", "2"]], PhoneDocument.rows(of: "a,b\n1,\"x, \"\"y\"\"\nz\"\n\n,2"))
+        Unit.check("PH-80 other separators", PhoneDocument.rows(of: "Név;Ár\r\nTea;1,5\r\n") == [["Név", "Ár"], ["Tea", "1,5"]]
+            && PhoneDocument.rows(of: "a, b\tc", tabs: true) == [["a, b", "c"]] && PhoneDocument.rows(of: "one") == [["one"]] && PhoneDocument.rows(of: "").isEmpty)
+
+        let markdown = PhoneDocument.html(of: MarkdownParser.parse("# <T>\n\n**b** `c<d` [l](javascript:x)\n- [x] done\n| A | B |\n|---|:-:|\n| 1 | 2 |\n\n```\n<script>\n```"))
+        Unit.check("PH-81 Markdown", ["<h1>&lt;T&gt;</h1>", "<strong>b</strong>", "<code>c&lt;d</code>", "☑&ensp;done", "<td>A</td><td>B</td></tr><tr><td>1</td><td>2</td>", "<pre>&lt;script&gt;</pre>"]
+            .allSatisfy(markdown.contains) && !markdown.contains("<script") && !markdown.contains("javascript"), markdown)
+
+        // A workbook as macOS converts it: a page for each sheet, with its styles and pictures beside it.
+        let book = folder.appendingPathComponent("b.qlpreview")
+        try file("Preview.html", in: book, #"<html><script src="Attachment1.js"></script><div class="TabHeader">A &amp; B</div><a href="Attachment2.html"></a><div class="TabHeader">C</div><a href="Attachment3.html"></a>"#)
+        try file("Attachment2.html", in: book, #"<link href="Attachment4.css" rel="stylesheet"><td>one</td><img src="Attachment5.png"><SCRIPT>alert(1)</SCRIPT>"#)
+        try file("Attachment3.html", in: book, "<td>two</td>")
+        try file("Attachment4.css", in: book, "td{color:red}")
+        try file("Attachment5.png", in: book, "png")
+        let sheets = PhoneDocument(converted: book, isSlides: false, isWorkbook: true)?.parts ?? []
+        Unit.check("PH-82 worksheets", sheets.map(\.name) == ["A & B", "C"] && sheets.first?.html == #"<style>td{color:red}</style><td>one</td><img src="data:image/png;base64,cG5n">"#, sheets)
+
+        let plain = try file("letter.txt", in: folder, "Árvíztűrő <tükörfúrógép>")
+        for type in ["docx", "doc", "rtf", "odt"] {
+            let letter = folder.appendingPathComponent("letter." + type)
+            _ = Shell.run("/usr/bin/textutil", ["-convert", type, "-inputencoding", "UTF-8", plain.path, "-output", letter.path])
+            let html = PhoneDocument.read(letter)?.parts.first?.html ?? ""
+            Unit.check("PH-83 a letter, \(type)", html.contains("rv") && html.contains("&lt;t") && !html.contains("<t\u{FC}"), html.suffix(300))
+        }
+        let zip = folder.appendingPathComponent("z.zip")
+        _ = Shell.run("/usr/bin/ditto", ["-c", "-k", plain.path, zip.path])
+        Unit.check("PH-84 an archive", PhoneDocument.read(zip)?.parts.first?.html.contains("<li>letter.txt</li>") == true)
+        let damaged = [try file("bad.docx", in: folder, "no"), try file("bad.zip", in: folder, "no")], binary = try file("x.bin", in: folder, "a\0b")
+        Unit.check("PH-84 damaged files", damaged.allSatisfy { PhoneDocument.read($0) == nil })
+        Unit.check("PH-85 binary data isn't text", FilePreviewPayload.boundedText(binary) == nil)
+
+        let apps = PhoneAccess.apps(for: plain)
+        Unit.check("PH-86 apps for a text", apps.contains { $0.id.hasSuffix("/TextEdit.app") } && !apps.contains { $0.id.hasSuffix("/Terminal.app") || $0.id.hasSuffix("/Script Editor.app") }, apps.map(\.id))
+        Unit.check("PH-86 no terminals", PhoneAccess.runsFiles(Bundle(path: "/System/Applications/Utilities/Terminal.app")) && PhoneAccess.runsFiles(nil)
+            && !PhoneAccess.runsFiles(Bundle(path: "/System/Applications/TextEdit.app")))
     }
 
     // MARK: Password
@@ -197,6 +241,7 @@ import UniformTypeIdentifiers
         try file("notes.txt", in: home, "árvíztűrő")
         try file("page.html", in: home, "<script>alert(1)</script>")
         try file("run.command", in: home, "#!/bin/sh")
+        try file("table.csv", in: home, "a;<b>\n1;2")
         try file("Folder 10/a.txt", in: home)
         try file("Folder 2/b.txt", in: home)
         try file(".hidden", in: home)
@@ -214,7 +259,9 @@ import UniformTypeIdentifiers
         let router = PhoneRouter(gate: gate, hosts: hosts, app: .init(
             home: { .init(sections: [.init(title: "Locations", places: [PhonePlace(name: "Home", path: home.path, symbol: "house")])]) },
             scope: { scope }, texts: { Data("{}".utf8) }, asset: { PhoneAccess.asset($0, in: web) },
-            open: { opened.items.append(($1 ? "show " : "open ") + $0.lastPathComponent); return true }))
+            apps: { _ in [PhoneApp(id: "/A.app", name: "A"), PhoneApp(id: "/B.app", name: "B")] },
+            open: { opened.items.append("open " + $0.lastPathComponent + ($1.map { " with " + $0.name } ?? "")); return true },
+            reveal: { opened.items.append("show " + $0.lastPathComponent); return true }))
         return (home, router, gate, opened)
     }
 
@@ -244,7 +291,7 @@ import UniformTypeIdentifiers
             return await router.respond(to: HTTPRequest(method: "POST", path: path, headers: headers, body: Data(body.utf8)))
         }
 
-        let paths = ["session", "home", "list", "thumb", "image", "text", "pdf", "page", "file"].map { "/api/" + $0 }
+        let paths = ["session", "home", "list", "thumb", "image", "text", "pdf", "page", "parts", "document", "apps", "appicon", "icon", "file"].map { "/api/" + $0 }
         var closed: [Int] = []
         for path in paths { closed.append(await get(path, ["path": home.appendingPathComponent("notes.txt").path]).status) }
         closed.append(await post("/api/open", #"{"path":"\#(home.path)","reveal":true}"#).status)
@@ -268,8 +315,8 @@ import UniformTypeIdentifiers
         Unit.check("PH-53 no changes", methods.allSatisfy { $0 == 405 }, methods)
 
         let listing = try JSONDecoder().decode(PhoneFiles.Listing.self, from: data(await get("/api/list", ["path": home.path], token: token)))
-        Unit.check("PH-54 a folder", listing.entries.map(\.name) == ["Folder 2", "Folder 10", "movie.mp4", "notes.txt", "page.html", "red.png", "run.command", "two.pdf"]
-            && listing.summary == "8 items" && listing.entries[3].size == 13, [listing.summary, listing.entries])
+        Unit.check("PH-54 a folder", listing.entries.map(\.name) == ["Folder 2", "Folder 10", "movie.mp4", "notes.txt", "page.html", "red.png", "run.command", "table.csv", "two.pdf"]
+            && listing.summary == "9 items" && listing.entries[3].size == 13, [listing.summary, listing.entries])
         func content(_ kind: String, _ name: String, _ more: [String: String] = [:]) async -> HTTPResponse {
             await get("/api/" + kind, more.merging(["path": home.appendingPathComponent(name).path]) { own, _ in own }, token: token)
         }
@@ -288,6 +335,29 @@ import UniformTypeIdentifiers
         func open(_ name: String, _ reveal: Bool) async -> Int { await post("/api/open", #"{"path":"\#(home.path)/\#(name)","reveal":\#(reveal)}"#, token: token).status }
         let statuses = [await open("notes.txt", false), await open("run.command", false), await open("Folder 2", false), await open("run.command", true), await open(".hidden", true)]
         Unit.check("PH-58 opening on the Mac", statuses == [204, 403, 403, 204, 404] && opened.items == ["open notes.txt", "show run.command"], [statuses, opened.items])
+
+        func openWith(_ name: String, _ app: String) async -> Int { await post("/api/open", #"{"path":"\#(home.path)/\#(name)","reveal":false,"app":"\#(app)"}"#, token: token).status }
+        opened.items = []
+        let chosen = [await openWith("notes.txt", "/B.app"), await openWith("notes.txt", "/System/Applications/Utilities/Terminal.app"), await openWith("run.command", "/A.app")]
+        Unit.check("PH-58 opening with an app that was offered", chosen == [204, 404, 403] && opened.items == ["open notes.txt with B"], [chosen, opened.items])
+        func apps(_ name: String) async throws -> Int { try JSONDecoder().decode([PhoneApp].self, from: data(await content("apps", name))).count }
+        let offered = [try await apps("notes.txt"), try await apps("run.command")]
+        let icon = await content("appicon", "notes.txt", ["app": "/A.app"]), otherIcon = await content("appicon", "notes.txt", ["app": "/C.app"])
+        Unit.check("PH-58 the apps of a document", offered == [2, 0] && icon.status == 200 && otherIcon.status == 404, offered)
+
+        let folderIcon = NSBitmapImageRep(data: data(await content("icon", "Folder 2", ["size": "96"]))), hiddenIcon = await content("icon", ".hidden")
+        let forClipboard = await content("image", "red.png", ["png": "1"])
+        Unit.check("PH-58 icons", folderIcon?.pixelsWide == 96 && folderIcon?.hasAlpha == true && hiddenIcon.status == 404)
+        Unit.check("PH-58 a picture for the clipboard", forClipboard.headers["Content-Type"] == "image/png" && data(forClipboard).starts(with: [0x89, 0x50, 0x4E, 0x47]))
+
+        let saved = await content("file", "notes.txt", ["save": "1"]), shown = await content("file", "notes.txt")
+        Unit.check("PH-58 a copy for the iPhone", saved.headers["Content-Disposition"]?.hasPrefix("attachment; filename*=UTF-8''notes") == true
+            && shown.headers["Content-Disposition"]?.hasPrefix("inline") == true && data(saved) == data(shown))
+        let parts = await content("parts", "table.csv"), table = await content("document", "table.csv"), noParts = await content("parts", "red.png")
+        let policy = table.headers["Content-Security-Policy"] ?? ""
+        Unit.check("PH-58 a document as a page", try JSONDecoder().decode(PhonePages.Outline.self, from: data(parts)) == .init(parts: [""], fitsWidth: false)
+            && String(decoding: data(table), as: UTF8.self).contains("<td>&lt;b&gt;</td>") && noParts.status == 422
+            && policy.hasPrefix("sandbox; default-src 'none'") && !policy.contains("script") && table.headers["X-Frame-Options"] == "SAMEORIGIN", table.headers)
         _ = await post("/api/lock", "{}", token: token)
         let after = await get("/api/home", token: token)
         Unit.check("PH-59 locked again", after.status == 401)
@@ -400,5 +470,18 @@ import UniformTypeIdentifiers
         Unit.check("PH-74 its files", files.allSatisfy { PhoneAccess.asset($0, in: web) != nil } && PhoneAccess.asset("../Info.plist", in: web) == nil
             && String(decoding: PhoneAccess.asset("sw.js", in: web)?.0 ?? Data(), as: UTF8.self).contains("{{") == false)
         Unit.check("PH-75 the code for the camera", PhoneAccessSettingsTab.code(for: URL(string: "https://mac.local:48737")!) != nil)
+
+        // The corners and the edges continue the picture, without the margin, shadow or rim of a Mac icon.
+        for variant in AppIconVariant.allCases {
+            let picture = PhoneAccess.icon(variant, size: 512).flatMap(NSBitmapImageRep.init(data:))
+            func isSame(_ x: Int, _ y: Int, as otherX: Int, _ otherY: Int) -> Bool {
+                guard let one = picture?.colorAt(x: x, y: y), let other = picture?.colorAt(x: otherX, y: otherY) else { return false }
+                return abs(one.redComponent - other.redComponent) < 0.02 && abs(one.greenComponent - other.greenComponent) < 0.02
+                    && abs(one.blueComponent - other.blueComponent) < 0.02
+            }
+            let isEven = [0, 511].allSatisfy { y in isSame(0, y, as: 120, y) && isSame(511, y, as: 400, y) }
+                && [0, 511].allSatisfy { x in isSame(x, 200, as: x == 0 ? 12 : 499, 200) }
+            Unit.check("PH-76 the Home Screen icon, \(variant.rawValue)", picture?.pixelsWide == 512 && picture?.hasAlpha == false && isEven)
+        }
     }
 }

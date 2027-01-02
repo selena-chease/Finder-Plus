@@ -1279,6 +1279,11 @@
 "This folder is empty" = "Dieser Ordner ist leer";
 "No matching items" = "Keine passenden Objekte";
 "Open on Mac" = "Auf dem Mac öffnen";
+"Open on Mac with…" = "Auf dem Mac öffnen mit …";
+"No app on the Mac can open this file." = "Keine App auf dem Mac kann diese Datei öffnen.";
+"Copy to iPhone Files" = "In „Dateien“ auf dem iPhone kopieren";
+"Copied" = "Kopiert";
+"This file can’t be copied." = "Diese Datei kann nicht kopiert werden.";
 "Show in Finder Plus on Mac" = "Auf dem Mac zeigen";
 "Opened on the Mac" = "Auf dem Mac geöffnet";
 "Shown on the Mac" = "Wird auf dem Mac gezeigt";

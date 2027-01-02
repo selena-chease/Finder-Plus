@@ -185,7 +185,9 @@ final class PhoneAccess: ObservableObject {
             scope: { await self.scope() },
             texts: { await self.texts() },
             asset: { await self.asset($0) },
-            open: { await self.open($0, reveal: $1) })
+            apps: { item in await Task.detached { Self.apps(for: item) }.value },
+            open: { await self.open($0, with: $1) },
+            reveal: { await self.reveal($0) })
     }
 
     private func home() -> PhoneRouter.Home {
@@ -252,9 +254,9 @@ final class PhoneAccess: ObservableObject {
     }
 
     private func asset(_ name: String) -> (Data, String)? {
-        if name.hasPrefix("icon-"), name.hasSuffix(".png"), let size = Int(name.dropFirst(5).dropLast(4)), [180, 192, 512].contains(size) {
+        if let size = ["app-icon-192.png": 192, "app-icon-512.png": 512][name] {
             if let known = icons[name] { return (known, "image/png") }
-            let drawn = Self.icon((store.map { AppIconVariant.from($0.appIcon) } ?? .finderPlus).image(size: 1024), size: size)
+            let drawn = Self.icon(store.map { AppIconVariant.from($0.appIcon) } ?? .finderPlus, size: size)
             icons[name] = drawn
             return drawn.map { ($0, "image/png") }
         }
@@ -278,28 +280,46 @@ final class PhoneAccess: ObservableObject {
         return (data, type)
     }
 
-    /// The icon of the app, filling the square: iOS cuts the corners itself, and shows anything transparent in black.
-    private static func icon(_ image: NSImage, size: Int) -> Data? {
+    /// The icon of the app for the Home Screen. Without transparency, which iOS shows in black.
+    static func icon(_ variant: AppIconVariant, size: Int) -> Data? {
+        let image = variant.image(size: size, edgeToEdge: true)
         guard let source = image.cgImage(forProposedRect: nil, context: nil, hints: nil), let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0, space: space,
                                       bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
-        context.interpolationQuality = .high
-        context.setFillColor(.white)
-        context.fill(CGRect(x: 0, y: 0, width: size, height: size))
-        // Enlarged first, so that the corners have the colors of the picture.
-        for scale in [1.7, 1.25] {
-            let side = CGFloat(size) * scale, edge = (CGFloat(size) - side) / 2
-            context.draw(source, in: CGRect(x: edge, y: edge, width: side, height: side))
-        }
+        context.draw(source, in: CGRect(x: 0, y: 0, width: size, height: size))
         return context.makeImage().flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }
     }
 
     // MARK: Opening on the Mac
 
-    private func open(_ url: URL, reveal: Bool) async -> Bool {
-        guard reveal else {
-            return (try? await NSWorkspace.shared.open(url, configuration: NSWorkspace.OpenConfiguration())) != nil
+    /// The apps macOS has for a document, the usual one first. Without terminals
+    /// and the like: some of them run what they open.
+    nonisolated static func apps(for url: URL) -> [PhoneApp] {
+        let found = OpenWithApps.find(for: [url])
+        let usual = found.preferred.map { [PhoneApp(id: $0.url.path, name: L("\($0.name) (default)"))] } ?? []
+        return (usual + found.others.map { PhoneApp(id: $0.url.path, name: $0.name) }).filter { !runsFiles(Bundle(url: URL(fileURLWithPath: $0.id))) }
+    }
+
+    nonisolated static func runsFiles(_ app: Bundle?) -> Bool {
+        guard let app, let id = app.bundleIdentifier?.lowercased() else { return true }
+        let known = ["com.apple.terminal", "com.googlecode.iterm2", "com.apple.scripteditor2", "com.apple.automator", "com.mitchellh.ghostty", "dev.warp.warp-stable",
+                     "net.kovidgoyal.kitty", "org.alacritty", "com.github.wez.wezterm", "co.zeit.hyper"]
+        let types = app.object(forInfoDictionaryKey: "CFBundleDocumentTypes") as? [[String: Any]] ?? []
+        return known.contains(id) || types.contains { ($0["CFBundleTypeRole"] as? String)?.lowercased() == "shell" }
+    }
+
+    private func open(_ url: URL, with app: PhoneApp?) async -> Bool {
+        let configuration = NSWorkspace.OpenConfiguration()
+        guard let app else {
+            guard let usual = NSWorkspace.shared.urlForApplication(toOpen: url), !Self.runsFiles(Bundle(url: usual)) else { return false }
+            return (try? await NSWorkspace.shared.open(url, configuration: configuration)) != nil
         }
+        // Nobody may be at the Mac to answer a question.
+        configuration.promptsUserIfNeeded = false
+        return (try? await NSWorkspace.shared.open([url], withApplicationAt: URL(fileURLWithPath: app.id), configuration: configuration)) != nil
+    }
+
+    private func reveal(_ url: URL) async -> Bool {
         let isFolder = await Task.detached { url.isBrowsableDirectory }.value
         let folder = isFolder ? url : url.deletingLastPathComponent()
         NSApp.activate(ignoringOtherApps: true)
@@ -362,6 +382,12 @@ enum PhoneTexts {
             "size": L("Size"),
             "kind": L("Kind"),
             "openOnMac": L("Open on Mac"),
+            "openWith": L("Open on Mac with…"),
+            "noApps": L("No app on the Mac can open this file."),
+            "copyToFiles": L("Copy to iPhone Files"),
+            "copy": L("Copy"),
+            "copied": L("Copied"),
+            "cannotCopy": L("This file can’t be copied."),
             "showOnMac": L("Show in Finder Plus on Mac"),
             "opened": L("Opened on the Mac"),
             "shown": L("Shown on the Mac"),

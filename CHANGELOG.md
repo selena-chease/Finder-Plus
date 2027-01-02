@@ -3,8 +3,11 @@
 ## iPhone Access, 2 January 2027
 
 - Browse the files of your Mac on your iPhone, in Safari or as an app on its Home Screen. Turn it on in **Settings → iPhone Access**, which also leads you through the setup. It is off by default and needs the master password.
-- Pictures, movies, music, PDFs and text open on the iPhone. Of Word, Excel, Pages and similar documents you see the first page. **Share…** saves a file to the iPhone or gives it to another app.
-- **Open on Mac** opens a document on the Mac, and **Show in Finder Plus on Mac** shows it in a new tab.
+- Pictures, movies, music, PDFs, Word, Excel, PowerPoint, OpenDocument and RTF documents, CSV tables, Markdown, source code and the contents of archives open on the iPhone. Of Pages, Numbers and Keynote documents you see the first page.
+- It looks much like the Files app and has the folder and file icons of your Mac. Hold a file or folder to see what you can do with it.
+- **Copy** puts a picture or text on the clipboard of the iPhone, **Copy to iPhone Files** saves a file on the iPhone, and **Share…** gives it to another app.
+- **Open on Mac** opens a document on the Mac, **Open on Mac with…** does so in the app you choose, and **Show in Finder Plus on Mac** shows it in a new tab.
+- On the Home Screen it has the icon you chose for Finder Plus on the Mac.
 - It only reads: nothing can be changed, moved or deleted from the iPhone. Hidden files and the Library are not shown.
 - The iPhone and the Mac talk to each other directly and encrypted, in the same network. An iPhone is locked after 30 minutes without use, and **Lock All** locks every iPhone at once.
 

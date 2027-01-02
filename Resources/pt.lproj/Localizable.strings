@@ -1279,6 +1279,11 @@
 "This folder is empty" = "Esta pasta está vazia";
 "No matching items" = "Nenhum elemento correspondente";
 "Open on Mac" = "Abrir no Mac";
+"Open on Mac with…" = "Abrir no Mac com…";
+"No app on the Mac can open this file." = "Nenhuma app do Mac consegue abrir este ficheiro.";
+"Copy to iPhone Files" = "Copiar para Ficheiros no iPhone";
+"Copied" = "Copiado";
+"This file can’t be copied." = "Não é possível copiar este ficheiro.";
 "Show in Finder Plus on Mac" = "Mostrar no Mac";
 "Opened on the Mac" = "Aberto no Mac";
 "Shown on the Mac" = "Mostrado no Mac";

@@ -7,6 +7,8 @@
   --dim: #6c6c70;
   --line: rgba(60, 60, 67, .22);
   --fill: rgba(118, 118, 128, .14);
+  --sheet: #ffffff;
+  --sheetbar: rgba(255, 255, 255, .82);
   --bar: rgba(242, 242, 247, .82);
   --red: #d70015;
 }
@@ -18,6 +20,8 @@
     --dim: #98989f;
     --line: rgba(84, 84, 88, .6);
     --fill: rgba(118, 118, 128, .28);
+    --sheet: #000000;
+    --sheetbar: rgba(0, 0, 0, .78);
     --bar: rgba(0, 0, 0, .78);
     --red: #ff6961;
   }
@@ -30,18 +34,31 @@ body {
   font: 17px/1.3 -apple-system, system-ui, sans-serif; overscroll-behavior-y: none;
 }
 button, input { font: inherit; color: inherit; }
-button { border: 0; background: none; padding: 0; cursor: pointer; }
+/* Two quick taps, as on Next, mustn't zoom the page. */
+button { border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
+#viewer header, #viewer footer { touch-action: manipulation; }
 button:disabled { opacity: .4; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.dots { stroke-width: 3; }
 
 /* Bars */
 header {
   position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 4px;
   padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
   background: var(--bar); -webkit-backdrop-filter: saturate(1.8) blur(20px); backdrop-filter: saturate(1.8) blur(20px);
-  border-bottom: .5px solid var(--line);
+  border-bottom: .5px solid transparent;
 }
+.scrolled header, #viewer header { border-color: var(--line); }
+header .gap { flex: none; width: 44px; }
+header .round { width: 40px; height: 40px; margin: 4px 2px; background: var(--fill); color: var(--text); }
+header .round svg { width: 21px; height: 21px; }
+header .round:active { opacity: .6; }
+/* As in the Files app, a large name at the top that moves into the bar. */
+.home header h1 { opacity: 0; transition: opacity .15s; }
+.home.scrolled header h1 { opacity: 1; }
+.large { margin: 2px max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left)); font-size: 34px; line-height: 1.15; overflow-wrap: anywhere; }
 header h1 { flex: 1; min-width: 0; margin: 0; font-size: 17px; font-weight: 600; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .round { flex: none; width: 44px; height: 44px; display: grid; place-items: center; color: var(--accent); border-radius: 22px; }
 .round:active { background: var(--fill); }
@@ -53,11 +70,33 @@ h2 { margin: 18px 4px 8px; font-size: 20px; font-weight: 700; }
 .message { padding: 18vh 16px 0; text-align: center; color: var(--dim); }
 .message p { margin: 0 0 18px; }
 
-.filter { width: 100%; height: 38px; margin-bottom: 12px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--fill); -webkit-appearance: none; appearance: none; }
+.search { display: flex; align-items: center; gap: 6px; height: 40px; margin-bottom: 8px; padding: 0 12px; border-radius: 20px; background: var(--fill); color: var(--dim); }
+.search svg { flex: none; width: 18px; height: 18px; }
+.filter { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--text); -webkit-appearance: none; appearance: none; }
 .filter::placeholder { color: var(--dim); }
+
+/* First page: sections that fold up */
+details + details { margin-top: 10px; }
+summary { display: flex; align-items: center; justify-content: space-between; list-style: none; cursor: pointer; }
+summary h2 { flex: 1; }
+summary::-webkit-details-marker { display: none; }
+summary svg { width: 16px; height: 16px; margin: 10px 8px 0 0; color: var(--accent); stroke-width: 2.6; transition: transform .2s; }
+details[open] > summary svg { transform: rotate(90deg); }
+.home .rows .sign { width: 32px; height: 32px; }
+.home .rows li + li::before { left: 56px; }
 
 /* Lists */
 .rows { margin: 0; padding: 0; list-style: none; background: var(--card); border-radius: 12px; overflow: hidden; }
+html:has(.files), body:has(.files) { background: var(--sheet); }
+/* The files themselves go from edge to edge, on the color of the page. */
+.files { --back: var(--sheet); --bar: var(--sheetbar); min-height: 100vh; background: var(--sheet); }
+.files .rows { margin: 0 calc(-1 * max(16px, env(safe-area-inset-right))) 0 calc(-1 * max(16px, env(safe-area-inset-left))); border-radius: 0; background: none; overflow: visible; }
+.files .rows button { min-height: 64px; padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
+.files .rows .sign { width: 46px; height: 46px; }
+.files .rows li + li::before { left: calc(max(16px, env(safe-area-inset-left)) + 58px); }
+/* Holding a button opens its menu, so iOS mustn't select text there. */
+#page, #sheet, header { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+input { -webkit-user-select: text; user-select: text; }
 .rows li { position: relative; content-visibility: auto; contain-intrinsic-size: auto 60px; }
 .rows button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 0 12px; text-align: left; }
 .rows button:active { background: var(--fill); }
@@ -67,21 +106,22 @@ h2 { margin: 18px 4px 8px; font-size: 20px; font-weight: 700; }
 .rows .end svg { width: 14px; height: 14px; }
 .name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .about { display: block; margin-top: 2px; color: var(--dim); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sign { flex: none; width: 40px; height: 40px; display: grid; place-items: center; color: var(--accent); position: relative; border-radius: 6px; overflow: hidden; }
+.sign { flex: none; width: 40px; height: 40px; display: grid; place-items: center; color: var(--dim); position: relative; }
 .sign svg { width: 28px; height: 28px; }
-.sign.file { color: var(--dim); }
 .sign img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.sign .thumb { inset: 0; margin: auto; width: auto; height: auto; max-width: calc(100% - 6px); max-height: calc(100% - 6px); border-radius: 2px; box-shadow: 0 0 0 .5px var(--line), 0 .5px 2.5px rgba(0, 0, 0, .28); }
 .sign.drawn svg { visibility: hidden; }
 
 /* Icons */
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 14px 8px; margin: 0; padding: 0; list-style: none; }
 .grid li { content-visibility: auto; contain-intrinsic-size: auto 150px; }
 .grid button { width: 100%; padding: 6px; border-radius: 12px; text-align: center; }
 .grid button:active { background: var(--fill); }
 .grid .sign { width: 100%; height: auto; aspect-ratio: 1; }
 .grid .sign svg { width: 56px; height: 56px; stroke-width: 1.3; }
-.grid .name { margin-top: 6px; font-size: 13px; }
-.grid .about { font-size: 11px; }
+.grid .sign .icon { inset: 6%; width: 88%; height: 88%; }
+.grid .name { margin-top: 4px; font-size: 13px; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.grid .about { margin-top: 1px; font-size: 12px; }
 .grid .end { display: none; }
 
 /* Lock: near the top, so that the keyboard leaves the button in sight */
@@ -96,7 +136,14 @@ h2 { margin: 18px 4px 8px; font-size: 20px; font-weight: 700; }
 .main:active { opacity: .8; }
 
 /* Viewer */
-#viewer { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background: var(--back); }
+#viewer { --back: var(--sheet); --bar: var(--sheetbar); position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background: var(--back); }
+/* On the Home Screen, iOS keeps the strip below the clock in the color the app started with, so the bar below it has the same. */
+@media (display-mode: standalone) {
+  .files header, #viewer header { background: #f2f2f7; }
+}
+@media (display-mode: standalone) and (prefers-color-scheme: dark) {
+  .files header, #viewer header { background: #000000; }
+}
 #viewer header { position: static; }
 .stage { flex: 1; min-height: 0; position: relative; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .stage.still { overflow: hidden; touch-action: none; background: #000; }
@@ -106,6 +153,11 @@ h2 { margin: 18px 4px 8px; font-size: 20px; font-weight: 700; }
 .stage audio { width: calc(100% - 32px); margin: 16px; }
 .stage pre { margin: 0; padding: 16px; font: 13px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 .stage .sheetpage { display: block; width: 100%; margin: 0 0 8px; background: #fff; }
+.stage.framed { display: flex; flex-direction: column; overflow: hidden; }
+.stage iframe { flex: 1; min-height: 0; width: 100%; border: 0; background: #fff; }
+.tabs { flex: none; display: flex; gap: 6px; padding: 8px 12px; overflow-x: auto; }
+.tabs button { flex: none; min-height: 34px; padding: 0 14px; border-radius: 17px; background: var(--fill); font-size: 15px; white-space: nowrap; }
+.tabs button[aria-pressed="true"] { background: var(--accent); color: #fff; }
 .stage .card { padding: 24px 24px 32px; text-align: center; }
 .stage .card img { display: block; max-width: 100%; max-height: 58vh; margin: 0 auto 18px; border-radius: 6px; box-shadow: 0 1px 12px rgba(0, 0, 0, .25); }
 .stage .card .sign { width: 96px; height: 96px; margin: 6vh auto 12px; }
@@ -116,14 +168,26 @@ main .wait { position: static; margin: 20vh auto 0; }
 @keyframes turn { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .wait { animation-duration: 3s; } }
 footer { flex: none; display: flex; gap: 6px; align-items: center; justify-content: space-between; padding: 6px max(10px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); background: var(--bar); border-top: .5px solid var(--line); }
-footer .wide { flex: 0 1 auto; min-width: 0; min-height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 7px; color: var(--accent); font-size: 15px; text-align: left; }
-footer .wide svg { flex: none; width: 22px; height: 22px; }
+footer .round { position: relative; }
+footer .round svg { width: 26px; height: 26px; }
+/* How much of a long file has arrived, as a ring around the button */
+footer .loading { opacity: 1; }
+footer .loading svg { width: 20px; height: 20px; }
+footer .loading::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: conic-gradient(var(--accent) calc(var(--part) * 1turn), var(--line) 0); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); mask: radial-gradient(closest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); }
+footer .ready { background: var(--accent); color: #fff; }
 
 /* Menu and messages */
 #sheet { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, .35); }
 #sheet > div { width: 100%; max-width: 480px; max-height: 80vh; overflow: auto; margin: 8px; margin-bottom: calc(8px + env(safe-area-inset-bottom)); border-radius: 16px; background: var(--card); }
 #sheet h2 { margin: 14px 16px 4px; font-size: 13px; font-weight: 600; color: var(--dim); }
 #sheet button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; padding: 0 16px; text-align: left; border-bottom: .5px solid var(--line); }
+#sheet .app { justify-content: flex-start; gap: 12px; }
+#sheet .app img { width: 30px; height: 30px; }
+#sheet .wait { position: static; margin: 24px auto; }
+#sheet .action { justify-content: flex-start; gap: 14px; }
+#sheet .action svg { width: 23px; height: 23px; color: var(--text); }
+#sheet .item { margin-bottom: 0; color: var(--text); font-size: 15px; overflow-wrap: anywhere; }
+#sheet .item + h2 { margin-top: 2px; margin-bottom: 10px; font-weight: 400; }
 #sheet button:active { background: var(--fill); }
 #sheet button svg { width: 20px; height: 20px; color: var(--accent); }
 #toast { position: fixed; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 30; max-width: 86vw; padding: 10px 16px; border-radius: 18px; background: #2c2c2e; color: #fff; font-size: 15px; text-align: center; opacity: 0; transform: translate(-50%, 8px); transition: opacity .2s, transform .2s; pointer-events: none; }

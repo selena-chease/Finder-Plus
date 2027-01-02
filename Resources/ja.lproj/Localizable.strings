@@ -1279,6 +1279,11 @@
 "This folder is empty" = "このフォルダは空です";
 "No matching items" = "一致する項目がありません";
 "Open on Mac" = "Macで開く";
+"Open on Mac with…" = "アプリを選んでMacで開く…";
+"No app on the Mac can open this file." = "このファイルを開けるアプリがMacにありません。";
+"Copy to iPhone Files" = "iPhoneの“ファイル”にコピー";
+"Copied" = "コピーしました";
+"This file can’t be copied." = "このファイルはコピーできません。";
 "Show in Finder Plus on Mac" = "Macで表示";
 "Opened on the Mac" = "Macで開きました";
 "Shown on the Mac" = "Macで表示しました";
